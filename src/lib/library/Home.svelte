@@ -109,8 +109,11 @@
   })
   /** The book whose page is open. */
   const viewed = $derived(books.find((b) => b.id === libraryNav.book))
-  function view(book: Book) {
+  /** The page a book's page was opened from, where Back goes. */
+  let bookFrom: 'library' | 'notes' = 'library'
+  function view(book: Book, from: 'library' | 'notes' = 'library') {
     libraryNav.book = book.id
+    bookFrom = from
     page = 'book'
   }
   // The pages share one scrolling area (.home). Each other page (a book's, notes, settings) opens at its top; the
@@ -137,7 +140,7 @@
 
   // Removed here or on another device: back to the library.
   $effect(() => {
-    if (page === 'book' && loaded && !viewed) page = 'library'
+    if (page === 'book' && loaded && !viewed) page = bookFrom
   })
   /** How many notes the notes page is showing, for its title. */
   let noteCount = $state(0)
@@ -150,7 +153,7 @@
   /** Up from the page that is open; inside a catalog, one catalog page at a time. */
   function goUp() {
     if (page === 'catalogs' && catalogBack()) return
-    page = 'library'
+    page = page === 'book' ? bookFrom : 'library'
   }
   /** Phones get a sheet from the bottom; computers a menu under the button. */
   function addBooks(e?: MouseEvent) {
@@ -603,7 +606,18 @@
       class:fill={page === 'library' && loaded && !books.length && !folders.length}
     >
       {#if page === 'notes'}
-        <NotesPage {books} {onOpen} bind:count={noteCount} />
+        <NotesPage
+          {books}
+          {onOpen}
+          onView={(b) => view(b, 'notes')}
+          {syncOn}
+          onRemove={remove}
+          onSync={setSync}
+          onMove={(book) => (dialog = { kind: 'moveBook', book })}
+          onTags={(book) => (dialog = { kind: 'tags', book })}
+          onShare={share}
+          bind:count={noteCount}
+        />
       {:else if page === 'settings'}
         <SettingsPage />
       {:else if page === 'book'}

@@ -12,7 +12,6 @@
   import type { Book } from './lib/library/library'
   import { libraryNav } from './lib/library/libraryNav.svelte'
   import { openWithCover } from './lib/reader/openBook'
-  import { catalogBack } from './lib/catalogs/catalogs.svelte'
   import { bookMenu } from './lib/library/bookMenu.svelte'
   import { onOpenedFiles } from './lib/platform/openFiles'
   import { onJumpList } from './lib/platform/jumpList'
@@ -79,8 +78,10 @@
     const listener = onBackButtonPress(() => {
       if (reading || bookMenu.id || document.querySelector('[aria-modal="true"], [role="listbox"]')) {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-      } else if (libraryPage === 'catalogs' && catalogBack()) return
-      else if (libraryPage !== 'library') libraryPage = 'library'
+      } else if (libraryPage !== 'library') {
+        // Up the way Esc goes (Home): a catalog's page at a time, a book's page back to where it was opened from.
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      }
       else if (libraryNav.folder) libraryNav.folder = libraryNav.parent
       else getCurrentWindow().close()
     })

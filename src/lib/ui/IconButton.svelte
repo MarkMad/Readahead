@@ -18,7 +18,7 @@
     danger?: boolean
     /** A button that is on or off: on, it is filled with the accent. */
     pressed?: boolean
-    onclick: () => void
+    onclick: (e: MouseEvent) => void
   } = $props()
 </script>
 

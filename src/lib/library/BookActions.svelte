@@ -12,6 +12,7 @@
   let {
     book,
     syncOn = false,
+    selectable = true,
     onOpen,
     onRemove,
     onSync,
@@ -21,6 +22,8 @@
   }: {
     book: Book
     syncOn?: boolean
+    /** Offer Select, which picks books in the library (not on the Notes page). */
+    selectable?: boolean
     onOpen: (b: Book) => void
     /** Without `everywhere`, the dialog asks. */
     onRemove: (b: Book, everywhere?: boolean) => void
@@ -59,9 +62,11 @@
   <button role="menuitem" onclick={act(() => onTags(book))}>
     <Icon name="tag" size={14} /> Tags…
   </button>
-  <button role="menuitem" onclick={act(() => pick(book.id, [], false))}>
-    <Icon name="check" size={14} /> Select
-  </button>
+  {#if selectable}
+    <button role="menuitem" onclick={act(() => pick(book.id, [], false))}>
+      <Icon name="check" size={14} /> Select
+    </button>
+  {/if}
   {#if canShare}
     <button role="menuitem" onclick={act(() => onShare(book))}>
       <Icon name="share" size={14} /> Share…
