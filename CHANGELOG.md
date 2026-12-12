@@ -9,6 +9,8 @@ each with a list.
 
 ## Unreleased
 
+## 0.10.0 — 2026-12-12
+
 ### New
 
 - On a computer, read books in windows of their own while the library stays open in its window: turn it on in
