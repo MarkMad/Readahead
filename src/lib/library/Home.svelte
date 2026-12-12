@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isLetter } from '../platform/keys'
   import { onMount, untrack } from 'svelte'
   import { open, ask } from '@tauri-apps/plugin-dialog'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
@@ -35,6 +36,8 @@
   import EmptyLibrary from './EmptyLibrary.svelte'
   import SettingsPage from '../settings/SettingsPage.svelte'
   import ConfirmDialog from '../ui/ConfirmDialog.svelte'
+  import ExportDialog from './ExportDialog.svelte'
+  import { closeExport, exporting } from './exportNotes.svelte'
   import SyncStatus from '../sync/SyncStatus.svelte'
   import NotesPage from './NotesPage.svelte'
   import { currentBook, visibleBooks, type Sort, type Layout } from './libraryView'
@@ -107,8 +110,11 @@
   })
   /** The book whose page is open. */
   const viewed = $derived(books.find((b) => b.id === libraryNav.book))
-  function view(book: Book) {
+  /** The page a book's page was opened from, where Back goes. */
+  let bookFrom: 'library' | 'notes' = 'library'
+  function view(book: Book, from: 'library' | 'notes' = 'library') {
     libraryNav.book = book.id
+    bookFrom = from
     page = 'book'
   }
   // The pages share one scrolling area (.home). Each other page (a book's, notes, settings) opens at its top; the
@@ -135,7 +141,7 @@
 
   // Removed here or on another device: back to the library.
   $effect(() => {
-    if (page === 'book' && loaded && !viewed) page = 'library'
+    if (page === 'book' && loaded && !viewed) page = bookFrom
   })
   /** How many notes the notes page is showing, for its title. */
   let noteCount = $state(0)
@@ -148,7 +154,7 @@
   /** Up from the page that is open; inside a catalog, one catalog page at a time. */
   function goUp() {
     if (page === 'catalogs' && catalogBack()) return
-    page = 'library'
+    page = page === 'book' ? bookFrom : 'library'
   }
   /** Phones get a sheet from the bottom; computers a menu under the button. */
   function addBooks(e?: MouseEvent) {
@@ -448,7 +454,7 @@
   function selectionKeys(e: KeyboardEvent) {
     if (page !== 'library' || dialog || bookMenu.id) return
     // Ctrl+F: to the library's search, its text picked so typing replaces it.
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && isLetter(e, 'f')) {
       const find = document.querySelector<HTMLInputElement>('input[type="search"][aria-label="Search title, author or tag"]')
       if (find && !document.querySelector('[aria-modal="true"]')) {
         e.preventDefault()
@@ -459,7 +465,7 @@
     }
     const typing = (e.target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable="true"]')
     if (typing || document.querySelector('[aria-modal="true"]')) return
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+    if ((e.ctrlKey || e.metaKey) && isLetter(e, 'a')) {
       e.preventDefault()
       selection.ids = shown.map((b) => b.id)
     } else if (e.key === 'Escape' && (selection.ids.length || selection.active)) {
@@ -523,8 +529,11 @@
     // "Open a book…" from the taskbar's list (App).
     const pick = () => pickFiles()
     addEventListener('readahead-add-books', pick)
+    // A book read in its own window closed: show where it was left.
+    const offClosed = getCurrentWindow().listen('book-window-closed', () => refresh())
     return () => {
       unlisten.then((f) => f())
+      offClosed.then((f) => f())
       removeEventListener('readahead-add-books', pick)
     }
   })
@@ -598,7 +607,18 @@
       class:fill={page === 'library' && loaded && !books.length && !folders.length}
     >
       {#if page === 'notes'}
-        <NotesPage {books} {onOpen} bind:count={noteCount} />
+        <NotesPage
+          {books}
+          {onOpen}
+          onView={(b) => view(b, 'notes')}
+          {syncOn}
+          onRemove={remove}
+          onSync={setSync}
+          onMove={(book) => (dialog = { kind: 'moveBook', book })}
+          onTags={(book) => (dialog = { kind: 'tags', book })}
+          onShare={share}
+          bind:count={noteCount}
+        />
       {:else if page === 'settings'}
         <SettingsPage />
       {:else if page === 'book'}
@@ -696,6 +716,10 @@
     <button role="menuitem" onclick={menuAction(pickFiles)}><Icon name="upload" size={14} /> Import files…</button>
     <button role="menuitem" onclick={menuAction(openCatalogs)}><Icon name="globe" size={14} /> Online catalogs</button>
   </Menu>
+{/if}
+
+{#if exporting.books}
+  <ExportDialog books={exporting.books} all={exporting.all} onClose={closeExport} onDone={(m) => say(m, true)} />
 {/if}
 
 {#if dialog?.kind === 'add'}

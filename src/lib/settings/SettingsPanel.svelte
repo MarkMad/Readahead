@@ -39,6 +39,7 @@
   import AboutDialog from '../updates/AboutDialog.svelte'
   import { fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
   import { isMobile } from '../platform/platform'
+  import { canOpenWindows } from '../platform/bookWindows'
   import { LANGUAGES, SEARCH_ENGINES, TRANSLATORS, phoneTranslator, textApps, usableAddress } from '../lookup/lookup'
 
   /** Fixed-layout books (comics) have no text to reflow, so only the theme applies. */
@@ -550,6 +551,18 @@
           onchange={(e) => updateSettings({ showContinue: e.currentTarget.checked })}
         />
       </label>
+      {#if canOpenWindows}
+        <label class="switch">
+          <span>Open books in their own window</span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={settings.bookWindows}
+            onchange={(e) => updateSettings({ bookWindows: e.currentTarget.checked })}
+          />
+        </label>
+        <p class="note">The library stays open beside them. Any book can also open in a new window from its menu.</p>
+      {/if}
     </section>
   {/if}
   {#if show('reminder') && reminders}<ReminderSection />{/if}
@@ -818,6 +831,8 @@
   .pick { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.6rem; }
   .pick select { max-width: 60%; }
   .aligns + .switch { margin-top: 0.7rem; }
+  .switch + .switch { margin-top: 0.7rem; }
+  .switch + .note { margin-top: 0.3rem; }
   :global(html.mobile) .address, :global(html.mobile) .pick select { height: 46px; font-size: 1rem; }
   .aligns.turns { grid-template-columns: repeat(4, 1fr); }
   .aligns.pdf-layouts { grid-template-columns: repeat(3, 1fr); }
@@ -919,6 +934,18 @@
   :global(html.mobile) .panel.page .tabs button { padding: 0.6rem 1rem; border-radius: 999px; white-space: nowrap; font-size: 0.98rem; }
   :global(html.mobile) .panel.page .heading { padding: 0 1.25rem; }
   :global(html.mobile) .panel.page .heading h2 { font-size: 1.4rem; }
+
+  /* A computer: no row to scroll sideways, which a mouse wheel cannot do. A narrow window wraps the tabs onto more
+     lines; a wide one lists them down the left, staying there while the settings beside them scroll. */
+  :global(html:not(.mobile)) .panel.page .tabs { flex-wrap: wrap; overflow: visible; }
+  :global(html:not(.mobile)) .panel.page .rail { display: none; }
+  @media (min-width: 760px) {
+    :global(html:not(.mobile)) .panel.page { grid-template-columns: 190px minmax(0, 1fr); gap: 2rem; }
+    :global(html:not(.mobile)) .panel.page .tabbar { top: 0; margin-top: 0; padding: 0; }
+    :global(html:not(.mobile)) .panel.page .tabs { flex-direction: column; flex-wrap: nowrap; gap: 2px; padding: 0.2rem 0 0; }
+    :global(html:not(.mobile)) .panel.page .tabs button { width: 100%; padding: 0.55rem 0.8rem; border-radius: 10px; gap: 0.65rem; }
+    :global(html:not(.mobile)) .panel.page .heading { scroll-margin-top: 1rem; }
+  }
 
   /* Sliders: a thin rounded track with a round handle, the same over a book and on the page. */
   .panel input[type='range'] { appearance: none; -webkit-appearance: none; height: 28px; margin: 0; background: transparent; cursor: pointer; }

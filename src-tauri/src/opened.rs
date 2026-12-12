@@ -65,10 +65,14 @@ pub fn started_again(app: &AppHandle, args: Vec<String>, cwd: String) {
             let _ = app.emit("open-asks", ());
         }
     }
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.unminimize();
-        let _ = window.set_focus();
-    }
+    // The library's window may have been closed while books stayed open in their own: it opens again, and takes the
+    // files then. (Off the main thread: a window is not made while handling a message to another.)
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(e) = crate::book_window::library_window(&app) {
+            eprintln!("Could not show the library: {e}");
+        }
+    });
 }
 
 #[tauri::command]

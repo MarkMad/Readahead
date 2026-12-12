@@ -2,6 +2,8 @@
   import { cubicOut } from 'svelte/easing'
   import Icon from '../ui/Icon.svelte'
   import { settings } from '../settings/settings.svelte'
+  import { isLetter } from '../platform/keys'
+  import { bookMenu } from './bookMenu.svelte'
 
   // What to do with the books picked in the library, all at once. It rises from the bottom while any are picked.
   let {
@@ -33,12 +35,32 @@
     onClear: () => void
   } = $props()
 
+  // A keyboard does what the buttons do, while books are picked: Ctrl and the action's letter, Delete to remove. Not
+  // while typing, nor over a dialog or a menu. (Ctrl+A and Esc are the library's: Home.svelte.)
+  function keys(e: KeyboardEvent) {
+    if (!count || bookMenu.id || document.querySelector('[aria-modal="true"], [role="listbox"]')) return
+    if ((e.target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable="true"]')) return
+    const ctrl = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey
+    const run =
+      ctrl && isLetter(e, 'p') ? onPin
+      : ctrl && isLetter(e, 'm') ? onMove
+      : ctrl && isLetter(e, 't') ? onTags
+      : ctrl && isLetter(e, 's') && syncOn ? onSync
+      : e.key === 'Delete' && !e.ctrlKey && !e.metaKey && !e.altKey ? onRemove
+      : null
+    if (!run) return
+    e.preventDefault() // Ctrl+P would print, Ctrl+S save the page
+    run()
+  }
+
   const rise = (_node: Element) => ({
     duration: settings.animations ? 200 : 0,
     easing: cubicOut,
     css: (t: number, u: number) => `opacity: ${t}; translate: 0 ${u * 24}px`,
   })
 </script>
+
+<svelte:window onkeydown={keys} />
 
 <div class="bar" role="toolbar" aria-label="Selected books" transition:rise>
   <button class="icon" onclick={onClear} aria-label="Clear selection" title="Clear selection (Esc)"><Icon name="close" size={16} /></button>
@@ -48,15 +70,15 @@
   {/if}
   <span class="gap"></span>
   <fieldset class="actions" disabled={!count}>
-  <button onclick={onPin} title={allPinned ? 'Unpin' : 'Pin to top'}><Icon name="pin" size={16} /><span>{allPinned ? 'Unpin' : 'Pin'}</span></button>
-  <button onclick={onMove} title="Move to folder"><Icon name="folder" size={16} /><span>Move</span></button>
-  <button onclick={onTags} title="Tags"><Icon name="tag" size={16} /><span>Tags</span></button>
+  <button onclick={onPin} title={allPinned ? 'Unpin (Ctrl+P)' : 'Pin to top (Ctrl+P)'}><Icon name="pin" size={16} /><span>{allPinned ? 'Unpin' : 'Pin'}</span></button>
+  <button onclick={onMove} title="Move to folder (Ctrl+M)"><Icon name="folder" size={16} /><span>Move</span></button>
+  <button onclick={onTags} title="Tags (Ctrl+T)"><Icon name="tag" size={16} /><span>Tags</span></button>
   {#if syncOn}
-    <button onclick={onSync} title={allSynced ? 'Stop syncing' : 'Sync'}>
+    <button onclick={onSync} title={allSynced ? 'Stop syncing (Ctrl+S)' : 'Sync (Ctrl+S)'}>
       <Icon name={allSynced ? 'cloudOff' : 'cloud'} size={16} /><span>{allSynced ? 'Stop syncing' : 'Sync'}</span>
     </button>
   {/if}
-  <button class="danger" onclick={onRemove} title="Remove"><Icon name="trash" size={16} /><span>Remove</span></button>
+  <button class="danger" onclick={onRemove} title="Remove (Delete)"><Icon name="trash" size={16} /><span>Remove</span></button>
   </fieldset>
 </div>
 

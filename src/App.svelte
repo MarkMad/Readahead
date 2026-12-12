@@ -12,11 +12,11 @@
   import type { Book } from './lib/library/library'
   import { libraryNav } from './lib/library/libraryNav.svelte'
   import { openWithCover } from './lib/reader/openBook'
-  import { catalogBack } from './lib/catalogs/catalogs.svelte'
   import { bookMenu } from './lib/library/bookMenu.svelte'
   import { onOpenedFiles } from './lib/platform/openFiles'
   import { onJumpList } from './lib/platform/jumpList'
   import { message } from '@tauri-apps/plugin-dialog'
+  import { openInWindow, opensInWindows } from './lib/platform/bookWindows'
 
   // The book being read, or null for the library.
   let reading = $state<Book | null>(null)
@@ -26,6 +26,19 @@
   let libraryPage = $state<'library' | 'notes' | 'settings' | 'book' | 'catalogs'>('library')
   // What changed, shown once after an update.
   let whatsNew = $state<{ version: string; releases: ReleaseNotes[] } | null>(null)
+
+  /** Open a book: here, or in a window of its own when the setting says so. `cover`: grow its cover first. */
+  function read(b: Book, at: string | null = null, cover = false) {
+    if (opensInWindows()) {
+      openInWindow(b, at).catch((e) => message(String(e), { title: 'Could not open the book', kind: 'error' }))
+      return
+    }
+    const show = () => {
+      startAt = at
+      reading = b
+    }
+    cover ? openWithCover(b.id, show) : show()
+  }
 
   // Android's back button: the same as Esc in the reader (which closes whatever is open, then
   // leaves the book). In the library it closes a dialog, then leaves the notes or settings page, then goes up a folder,
@@ -38,18 +51,12 @@
     })
     autoCheckForUpdates()
     const stopOpening = onOpenedFiles(
-      (b) => {
-        startAt = null
-        reading = b
-      },
+      (b) => read(b),
       (reason) => message(reason, { title: 'Could not open the book', kind: 'error' }),
     )
     // The taskbar's list: a book opens as one opened from outside; "Open a book…" picks files in the library.
     const stopJumpList = onJumpList(
-      (b) => {
-        startAt = null
-        reading = b
-      },
+      (b) => read(b),
       async () => {
         reading = null
         libraryPage = 'library'
@@ -71,8 +78,10 @@
     const listener = onBackButtonPress(() => {
       if (reading || bookMenu.id || document.querySelector('[aria-modal="true"], [role="listbox"]')) {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-      } else if (libraryPage === 'catalogs' && catalogBack()) return
-      else if (libraryPage !== 'library') libraryPage = 'library'
+      } else if (libraryPage !== 'library') {
+        // Up the way Esc goes (Home): a catalog's page at a time, a book's page back to where it was opened from.
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      }
       else if (libraryNav.folder) libraryNav.folder = libraryNav.parent
       else getCurrentWindow().close()
     })
@@ -94,11 +103,7 @@
     <UpdateBanner />
     <Home
       bind:page={libraryPage}
-      onOpen={(b, at) =>
-        openWithCover(b.id, () => {
-          reading = b
-          startAt = at ?? null
-        })}
+      onOpen={(b, at) => read(b, at ?? null, true)}
     />
   {/if}
   {#if whatsNew}

@@ -1,3 +1,9 @@
+<script lang="ts" module>
+  // Books start folded; these are the ones the reader has opened. Kept for the session, so coming back from a book or
+  // its page finds the notes as they were.
+  let opened = $state(new Set<string>())
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte'
   import { slide } from 'svelte/transition'
@@ -7,12 +13,35 @@
   import { coverUrl, type Book } from './library'
   import Icon from '../ui/Icon.svelte'
   import { ControlsRow, IconButton, PillSelect, SearchBox } from '../ui'
+  import { exportNotes } from './exportNotes.svelte'
+  import BookActions from './BookActions.svelte'
+  import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from './bookMenu.svelte'
 
   let {
     books,
     onOpen,
+    onView,
+    syncOn = false,
+    onRemove,
+    onSync,
+    onMove,
+    onTags,
+    onShare,
     count = $bindable(0),
-  }: { books: Book[]; onOpen: (b: Book, at?: string) => void; count?: number } = $props()
+  }: {
+    books: Book[]
+    onOpen: (b: Book, at?: string) => void
+    /** Open the book's page. */
+    onView: (b: Book) => void
+    // The book's menu, as in the library (BookActions).
+    syncOn?: boolean
+    onRemove: (b: Book, everywhere?: boolean) => void
+    onSync: (b: Book, enabled: boolean) => void
+    onMove: (b: Book) => void
+    onTags: (b: Book) => void
+    onShare: (b: Book) => void
+    count?: number
+  } = $props()
 
   let notes = $state<NoteEntry[]>([])
   let loaded = $state(false)
@@ -28,9 +57,6 @@
     loaded = true
   })
 
-  // Books start folded; these are the ones the reader has opened. Kept for the session, so coming back from reading
-  // finds the page as it was.
-  let opened = $state(new Set<string>())
   function toggle(id: string) {
     const next = new Set(opened)
     next.has(id) ? next.delete(id) : next.add(id)
@@ -115,6 +141,7 @@
       {/snippet}
       <PillSelect bind:value={mode} options={MODES} label="Group notes" />
       {#snippet tools()}
+        <IconButton icon="upload" label="Export notes" onclick={() => exportNotes(books, true)} />
         {#if mode === 'books' && groups.length > 1}
           {@const all = opened.size >= groups.length}
           <IconButton
@@ -132,18 +159,27 @@
       {#each groups as g (g.book.id)}
         {@const open = !!query.trim() || opened.has(g.book.id)}
         <div class="group">
-          <div class="head">
-            <button class="book" aria-expanded={open} onclick={() => toggle(g.book.id)}>
+          <!-- svelte-ignore a11y_no_static_element_interactions (the right click only opens the menu the ⋯ button also opens) -->
+          <div class="head" data-book={g.book.id} oncontextmenu={(e) => openMenuAtPointer(g.book.id, e)}>
+            <button class="fold" aria-expanded={open} aria-label={open ? 'Hide the notes' : 'Show the notes'} onclick={() => toggle(g.book.id)}>
               <span class="chev" class:open><Icon name="chevron" size={16} /></span>
-              {#if coverUrl(g.book)}<img src={coverUrl(g.book)} alt="" />{:else}<span class="ph"><Icon name="book" size={18} /></span>{/if}
+            </button>
+            <button class="book" title="About {g.book.title}" onclick={() => onView(g.book)}>
+              <span class="cover">
+                {#if coverUrl(g.book)}<img src={coverUrl(g.book)} alt="" />{:else}<span class="ph"><Icon name="book" size={18} /></span>{/if}
+              </span>
               <span class="titles">
                 <span class="title">{g.book.title}</span>
                 <span class="author">{g.book.author || 'Unknown author'}</span>
               </span>
-              <span class="count">{g.notes.length}</span>
             </button>
+            <button class="count" aria-expanded={open} title={open ? 'Hide the notes' : 'Show the notes'} onclick={() => toggle(g.book.id)}>{g.notes.length}</button>
             <IconButton icon="play" size={15} label="Open the book" onclick={() => onOpen(g.book)} />
             <IconButton icon="trash" size={16} danger label="Delete all notes of this book" onclick={() => (pending = { kind: 'book', book: g.book, count: g.notes.length })} />
+            <span class="more"><IconButton icon="more" size={16} label="More actions" onclick={(e) => toggleMenuAtButton(g.book.id, e)} /></span>
+            {#if bookMenu.id === g.book.id}
+              <BookActions book={g.book} {syncOn} selectable={false} {onOpen} {onRemove} {onSync} {onMove} {onTags} {onShare} />
+            {/if}
           </div>
           {#if open}
             <ul transition:slide={{ duration: settings.animations ? 220 : 0 }}>
@@ -177,13 +213,18 @@
 
   .group { margin-bottom: 1.6rem; }
   .head { display: flex; align-items: center; gap: 0.15rem; margin-bottom: 0.35rem; }
+  .fold { display: grid; place-items: center; width: 32px; height: 50px; padding: 0; border: none; border-radius: 10px; }
   .book {
     flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.75rem; padding: 0.4rem 0.5rem; border: none; border-radius: 10px;
     text-align: left;
   }
   .chev { display: grid; place-items: center; color: var(--muted); transition: transform 220ms ease; }
   .chev.open { transform: rotate(90deg); }
-  .book:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); color: var(--fg); }
+  .fold:hover, .book:hover, button.count:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); color: var(--fg); }
+  /* The book's name reads as a way to its page. */
+  .book:hover .title { text-decoration: underline; text-underline-offset: 3px; }
+  .cover { display: contents; }
+  button.count { min-width: 32px; height: 36px; padding: 0 0.4rem; border: none; border-radius: 10px; }
   .book img, .ph { width: 34px; height: 50px; border-radius: 4px; object-fit: cover; flex-shrink: 0; }
   .ph { display: grid; place-items: center; background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--muted); }
   .titles { flex: 1; min-width: 0; display: flex; flex-direction: column; }

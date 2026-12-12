@@ -1,5 +1,8 @@
 mod awake;
+#[cfg(desktop)]
+mod book_window;
 mod characters;
+mod export;
 mod jumplist;
 mod library;
 mod opds;
@@ -59,6 +62,13 @@ pub fn run() {
             .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED | StateFlags::FULLSCREEN)
             .build(),
     );
+    // A book's own window closing: the library shows where it was left.
+    #[cfg(desktop)]
+    let builder = builder.on_window_event(|window, event| {
+        if let tauri::WindowEvent::Destroyed = event {
+            book_window::closed(window);
+        }
+    });
     builder
         .setup(|app| {
             let root = app.path().app_data_dir()?;
@@ -71,6 +81,12 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             awake::keep_screen_on,
+            export::export_text,
+            export::export_pdf,
+            #[cfg(desktop)]
+            book_window::open_book_window,
+            #[cfg(desktop)]
+            book_window::show_library,
             library::import_book,
             opened::take_opened_files,
             opened::take_asks,

@@ -9,8 +9,25 @@ each with a list.
 
 ## Unreleased
 
+## 0.10.0 — 2026-12-12
+
+### New
+
+- On a computer, read books in windows of their own while the library stays open in its window: turn it on in
+  Settings → Library, or pick "Open in a new window" from a book's menu.
+- Export your highlights and notes, bookmarks and characters as Markdown or PDF: from the Notes page for every book,
+  or from a book's page. Highlights are grouped under their chapters.
+
+### Improved
+
+- With books picked in the library: Ctrl+P pins them, Ctrl+M moves them, Ctrl+T tags them, Ctrl+S syncs them and
+  Delete removes them.
+- On the Notes page, a book's ⋯ menu (or a right click) pins, moves, tags, syncs or removes it, and its title opens the
+  book's page.
+
 ### Fixed
 
+- Ctrl+A (select every book), Ctrl+F and, in a book, Ctrl+D work with a Russian or other non-Latin keyboard layout.
 - Drawings with a see-through background, such as a book's line illustrations, show on white when opened full screen;
   they were lost on the dark.
 
