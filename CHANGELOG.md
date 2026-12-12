@@ -23,6 +23,7 @@ each with a list.
 
 ### Fixed
 
+- Ctrl+A (select every book), Ctrl+F and, in a book, Ctrl+D work with a Russian or other non-Latin keyboard layout.
 - Drawings with a see-through background, such as a book's line illustrations, show on white when opened full screen;
   they were lost on the dark.
 
