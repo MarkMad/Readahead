@@ -121,6 +121,31 @@ That build differs from the APK on GitHub, as Play's rules ask:
 It is signed with the same keystore as the APK. When setting up Play App Signing, give Google that key rather than
 letting it make a new one, or people with the GitHub APK cannot move to the Play version without uninstalling.
 
+## Microsoft Store
+
+Pushing a `vX.Y.Z` tag also runs **Microsoft Store package** (`.github/workflows/msstore.yml`; it can be started by
+hand too). It runs `npm run msix` and leaves the unsigned `.msix` with the run, under **Artifacts**. Upload it in
+Partner Center (the app > a new submission > Packages): the Store signs it and updates people's apps. Nothing is sent
+to Microsoft by itself.
+
+That build differs from the installer on GitHub:
+
+- It is an MSIX package (`scripts/msix.mjs`, the manifest in `scripts/msix/AppxManifest.xml`), not the NSIS or MSI
+  installer, so it needs no code-signing certificate of ours.
+- It never looks for updates (`VITE_READAHEAD_STORE=microsoft`): the Store updates it.
+- Windows keeps what it writes under `%APPDATA%` and `%LOCALAPPDATA%` in the package's own folder
+  (`%LOCALAPPDATA%\Packages\<package>\LocalCache`). It still sees a library the GitHub version left there, and
+  uninstalling it removes only what it wrote itself.
+- The Store has no WebView2 to install: Windows 11 has it, and so do most Windows 10 computers, through Edge.
+
+`scripts/msix/identity.json` holds the package's identity from Partner Center (the app > Product management >
+Product identity): `name` is Package/Identity/Name, `publisher` is Package/Identity/Publisher (`CN=…`) and
+`publisherName` is Package/Properties/PublisherDisplayName. The Store refuses a package whose identity differs.
+
+To try the package on this computer: `npm run msix -- --test --install` (needs Developer Mode, the Windows SDK and
+Python with Pillow). That builds a separate app, "Readahead Store Test", with its own identity and an empty library
+of its own, and installs it from its folder. Remove it in Settings > Apps.
+
 ## The changelog in the app
 
 - After an update, the app shows what changed since the version it last ran (once; `readahead:whatsNew:seen` in

@@ -11,7 +11,8 @@ const MANIFEST_URL: &str =
 #[cfg(not(desktop))]
 const RELEASES_URL: &str = "https://github.com/TimurCravtov/Readahead/releases/latest";
 
-/// Set for the Google Play build (`.github/workflows/play.yml`): the store updates that one, and allows no other way.
+/// Set for the store builds, Google Play's (`.github/workflows/play.yml`) and the Microsoft Store's
+/// (`scripts/msix.mjs`): the store updates those, and allows no other way.
 const FROM_STORE: bool = option_env!("VITE_READAHEAD_STORE").is_some();
 
 /// Update metadata returned to the frontend on both desktop and Android.

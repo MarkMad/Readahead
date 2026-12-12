@@ -1,0 +1,52 @@
+# Builds the Microsoft Store package (.msix) and keeps it with the run (Artifacts) to upload by hand in Partner Center.
+# See "Microsoft Store" in docs/updates.md for how this build differs from the installer on GitHub.
+name: Microsoft Store package
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-msix:
+    name: Build MSIX
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          python -m pip install --quiet pillow
+
+      # Without updates (VITE_READAHEAD_STORE=microsoft, set by the script): the Store updates it.
+      - name: Build the package
+        env:
+          READAHEAD_GOOGLE_CLIENT_ID: ${{ secrets.READAHEAD_GOOGLE_CLIENT_ID }}
+          READAHEAD_GOOGLE_CLIENT_SECRET: ${{ secrets.READAHEAD_GOOGLE_CLIENT_SECRET }}
+        run: npm run msix
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: readahead-msix
+          path: src-tauri/target/msix/*.msix
+          if-no-files-found: error

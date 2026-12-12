@@ -3,7 +3,7 @@
   import { onMount } from 'svelte'
   import { updater, loadCurrentVersion, checkForUpdates, installUpdate } from './updater.svelte'
   import { updateNotes } from './changelog'
-  import { fromStore } from '../platform/platform'
+  import { fromStore, storeName } from '../platform/platform'
   import ReleaseNotesList from './ReleaseNotesList.svelte'
 
   // What the update brings: the notes of every version since this one.
@@ -33,7 +33,7 @@
   </p>
 
   {#if fromStore}
-    <p class="note">Updates come from Google Play.</p>
+    <p class="note">Updates come from {storeName}.</p>
   {:else if updater.available}
     <p class="line">
       <strong>v{updater.available.version}</strong> is available.

@@ -62,9 +62,8 @@ accepted and what other Windows apps use.
 - **Update the privacy policy** (`website/privacy.html`): it doesn't yet say that Search and Translate send the selected
   words to Wikipedia, the chosen search engine or the translator, or that characters are synced. Both stores ask
   about data that leaves the device, and the answers must match the policy.
-- **Microsoft Store packaging:** the current Windows installer isn't accepted as it is. It needs a trusted code-signing
-  certificate, the offline WebView2 installer and silent install; or an MSIX package, which the store signs. See
-  [Tauri's guide](https://v2.tauri.app/distribute/microsoft-store/).
+- **Microsoft Store package:** an MSIX, which the store signs, built by `npm run msix` and by CI on every release
+  tag. Fill in `scripts/msix/identity.json` first. See "Microsoft Store" in [`docs/updates.md`](../updates.md).
 - **Google Play build:** `.github/workflows/play.yml` makes the Play bundle (no self-updates, no exact alarms).
 
 ## Making them again
