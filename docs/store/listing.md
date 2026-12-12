@@ -27,16 +27,17 @@ Read EPUB, PDF and more. Highlight, keep notes, track characters, and sync.
 
 ### Full description
 
+<!-- Play shows <b> as bold and keeps the line breaks: copy this source, not a Markdown preview, which joins the lines. -->
 <!-- field: play.full, max 4000 -->
 Readahead is a light, fast ebook reader for Android and Windows. It opens the books you already have, keeps your place, your highlights and your notes, and can carry them between your phone and your computer. No account, no ads.
 
-READS WHAT YOU HAVE
+<b>Reads what you have</b>
 EPUB, PDF, MOBI, AZW3, FB2, CBZ comics, plain text and Markdown, and also Word documents, PowerPoint slides and spreadsheets. Open a book from your files or share it to Readahead from another app. Importing the same book twice never makes a duplicate.
 
-A LIBRARY THAT IS EASY TO SCAN
+<b>A library that is easy to scan</b>
 Covers in a grid or a list, with search, sorting, folders and tags. Continue reading picks up the book you were in with one tap. Each book has its own page: its description, your progress, your notes and its characters.
 
-COMFORTABLE TO READ
+<b>Comfortable to read</b>
 • Pages or scrolling
 • Light, dark, sepia and more themes, or your own colours
 • Fonts, size, margins, line height, spacing and alignment
@@ -44,22 +45,22 @@ COMFORTABLE TO READ
 • Pinch to zoom PDFs and comics
 • Table of contents, search inside the book and footnotes in a popup
 
-MARK IT UP
-Select text and a small menu appears above it: highlight or underline in five colours, add a note, copy, read it aloud, look it up or translate it. Bookmark a page and give it a name. Every highlight, note and bookmark is a tap away, with its page.
+<b>Mark it up</b>
+Select text and a small menu appears above it: highlight or underline in five colours, add a note, copy, read it aloud, look it up or translate it. Bookmark a page and give it a name. Every highlight, note and bookmark is a tap away, with its page. Export them, with a book's characters, as Markdown or a PDF.
 
-LOOK IT UP
+<b>Look it up</b>
 Search selected words: see what Wikipedia says without leaving the page, or open them in the search engine you choose. Translate them with your phone's translator or a web one.
 
-KEEP TRACK OF CHARACTERS
+<b>Keep track of characters</b>
 Select a name and add who they are and the other names they go by. Select a name later to see who it is, even with a different ending or a nickname. Keep a character's best lines as quotes: tap one to go back to it in the book. Not reading fiction? Turn characters off in Settings.
 
-PICTURES UP CLOSE
+<b>Pictures up close</b>
 Tap a picture in a book, or hold a book's cover, to see it over the whole screen. Pinch to zoom, and save it to your phone.
 
-ON YOUR PHONE AND YOUR PC
+<b>On your phone and your PC</b>
 Sync is optional and off until you set it up. Connect Google Drive, or pick a folder that Dropbox, OneDrive or Syncthing keeps in step, and your books, reading position, highlights, bookmarks and characters follow you between Android and Windows. Readahead can see only the files it creates in your Drive.
 
-SMALL AND PRIVATE
+<b>Small and private</b>
 Your library stays on your device. Your books and notes go nowhere unless you turn sync on, and then only to the place you chose. No ads, no analytics, no account.
 
 Open source under the Apache 2.0 license: https://github.com/TimurCravtov/Readahead
