@@ -523,8 +523,11 @@
     // "Open a book…" from the taskbar's list (App).
     const pick = () => pickFiles()
     addEventListener('readahead-add-books', pick)
+    // A book read in its own window closed: show where it was left.
+    const offClosed = getCurrentWindow().listen('book-window-closed', () => refresh())
     return () => {
       unlisten.then((f) => f())
+      offClosed.then((f) => f())
       removeEventListener('readahead-add-books', pick)
     }
   })

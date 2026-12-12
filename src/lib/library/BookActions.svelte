@@ -6,6 +6,7 @@
   import { menuAction as act } from './bookMenu.svelte'
   import Menu from '../ui/Menu.svelte'
   import { isPinned, togglePin } from './pins.svelte'
+  import { canOpenWindows, openInWindow, opensInWindows } from '../platform/bookWindows'
 
   // A book's menu: from its card in the library (the ⋯ button or a right click) and from its own page.
   let {
@@ -43,6 +44,12 @@
   <button role="menuitem" onclick={act(() => onOpen(book))}>
     <Icon name="play" size={14} /> {book.lastReadAt ? 'Continue reading' : 'Start reading'}
   </button>
+  <!-- With the setting on, reading already opens one. -->
+  {#if canOpenWindows && !opensInWindows()}
+    <button role="menuitem" onclick={act(() => openInWindow(book).catch(console.error))}>
+      <Icon name="restore" size={14} /> Open in a new window
+    </button>
+  {/if}
   <button role="menuitem" onclick={act(() => togglePin(book.id))}>
     <Icon name="pin" size={14} /> {pinned ? 'Unpin' : 'Pin to top'}
   </button>

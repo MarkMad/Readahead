@@ -50,6 +50,8 @@ export interface ReaderSettings {
   fullscreenInfo: boolean
   /** Show the "Continue reading" card at the top of the library. */
   showContinue: boolean
+  /** A computer: a book opens in a window of its own, and the library stays in its window. */
+  bookWindows: boolean
   /** The animation when the page turns. */
   pageTurn: PageTurnName
   /** Off: nothing in the app moves or fades (page turns included). */
@@ -282,6 +284,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   highlightStyle: 'highlight',
   fullscreenInfo: true,
   showContinue: true,
+  bookWindows: false,
   pageTurn: 'normal',
   volumeKeys: false,
   pdfInvert: false,
@@ -326,6 +329,7 @@ function load(): ReaderSettings {
     if (saved.highlightStyle === 'highlight' || saved.highlightStyle === 'underline') s.highlightStyle = saved.highlightStyle
     if (typeof saved.fullscreenInfo === 'boolean') s.fullscreenInfo = saved.fullscreenInfo
     if (typeof saved.showContinue === 'boolean') s.showContinue = saved.showContinue
+    if (typeof saved.bookWindows === 'boolean') s.bookWindows = saved.bookWindows
     if (typeof saved.animations === 'boolean') s.animations = saved.animations
     if (typeof saved.volumeKeys === 'boolean') s.volumeKeys = saved.volumeKeys
     if (typeof saved.pdfInvert === 'boolean') s.pdfInvert = saved.pdfInvert
@@ -404,3 +408,10 @@ export function updateSettings(patch: Partial<ReaderSettings>) {
 
 // Apply the saved theme as soon as the app loads, before the first paint.
 applyTheme()
+
+// The library's window and books' own windows share these settings: a change in one shows in the others.
+addEventListener('storage', (e) => {
+  if (e.key !== KEY) return
+  Object.assign(settings, load())
+  applyTheme()
+})

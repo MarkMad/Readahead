@@ -73,10 +73,20 @@ async function fileFrom(book: Book, bytes: ArrayBuffer): Promise<File | TextBook
   return new File([bytes], `${book.id}.${book.format}`)
 }
 
-export const saveProgress = (
+const saving = new Set<Promise<void>>()
+
+export function saveProgress(
   id: string,
   p: { location: string; progress: number; page: number | null; totalPages: number | null },
-) => invoke<void>('save_progress', { id, ...p })
+): Promise<void> {
+  const save = invoke<void>('save_progress', { id, ...p })
+  saving.add(save)
+  save.catch(() => {}).finally(() => saving.delete(save))
+  return save
+}
+
+/** Once the places being saved are saved: a book's own window waits for them before it closes. */
+export const progressSaved = () => Promise.allSettled([...saving])
 
 /** URL the webview can load the cover from (Tauri asset protocol). */
 export const coverUrl = (book: Book) =>

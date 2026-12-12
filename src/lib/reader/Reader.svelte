@@ -1496,7 +1496,7 @@
   }
 
   /** Push the theme, font and layout settings into the open book. */
-  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys' | 'pdfInvert' | 'pdfLayout' | 'keepAwake' | 'speechRate' | 'speechPitch' | 'speechVoices' | 'brightness' | 'searchEngine' | 'searchCustom' | 'searchPreview' | 'translator' | 'translateApp' | 'translateCustom' | 'translateTo' | 'characters'>) {
+  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'bookWindows' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys' | 'pdfInvert' | 'pdfLayout' | 'keepAwake' | 'speechRate' | 'speechPitch' | 'speechVoices' | 'brightness' | 'searchEngine' | 'searchCustom' | 'searchPreview' | 'translator' | 'translateApp' | 'translateCustom' | 'translateTo' | 'characters'>) {
     const r = view?.renderer
     if (!view || !r) return
     r.setStyles?.(bookCSS(s))

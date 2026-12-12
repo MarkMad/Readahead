@@ -39,6 +39,7 @@
   import AboutDialog from '../updates/AboutDialog.svelte'
   import { fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
   import { isMobile } from '../platform/platform'
+  import { canOpenWindows } from '../platform/bookWindows'
   import { LANGUAGES, SEARCH_ENGINES, TRANSLATORS, phoneTranslator, textApps, usableAddress } from '../lookup/lookup'
 
   /** Fixed-layout books (comics) have no text to reflow, so only the theme applies. */
@@ -550,6 +551,18 @@
           onchange={(e) => updateSettings({ showContinue: e.currentTarget.checked })}
         />
       </label>
+      {#if canOpenWindows}
+        <label class="switch">
+          <span>Open books in their own window</span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={settings.bookWindows}
+            onchange={(e) => updateSettings({ bookWindows: e.currentTarget.checked })}
+          />
+        </label>
+        <p class="note">The library stays open beside them. Any book can also open in a new window from its menu.</p>
+      {/if}
     </section>
   {/if}
   {#if show('reminder') && reminders}<ReminderSection />{/if}
