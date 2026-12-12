@@ -95,14 +95,15 @@ Readahead, a light, fast ebook reader for Windows and Android, beside two phones
 
 ### Data safety (the form's answers, from the privacy policy)
 
-- **Data collected by the developer:** none. There is no server; nothing is sent to the developer.
-- **Data shared:** none.
-- Sync sends the user's books and notes to **their own** Google Drive or folder, only after they turn it on: Google
-  treats this as data the user moves themselves. Say so in the form's notes.
+- **Does the app collect or share user data: Yes.** Google counts anything sent off the device as collected, even to
+  the user's own Drive; the only exceptions are on-device and end-to-end encrypted data.
+- **Collected, optional** (sync is off until the user turns it on), **not shared**, not ephemeral, for **App
+  functionality**: *Files and docs* (the synced books) and *App activity → Other user-generated content*
+  (highlights, notes, bookmarks, characters). There is no server: it goes only to the user's own Drive or folder.
 - **Encrypted in transit:** yes (HTTPS to Google). **Can users ask to delete data:** yes (delete the Readahead folder in
   Drive; uninstalling removes everything on the phone).
-- Search and translate send the words the user selected to Wikipedia, the chosen search engine or translator, only when
-  they tap Search or Translate, and online voices send the text being read to Google. The privacy policy says so.
+- Not declared: looking up words (sent to Wikipedia for that one request and kept nowhere, which Google calls
+  ephemeral); Search, Translate and online voices, which the user starts and which go to services they chose.
 
 ---
 
