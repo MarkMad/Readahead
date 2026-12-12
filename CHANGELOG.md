@@ -13,6 +13,8 @@ each with a list.
 
 - On a computer, read books in windows of their own while the library stays open in its window: turn it on in
   Settings → Library, or pick "Open in a new window" from a book's menu.
+- Export your highlights and notes, bookmarks and characters as Markdown or PDF: from the Notes page for every book,
+  or from a book's page. Highlights are grouped under their chapters.
 
 ### Fixed
 
