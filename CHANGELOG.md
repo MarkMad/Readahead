@@ -18,6 +18,8 @@ each with a list.
 
 ### Improved
 
+- With books picked in the library: Ctrl+P pins them, Ctrl+M moves them, Ctrl+T tags them, Ctrl+S syncs them and
+  Delete removes them.
 - On the Notes page, a book's ⋯ menu (or a right click) pins, moves, tags, syncs or removes it, and its title opens the
   book's page.
 
