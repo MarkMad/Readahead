@@ -124,10 +124,10 @@ A library that is easy to scan
 Covers in a grid or a list, with search, sorting, folders and tags. Continue reading opens the book you were in with one click. Each book has its own page: its description, your progress, your notes and its characters.
 
 Comfortable to read
-One page, two pages side by side, or continuous scrolling. Light, dark, sepia and more themes, or your own colours. Choose the typeface, size, margins, line height, spacing and alignment, or keep the book's own style. Zoom with Ctrl and the wheel or a trackpad pinch. A table of contents, search inside the book (Ctrl+F), footnotes in a popup, and full screen (F11) with an optional clock.
+Read in the library's window or open each book in a window of its own. One page, two pages side by side, or continuous scrolling. Light, dark, sepia and more themes, or your own colours. Choose the typeface, size, margins, line height, spacing and alignment, or keep the book's own style. Zoom with Ctrl and the wheel or a trackpad pinch. A table of contents, search inside the book (Ctrl+F), footnotes in a popup, and full screen (F11) with an optional clock.
 
 Mark it up
-Select text and a small menu appears above it: highlight or underline in five colours, add a note, copy, read it aloud, look it up or translate it. Bookmark a page (Ctrl+D) and give it a name. Every highlight, note and bookmark is a click away, with its page.
+Select text and a small menu appears above it: highlight or underline in five colours, add a note, copy, read it aloud, look it up or translate it. Bookmark a page (Ctrl+D) and give it a name. Every highlight, note and bookmark is a click away, with its page. Export them, with a book's characters, as Markdown or a PDF, grouped by chapter.
 
 Look it up
 Search selected words: see what Wikipedia says without leaving the page, or open them in the search engine you choose. Translate them with a web translator.
@@ -166,8 +166,10 @@ A light, fast ebook reader for Windows and Android. Reads EPUB, PDF, MOBI, FB2, 
 8. Keep track of a book's characters: who they are, other names and quotes
 9. Pictures in books over the whole window, to zoom and save
 10. Read aloud
-11. Optional sync with Android through Google Drive or any synced folder
-12. No account, no ads, no analytics; open source
+11. Export highlights, notes, bookmarks and characters as Markdown or PDF
+12. Open books in windows of their own beside the library
+13. Optional sync with Android through Google Drive or any synced folder
+14. No account, no ads, no analytics; open source
 
 ### Search terms
 
