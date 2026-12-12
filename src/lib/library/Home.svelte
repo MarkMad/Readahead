@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isLetter } from '../platform/keys'
   import { onMount, untrack } from 'svelte'
   import { open, ask } from '@tauri-apps/plugin-dialog'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
@@ -453,7 +454,7 @@
   function selectionKeys(e: KeyboardEvent) {
     if (page !== 'library' || dialog || bookMenu.id) return
     // Ctrl+F: to the library's search, its text picked so typing replaces it.
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && isLetter(e, 'f')) {
       const find = document.querySelector<HTMLInputElement>('input[type="search"][aria-label="Search title, author or tag"]')
       if (find && !document.querySelector('[aria-modal="true"]')) {
         e.preventDefault()
@@ -464,7 +465,7 @@
     }
     const typing = (e.target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable="true"]')
     if (typing || document.querySelector('[aria-modal="true"]')) return
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+    if ((e.ctrlKey || e.metaKey) && isLetter(e, 'a')) {
       e.preventDefault()
       selection.ids = shown.map((b) => b.id)
     } else if (e.key === 'Escape' && (selection.ids.length || selection.active)) {

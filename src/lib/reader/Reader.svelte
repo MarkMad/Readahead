@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isLetter } from '../platform/keys'
   import { onMount, tick, untrack } from 'svelte'
   import { MediaQuery } from 'svelte/reactivity'
   import { isMobile } from '../platform/platform'
@@ -2061,13 +2062,13 @@
       return
     }
     // Ctrl+D: bookmark this page (or remove its bookmark).
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'd') {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && isLetter(e, 'd')) {
       if ((e.target as Element | null)?.closest?.('input, textarea')) return
       e.preventDefault()
       toggleBookmark()
       return
     }
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f') {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && isLetter(e, 'f')) {
       e.preventDefault()
       openSearch()
       return
