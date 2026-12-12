@@ -16,6 +16,11 @@ each with a list.
 - Export your highlights and notes, bookmarks and characters as Markdown or PDF: from the Notes page for every book,
   or from a book's page. Highlights are grouped under their chapters.
 
+### Improved
+
+- On the Notes page, a book's ⋯ menu (or a right click) pins, moves, tags, syncs or removes it, and its title opens the
+  book's page.
+
 ### Fixed
 
 - Drawings with a see-through background, such as a book's line illustrations, show on white when opened full screen;
