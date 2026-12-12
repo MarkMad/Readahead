@@ -9,6 +9,11 @@ each with a list.
 
 ## Unreleased
 
+### New
+
+- On a computer, read books in windows of their own while the library stays open in its window: turn it on in
+  Settings → Library, or pick "Open in a new window" from a book's menu.
+
 ### Fixed
 
 - Drawings with a see-through background, such as a book's line illustrations, show on white when opened full screen;
