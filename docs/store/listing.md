@@ -102,7 +102,7 @@ Readahead, a light, fast ebook reader for Windows and Android, beside two phones
 - **Encrypted in transit:** yes (HTTPS to Google). **Can users ask to delete data:** yes (delete the Readahead folder in
   Drive; uninstalling removes everything on the phone).
 - Search and translate send the words the user selected to Wikipedia, the chosen search engine or translator, only when
-  they tap Search or Translate. **The privacy policy does not mention this yet: add it before submitting.**
+  they tap Search or Translate, and online voices send the text being read to Google. The privacy policy says so.
 
 ---
 
