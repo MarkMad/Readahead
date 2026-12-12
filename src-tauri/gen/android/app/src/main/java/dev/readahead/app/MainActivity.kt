@@ -11,6 +11,8 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.print.PrintAttributes
+import android.print.PrintManager
 import android.provider.OpenableColumns
 import android.util.Base64
 import android.util.Log
@@ -64,6 +66,7 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(Shortcuts(this), "ReadaheadShortcuts")
     webView.addJavascriptInterface(ContinueWidget.Bridge(applicationContext), "ReadaheadWidget")
     webView.addJavascriptInterface(Translate(this), "ReadaheadTranslate")
+    webView.addJavascriptInterface(Print(this, webView), "ReadaheadPrint")
   }
 
   /** Run a line of script in the page (from any thread). */
@@ -144,6 +147,17 @@ class Translate(private val activity: Activity) {
 }
 
 /** Hardware buttons the page may borrow. */
+/** Notes exported as a PDF: the page, laid out for print by its own styles, in Android's print dialog (Save as PDF). */
+class Print(private val activity: Activity, private val webView: WebView) {
+  @JavascriptInterface
+  fun print(title: String) {
+    activity.runOnUiThread {
+      val printer = activity.getSystemService(Activity.PRINT_SERVICE) as PrintManager
+      printer.print(title, webView.createPrintDocumentAdapter(title), PrintAttributes.Builder().build())
+    }
+  }
+}
+
 class Keys(private val activity: MainActivity) {
   @JavascriptInterface
   fun volumeTurnsPages(on: Boolean) {

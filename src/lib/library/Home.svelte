@@ -35,6 +35,8 @@
   import EmptyLibrary from './EmptyLibrary.svelte'
   import SettingsPage from '../settings/SettingsPage.svelte'
   import ConfirmDialog from '../ui/ConfirmDialog.svelte'
+  import ExportDialog from './ExportDialog.svelte'
+  import { closeExport, exporting } from './exportNotes.svelte'
   import SyncStatus from '../sync/SyncStatus.svelte'
   import NotesPage from './NotesPage.svelte'
   import { currentBook, visibleBooks, type Sort, type Layout } from './libraryView'
@@ -699,6 +701,10 @@
     <button role="menuitem" onclick={menuAction(pickFiles)}><Icon name="upload" size={14} /> Import files…</button>
     <button role="menuitem" onclick={menuAction(openCatalogs)}><Icon name="globe" size={14} /> Online catalogs</button>
   </Menu>
+{/if}
+
+{#if exporting.books}
+  <ExportDialog books={exporting.books} all={exporting.all} onClose={closeExport} onDone={(m) => say(m, true)} />
 {/if}
 
 {#if dialog?.kind === 'add'}

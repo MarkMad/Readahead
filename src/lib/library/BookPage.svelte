@@ -14,6 +14,7 @@
   import CharacterDialog from '../characters/CharacterDialog.svelte'
   import { byAppearance, deleteCharacter, listCharacters, newCharacter, saveCharacter, type Character } from '../characters/characters'
   import { settings } from '../settings/settings.svelte'
+  import { exportNotes } from './exportNotes.svelte'
 
   // A book's own page: Read at the top, then what the file says about it, and the places marked in it.
   let {
@@ -318,7 +319,12 @@
     <p class="none">No bookmarks yet.</p>
   {/if}
 
-  <h3>Notes <span class="count">{highlights.length}</span></h3>
+  <h3>
+    Notes <span class="count">{highlights.length}</span>
+    {#if highlights.length || bookmarks.length || characters.length}
+      <button class="link" onclick={() => exportNotes([book])}>Export</button>
+    {/if}
+  </h3>
   {#if highlights.length}
     <ul class="places">
       {#each highlights as h (h.cfi)}

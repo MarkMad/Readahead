@@ -34,8 +34,9 @@ tauri-plugin-updater = "2"
 tauri-plugin-window-state = "2"
 tauri-plugin-single-instance = "2"
 
-# Windows: the jump list (jumplist.rs).
+# Windows: the jump list (jumplist.rs), and notes exported as PDF (export.rs; the same version Tauri's webview uses).
 [target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
 windows = { version = "0.62", features = [
   "Win32_Foundation",
   "Win32_Storage_EnhancedStorage",

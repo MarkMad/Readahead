@@ -7,6 +7,7 @@
   import { coverUrl, type Book } from './library'
   import Icon from '../ui/Icon.svelte'
   import { ControlsRow, IconButton, PillSelect, SearchBox } from '../ui'
+  import { exportNotes } from './exportNotes.svelte'
 
   let {
     books,
@@ -115,6 +116,7 @@
       {/snippet}
       <PillSelect bind:value={mode} options={MODES} label="Group notes" />
       {#snippet tools()}
+        <IconButton icon="upload" label="Export notes" onclick={() => exportNotes(books, true)} />
         {#if mode === 'books' && groups.length > 1}
           {@const all = opened.size >= groups.length}
           <IconButton

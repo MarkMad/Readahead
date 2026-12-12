@@ -252,6 +252,46 @@ export async function readDetails(book: Book): Promise<BookDetails> {
   }
 }
 
+interface TocItem { label?: string; href?: string; subitems?: TocItem[] | null }
+
+/**
+ * The chapter each section of a book is in, by the book's contents: a section the contents do not point to is in the
+ * chapter before it. '' where it is not known (before the first chapter, or a book without contents).
+ */
+export async function readChapters(book: Book): Promise<string[]> {
+  const bytes = await readBookBytes(book)
+  const file = await fileFrom(book, bytes)
+  const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('reading the book took too long')), METADATA_TIMEOUT_MS))
+  const parsed = (await Promise.race([file instanceof File ? makeBook(file) : Promise.resolve(file), timeout])) as unknown as ParsedBook
+  try {
+    const starts: { index: number; label: string }[] = []
+    // A chapter is named with the parts it is in ("Part One · IV"): many books number chapters afresh in each part.
+    const walk = async (items: TocItem[] | null | undefined, within: string[]) => {
+      for (const item of items ?? []) {
+        const label = item.label?.trim().replace(/\s+/g, ' ')
+        if (label && item.href) {
+          const at = await Promise.resolve(parsed.resolveHref?.(item.href)).catch(() => undefined)
+          if (typeof at?.index === 'number') starts.push({ index: at.index, label: [...within, label].join(' · ') })
+        }
+        await walk(item.subitems, label ? [...within, label] : within)
+      }
+    }
+    await walk(parsed.toc, [])
+    // In reading order; of entries on one section, the deepest (listed last) names it.
+    starts.sort((a, b) => a.index - b.index)
+    const chapters: string[] = Array.from({ length: parsed.sections?.length ?? 0 }, () => '')
+    let label = ''
+    let next = 0
+    for (let i = 0; i < chapters.length; i++) {
+      while (next < starts.length && starts[next]!.index <= i) label = starts[next++]!.label
+      chapters[i] = label
+    }
+    return chapters
+  } finally {
+    parsed.destroy?.()
+  }
+}
+
 /** Descriptions often hold HTML: its words, with its paragraphs kept. */
 export function plainText(html: string): string {
   const spaced = html.replace(/<\/(p|div|li|h\d)>|<br\s*\/?>/gi, '\n')
@@ -302,6 +342,8 @@ interface ParsedBook {
   }
   rendition?: { layout?: string }
   sections?: unknown[]
+  toc?: TocItem[] | null
+  resolveHref?: (href: string) => { index: number } | Promise<{ index: number }>
   getCover?: () => Promise<Blob | null>
   destroy?: () => void
 }
