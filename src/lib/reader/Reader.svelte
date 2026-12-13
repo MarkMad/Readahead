@@ -2526,7 +2526,7 @@
   }
   header.chapter.beside-clock { padding-right: 9.5rem; }
   .theme-corner, .theme-corner:hover {
-    position: absolute; top: 0; left: 0; z-index: 7; width: 52px; height: 46px; padding: 0; border: none;
+    position: absolute; top: 0; left: 0; z-index: 7; width: 96px; height: 52px; padding: 0; border: none;
     background: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
   .host { position: absolute; inset: 0; }
