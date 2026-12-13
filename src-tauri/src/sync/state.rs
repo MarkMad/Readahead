@@ -89,6 +89,16 @@ pub struct BookState {
     /// Sorted by lower-cased name, removed ones included.
     #[serde(default)]
     pub tags: Vec<TagState>,
+    /// Marked read or unread by the reader; none if never (or taken back), when progress decides.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read: Option<bool>,
+    /// When it was last marked; 0 if never.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub read_at: i64,
+}
+
+fn is_zero(n: &i64) -> bool {
+    *n == 0
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -298,8 +308,9 @@ pub fn merge_book(a: &BookState, b: &BookState, now: i64) -> BookState {
         .map(|((kind, cfi), &deleted_at)| Tombstone { kind: kind.clone(), cfi: cfi.clone(), deleted_at })
         .collect();
 
-    // The latest move wins.
+    // The latest move wins, and the latest mark.
     let (folder_at, folder_id) = (a.folder_at, &a.folder_id).max((b.folder_at, &b.folder_id));
+    let (read_at, read) = (a.read_at, a.read).max((b.read_at, b.read));
 
     BookState {
         title: prefer(&a.title, &b.title),
@@ -315,6 +326,8 @@ pub fn merge_book(a: &BookState, b: &BookState, now: i64) -> BookState {
         folder_id: folder_id.clone(),
         folder_at,
         tags: merge_tags(&a.tags, &b.tags, now),
+        read,
+        read_at,
     }
 }
 
@@ -510,6 +523,19 @@ mod tests {
         assert_eq!(m, merge_book(&b, &a, 1000));
         assert_eq!(m.folder_id, None, "taken out of the folder later than it was put in");
         assert_eq!(m.tags, [tag("Classic", true, 5), tag("mine", false, 3)]);
+    }
+
+    #[test]
+    fn the_latest_read_mark_wins() {
+        let a = BookState { read: Some(true), read_at: 5, ..Default::default() };
+        let b = BookState { read: Some(false), read_at: 9, ..Default::default() };
+        let m = merge_book(&a, &b, 1000);
+        assert_eq!(m, merge_book(&b, &a, 1000));
+        assert_eq!((m.read, m.read_at), (Some(false), 9), "marked unread after it was marked read");
+        let never = BookState::default();
+        assert_eq!(merge_book(&a, &never, 1000).read, Some(true), "a mark beats no mark");
+        let old: BookState = serde_json::from_str(r#"{"title":"Old"}"#).unwrap();
+        assert_eq!((old.read, old.read_at), (None, 0), "a document from before marks still reads");
     }
 
     #[test]

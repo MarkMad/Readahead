@@ -153,7 +153,7 @@ fn read_local(db: &Connection) -> Result<SyncState, String> {
     let mut stmt = db
         .prepare(
             "SELECT id, title, author, format, location, progress, page, total_pages, last_read_at,
-                    COALESCE(sync_since, added_at), folder_id, folder_at FROM books WHERE sync_enabled = 1",
+                    COALESCE(sync_since, added_at), folder_id, folder_at, read, read_at FROM books WHERE sync_enabled = 1",
         )
         .map_err(err)?;
     let rows = stmt
@@ -176,6 +176,8 @@ fn read_local(db: &Connection) -> Result<SyncState, String> {
                     }),
                     folder_id: r.get(10)?,
                     folder_at: r.get(11)?,
+                    read: r.get::<_, Option<i64>>(12)?.map(|v| v != 0),
+                    read_at: r.get(13)?,
                     ..Default::default()
                 },
             ))
@@ -365,6 +367,11 @@ fn apply(db: &mut Connection, local: &SyncState, merged: &SyncState) -> Result<u
         tx.execute(
             "UPDATE books SET folder_id = ?2, folder_at = ?3 WHERE id = ?1 AND folder_at <= ?3",
             params![id, book.folder_id, book.folder_at],
+        )
+        .map_err(err)?;
+        tx.execute(
+            "UPDATE books SET read = ?2, read_at = ?3 WHERE id = ?1 AND read_at < ?3",
+            params![id, book.read, book.read_at],
         )
         .map_err(err)?;
         for t in &book.tags {

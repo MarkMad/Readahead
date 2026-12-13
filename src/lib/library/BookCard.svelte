@@ -1,5 +1,6 @@
 <script lang="ts">
   import { coverUrl, type Book } from './library'
+  import { isFinished } from './libraryView'
   import Icon, { type IconName } from '../ui/Icon.svelte'
   import { ago } from '../sync/sync.svelte'
   import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from './bookMenu.svelte'
@@ -18,6 +19,7 @@
     onMove,
     onTags,
     onShare,
+    onMarkRead,
     onPick,
   }: {
     book: Book
@@ -33,6 +35,8 @@
     onMove: (b: Book) => void
     onTags: (b: Book) => void
     onShare: (b: Book) => void
+    /** Mark it read or unread. */
+    onMarkRead: (b: Book, read: boolean) => void
     /** Picked for acting on with others; `range` with Shift. */
     onPick: (b: Book, range: boolean) => void
   } = $props()
@@ -52,7 +56,7 @@
   const pinned = $derived(isPinned(book.id))
   const pct = $derived(Math.round(book.progress * 100))
   const status = $derived(
-    book.progress >= 0.995 ? 'Finished' : book.lastReadAt ? `${pct}%` : 'New',
+    isFinished(book) ? 'Finished' : book.lastReadAt ? `${pct}%` : 'New',
   )
 
   // Placeholder cover: a stable hue from the title.
@@ -126,7 +130,7 @@
 </article>
 
 {#if open}
-  <BookActions {book} {syncOn} {onOpen} {onRemove} {onSync} {onMove} {onTags} {onShare} />
+  <BookActions {book} {syncOn} {onOpen} {onRemove} {onSync} {onMove} {onTags} {onShare} {onMarkRead} />
 {/if}
 
 <style>

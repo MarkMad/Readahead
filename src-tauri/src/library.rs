@@ -147,6 +147,8 @@ pub struct Book {
     /// The folder the book is in; none at the top level.
     folder_id: Option<String>,
     tags: Vec<String>,
+    /// Marked read (true) or unread (false) by the reader; none if never, when how far they got decides.
+    read: Option<bool>,
 }
 
 /// A highlighted passage. `cfi` is foliate's address of the selected range.
@@ -262,6 +264,9 @@ impl Library {
         // The book's folder, and when it was last moved (0: never).
         add_column(&db, "books", "folder_id", "TEXT");
         add_column(&db, "books", "folder_at", "INTEGER NOT NULL DEFAULT 0");
+        // Marked read (1) or unread (0) by the reader, null if never (then how far they got says), and when (0: never).
+        add_column(&db, "books", "read", "INTEGER");
+        add_column(&db, "books", "read_at", "INTEGER NOT NULL DEFAULT 0");
         add_column(&db, "bookmarks", "updated_at", "INTEGER NOT NULL DEFAULT 0");
         add_column(&db, "characters", "quotes", "TEXT NOT NULL DEFAULT ''");
         Ok(Self { db: Mutex::new(db), root })
@@ -303,6 +308,7 @@ impl Library {
             synced_at: row.get("synced_at")?,
             folder_id: row.get("folder_id")?,
             tags: Vec::new(),
+            read: row.get::<_, Option<i64>>("read")?.map(|r| r != 0),
         })
     }
 

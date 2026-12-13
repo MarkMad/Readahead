@@ -27,6 +27,7 @@
     onMove,
     onTags,
     onShare,
+    onMarkRead,
     count = $bindable(0),
   }: {
     books: Book[]
@@ -40,6 +41,8 @@
     onMove: (b: Book) => void
     onTags: (b: Book) => void
     onShare: (b: Book) => void
+    /** Mark it read or unread. */
+    onMarkRead: (b: Book, read: boolean) => void
     count?: number
   } = $props()
 
@@ -178,7 +181,7 @@
             <IconButton icon="trash" size={16} danger label="Delete all notes of this book" onclick={() => (pending = { kind: 'book', book: g.book, count: g.notes.length })} />
             <span class="more"><IconButton icon="more" size={16} label="More actions" onclick={(e) => toggleMenuAtButton(g.book.id, e)} /></span>
             {#if bookMenu.id === g.book.id}
-              <BookActions book={g.book} {syncOn} selectable={false} {onOpen} {onRemove} {onSync} {onMove} {onTags} {onShare} />
+              <BookActions book={g.book} {syncOn} selectable={false} {onOpen} {onRemove} {onSync} {onMove} {onTags} {onShare} {onMarkRead} />
             {/if}
           </div>
           {#if open}

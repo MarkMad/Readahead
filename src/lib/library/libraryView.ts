@@ -12,7 +12,8 @@ export const SORTS: { id: Sort; label: string }[] = [
   { id: 'progress', label: 'Progress' },
 ]
 
-export const isFinished = (b: Book) => b.progress >= 0.995
+/** Read: marked so, or read to the end and not marked unread since. */
+export const isFinished = (b: Book) => b.read ?? b.progress >= 0.995
 export const isReading = (b: Book) => !!b.lastReadAt && !isFinished(b)
 
 /** The most recently read unfinished book: the one "Continue reading" offers. */
@@ -29,10 +30,10 @@ const ORDER: Record<Sort, (a: Book, b: Book) => number> = {
   progress: (a, b) => b.progress - a.progress,
 }
 
-/** The books that match the search, in the chosen order, with the pinned ones first. */
+/** The books that match the search, in the chosen order, with the pinned ones first and the read ones last. */
 export function visibleBooks(books: Book[], query: string, sort: Sort, pinned: string[]): Book[] {
   const q = query.trim().toLowerCase()
   const list = books.filter((b) => !q || [b.title, b.author, ...b.tags].some((text) => text.toLowerCase().includes(q)))
-  list.sort(ORDER[sort])
-  return [...list.filter((b) => pinned.includes(b.id)), ...list.filter((b) => !pinned.includes(b.id))]
+  const rank = (b: Book) => (pinned.includes(b.id) ? 0 : isFinished(b) ? 2 : 1)
+  return list.sort((a, b) => rank(a) - rank(b) || ORDER[sort](a, b))
 }

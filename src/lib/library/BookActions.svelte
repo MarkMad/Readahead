@@ -7,6 +7,7 @@
   import Menu from '../ui/Menu.svelte'
   import { isPinned, togglePin } from './pins.svelte'
   import { canOpenWindows, openInWindow, opensInWindows } from '../platform/bookWindows'
+  import { isFinished } from './libraryView'
 
   // A book's menu: from its card in the library (the ⋯ button or a right click) and from its own page.
   let {
@@ -19,6 +20,7 @@
     onMove,
     onTags,
     onShare,
+    onMarkRead,
   }: {
     book: Book
     syncOn?: boolean
@@ -31,9 +33,12 @@
     onMove: (b: Book) => void
     onTags: (b: Book) => void
     onShare: (b: Book) => void
+    /** Mark it read or unread. */
+    onMarkRead: (b: Book, read: boolean) => void
   } = $props()
 
   const pinned = $derived(isPinned(book.id))
+  const read = $derived(isFinished(book))
   const sync = $derived<{ icon: IconName; long: string }>(
     !book.syncEnabled
       ? { icon: 'cloudOff', long: 'Only on this device (not synced)' }
@@ -55,6 +60,9 @@
   {/if}
   <button role="menuitem" onclick={act(() => togglePin(book.id))}>
     <Icon name="pin" size={14} /> {pinned ? 'Unpin' : 'Pin to top'}
+  </button>
+  <button role="menuitem" onclick={act(() => onMarkRead(book, !read))}>
+    <Icon name={read ? 'undo' : 'check'} size={14} /> {read ? 'Mark as unread' : 'Mark as read'}
   </button>
   <button role="menuitem" onclick={act(() => onMove(book))}>
     <Icon name="folder" size={14} /> Move to folder…

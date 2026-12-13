@@ -13,6 +13,7 @@
     removeBook,
     isContentUri,
     setBookSync,
+    setBookRead,
     SUPPORTED_EXTENSIONS,
     type Book,
   } from './library'
@@ -501,6 +502,15 @@
     }
   }
 
+  async function markRead(book: Book, read: boolean) {
+    // Unread: a mark only for a book read to the end, which would count as read without one. Otherwise no mark, so
+    // reaching the end later makes it read.
+    await setBookRead(book.id, read ? true : book.progress >= 0.995 ? false : null)
+    await refresh()
+    say(read ? `“${book.title}” is read: it moves to the end` : `“${book.title}” is unread`)
+    syncNow()
+  }
+
   async function setSync(book: Book, enabled: boolean) {
     await setBookSync(book.id, enabled)
     await refresh()
@@ -617,6 +627,7 @@
           onMove={(book) => (dialog = { kind: 'moveBook', book })}
           onTags={(book) => (dialog = { kind: 'tags', book })}
           onShare={share}
+          onMarkRead={markRead}
           bind:count={noteCount}
         />
       {:else if page === 'settings'}
@@ -634,6 +645,7 @@
               onRemove={remove}
               onSync={setSync}
               onShare={share}
+          onMarkRead={markRead}
               canMerge={tagsOf(books).length > 1}
               onTag={tagAction}
             />
@@ -684,6 +696,7 @@
           onMove={(book) => (dialog = { kind: 'moveBook', book })}
           onTags={(book) => (dialog = { kind: 'tags', book })}
           onShare={share}
+          onMarkRead={markRead}
           onAdd={addBooks}
         />
       {/if}

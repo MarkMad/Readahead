@@ -7,6 +7,7 @@
   import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from './bookMenu.svelte'
   import type { TagAction } from './folders'
   import { coverUrl, readDetails, type Book, type BookDetails } from './library'
+  import { isFinished } from './libraryView'
   import { listBookmarks, type Bookmark } from '../reader/bookmarks'
   import { colorValue, listHighlights, type Highlight } from '../reader/highlights'
   import { ago, sync } from '../sync/sync.svelte'
@@ -27,6 +28,7 @@
     onRemove,
     onSync,
     onShare,
+    onMarkRead,
     canMerge,
     onTag,
   }: {
@@ -41,6 +43,8 @@
     onRemove: (b: Book, everywhere?: boolean) => void
     onSync: (b: Book, enabled: boolean) => void
     onShare: (b: Book) => void
+    /** Mark it read or unread. */
+    onMarkRead: (b: Book, read: boolean) => void
     /** There is another tag in the library to merge with. */
     canMerge: boolean
     onTag: (action: TagAction, tag: string) => void
@@ -248,7 +252,7 @@
       <!-- Under the cover, so it stays put however long the title and author are. -->
       {#if book.progress > 0}
         <div class="progress" aria-label="{pct}% read"><div style="width: {Math.max(2, pct)}%"></div></div>
-        <p class="at">{book.progress >= 0.995 ? 'Finished' : `${pct}% read`}</p>
+        <p class="at">{isFinished(book) ? 'Finished' : `${pct}% read`}</p>
       {/if}
       {@render readButton('wide')}
     </div>
@@ -257,7 +261,7 @@
       <p class="author">{book.author || 'Unknown author'}</p>
     </div>
     {#if bookMenu.id === book.id}
-      <BookActions {book} {syncOn} onOpen={(b) => onRead(b)} {onRemove} {onSync} {onMove} {onTags} {onShare} />
+      <BookActions {book} {syncOn} onOpen={(b) => onRead(b)} {onRemove} {onSync} {onMove} {onTags} {onShare} {onMarkRead} />
     {/if}
     {@render readButton('row')}
     <!-- Wide: beside the cover, right under the title and author. -->

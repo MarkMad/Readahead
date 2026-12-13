@@ -343,6 +343,22 @@ pub async fn set_book_folder(lib: State<'_, Library>, book_id: String, folder_id
     set_folder_of(&db, &book_id, folder_id.as_deref())
 }
 
+/// Mark a book read or unread; `None` leaves it to how far the reader got.
+fn set_read_of(db: &Connection, book_id: &str, read: Option<bool>) -> Result<(), String> {
+    db.execute(
+        "UPDATE books SET read = ?2, read_at = MAX(?3, read_at + 1) WHERE id = ?1",
+        params![book_id, read, now()],
+    )
+    .map_err(err)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn set_book_read(lib: State<'_, Library>, book_id: String, read: Option<bool>) -> Result<(), String> {
+    let db = lib.db.lock().map_err(err)?;
+    set_read_of(&db, &book_id, read)
+}
+
 #[tauri::command]
 pub async fn set_book_tags(lib: State<'_, Library>, book_id: String, tags: Vec<String>) -> Result<(), String> {
     let mut db = lib.db.lock().map_err(err)?;

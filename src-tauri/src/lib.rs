@@ -126,6 +126,7 @@ pub fn run() {
             organize::delete_folder,
             organize::set_book_folder,
             organize::set_book_tags,
+            organize::set_book_read,
             sync::sync_status,
             sync::sync_use_folder,
             sync::sync_connect_gdrive,

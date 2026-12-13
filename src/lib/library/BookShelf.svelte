@@ -21,6 +21,7 @@
     onMove,
     onTags,
     onShare,
+    onMarkRead,
     onAdd,
   }: {
     books: Book[]
@@ -35,6 +36,8 @@
     onMove: (b: Book) => void
     onTags: (b: Book) => void
     onShare: (b: Book) => void
+    /** Mark it read or unread. */
+    onMarkRead: (b: Book, read: boolean) => void
     onAdd: (e: MouseEvent) => void
   } = $props()
 
@@ -69,7 +72,7 @@
     {#each books as book (book.id)}
       <div class="slot" animate:move in:appear out:appear>
         <BookCard
-          {book} {layout} {syncOn} {onOpen} {onView} {onRemove} {onSync} {onMove} {onTags} {onShare}
+          {book} {layout} {syncOn} {onOpen} {onView} {onRemove} {onSync} {onMove} {onTags} {onShare} {onMarkRead}
           onPick={(b, range) => pick(b.id, books.map((x) => x.id), range)}
         />
       </div>

@@ -24,6 +24,8 @@ export interface Book {
   /** The folder the book is in; null at the top level. */
   folderId: string | null
   tags: string[]
+  /** Marked read (true) or unread (false) by the reader; null if never, when how far they got decides. */
+  read: boolean | null
 }
 
 /** Word, PowerPoint and spreadsheet files, which `office.ts` turns into books. */
@@ -35,6 +37,9 @@ export const listBooks = () => invoke<Book[]>('list_books')
 
 /** `everywhere`: also remove it from your other devices and from sync; otherwise only from this one. */
 export const removeBook = (id: string, everywhere: boolean) => invoke<void>('remove_book', { id, everywhere })
+
+/** Mark a book read or unread (null: leave it to how far the reader got). */
+export const setBookRead = (bookId: string, read: boolean | null) => invoke<void>('set_book_read', { bookId, read })
 
 /** Keep a book in sync, or keep it on this device only. */
 export const setBookSync = (id: string, enabled: boolean) => invoke<void>('set_book_sync', { id, enabled })
