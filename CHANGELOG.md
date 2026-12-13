@@ -9,6 +9,10 @@ each with a list.
 
 ## Unreleased
 
+### New
+
+- Mark a book as read, or unread, from its menu. Read books move to the end of the library, and the mark syncs.
+
 ## 0.10.0 — 2026-12-12
 
 ### New
