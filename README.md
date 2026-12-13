@@ -21,6 +21,10 @@
 </p>
 
 <p align="center">
+  <a href="https://apps.microsoft.com/detail/9P5XVC570V1F"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get it from Microsoft" width="180" /></a>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/desktop-library.webp" alt="The library on Windows: classic novels with their covers and reading progress" width="100%" />
 </p>
 
@@ -75,7 +79,8 @@ own machine unless you turn sync on.
 
 Get the [latest release](https://github.com/TimurCravtov/Readahead/releases/latest):
 
-- **Windows:** the `-setup.exe` installer.
+- **Windows:** the `-setup.exe` installer, or [Readahead in the Microsoft Store](https://apps.microsoft.com/detail/9P5XVC570V1F),
+  which keeps it up to date by itself.
 - **Android:** the `.apk` (64-bit phones). Open it, and allow your browser to install apps if asked.
 
 The app tells you when there is a newer version.
