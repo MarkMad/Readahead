@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { ask } from '@tauri-apps/plugin-dialog'
   import Icon from '../ui/Icon.svelte'
   import CatalogDialog from './CatalogDialog.svelte'
@@ -31,11 +32,11 @@
   let searcher = $state<Searcher | null>(null)
   let by = $state<Partial<Record<Field, string>>>({})
   const LABELS: Record<Field, string> = {
-    title: 'Title',
-    author: 'Author',
-    translator: 'Translator',
-    subject: 'Subject',
-    language: 'Language (en, fr, de…)',
+    title: t('cat.title'),
+    author: t('cat.author'),
+    translator: t('cat.translator'),
+    subject: t('cat.subject'),
+    language: t('cat.language'),
   }
   let more = $state(false)
   /** The dialog for a new catalog (true) or for changing one of the reader's. */
@@ -132,7 +133,7 @@
       if (isNew) await saveCatalogCover(book.id, b.cover).catch((e) => console.warn('No catalog cover', e))
       await onAdded()
       if (isNew) readMetadata(book).then(onAdded, console.error)
-      say(isNew ? `Added “${b.title}”` : `“${b.title}” is already in your library`)
+      say(isNew ? t('cat.added', { title: b.title }) : t('cat.already', { title: b.title }))
     } catch (e) {
       delete got[file.url]
       say(reason(e))
@@ -140,10 +141,11 @@
   }
 
   async function forget(c: Catalog) {
-    const ok = await ask(`Remove the catalog “${c.name}”? Books downloaded from it stay in your library.`, {
-      title: 'Remove catalog',
+    const ok = await ask(t('cat.removeMsg', { name: c.name }), {
+      title: t('cat.remove'),
       kind: 'warning',
-      okLabel: 'Remove',
+      okLabel: t('home.remove'),
+      cancelLabel: t('ui.cancel'),
     })
     if (ok) await removeCatalog(c.url)
   }
@@ -157,13 +159,13 @@
       <span class="words"><span class="name">{c.name}</span><span class="about">{c.about}</span></span>
     </button>
     {#if custom}
-      <button class="remove" aria-label="Remove {c.name}" title="Remove" onclick={() => forget(c)}><Icon name="trash" size={16} /></button>
+      <button class="remove" aria-label={t('cat.removeName', { name: c.name })} title={t('home.remove')} onclick={() => forget(c)}><Icon name="trash" size={16} /></button>
     {/if}
     {#if custom && bookMenu.id === `catalog:${c.url}`}
       <Menu>
-        <button role="menuitem" onclick={menuAction(() => (editing = c))}><Icon name="pencil" size={14} /> Edit</button>
+        <button role="menuitem" onclick={menuAction(() => (editing = c))}><Icon name="pencil" size={14} /> {t('cat.edit')}</button>
         <hr />
-        <button role="menuitem" class="danger" onclick={menuAction(() => forget(c))}><Icon name="trash" size={14} /> Remove</button>
+        <button role="menuitem" class="danger" onclick={menuAction(() => forget(c))}><Icon name="trash" size={14} /> {t('home.remove')}</button>
       </Menu>
     {/if}
   </li>
@@ -171,25 +173,25 @@
 
 <section class="catalogs">
   {#if !at}
-    <button class="own" onclick={() => (editing = true)}><Icon name="plus" size={18} /> Add your own catalog</button>
+    <button class="own" onclick={() => (editing = true)}><Icon name="plus" size={18} /> {t('cat.addOwn')}</button>
     {#if catalogs.custom.length}
-      <h3>Yours</h3>
+      <h3>{t('cat.yours')}</h3>
       <ul>{#each catalogs.custom as c (c.url)}{@render catalog(c, true)}{/each}</ul>
     {/if}
-    <h3>Free catalogs</h3>
+    <h3>{t('cat.free')}</h3>
     <ul>{#each BUILTIN as c (c.url)}{@render catalog(c, false)}{/each}</ul>
   {:else if failed}
     <p class="note" role="alert">{failed}</p>
-    <button class="own" onclick={() => attempt++}>Try again</button>
+    <button class="own" onclick={() => attempt++}>{t('cat.tryAgain')}</button>
   {:else if !feed}
-    <p class="note">Loading…</p>
+    <p class="note">{t('cat.loading')}</p>
   {:else}
     {#if feed.search}
       <form onsubmit={(e) => (e.preventDefault(), search())}>
         <div class="field">
           <Icon name="search" size={15} />
-          <input type="search" enterkeyhint="search" placeholder="Search this catalog" aria-label="Search this catalog" bind:value={query} />
-          <button type="button" class="more-by" aria-expanded={advanced} onclick={toggleAdvanced}>Advanced</button>
+          <input type="search" enterkeyhint="search" placeholder={t('cat.searchThis')} aria-label={t('cat.searchThis')} bind:value={query} />
+          <button type="button" class="more-by" aria-expanded={advanced} onclick={toggleAdvanced}>{t('cat.advanced')}</button>
         </div>
         {#if advanced && searcher}
           {#each searcher.fields as field (field)}
@@ -198,17 +200,17 @@
               <input type="text" enterkeyhint="search" bind:value={by[field]} />
             </label>
           {:else}
-            <p class="note">This catalog can only search by words.</p>
+            <p class="note">{t('cat.wordsOnly')}</p>
           {/each}
-          {#if searcher.fields.length}<button type="submit" class="own">Search</button>{/if}
+          {#if searcher.fields.length}<button type="submit" class="own">{t('cat.search')}</button>{/if}
         {:else if advanced}
-          <p class="note">Asking the catalog…</p>
+          <p class="note">{t('cat.asking')}</p>
         {/if}
       </form>
     {/if}
     {#each feed.sections as s, i (i)}
       {#if s.title}
-        <h3>{s.title}{#if s.more}<button class="all" onclick={() => go(s.more, s.title)}>See all</button>{/if}</h3>
+        <h3>{s.title}{#if s.more}<button class="all" onclick={() => go(s.more, s.title)}>{t('cat.seeAll')}</button>{/if}</h3>
       {/if}
       {#if s.books.length}
         <ul>
@@ -222,17 +224,17 @@
                 <span class="words">
                   <span class="name">{b.title}</span>
                   {#if b.author}<span class="about">{b.author}</span>{/if}
-                  <span class="about">{b.file ? b.file.format.toUpperCase() : 'No file this app can read'}</span>
+                  <span class="about">{b.file ? b.file.format.toUpperCase() : t('cat.noFile')}</span>
                 </span>
               </button>
               {#if b.file}
                 {#if state && state !== 'busy'}
-                  <button class="get" onclick={() => onRead(state)}>Read</button>
+                  <button class="get" onclick={() => onRead(state)}>{t('cat.read')}</button>
                 {:else}
-                  <button class="get" disabled={state === 'busy'} onclick={() => download(b)}>{state === 'busy' ? 'Getting…' : 'Get'}</button>
+                  <button class="get" disabled={state === 'busy'} onclick={() => download(b)}>{state === 'busy' ? t('cat.getting') : t('cat.get')}</button>
                 {/if}
               {/if}
-              {#if unfolded === b}<p class="summary">{b.summary || 'No description.'}</p>{/if}
+              {#if unfolded === b}<p class="summary">{b.summary || t('cat.noDescription')}</p>{/if}
             </li>
           {/each}
         </ul>
@@ -250,9 +252,9 @@
         </ul>
       {/if}
     {:else}
-      <p class="note">Nothing here.</p>
+      <p class="note">{t('cat.nothing')}</p>
     {/each}
-    {#if feed.next}<button class="own" disabled={more} onclick={showMore}>{more ? 'Loading…' : 'Show more'}</button>{/if}
+    {#if feed.next}<button class="own" disabled={more} onclick={showMore}>{more ? t('cat.loading') : t('cat.showMore')}</button>{/if}
   {/if}
 </section>
 

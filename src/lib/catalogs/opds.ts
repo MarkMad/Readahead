@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 // Reading online catalogs (OPDS 1, which is XML, and OPDS 2, which is JSON) into one shape. foliate-js parses OPDS 1
 // into the same layout OPDS 2 has.
 import { invoke } from '@tauri-apps/api/core'
@@ -84,7 +85,7 @@ function toBook(p: Raw, base: string): CatalogBook {
   const image = images.find((l) => rels(l).some((r) => r.includes('thumbnail'))) ?? images[0]
   const content = p.metadata?.[SYMBOL.CONTENT]
   return {
-    title: oneLine(p.metadata?.title) || 'Untitled',
+    title: oneLine(p.metadata?.title) || t('cat.untitled'),
     author: list(p.metadata?.author).map((a) => oneLine(typeof a === 'string' ? a : a?.name)).filter(Boolean).join(', '),
     summary: plainText(content?.value ?? text(p.metadata?.description)),
     image: resolve(image?.href, base),
@@ -127,7 +128,7 @@ function toFeed(raw: Raw, base: string): Feed {
 
 function parseXml(body: string): Document {
   const doc = new DOMParser().parseFromString(body, 'application/xml')
-  if (doc.querySelector('parsererror')) throw new Error('This address is not an OPDS catalog')
+  if (doc.querySelector('parsererror')) throw new Error(t('cat.notOpds'))
   return doc
 }
 
@@ -137,7 +138,7 @@ export function parseFeed(body: string, url: string): Feed {
   const root = parseXml(source).documentElement
   // Some catalogs answer for one book with a lone entry.
   if (root.localName === 'entry') return toFeed({ publications: [getPublication(root)] }, url)
-  if (root.localName !== 'feed') throw new Error('This address is not an OPDS catalog')
+  if (root.localName !== 'feed') throw new Error(t('cat.notOpds'))
   return toFeed(getFeed(root.ownerDocument), url)
 }
 
