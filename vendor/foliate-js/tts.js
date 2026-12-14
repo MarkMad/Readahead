@@ -1,7 +1,22 @@
 const NS = {
     XML: 'http://www.w3.org/XML/1998/namespace',
     SSML: 'http://www.w3.org/2001/10/synthesis',
+    EPUB: 'http://www.idpf.org/2007/ops',
 }
+
+// Readahead: footnote markers ("[3]", a raised 12, "*") are not read aloud.
+const noteMark = /^\s*[\[(]?\s*(\d{1,4}|[*†‡§¶]{1,3}|[ivxlc]{1,6})\s*[\])]?\s*$/i
+const isNoteRef = node => {
+    const type = node.getAttributeNS?.(NS.EPUB, 'type') || node.getAttribute?.('epub:type') || ''
+    const role = node.getAttribute?.('role') || ''
+    if (/\bnoteref\b/.test(type) || /\bdoc-(noteref|biblioref)\b/.test(role)) return true
+    const name = node.localName
+    const link = name === 'a' && (node.getAttribute('href') ?? '').includes('#')
+    const raisedLink = name === 'sup' && node.querySelector?.('a[href*="#"]')
+    const bracketed = (name === 'sup' || name === 'span') && /^\s*[\[(].*[\])]\s*$/.test(node.textContent)
+    return (link || raisedLink || bracketed) && noteMark.test(node.textContent)
+}
+const BRACKETED_NOTE = /\[\d{1,4}\]/g
 
 const blockTags = new Set([
     'article', 'aside', 'audio', 'blockquote', 'caption',
@@ -51,9 +66,14 @@ const fragmentToSSML = (fragment, inherited) => {
 
     const convert = (node, parent, inheritedAlphabet) => {
         if (!node) return
-        if (node.nodeType === 3) return ssml.createTextNode(node.textContent)
+        if (node.nodeType === 3) return ssml.createTextNode(node.textContent.replace(BRACKETED_NOTE, ''))
         if (node.nodeType === 4) return ssml.createCDATASection(node.textContent)
         if (node.nodeType !== 1 && node.nodeType !== 11) return
+        // A note's marker is left out, but not the sentence marks in it (they are where the voice has got to).
+        if (node.nodeType === 1 && node.localName !== 'foliate-mark' && isNoteRef(node)) {
+            for (const mark of node.querySelectorAll('foliate-mark')) parent.append(convert(mark, parent, inheritedAlphabet))
+            return
+        }
 
         let el
         const nodeName = node.nodeName.toLowerCase()
