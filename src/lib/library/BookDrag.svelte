@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { onMount } from 'svelte'
   import Icon from '../ui/Icon.svelte'
   import { bookDrag } from './bookDrag'
@@ -192,7 +193,7 @@
 </script>
 
 {#if dragging}
-  <div class="bin" class:over={overBin} data-drop-bin aria-label="Remove book"><Icon name="trash" size={28} /></div>
+  <div class="bin" class:over={overBin} data-drop-bin aria-label={t('drag.bin')}><Icon name="trash" size={28} /></div>
 {/if}
 
 <style>

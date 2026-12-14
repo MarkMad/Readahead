@@ -95,7 +95,7 @@
       {#each others as o, i (o)}
         <span class="chip">
           {o}
-          <button type="button" aria-label="Remove {o}" onclick={() => (others = others.filter((_, j) => j !== i))}><Icon name="close" size={13} /></button>
+          <button type="button" aria-label={t('chr.removeName', { name: o })} onclick={() => (others = others.filter((_, j) => j !== i))}><Icon name="close" size={13} /></button>
         </span>
       {/each}
       <input

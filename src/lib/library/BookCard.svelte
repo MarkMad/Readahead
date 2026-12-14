@@ -86,7 +86,7 @@
       </div>
     {/if}
     {#if pinned}
-      <span class="pin" title="Pinned" aria-label="Pinned"><Icon name="pin" size={layout === 'grid' ? 13 : 10} filled /></span>
+      <span class="pin" title={t('card.pinned')} aria-label={t('card.pinned')}><Icon name="pin" size={layout === 'grid' ? 13 : 10} filled /></span>
     {/if}
     {#if syncOn}
       <span class="badge" class:off={!book.syncEnabled} title={sync.long} aria-label={sync.long}>

@@ -73,7 +73,7 @@
     {/if}
     <div class="actions">{@render actions?.()}</div>
     {#if fullscreenButton}
-      <button class="ghost nav" onclick={toggleFullscreen} title={fullscreen.on ? 'Exit full screen (F11)' : 'Full screen (F11)'} aria-label="Full screen">
+      <button class="ghost nav" onclick={toggleFullscreen} title="{fullscreen.on ? t('ui.exitFullScreen') : t('ui.fullScreen')} (F11)" aria-label={t('ui.fullScreen')}>
         <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} />
       </button>
     {/if}
@@ -99,7 +99,7 @@
     {/if}
     <div class="actions">{@render actions?.()}</div>
     {#if !isMobile && fullscreenButton}
-      <button class="ghost nav" onclick={toggleFullscreen} title={fullscreen.on ? 'Exit full screen (F11)' : 'Full screen (F11)'} aria-label="Full screen">
+      <button class="ghost nav" onclick={toggleFullscreen} title="{fullscreen.on ? t('ui.exitFullScreen') : t('ui.fullScreen')} (F11)" aria-label={t('ui.fullScreen')}>
         <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} />
       </button>
     {/if}

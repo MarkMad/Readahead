@@ -73,7 +73,7 @@
       onkeydown={key}
     />
     {#if draft.trim()}
-      <button type="button" class="add" aria-label="Add tag" onclick={() => (addDraft(), field.focus())}><Icon name="plus" size={18} /></button>
+      <button type="button" class="add" aria-label={t('tags.add')} onclick={() => (addDraft(), field.focus())}><Icon name="plus" size={18} /></button>
     {/if}
   </div>
 
