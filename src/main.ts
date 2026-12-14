@@ -1,5 +1,6 @@
 import { mount } from 'svelte'
 import './style.css'
+import './lib/i18n' // the language, first: everything after uses its words
 import './lib/platform/platform'
 import './lib/settings/fonts' // the bundled fonts, for the font list's previews
 import './lib/settings/settings.svelte' // applies the saved theme
