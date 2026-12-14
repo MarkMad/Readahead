@@ -60,6 +60,29 @@ macro_rules! piper {
     };
 }
 
+/// Kokoro's voices worth offering (of its 54): English, French, Spanish, Italian, Portuguese and Hindi.
+const KOKORO: &[V] = &[
+    v(3, "Heart", "en-US", "en-us"),
+    v(2, "Bella", "en-US", "en-us"),
+    v(6, "Nicole", "en-US", "en-us"),
+    v(16, "Michael", "en-US", "en-us"),
+    v(14, "Fenrir", "en-US", "en-us"),
+    v(18, "Puck", "en-US", "en-us"),
+    v(21, "Emma", "en-GB", "en-gb"),
+    v(22, "Isabella", "en-GB", "en-gb"),
+    v(26, "George", "en-GB", "en-gb"),
+    v(25, "Fable", "en-GB", "en-gb"),
+    v(30, "Siwis", "fr-FR", "fr-fr"),
+    v(28, "Dora", "es-ES", "es"),
+    v(29, "Alex", "es-ES", "es"),
+    v(35, "Sara", "it-IT", "it"),
+    v(36, "Nicola", "it-IT", "it"),
+    v(42, "Dora", "pt-BR", "pt-br"),
+    v(43, "Alex", "pt-BR", "pt-br"),
+    v(31, "Alpha", "hi-IN", "hi"),
+    v(33, "Omega", "hi-IN", "hi"),
+];
+
 /// Supertonic's ten voices, each speaking all its languages ("mul": the language comes with the text).
 const SUPERTONIC: &[V] = &[
     v(0, "F1", "mul", ""),
@@ -87,33 +110,9 @@ const PACKS: &[Pack] = &[
             "lt", "lv", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "tr", "uk", "vi",
         ],
     },
-    Pack {
-        id: "kokoro-int8-multi-lang-v1_0",
-        engine: Engine::Kokoro,
-        size: 126,
-        voices: &[
-            v(3, "Heart", "en-US", "en-us"),
-            v(2, "Bella", "en-US", "en-us"),
-            v(6, "Nicole", "en-US", "en-us"),
-            v(16, "Michael", "en-US", "en-us"),
-            v(14, "Fenrir", "en-US", "en-us"),
-            v(18, "Puck", "en-US", "en-us"),
-            v(21, "Emma", "en-GB", "en-gb"),
-            v(22, "Isabella", "en-GB", "en-gb"),
-            v(26, "George", "en-GB", "en-gb"),
-            v(25, "Fable", "en-GB", "en-gb"),
-            v(30, "Siwis", "fr-FR", "fr-fr"),
-            v(28, "Dora", "es-ES", "es"),
-            v(29, "Alex", "es-ES", "es"),
-            v(35, "Sara", "it-IT", "it"),
-            v(36, "Nicola", "it-IT", "it"),
-            v(42, "Dora", "pt-BR", "pt-br"),
-            v(43, "Alex", "pt-BR", "pt-br"),
-            v(31, "Alpha", "hi-IN", "hi"),
-            v(33, "Omega", "hi-IN", "hi"),
-        ],
-        langs: &[],
-    },
+    Pack { id: "kokoro-int8-multi-lang-v1_0", engine: Engine::Kokoro, size: 126, voices: KOKORO, langs: &[] },
+    // The same at full size: twice as fast on processors without int8 instructions (older than about 2019).
+    Pack { id: "kokoro-multi-lang-v1_0", engine: Engine::Kokoro, size: 333, voices: KOKORO, langs: &[] },
     piper!("vits-piper-en_US-lessac-medium-int8", 19, "Lessac", "en-US", "en-us"),
     piper!("vits-piper-en_US-ryan-medium-int8", 20, "Ryan", "en-US", "en-us"),
     piper!("vits-piper-en_GB-alba-medium-int8", 20, "Alba", "en-GB", "en-gb"),
@@ -390,8 +389,9 @@ fn engine(voices: &Voices, root: &Path, pack: &Pack) -> Result<Arc<OfflineTts>, 
             }
         }
         Engine::Kokoro => {
+            let file = if dir.join("model.onnx").exists() { "model.onnx" } else { "model.int8.onnx" };
             model.kokoro = OfflineTtsKokoroModelConfig {
-                model: path("model.int8.onnx"),
+                model: path(file),
                 voices: path("voices.bin"),
                 tokens: path("tokens.txt"),
                 ..Default::default()
