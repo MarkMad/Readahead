@@ -16,6 +16,7 @@
 
   const REPO = 'https://github.com/TimurCravtov/Readahead'
   const SPONSOR = 'https://github.com/sponsors/TimurCravtov'
+  const LICENSE = `${REPO}/blob/main/LICENSE`
 
   let showLog = $state(false)
 
@@ -52,6 +53,12 @@
         </a>
       {/if}
     </div>
+    <!-- The attribution stays as it is in every language: NOTICE asks for these words. -->
+    <p class="legal">
+      Readahead by Timur Cravtov · © 2026<br />
+      {t('about.license')}
+      <a href={LICENSE} onclick={(e) => (e.preventDefault(), openLink(LICENSE))}>{t('about.licenseLink')}</a>
+    </p>
   {/if}
 </Dialog>
 
@@ -64,6 +71,8 @@
     color: var(--muted); background: var(--fill);
   }
   .about { margin: 0; max-width: 30ch; color: var(--muted); font-size: 0.92rem; line-height: 1.55; }
+  .legal { margin: 0.9rem 0 0; color: var(--muted); font-size: 0.75rem; line-height: 1.5; text-align: center; }
+  .legal a { color: inherit; text-decoration: underline; }
 
   /* Rows as in a phone's settings: a round icon, the words, and where it goes. */
   .rows { display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; background: var(--fill); }

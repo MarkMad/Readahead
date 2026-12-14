@@ -751,6 +751,9 @@ const ru: Messages = {
   // Natural voices: full-size Kokoro
   "voices.fullSize": "полный размер, быстрее на старых компьютерах",
   "voices.small": "меньший размер",
+  // About: the license
+  "about.license": "Свободная программа под лицензией GNU GPL версии 3 или более поздней. Предоставляется без каких-либо гарантий.",
+  "about.licenseLink": "Лицензия",
 }
 
 export default ru

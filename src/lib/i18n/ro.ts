@@ -751,6 +751,9 @@ const ro: Messages = {
   // Natural voices: full-size Kokoro
   "voices.fullSize": "mărime completă, mai rapidă pe calculatoare mai vechi",
   "voices.small": "mai mică",
+  // About: the license
+  "about.license": "Software liber, sub licența GNU GPL, versiunea 3 sau mai nouă. Vine fără nicio garanție.",
+  "about.licenseLink": "Licența",
 }
 
 export default ro

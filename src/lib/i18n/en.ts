@@ -756,6 +756,9 @@ const en = {
   // Natural voices: full-size Kokoro
   "voices.fullSize": "full size, faster on older computers",
   "voices.small": "smaller",
+  // About: the license
+  "about.license": "Free software under the GNU GPL, version 3 or later. It comes with no warranty.",
+  "about.licenseLink": "License",
 } as const satisfies Record<string, string | Plural>
 
 export default en
