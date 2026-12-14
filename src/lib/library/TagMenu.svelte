@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import Icon from '../ui/Icon.svelte'
   import Menu from '../ui/Menu.svelte'
   import { menuAction } from './bookMenu.svelte'
@@ -9,12 +10,12 @@
 </script>
 
 <Menu>
-  <button role="menuitem" onclick={menuAction(() => onPick('rename'))}><Icon name="pencil" size={14} /> Rename</button>
+  <button role="menuitem" onclick={menuAction(() => onPick('rename'))}><Icon name="pencil" size={14} /> {t('tags.rename')}</button>
   {#if canMerge}
-    <button role="menuitem" onclick={menuAction(() => onPick('merge'))}><Icon name="tag" size={14} /> Merge with…</button>
+    <button role="menuitem" onclick={menuAction(() => onPick('merge'))}><Icon name="tag" size={14} /> {t('tags.mergeWith')}</button>
   {/if}
   <hr />
   <button role="menuitem" class="danger" onclick={menuAction(() => onPick('delete'))}>
-    <Icon name="trash" size={14} /> Delete from all books
+    <Icon name="trash" size={14} /> {t('tags.deleteAll')}
   </button>
 </Menu>

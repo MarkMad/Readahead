@@ -194,6 +194,33 @@ const ru: Messages = {
   "notesPage.deleteBookNotesQ": "Удалить все заметки этой книги?",
   "notesPage.deleteNoteMsg": "«{text}» будет удалено с этого устройства, а при синхронизации — и с остальных.",
   "notesPage.deleteBookNotesMsg": { one: "{n} заметка из «{title}» будет удалена с этого устройства, а при синхронизации — и с остальных.", few: "Все {n} заметки из «{title}» будут удалены с этого устройства, а при синхронизации — и с остальных.", many: "Все {n} заметок из «{title}» будут удалены с этого устройства, а при синхронизации — и с остальных.", other: "Все заметки из «{title}» ({n}) будут удалены с этого устройства, а при синхронизации — и с остальных." },
+  // Adding books, moving them, tags
+  "add.title": "Добавить книги",
+  "add.import": "Импорт файлов",
+  "add.importAbout": "EPUB, MOBI, FB2, PDF, Word и другие",
+  "add.catalogs": "Онлайн-каталоги",
+  "add.catalogsAbout": "Бесплатные библиотеки (OPDS) или свои",
+  "empty.title": "Ваша библиотека пуста",
+  "empty.text": "Перетащите сюда книги или документы (EPUB, PDF, MOBI, Word, PowerPoint, Excel и другие) или выберите их на диске.",
+  "move.top": "Библиотека (верхний уровень)",
+  "move.noFolders": "Папок пока нет. Создайте папку кнопкой «Новая папка» в библиотеке.",
+  "tags.filter": "Фильтр по тегу",
+  "tags.clear": "Сбросить",
+  "tags.rename": "Переименовать",
+  "tags.mergeWith": "Объединить с…",
+  "tags.deleteAll": "Удалить из всех книг",
+  "tags.nameLength": "Название тега: от 1 до {max} символов",
+  "tags.pickMerge": "Выберите тег для объединения",
+  "tags.enterName": "Введите название",
+  "tags.mergeTitle": "Объединить «{tag}» с",
+  "tags.merge": "Объединить",
+  "tags.mergedName": "Название объединённого тега",
+  // Sharing a book, its details
+  "share.textBy": "Читаю «{title}» ({author}) в Readahead",
+  "share.text": "Читаю «{title}» в Readahead",
+  "share.refused": "Android не принял файл",
+  "details.seriesBook": "{series}, книга {n}",
+  "details.tooLong": "чтение книги заняло слишком много времени",
 }
 
 export default ru

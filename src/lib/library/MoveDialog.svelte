@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import Modal from '../ui/Modal.svelte'
   import Icon from '../ui/Icon.svelte'
   import { flatten, height, subtree, MAX_DEPTH, type Folder } from './folders'
@@ -32,7 +33,7 @@
 <Modal {title} confirmLabel={null} {onCancel}>
   <div class="targets">
     <button type="button" disabled={current === null} onclick={() => onPick(null)}>
-      <Icon name="book" size={15} /> Library (top level)
+      <Icon name="book" size={15} /> {t('move.top')}
     </button>
     {#each targets as { folder, depth } (folder.id)}
       <button type="button" style="padding-left: {0.6 + depth * 1.1}rem" disabled={current === folder.id} onclick={() => onPick(folder.id)}>
@@ -40,7 +41,7 @@
       </button>
     {/each}
   </div>
-  {#if !folders.length}<p>No folders yet. Make one with “New folder” in the library.</p>{/if}
+  {#if !folders.length}<p>{t('move.noFolders')}</p>{/if}
 </Modal>
 
 <style>

@@ -194,6 +194,33 @@ const ro: Messages = {
   "notesPage.deleteBookNotesQ": "Ștergi toate notițele acestei cărți?",
   "notesPage.deleteNoteMsg": "„{text}” va fi șters de pe acest dispozitiv și, la sincronizare, de pe celelalte.",
   "notesPage.deleteBookNotesMsg": { one: "Notița din „{title}” va fi ștearsă de pe acest dispozitiv și, la sincronizare, de pe celelalte.", few: "Toate cele {n} notițe din „{title}” vor fi șterse de pe acest dispozitiv și, la sincronizare, de pe celelalte.", other: "Toate cele {n} de notițe din „{title}” vor fi șterse de pe acest dispozitiv și, la sincronizare, de pe celelalte." },
+  // Adding books, moving them, tags
+  "add.title": "Adaugă cărți",
+  "add.import": "Importă fișiere",
+  "add.importAbout": "EPUB, MOBI, FB2, PDF, Word și altele",
+  "add.catalogs": "Cataloage online",
+  "add.catalogsAbout": "Biblioteci gratuite (OPDS) sau ale tale",
+  "empty.title": "Biblioteca ta e goală",
+  "empty.text": "Trage aici cărți sau documente (EPUB, PDF, MOBI, Word, PowerPoint, Excel și altele) sau alege-le de pe disc.",
+  "move.top": "Bibliotecă (nivelul de sus)",
+  "move.noFolders": "Încă nu există dosare. Creează unul cu „Dosar nou” în bibliotecă.",
+  "tags.filter": "Filtrează după etichetă",
+  "tags.clear": "Șterge filtrul",
+  "tags.rename": "Redenumește",
+  "tags.mergeWith": "Unește cu…",
+  "tags.deleteAll": "Șterge din toate cărțile",
+  "tags.nameLength": "Numele etichetei are între 1 și {max} caractere",
+  "tags.pickMerge": "Alege eticheta cu care să unești",
+  "tags.enterName": "Scrie un nume",
+  "tags.mergeTitle": "Unește „{tag}” cu",
+  "tags.merge": "Unește",
+  "tags.mergedName": "Numele etichetei unite",
+  // Sharing a book, its details
+  "share.textBy": "Citesc „{title}” de {author} cu Readahead",
+  "share.text": "Citesc „{title}” cu Readahead",
+  "share.refused": "Android a refuzat fișierul",
+  "details.seriesBook": "{series}, cartea {n}",
+  "details.tooLong": "citirea cărții a durat prea mult",
 }
 
 export default ro

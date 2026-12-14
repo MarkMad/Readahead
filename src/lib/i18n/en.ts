@@ -199,6 +199,33 @@ const en = {
   "notesPage.deleteBookNotesQ": "Delete all notes of this book?",
   "notesPage.deleteNoteMsg": "“{text}” will be removed from this device and, when you sync, from your others.",
   "notesPage.deleteBookNotesMsg": { one: "The note from “{title}” will be removed from this device and, when you sync, from your others.", other: "All {n} notes from “{title}” will be removed from this device and, when you sync, from your others." },
+  // Adding books, moving them, tags
+  "add.title": "Add books",
+  "add.import": "Import files",
+  "add.importAbout": "EPUB, MOBI, FB2, PDF, Word and more",
+  "add.catalogs": "Online catalogs",
+  "add.catalogsAbout": "Free libraries (OPDS) or your own",
+  "empty.title": "Your library is empty",
+  "empty.text": "Drop books or documents here (EPUB, PDF, MOBI, Word, PowerPoint, Excel and more), or pick them from disk.",
+  "move.top": "Library (top level)",
+  "move.noFolders": "No folders yet. Make one with “New folder” in the library.",
+  "tags.filter": "Filter by tag",
+  "tags.clear": "Clear",
+  "tags.rename": "Rename",
+  "tags.mergeWith": "Merge with…",
+  "tags.deleteAll": "Delete from all books",
+  "tags.nameLength": "Tag names are 1 to {max} characters",
+  "tags.pickMerge": "Pick a tag to merge with",
+  "tags.enterName": "Enter a name",
+  "tags.mergeTitle": "Merge “{tag}” with",
+  "tags.merge": "Merge",
+  "tags.mergedName": "Name of the merged tag",
+  // Sharing a book, its details
+  "share.textBy": "I read {title} by {author} with Readahead",
+  "share.text": "I read {title} with Readahead",
+  "share.refused": "Android refused the file",
+  "details.seriesBook": "{series}, book {n}",
+  "details.tooLong": "reading the book took too long",
 } as const satisfies Record<string, string | Plural>
 
 export default en

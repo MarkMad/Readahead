@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import Icon from '../ui/Icon.svelte'
   import logo from '../../assets/logo.png'
 
@@ -7,9 +8,9 @@
 
 <div class="empty">
   <img class="mark" src={logo} alt="" />
-  <h1>Your library is empty</h1>
-  <p>Drop books or documents here (EPUB, PDF, MOBI, Word, PowerPoint, Excel and more), or pick them from disk.</p>
-  <button class="cta" onclick={onAdd}><Icon name="upload" /> Add books</button>
+  <h1>{t('empty.title')}</h1>
+  <p>{t('empty.text')}</p>
+  <button class="cta" onclick={onAdd}><Icon name="upload" /> {t('add.title')}</button>
 </div>
 
 <style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import Icon from '../ui/Icon.svelte'
   import TagMenu from './TagMenu.svelte'
   import { bookMenu, openMenuAtPointer } from './bookMenu.svelte'
@@ -17,7 +18,7 @@
 
 <!-- The tags in use here; picking several shows the books that have all of them. -->
 {#if tags.length}
-  <div class="tags" role="group" aria-label="Filter by tag">
+  <div class="tags" role="group" aria-label={t('tags.filter')}>
     <Icon name="tag" size={14} />
     {#each tags as tag (tag.toLowerCase())}
       <button
@@ -28,7 +29,7 @@
       >
       {#if bookMenu.id === `tag:${tag}`}<TagMenu {canMerge} onPick={(action) => onAct(action, tag)} />{/if}
     {/each}
-    {#if picked.length}<button class="clear" onclick={() => (picked = [])}>Clear</button>{/if}
+    {#if picked.length}<button class="clear" onclick={() => (picked = [])}>{t('tags.clear')}</button>{/if}
   </div>
 {/if}
 

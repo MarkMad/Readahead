@@ -194,6 +194,33 @@ const fr: Messages = {
   "notesPage.deleteBookNotesQ": "Supprimer toutes les notes de ce livre ?",
   "notesPage.deleteNoteMsg": "« {text} » sera supprimé de cet appareil et, à la synchronisation, des autres.",
   "notesPage.deleteBookNotesMsg": { one: "La note de « {title} » sera supprimée de cet appareil et, à la synchronisation, des autres.", many: "Les {n} notes de « {title} » seront supprimées de cet appareil et, à la synchronisation, des autres.", other: "Les {n} notes de « {title} » seront supprimées de cet appareil et, à la synchronisation, des autres." },
+  // Adding books, moving them, tags
+  "add.title": "Ajouter des livres",
+  "add.import": "Importer des fichiers",
+  "add.importAbout": "EPUB, MOBI, FB2, PDF, Word et plus",
+  "add.catalogs": "Catalogues en ligne",
+  "add.catalogsAbout": "Bibliothèques gratuites (OPDS) ou les vôtres",
+  "empty.title": "Votre bibliothèque est vide",
+  "empty.text": "Déposez ici des livres ou des documents (EPUB, PDF, MOBI, Word, PowerPoint, Excel et plus), ou choisissez-les sur le disque.",
+  "move.top": "Bibliothèque (niveau supérieur)",
+  "move.noFolders": "Pas encore de dossiers. Créez-en un avec « Nouveau dossier » dans la bibliothèque.",
+  "tags.filter": "Filtrer par étiquette",
+  "tags.clear": "Effacer",
+  "tags.rename": "Renommer",
+  "tags.mergeWith": "Fusionner avec…",
+  "tags.deleteAll": "Supprimer de tous les livres",
+  "tags.nameLength": "Le nom d’une étiquette fait de 1 à {max} caractères",
+  "tags.pickMerge": "Choisissez une étiquette à fusionner",
+  "tags.enterName": "Saisissez un nom",
+  "tags.mergeTitle": "Fusionner « {tag} » avec",
+  "tags.merge": "Fusionner",
+  "tags.mergedName": "Nom de l’étiquette fusionnée",
+  // Sharing a book, its details
+  "share.textBy": "Je lis « {title} » de {author} avec Readahead",
+  "share.text": "Je lis « {title} » avec Readahead",
+  "share.refused": "Android a refusé le fichier",
+  "details.seriesBook": "{series}, tome {n}",
+  "details.tooLong": "la lecture du livre a pris trop de temps",
 }
 
 export default fr
