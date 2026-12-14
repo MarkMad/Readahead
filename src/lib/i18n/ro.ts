@@ -418,6 +418,11 @@ const ro: Messages = {
   "rem.openSettings": "Deschide setările notificărilor",
   "rem.continue": "Continuă „{title}”",
   "rem.timeToRead": "E timpul să citești",
+  // Settings: the language
+  "set.language": "Limbă",
+  "set.languageApp": "Limba aplicației",
+  "set.languageDevice": "Limba dispozitivului ({name})",
+  "set.languageNote": "Aplicația repornește în limba aleasă.",
 }
 
 export default ro

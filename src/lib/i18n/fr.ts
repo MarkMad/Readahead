@@ -418,6 +418,11 @@ const fr: Messages = {
   "rem.openSettings": "Ouvrir les réglages des notifications",
   "rem.continue": "Reprendre « {title} »",
   "rem.timeToRead": "C’est l’heure de lire",
+  // Settings: the language
+  "set.language": "Langue",
+  "set.languageApp": "Langue de l’appli",
+  "set.languageDevice": "Langue de l’appareil ({name})",
+  "set.languageNote": "L’appli redémarre dans la langue choisie.",
 }
 
 export default fr

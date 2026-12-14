@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { t } from '../i18n'
+  import { t, LANGS, chosenLang, deviceLang, setLang, type Lang } from '../i18n'
   import {
     settings,
     updateSettings,
@@ -33,6 +33,7 @@
   } from './settings.svelte'
   import Icon, { type IconName } from '../ui/Icon.svelte'
   import StopSlider from './StopSlider.svelte'
+  import PillSelect from '../ui/PillSelect.svelte'
   import SyncSection from '../sync/SyncSection.svelte'
   import UpdateSection from '../updates/UpdateSection.svelte'
   import ReminderSection from './ReminderSection.svelte'
@@ -53,6 +54,7 @@
   type Section =
     | 'pdf' | 'theme' | 'highlights' | 'css' | 'font' | 'spacing' | 'layout' | 'buttons' | 'turn' | 'margins'
     | 'library' | 'reminder' | 'lookup' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'update' | 'about'
+    | 'language'
   interface TabInfo { id: Tab; label: string; icon: IconName; about?: string; sections: Section[] }
   const PANEL_TABS: TabInfo[] = [
     { id: 'theme', label: t('set.tabTheme'), icon: 'palette', sections: ['theme', 'css'] },
@@ -62,7 +64,7 @@
     { id: 'screen', label: t('set.tabScreen'), icon: 'screen', sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
   ]
   const PAGE_TABS: TabInfo[] = [
-    { id: 'theme', label: t('set.tabAppearance'), icon: 'palette', about: t('set.aboutAppearance'), sections: ['theme', 'highlights'] },
+    { id: 'theme', label: t('set.tabAppearance'), icon: 'palette', about: t('set.aboutAppearance'), sections: ['language', 'theme', 'highlights'] },
     { id: 'text', label: t('set.tabText'), icon: 'font', about: t('set.aboutText'), sections: ['font', 'spacing'] },
     { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', about: t('set.aboutPages'), sections: ['layout', 'turn', 'margins', 'buttons', 'pdf'] },
     { id: 'lookup', label: t('set.tabSelection'), icon: 'search', about: t('set.aboutSelection'), sections: ['lookup'] },
@@ -112,6 +114,16 @@
     if (page) tabRow?.querySelector(`[data-tab="${t}"]`)?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' })
     if (page) requestAnimationFrame(() => heading?.scrollIntoView({ block: 'nearest' }))
   }
+
+  /** The app's language: the device's, or one picked here, which starts the app again in it. */
+  const languages: { id: Lang | 'device'; label: string }[] = [
+    { id: 'device', label: t('set.languageDevice', { name: LANGS.find((l) => l.id === deviceLang())!.name }) },
+    ...LANGS.map((l) => ({ id: l.id, label: l.name })),
+  ]
+  let language = $state<Lang | 'device'>(chosenLang() ?? 'device')
+  $effect(() => {
+    if (language !== (chosenLang() ?? 'device')) setLang(language === 'device' ? null : language)
+  })
 
   const searchChoices = [...SEARCH_ENGINES, { id: 'custom', label: t('set.myOwn') }]
   const translatorChoices = [...(phoneTranslator ? [{ id: 'phone', label: t('set.phoneApp') }] : []), ...TRANSLATORS, { id: 'custom', label: t('set.myOwn') }]
@@ -284,6 +296,16 @@
   {/if}
 
   {#if !page && pdf && show('pdf')}{@render pdfPages()}{/if}
+  {#if show('language')}
+  <section>
+    <h3>{t('set.language')}</h3>
+    <div class="pick">
+      <span>{t('set.languageApp')}</span>
+      <PillSelect bind:value={language} options={languages} label={t('set.languageApp')} />
+    </div>
+    <p class="note">{t('set.languageNote')}</p>
+  </section>
+  {/if}
   {#if show('theme')}
   <section>
     <h3>{t('set.theme')}</h3>

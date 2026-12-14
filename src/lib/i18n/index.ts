@@ -29,7 +29,7 @@ export const chosenLang = (): Lang | null => {
 }
 
 /** The device's first language that the app speaks, or English. */
-function deviceLang(): Lang {
+export function deviceLang(): Lang {
   for (const tag of navigator.languages?.length ? navigator.languages : [navigator.language]) {
     const code = tag.split('-')[0]!.toLowerCase()
     if (code in DICTS) return code as Lang
@@ -43,11 +43,21 @@ export const lang: Lang = chosenLang() ?? deviceLang()
 export const locale = lang
 document.documentElement.lang = lang
 
-/** Pick a language, or null for the device's, and start again in it. */
+const REOPEN = 'readahead.reopen-settings'
+
+/** Pick a language, or null for the device's, and start again in it, on the Settings page it was picked on. */
 export function setLang(next: Lang | null) {
   if (next) localStorage.setItem(STORE, next)
   else localStorage.removeItem(STORE)
+  sessionStorage.setItem(REOPEN, '1')
   location.reload()
+}
+
+/** Whether the app has just started again for a new language, so it opens Settings again. Asked once. */
+export function reopenSettings(): boolean {
+  const again = sessionStorage.getItem(REOPEN) === '1'
+  sessionStorage.removeItem(REOPEN)
+  return again
 }
 
 const dict = DICTS[lang]

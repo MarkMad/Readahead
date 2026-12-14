@@ -418,6 +418,11 @@ const ru: Messages = {
   "rem.openSettings": "Открыть настройки уведомлений",
   "rem.continue": "Продолжить «{title}»",
   "rem.timeToRead": "Пора читать",
+  // Settings: the language
+  "set.language": "Язык",
+  "set.languageApp": "Язык приложения",
+  "set.languageDevice": "Язык устройства ({name})",
+  "set.languageNote": "После выбора приложение перезапустится на этом языке.",
 }
 
 export default ru

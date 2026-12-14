@@ -423,6 +423,11 @@ const en = {
   "rem.openSettings": "Open notification settings",
   "rem.continue": "Continue {title}",
   "rem.timeToRead": "Time to read",
+  // Settings: the language
+  "set.language": "Language",
+  "set.languageApp": "App language",
+  "set.languageDevice": "Device language ({name})",
+  "set.languageNote": "The app starts again in the language you pick.",
 } as const satisfies Record<string, string | Plural>
 
 export default en
