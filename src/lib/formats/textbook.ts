@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { Marked } from 'marked'
 
 /**
@@ -149,7 +150,7 @@ export function makeHtmlBook(
   const title = meta.title || (meta.h1IsTitle ? (body.querySelector('h1')?.textContent?.trim() ?? '') : '')
 
   // Cut the top-level elements into chapters, then each chapter into parts.
-  const chapters: { title: string; els: Element[] }[] = [{ title: title || 'Start', els: [] }]
+  const chapters: { title: string; els: Element[] }[] = [{ title: title || t('fmt.start'), els: [] }]
   for (const el of Array.from(body.children)) {
     if (level && el.tagName === `H${level}` && chapters[chapters.length - 1]!.els.length) {
       chapters.push({ title: el.textContent?.trim() ?? '', els: [] })

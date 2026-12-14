@@ -721,6 +721,11 @@ const ru: Messages = {
   "reader.closeNote": "Закрыть примечание",
   "ui.fullScreen": "Полный экран",
   "ui.exitFullScreen": "Выйти из полноэкранного режима",
+  // Office files and plain text books
+  "fmt.sheet": "Лист",
+  "fmt.empty": "Пусто",
+  "fmt.slide": "Слайд {n}",
+  "fmt.start": "Начало",
 }
 
 export default ru

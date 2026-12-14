@@ -726,6 +726,11 @@ const en = {
   "reader.closeNote": "Close note",
   "ui.fullScreen": "Full screen",
   "ui.exitFullScreen": "Exit full screen",
+  // Office files and plain text books
+  "fmt.sheet": "Sheet",
+  "fmt.empty": "Empty",
+  "fmt.slide": "Slide {n}",
+  "fmt.start": "Start",
 } as const satisfies Record<string, string | Plural>
 
 export default en

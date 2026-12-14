@@ -721,6 +721,11 @@ const ro: Messages = {
   "reader.closeNote": "Închide nota",
   "ui.fullScreen": "Ecran complet",
   "ui.exitFullScreen": "Ieși din ecranul complet",
+  // Office files and plain text books
+  "fmt.sheet": "Foaie",
+  "fmt.empty": "Gol",
+  "fmt.slide": "Diapozitivul {n}",
+  "fmt.start": "Început",
 }
 
 export default ro

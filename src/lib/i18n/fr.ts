@@ -721,6 +721,11 @@ const fr: Messages = {
   "reader.closeNote": "Fermer la note",
   "ui.fullScreen": "Plein écran",
   "ui.exitFullScreen": "Quitter le plein écran",
+  // Office files and plain text books
+  "fmt.sheet": "Feuille",
+  "fmt.empty": "Vide",
+  "fmt.slide": "Diapositive {n}",
+  "fmt.start": "Début",
 }
 
 export default fr
