@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { onMount } from 'svelte'
   import Dialog from '../ui/Dialog.svelte'
   import Icon, { type IconName } from '../ui/Icon.svelte'
@@ -13,13 +14,13 @@
   let { books, all = false, onClose, onDone }: { books: Book[]; all?: boolean; onClose: () => void; onDone: (message: string) => void } = $props()
 
   const FORMATS: { id: ExportFormat; label: string; icon: IconName; about: string }[] = [
-    { id: 'md', label: 'Markdown', icon: 'code', about: 'A .md text file with headings, for Obsidian, Notion or any notes app.' },
-    { id: 'pdf', label: 'PDF', icon: 'book', about: 'A document to read, print or send, laid out like a page.' },
+    { id: 'md', label: 'Markdown', icon: 'code', about: t('export.md') },
+    { id: 'pdf', label: 'PDF', icon: 'book', about: t('export.pdf') },
   ]
   const PARTS: { id: keyof ExportParts; label: string; count: (n: BookNotes) => number }[] = [
-    { id: 'highlights', label: 'Highlights and notes', count: (n) => n.highlights.length },
-    { id: 'bookmarks', label: 'Bookmarks', count: (n) => n.bookmarks.length },
-    { id: 'characters', label: 'Characters', count: (n) => n.characters.length },
+    { id: 'highlights', label: t('export.highlights'), count: (n) => n.highlights.length },
+    { id: 'bookmarks', label: t('export.bookmarks'), count: (n) => n.bookmarks.length },
+    { id: 'characters', label: t('export.characters'), count: (n) => n.characters.length },
   ]
 
   const choice = lastChoice()
@@ -39,7 +40,7 @@
   const total = (id: keyof ExportParts) => (notes ?? []).reduce((s, n) => s + (PARTS.find((p) => p.id === id)!.count(n)), 0)
   const chosen = $derived((notes ?? []).filter((n) => hasAny(n, parts)))
   const scope = $derived(
-    all ? `All books · ${chosen.length} with notes` : (books[0]?.title ?? ''),
+    all ? t('export.allBooks', { n: chosen.length }) : (books[0]?.title ?? ''),
   )
 
   async function run() {
@@ -49,17 +50,17 @@
     const list = $state.snapshot(chosen) as BookNotes[]
     try {
       if (parts.highlights) {
-        working = 'Reading the chapters…'
-        await addChapters(list, (done, of) => of > 1 && (working = `Reading the chapters… ${done + 1} of ${of}`))
+        working = t('export.readingChapters')
+        await addChapters(list, (done, of) => of > 1 && (working = t('export.readingChaptersOf', { done: done + 1, of })))
       }
-      working = format === 'pdf' ? 'Making the PDF…' : 'Saving…'
-      const name = fileName(all ? `Readahead notes ${new Date().toISOString().slice(0, 10)}` : `${list[0]!.book.title} – notes`, format)
+      working = format === 'pdf' ? t('export.makingPdf') : t('export.saving')
+      const name = fileName(all ? t('export.fileAll', { date: new Date().toISOString().slice(0, 10) }) : t('export.fileOne', { title: list[0]!.book.title }), format)
       const where = format === 'md' ? await saveMarkdown(name, toMarkdown(list, parts)) : await savePdf(name, toHtml(list, parts))
       working = ''
       if (where == null) return // cancelled: the dialog stays, for another try
       onClose()
-      if (where) onDone(`Saved to ${where}`)
-      else if (format === 'md') onDone('Notes saved')
+      if (where) onDone(t('ui.savedTo', { where }))
+      else if (format === 'md') onDone(t('export.saved'))
     } catch (e) {
       console.error(e)
       working = ''
@@ -69,16 +70,16 @@
 </script>
 
 <Dialog
-  title="Export notes"
+  title={t('export.title')}
   width={460}
   {onClose}
-  action={{ label: working ? 'Exporting…' : 'Export', run, disabled: !!working || !chosen.length }}
+  action={{ label: working ? t('export.exporting') : t('export.export'), run, disabled: !!working || !chosen.length }}
 >
   <div class="export">
     <p class="scope">{scope}</p>
 
-    <h4>Format</h4>
-    <div class="formats" role="radiogroup" aria-label="Format">
+    <h4>{t('export.format')}</h4>
+    <div class="formats" role="radiogroup" aria-label={t('export.format')}>
       {#each FORMATS as f (f.id)}
         <button role="radio" aria-checked={format === f.id} class="format" class:active={format === f.id} onclick={() => (format = f.id)}>
           <span class="ic"><Icon name={f.icon} size={18} /></span>
@@ -87,9 +88,9 @@
       {/each}
     </div>
 
-    <h4>Include</h4>
+    <h4>{t('export.include')}</h4>
     {#if !notes}
-      <p class="quiet">{error || 'Looking for notes…'}</p>
+      <p class="quiet">{error || t('export.looking')}</p>
     {:else}
       {#each PARTS as p (p.id)}
         {@const n = total(p.id)}
@@ -105,11 +106,11 @@
         </label>
       {/each}
       {#if !notes.length}
-        <p class="quiet">Nothing to export yet. Highlight text, bookmark pages or add characters while reading.</p>
+        <p class="quiet">{t('export.nothing')}</p>
       {:else if chosen.length}
-        <p class="quiet">{summary(chosen, parts)}{format === 'pdf' && chosen.length > 1 ? ' · each book from a new page' : ''}</p>
+        <p class="quiet">{summary(chosen, parts)}{format === 'pdf' && chosen.length > 1 ? t('export.eachPage') : ''}</p>
       {:else}
-        <p class="quiet">Pick something to include.</p>
+        <p class="quiet">{t('export.pick')}</p>
       {/if}
     {/if}
 

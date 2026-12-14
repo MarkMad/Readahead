@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { coverUrl, type Book } from './library'
   import { isFinished } from './libraryView'
   import Icon, { type IconName } from '../ui/Icon.svelte'
@@ -56,7 +57,7 @@
   const pinned = $derived(isPinned(book.id))
   const pct = $derived(Math.round(book.progress * 100))
   const status = $derived(
-    isFinished(book) ? 'Finished' : book.lastReadAt ? `${pct}%` : 'New',
+    isFinished(book) ? 'finished' : book.lastReadAt ? 'reading' : 'new',
   )
 
   // Placeholder cover: a stable hue from the title.
@@ -65,10 +66,10 @@
   // Where the book stands with sync.
   const sync = $derived<{ icon: IconName; short: string; long: string }>(
     !book.syncEnabled
-      ? { icon: 'cloudOff', short: 'This device only', long: 'Only on this device (not synced)' }
+      ? { icon: 'cloudOff', short: t('card.thisDevice'), long: t('book.notSynced') }
       : book.syncedAt
-        ? { icon: 'cloud', short: 'Synced', long: `Synced ${ago(book.syncedAt)}` }
-        : { icon: 'cloudWait', short: 'Waiting to sync', long: 'Waiting to sync: it uploads at the next sync' },
+        ? { icon: 'cloud', short: t('card.synced'), long: t('book.syncedAgo', { ago: ago(book.syncedAt) }) }
+        : { icon: 'cloudWait', short: t('card.waiting'), long: t('book.waitingSync') },
   )
 
   const open = $derived(bookMenu.id === book.id)
@@ -76,7 +77,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <article class="card {layout}" class:picked class:picking data-book={book.id} oncontextmenu={(e) => openMenuAtPointer(book.id, e)}>
-  <button class="cover" onclick={click} onmousedown={noTextPick} title={picking ? undefined : `About ${book.title}`} aria-pressed={picking ? picked : undefined}>
+  <button class="cover" onclick={click} onmousedown={noTextPick} title={picking ? undefined : t('card.about', { title: book.title })} aria-pressed={picking ? picked : undefined}>
     {#if cover}
       <img src={cover} alt="" loading="lazy" class:page={book.format === 'pdf'} />
     {:else}
@@ -99,16 +100,16 @@
 
   <div class="meta">
     <button class="title" onclick={click} onmousedown={noTextPick}>{book.title}</button>
-    <div class="author">{book.author || 'Unknown author'}</div>
+    <div class="author">{book.author || t('card.unknownAuthor')}</div>
     {#if book.tags.length}
       <div class="tags" title={book.tags.join(', ')}>
         {#each book.tags as tag (tag)}<span>{tag}</span>{/each}
       </div>
     {/if}
     <div class="row">
-      <span class="status" class:done={status === 'Finished'} class:new={status === 'New'}>
-        {#if status === 'Finished'}<Icon name="check" size={12} />{/if}
-        {status}
+      <span class="status" class:done={status === 'finished'} class:new={status === 'new'}>
+        {#if status === 'finished'}<Icon name="check" size={12} />{/if}
+        {status === 'finished' ? t('card.finished') : status === 'new' ? t('card.new') : `${pct}%`}
       </span>
       {#if layout === 'list' && book.page && book.totalPages}
         <span class="pages">{book.page}/{book.totalPages}</span>
@@ -118,13 +119,13 @@
       {/if}
       <span class="format">{book.format.toUpperCase()}</span>
       <div class="menu">
-        <button class="icon-btn" aria-label="More actions" aria-haspopup="menu" aria-expanded={open} onclick={(e) => toggleMenuAtButton(book.id, e)}>
+        <button class="icon-btn" aria-label={t('card.more')} aria-haspopup="menu" aria-expanded={open} onclick={(e) => toggleMenuAtButton(book.id, e)}>
           <Icon name="more" />
         </button>
       </div>
     </div>
   </div>
-  <button class="tick" onclick={() => onPick(book, false)} aria-label={picked ? `Unselect ${book.title}` : `Select ${book.title}`} aria-pressed={picked}>
+  <button class="tick" onclick={() => onPick(book, false)} aria-label={picked ? t('card.unselect', { title: book.title }) : t('card.select', { title: book.title })} aria-pressed={picked}>
     <Icon name="check" size={layout === 'grid' ? 14 : 11} />
   </button>
 </article>
