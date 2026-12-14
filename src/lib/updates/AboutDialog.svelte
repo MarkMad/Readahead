@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { openLink } from '../platform/links'
+  import { onPlay } from '../platform/platform'
   import logo from '../../assets/logo.png'
   import Dialog from '../ui/Dialog.svelte'
   import Icon from '../ui/Icon.svelte'
@@ -13,6 +14,7 @@
   let { onClose }: { onClose: () => void } = $props()
 
   const REPO = 'https://github.com/TimurCravtov/Readahead'
+  const SPONSOR = 'https://github.com/sponsors/TimurCravtov'
 
   let showLog = $state(false)
 
@@ -42,6 +44,12 @@
         <span class="round"><Icon name="external" size={18} /></span>
         <span class="words"><span>Source code</span><small>github.com/TimurCravtov/Readahead</small></span>
       </a>
+      {#if !onPlay}
+        <a class="row" href={SPONSOR} onclick={(e) => (e.preventDefault(), openLink(SPONSOR))}>
+          <span class="round"><Icon name="heart" size={18} /></span>
+          <span class="words"><span>Support Readahead</span><small>Sponsor it on GitHub</small></span>
+        </a>
+      {/if}
     </div>
   {/if}
 </Dialog>
