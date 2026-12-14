@@ -3,6 +3,7 @@ name = "readahead"
 version = "0.10.0"
 description = "Readahead - a lightweight, fast, cross-platform ebook reader"
 edition = "2021"
+license = "GPL-3.0-or-later"
 
 [lib]
 name = "readahead_lib"

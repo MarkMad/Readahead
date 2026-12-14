@@ -1,3 +1,35 @@
 Readahead
-Copyright 2026 Timur Cravtov
+Copyright (C) 2026 Timur Cravtov
 https://github.com/TimurCravtov/Readahead
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
+version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied
+warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along with this program, in the file LICENSE. If
+not, see <https://www.gnu.org/licenses/>.
+
+
+Additional terms (section 7 of the GNU General Public License, version 3)
+
+1. Author attribution (section 7(b)). Anyone who conveys this program, or a work based on it, must keep this NOTICE
+   file with it, and must keep the attribution "Readahead by Timur Cravtov", with a link to
+   https://github.com/TimurCravtov/Readahead, in the Appropriate Legal Notices that the program displays (in
+   Readahead: its About screen) and in the documentation that comes with it.
+
+2. Modified versions (section 7(c)). A modified version must be marked as changed, in its About screen and in its
+   documentation, so that it is not mistaken for the original Readahead.
+
+
+Third-party parts
+
+Readahead includes software by others, each under its own license: foliate-js (MIT), pdf.js (Apache-2.0),
+sherpa-onnx (Apache-2.0), piper-phonemize and espeak-ng (GPL-3.0-or-later), and the fonts Literata, Source Serif 4,
+Lora, Atkinson Hyperlegible and OpenDyslexic (SIL Open Font License 1.1).
+
+The natural voices are not part of Readahead: they are downloaded when a person asks for them, and each keeps its own
+license. Supertonic 3 (Supertone Inc.): OpenRAIL-M. Kokoro (hexgrad): Apache-2.0. Piper voices: each its own, given in
+the MODEL_CARD file that comes with it.
