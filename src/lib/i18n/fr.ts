@@ -498,6 +498,15 @@ const fr: Messages = {
   "about.source": "Code source",
   "about.support": "Soutenir Readahead",
   "about.sponsor": "Le parrainer sur GitHub",
+  // The app around the pages: windows, the taskbar, the widget
+  "app.couldNotOpen": "Impossible d’ouvrir le livre",
+  "win.notInLibrary": "Ce livre n’est pas dans la bibliothèque",
+  "win.removed": "Il a peut-être été retiré. Ouvrez la bibliothèque pour le retrouver.",
+  "win.openLibrary": "Ouvrir la bibliothèque",
+  "jump.recent": "Livres récents",
+  "jump.open": "Ouvrir un livre…",
+  "widget.page": "{percent} % · page {page} sur {total}",
+  "widget.read": "Lu à {percent} %",
 }
 
 export default fr

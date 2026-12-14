@@ -31,7 +31,7 @@
   /** Open a book: here, or in a window of its own when the setting says so. `cover`: grow its cover first. */
   function read(b: Book, at: string | null = null, cover = false) {
     if (opensInWindows()) {
-      openInWindow(b, at).catch((e) => message(String(e), { title: 'Could not open the book', kind: 'error' }))
+      openInWindow(b, at).catch((e) => message(String(e), { title: t('app.couldNotOpen'), kind: 'error' }))
       return
     }
     const show = () => {
@@ -53,7 +53,7 @@
     autoCheckForUpdates()
     const stopOpening = onOpenedFiles(
       (b) => read(b),
-      (reason) => message(reason, { title: 'Could not open the book', kind: 'error' }),
+      (reason) => message(reason, { title: t('app.couldNotOpen'), kind: 'error' }),
     )
     // The taskbar's list: a book opens as one opened from outside; "Open a book…" picks files in the library.
     const stopJumpList = onJumpList(

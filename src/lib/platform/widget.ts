@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 // Android's widgets (ContinueWidget.kt): Continue reading shows the book read last, its cover and how far you are;
 // A book shows one picked from the whole library, which is sent along without covers (the widget reads their files).
 import { coverUrl, type Book } from '../library/library'
@@ -73,7 +74,7 @@ async function cover(book: Book): Promise<string | null> {
 
 const status = (book: Book) => {
   const percent = Math.round(book.progress * 100)
-  return book.page && book.totalPages ? `${percent}% · page ${book.page} of ${book.totalPages}` : `${percent}% read`
+  return book.page && book.totalPages ? t('widget.page', { percent, page: book.page, total: book.totalPages }) : t('widget.read', { percent })
 }
 
 let lastList = ''

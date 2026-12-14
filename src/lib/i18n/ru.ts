@@ -498,6 +498,15 @@ const ru: Messages = {
   "about.source": "Исходный код",
   "about.support": "Поддержать Readahead",
   "about.sponsor": "Стать спонсором на GitHub",
+  // The app around the pages: windows, the taskbar, the widget
+  "app.couldNotOpen": "Не удалось открыть книгу",
+  "win.notInLibrary": "Этой книги нет в библиотеке",
+  "win.removed": "Возможно, её удалили. Откройте библиотеку, чтобы найти её снова.",
+  "win.openLibrary": "Открыть библиотеку",
+  "jump.recent": "Недавние книги",
+  "jump.open": "Открыть книгу…",
+  "widget.page": "{percent}% · стр. {page} из {total}",
+  "widget.read": "Прочитано {percent}%",
 }
 
 export default ru

@@ -503,6 +503,15 @@ const en = {
   "about.source": "Source code",
   "about.support": "Support Readahead",
   "about.sponsor": "Sponsor it on GitHub",
+  // The app around the pages: windows, the taskbar, the widget
+  "app.couldNotOpen": "Could not open the book",
+  "win.notInLibrary": "This book is not in the library",
+  "win.removed": "It may have been removed. Open the library to find it again.",
+  "win.openLibrary": "Open the library",
+  "jump.recent": "Recent books",
+  "jump.open": "Open a book…",
+  "widget.page": "{percent}% · page {page} of {total}",
+  "widget.read": "{percent}% read",
 } as const satisfies Record<string, string | Plural>
 
 export default en

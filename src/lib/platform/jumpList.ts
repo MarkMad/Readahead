@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 // The books read last, and "Open a book…", one press from the app's icon:
 // - Windows: right-clicking Readahead on the taskbar (jumplist.rs);
 // - Android: holding the app's icon on the home screen (Shortcuts in MainActivity.kt).
@@ -97,7 +98,7 @@ export async function showRecentBooks(books: Book[]) {
     android.set(JSON.stringify({ books, add: base64(add) }))
   } else {
     const books = recent.map((b, i) => ({ id: b.id, title: b.title, icon: icons[i] ? [...icons[i]!] : null }))
-    invoke('set_recent_books', { books, addIcon: add ? [...add] : null }).catch(console.warn)
+    invoke('set_recent_books', { books, addIcon: add ? [...add] : null, recentLabel: t('jump.recent'), openLabel: t('jump.open') }).catch(console.warn)
   }
 }
 

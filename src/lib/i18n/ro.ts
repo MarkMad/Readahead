@@ -498,6 +498,15 @@ const ro: Messages = {
   "about.source": "Codul sursă",
   "about.support": "Susține Readahead",
   "about.sponsor": "Sponsorizează-l pe GitHub",
+  // The app around the pages: windows, the taskbar, the widget
+  "app.couldNotOpen": "Nu am putut deschide cartea",
+  "win.notInLibrary": "Această carte nu e în bibliotecă",
+  "win.removed": "Poate a fost eliminată. Deschide biblioteca ca s-o găsești din nou.",
+  "win.openLibrary": "Deschide biblioteca",
+  "jump.recent": "Cărți recente",
+  "jump.open": "Deschide o carte…",
+  "widget.page": "{percent}% · pagina {page} din {total}",
+  "widget.read": "Citită {percent}%",
 }
 
 export default ro
