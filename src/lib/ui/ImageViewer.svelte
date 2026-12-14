@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { onMount } from 'svelte'
   import { fade } from 'svelte/transition'
   import Icon from './Icon.svelte'
@@ -159,7 +160,7 @@
   async function download() {
     try {
       const where = await savePicture(picture.src, name)
-      if (where) tell(isMobile ? 'Saved to Downloads › Readahead' : `Saved to ${where}`)
+      if (where) tell(isMobile ? t('ui.savedToDownloads') : t('ui.savedTo', { where }))
     } catch (e) {
       console.error(e)
       tell(`Couldn't save the picture: ${e}`)
@@ -187,7 +188,7 @@
   class:live
   role="dialog"
   aria-modal="true"
-  aria-label={picture.alt || 'Picture'}
+  aria-label={picture.alt || t('ui.picture')}
   tabindex="-1"
   bind:this={stage}
   style:--dim={1 - Math.min(0.6, pulled / 400)}
@@ -210,14 +211,14 @@
   />
 
   <div class="bar" style:opacity={pulled ? 0 : 1}>
-    <button class="round" onclick={onClose} aria-label="Close" title="Close (Esc)"><Icon name="close" size={20} /></button>
+    <button class="round" onclick={onClose} aria-label={t('ui.close')} title="{t('ui.close')} (Esc)"><Icon name="close" size={20} /></button>
     {#if picture.alt}<span class="alt">{picture.alt}</span>{:else}<span class="alt"></span>{/if}
     <div class="zoom">
-      <button class="round" onclick={() => zoomTo(scale / 1.5)} disabled={scale <= 1.01} aria-label="Zoom out" title="Zoom out (−)"><Icon name="minus" size={18} /></button>
-      <button class="pct" onclick={() => place(1, { x: 0, y: 0 })} title="Fit (0)">{percent}%</button>
-      <button class="round" onclick={() => zoomTo(scale * 1.5)} disabled={scale >= MAX} aria-label="Zoom in" title="Zoom in (+)"><Icon name="plus" size={18} /></button>
+      <button class="round" onclick={() => zoomTo(scale / 1.5)} disabled={scale <= 1.01} aria-label={t('ui.zoomOut')} title="{t('ui.zoomOut')} (−)"><Icon name="minus" size={18} /></button>
+      <button class="pct" onclick={() => place(1, { x: 0, y: 0 })} title="{t('ui.fit')} (0)">{percent}%</button>
+      <button class="round" onclick={() => zoomTo(scale * 1.5)} disabled={scale >= MAX} aria-label={t('ui.zoomIn')} title="{t('ui.zoomIn')} (+)"><Icon name="plus" size={18} /></button>
     </div>
-    <button class="round" onclick={download} aria-label="Save picture" title="Save picture"><Icon name="download" size={19} /></button>
+    <button class="round" onclick={download} aria-label={t('ui.savePicture')} title={t('ui.savePicture')}><Icon name="download" size={19} /></button>
   </div>
 
   {#if note}<p class="note" role="status" transition:fade={{ duration: time(160) }}>{note}</p>{/if}

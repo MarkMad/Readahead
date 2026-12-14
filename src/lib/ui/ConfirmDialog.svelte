@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { onMount } from 'svelte'
 
   let {
     title,
     message,
-    confirmLabel = 'Delete',
+    confirmLabel = t('ui.delete'),
     danger = true,
     altLabel,
     onAlt,
@@ -44,7 +45,7 @@
     <h2>{title}</h2>
     <p>{message}</p>
     <div class="buttons" class:stacked={!!altLabel}>
-      <button bind:this={cancelButton} onclick={onCancel}>Cancel</button>
+      <button bind:this={cancelButton} onclick={onCancel}>{t('ui.cancel')}</button>
       {#if altLabel}<button class="alt" onclick={onAlt}>{altLabel}</button>{/if}
       <button class="confirm" class:danger onclick={onConfirm}>{confirmLabel}</button>
     </div>

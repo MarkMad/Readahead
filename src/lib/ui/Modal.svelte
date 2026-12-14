@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import type { Snippet } from 'svelte'
 
   let {
     title,
-    confirmLabel = 'Save',
+    confirmLabel = t('ui.save'),
     onConfirm,
     onCancel,
     children,
@@ -38,7 +39,7 @@
       <h2>{title}</h2>
       {@render children()}
       <div class="buttons">
-        <button type="button" onclick={onCancel}>Cancel</button>
+        <button type="button" onclick={onCancel}>{t('ui.cancel')}</button>
         {#if confirmLabel}<button type="submit" class="confirm">{confirmLabel}</button>{/if}
       </div>
     </form>

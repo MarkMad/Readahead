@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { untrack, type Snippet } from 'svelte'
   import { cubicOut } from 'svelte/easing'
   import { fade } from 'svelte/transition'
@@ -127,9 +128,9 @@
     role="dialog" aria-modal="true" aria-label={title} in:enter out:leave>
     <header>
       {#if onBack}
-        <button type="button" class="icon" aria-label="Back" title="Back (Esc)" onclick={onBack}><Icon name="back" size={20} /></button>
+        <button type="button" class="icon" aria-label={t('ui.back')} title="{t('ui.back')} (Esc)" onclick={onBack}><Icon name="back" size={20} /></button>
       {:else}
-        <button type="button" class="icon" aria-label="Close" title="Close (Esc)" onclick={onClose}><Icon name="close" size={20} /></button>
+        <button type="button" class="icon" aria-label={t('ui.close')} title="{t('ui.close')} (Esc)" onclick={onClose}><Icon name="close" size={20} /></button>
       {/if}
       <h2>{title}</h2>
       {#if action}
