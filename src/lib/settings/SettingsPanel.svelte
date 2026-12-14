@@ -39,6 +39,7 @@
   import ReminderSection from './ReminderSection.svelte'
   import VoicesSection from './VoicesSection.svelte'
   import { voicesHere } from '../reader/voices.svelte'
+  import { hasAndroidEngines } from '../reader/speech'
   import { bridge as reminders } from './reminder'
   import AboutDialog from '../updates/AboutDialog.svelte'
   import { fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
@@ -71,7 +72,9 @@
     { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', about: t('set.aboutPages'), sections: ['layout', 'turn', 'margins', 'buttons', 'pdf'] },
     { id: 'lookup', label: t('set.tabSelection'), icon: 'search', about: t('set.aboutSelection'), sections: ['lookup'] },
     { id: 'library', label: t('set.tabLibrary'), icon: 'book', about: t('set.aboutLibrary'), sections: ['library', 'reminder'] },
-    ...(voicesHere ? [{ id: 'voices', label: t('set.tabVoices'), icon: 'listen', about: t('set.aboutVoices'), sections: ['voices'] } satisfies TabInfo] : []),
+    ...(voicesHere || hasAndroidEngines
+      ? [{ id: 'voices', label: t('set.tabVoices'), icon: 'listen', about: t('set.aboutVoices'), sections: ['voices'] } satisfies TabInfo]
+      : []),
     { id: 'sync', label: t('set.tabSync'), icon: 'cloud', about: t('set.aboutSync'), sections: ['sync'] },
     { id: 'screen', label: t('set.tabScreen'), icon: 'screen', about: t('set.aboutScreen'), sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
     { id: 'advanced', label: t('set.tabAdvanced'), icon: 'code', about: t('set.aboutAdvanced'), sections: ['css'] },

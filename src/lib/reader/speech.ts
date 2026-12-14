@@ -1,7 +1,9 @@
+import { normalizeLang } from './speechText'
 import { LOCAL, localSpeaker, voicesHere } from './voices.svelte'
+import { settings } from '../settings/settings.svelte'
 
-// Speaking text with the system's voices: the webview's own on Windows and macOS, Android's text to speech through
-// MainActivity.kt (`Speech`) on a phone, whose webview has none. One sentence at a time, so the reader can follow.
+// Speaking text with downloaded offline neural voices (desktop) and the system's voices (WebView speechSynthesis
+// on desktop, Android TextToSpeech via MainActivity.kt on phones).
 
 export interface Voice {
   id: string
@@ -12,12 +14,18 @@ export interface Voice {
   isDefault?: boolean
   /** Said by a server (Android's network voices), so it needs the internet. */
   online?: boolean
-  /** A voice the system rates as natural sounding (Android's high quality ones). */
+  /** A voice rated as natural sounding (Android's high quality ones). */
   natural?: boolean
   /** One of the downloaded natural voices (voices.svelte.ts). */
   local?: boolean
   /** The languages (base tags) it speaks, where it speaks several; `lang` is then "mul". */
   langs?: string[]
+}
+
+export interface AndroidEngine {
+  id: string
+  name: string
+  isDefault: boolean
 }
 
 export interface Line {
@@ -39,25 +47,64 @@ export interface Speaker {
   voices(): Promise<Voice[]>
   /** Say `lines` one after another, in place of anything being said. */
   speak(lines: Line[], options: SpeakOptions): void
+  /** Warm up the next paragraph's audio while the current one plays (optional). */
+  prefetch?(lines: Line[], options: SpeakOptions): void
   stop(): void
   onStart: (id: string) => void
   onDone: (id: string) => void
   onError: (message: string) => void
 }
 
-/** The language part of a tag: "ru" for "ru-RU". */
-export const baseLang = (tag: string | null | undefined) => (tag ?? '').toLowerCase().split(/[-_]/)[0] ?? ''
+/** The normalized 2-letter base language of a tag: "ru" for "ru-RU" or "rus". */
+export const baseLang = (tag: string | null | undefined) => normalizeLang(tag)
 
 /** Whether a voice reads `lang`. */
-export const speaks = (v: Voice, lang: string) => baseLang(v.lang) === baseLang(lang) || !!v.langs?.includes(baseLang(lang))
+export const speaks = (v: Voice, lang: string) => {
+  const b = baseLang(lang)
+  return !!b && (baseLang(v.lang) === b || !!v.langs?.includes(b))
+}
 
 interface AndroidSpeech {
   voices(): string
+  engines?(): string
+  engine?(): string
+  setEngine?(pkg: string): void
+  openSettings?(): void
   speak(lines: string, rate: number, pitch: number, voice: string, lang: string): void
   stop(): void
 }
 
+const androidBridge = () => (window as unknown as { ReadaheadSpeech?: AndroidSpeech }).ReadaheadSpeech
+
+/** Whether the Android TTS engine picker is available on this device. */
+export const hasAndroidEngines = !!androidBridge()?.engines
+
+/** Installed Android TTS engines (Google, Samsung, MultiTTS, RHVoice, etc.). */
+export async function androidEngines(): Promise<AndroidEngine[]> {
+  const bridge = androidBridge()
+  if (!bridge?.engines) return []
+  for (let i = 0; i < 40; i++) {
+    const list = JSON.parse(bridge.engines()) as AndroidEngine[] | null
+    if (list) return list
+    await new Promise((r) => setTimeout(r, 150))
+  }
+  return []
+}
+
+/** Switch the Android TTS engine ("" for the system default). */
+export function setAndroidEngine(pkg: string) {
+  androidBridge()?.setEngine?.(pkg)
+}
+
+/** Open Android's system Text-to-speech settings screen. */
+export function openAndroidSpeechSettings() {
+  androidBridge()?.openSettings?.()
+}
+
 function android(bridge: AndroidSpeech): Speaker {
+  // Apply saved Android engine preference on startup (no-op if default "").
+  if (settings.speechEngine && bridge.setEngine) bridge.setEngine(settings.speechEngine)
+
   const speaker: Speaker = {
     async voices() {
       // The engine starts in the background: ask again until it is ready.
@@ -162,6 +209,9 @@ function both(system: Speaker | null, local: Speaker): Speaker {
         system?.speak(lines, options)
       }
     },
+    prefetch(lines, options) {
+      if (options.voice?.startsWith(LOCAL)) local.prefetch?.(lines, options)
+    },
     stop() {
       local.stop()
       system?.stop()
@@ -184,7 +234,7 @@ let made: Speaker | null | undefined
 /** The way to speak here, or null where there is none. */
 export function speaker(): Speaker | null {
   if (made !== undefined) return made
-  const bridge = (window as unknown as { ReadaheadSpeech?: AndroidSpeech }).ReadaheadSpeech
+  const bridge = androidBridge()
   const system = bridge ? android(bridge) : 'speechSynthesis' in window ? web() : null
   made = voicesHere ? both(system, localSpeaker()) : system
   return made

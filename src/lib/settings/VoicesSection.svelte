@@ -2,16 +2,48 @@
   import { onMount } from 'svelte'
   import { t, lang, locale } from '../i18n'
   import Icon from '../ui/Icon.svelte'
-  import { baseLang } from '../reader/speech'
+  import PillSelect from '../ui/PillSelect.svelte'
   import {
-    packs, loadPacks, downloadPack, cancelPack, deletePack, engineName, voiceName, localSpeaker, LOCAL, type VoicePack,
+    baseLang,
+    hasAndroidEngines,
+    androidEngines,
+    setAndroidEngine,
+    openAndroidSpeechSettings,
+    type AndroidEngine,
+  } from '../reader/speech'
+  import { settings, updateSettings } from './settings.svelte'
+  import {
+    packs,
+    voicesHere,
+    loadPacks,
+    downloadPack,
+    cancelPack,
+    deletePack,
+    engineName,
+    voiceName,
+    localSpeaker,
+    LOCAL,
+    type VoicePack,
   } from '../reader/voices.svelte'
 
-  const speaker = localSpeaker()
+  const speaker = voicesHere ? localSpeaker() : null
+  let engines = $state<AndroidEngine[]>([])
+
   onMount(() => {
-    void loadPacks()
-    return () => speaker.stop()
+    if (voicesHere) void loadPacks()
+    if (hasAndroidEngines) void androidEngines().then((list) => (engines = list))
+    return () => speaker?.stop()
   })
+
+  const engineOptions = $derived([
+    { id: '', label: t('voices.androidDefault') },
+    ...engines.map((e) => ({ id: e.id, label: e.name })),
+  ])
+
+  function pickEngine(pkg: string) {
+    updateSettings({ speechEngine: pkg })
+    setAndroidEngine(pkg)
+  }
 
   const names = new Intl.DisplayNames([locale], { type: 'language' })
   const langName = (tag: string) => {
@@ -22,10 +54,15 @@
     }
   }
 
-  /** The packs of many voices first, then the voices in the app's language, then the rest by language. */
+  /** Packs that speak the app's language first, multi-voice packs before single Piper voices. */
   const sorted = $derived(
     [...packs.list].sort((a, b) => {
-      const rank = (p: VoicePack) => (p.engine !== 'piper' ? 0 : baseLang(p.voices[0]!.lang) === lang ? 1 : 2)
+      const speaksApp = (p: VoicePack) =>
+        p.langs.includes(lang) || p.voices.some((v) => baseLang(v.lang) === lang)
+      const rank = (p: VoicePack) => {
+        if (p.engine === 'piper') return speaksApp(p) ? 2 : 3
+        return speaksApp(p) && !p.langs.length ? 0 : 1
+      }
       return rank(a) - rank(b) || langName(a.voices[0]!.lang).localeCompare(langName(b.voices[0]!.lang), locale)
     }),
   )
@@ -55,6 +92,7 @@
   let tryFailed = $state('')
 
   function listen(p: VoicePack, voice: { id: string; lang: string }) {
+    if (!speaker) return
     if (trying === voice.id) {
       speaker.stop()
       trying = null
@@ -73,51 +111,75 @@
   }
 </script>
 
-<section>
-  <h3>{t('voices.title')}</h3>
-  <p class="note">{t('voices.intro')}</p>
-  <ul>
-    {#each sorted as p (p.id)}
-      {@const progress = packs.progress[p.id]}
-      <li>
-        <div class="head">
-          <span class="who">
-            <strong>{p.engine === 'piper' ? p.voices[0]!.name : engineName(p)}</strong>
-            <span class="sub">
-              {languages(p)} · {p.engine === 'piper' ? t('voices.piper') : t('voices.count', { n: p.voices.length })}
-              {#if p.engine === 'kokoro'}· {p.id.includes('int8') ? t('voices.small') : t('voices.fullSize')}{/if}
-              · {t('voices.mb', { n: p.size })}
+{#if hasAndroidEngines}
+  <section>
+    <h3>{t('voices.androidTitle')}</h3>
+    {#if engines.length > 0}
+      <div class="pick">
+        <span>{t('voices.androidEngine')}</span>
+        <PillSelect value={settings.speechEngine} options={engineOptions} label={t('voices.androidEngine')} onchange={pickEngine} />
+      </div>
+    {/if}
+    <p class="note">{t('voices.androidNote')}</p>
+    <button class="action" onclick={openAndroidSpeechSettings}>{t('voices.androidSettings')}</button>
+  </section>
+{/if}
+
+{#if voicesHere}
+  <section>
+    <h3>{t('voices.title')}</h3>
+    <p class="note">{t('voices.intro')}</p>
+    <ul>
+      {#each sorted as p (p.id)}
+        {@const progress = packs.progress[p.id]}
+        <li>
+          <div class="head">
+            <span class="who">
+              <strong>
+                {p.engine === 'piper'
+                  ? p.voices[0]!.name
+                  : p.id.startsWith('kokoro-ru')
+                    ? `${engineName(p)} · ${p.voices.map((v) => v.name).join(', ')}`
+                    : engineName(p)}
+              </strong>
+              <span class="sub">
+                {languages(p)} · {p.engine === 'piper' ? t('voices.piper') : t('voices.count', { n: p.voices.length })}
+                {#if p.engine === 'kokoro'}· {p.id.includes('fp32') || p.id === 'kokoro-multi-lang-v1_0' ? t('voices.fullSize') : t('voices.small')}{/if}
+                · {t('voices.mb', { n: p.size })}
+              </span>
             </span>
-          </span>
-          {#if progress !== undefined}
-            <span class="bar" style:--done="{Math.round(progress * 100)}%" aria-label={t('voices.downloading')}></span>
-            <button onclick={() => cancelPack(p.id)}>{t('ui.cancel')}</button>
-          {:else if p.installed}
-            <button class="quiet" onclick={() => deletePack(p.id)} title={t('ui.delete')} aria-label={t('ui.delete')}>
-              <Icon name="trash" size={16} />
-            </button>
-          {:else}
-            <button class="primary" onclick={() => downloadPack(p.id)}>{t('voices.download')}</button>
-          {/if}
-        </div>
-        {#if p.installed}
-          <div class="voices">
-            {#each p.voices as v (v.id)}
-              <button class="voice" class:on={trying === v.id} onclick={() => listen(p, v)} title={t('voices.listen')}>
-                <Icon name={trying === v.id ? 'pause' : 'play'} size={12} />
-                {voiceName(v.name)}{#if p.engine === 'kokoro'}<span class="lang">{langName(v.lang)}</span>{/if}
+            {#if progress !== undefined}
+              <span class="bar" style:--done="{Math.round(progress * 100)}%" aria-label={t('voices.downloading')}></span>
+              <button onclick={() => cancelPack(p.id)}>{t('ui.cancel')}</button>
+            {:else if p.installed}
+              <button class="quiet" onclick={() => deletePack(p.id)} title={t('ui.delete')} aria-label={t('ui.delete')}>
+                <Icon name="trash" size={16} />
               </button>
-            {/each}
+            {:else}
+              <button class="primary" onclick={() => downloadPack(p.id)}>{t('voices.download')}</button>
+            {/if}
           </div>
-        {/if}
-        {#if packs.failed[p.id]}<p class="error" role="alert">{t('voices.failed', { reason: packs.failed[p.id]! })}</p>{/if}
-      </li>
-    {/each}
-  </ul>
-  {#if tryFailed}<p class="error" role="alert">{tryFailed}</p>{/if}
-</section>
+          {#if p.installed}
+            <div class="voices">
+              {#each p.voices as v (v.id)}
+                <button class="voice" class:on={trying === v.id} onclick={() => listen(p, v)} title={t('voices.listen')}>
+                  <Icon name={trying === v.id ? 'pause' : 'play'} size={12} />
+                  {voiceName(v.name)}{#if p.engine === 'kokoro'}<span class="lang">{langName(v.lang)}</span>{/if}
+                </button>
+              {/each}
+            </div>
+          {/if}
+          {#if packs.failed[p.id]}<p class="error" role="alert">{t('voices.failed', { reason: packs.failed[p.id]! })}</p>{/if}
+        </li>
+      {/each}
+    </ul>
+    {#if tryFailed}<p class="error" role="alert">{tryFailed}</p>{/if}
+  </section>
+{/if}
 
 <style>
+  .pick { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.55rem; }
+  .action { margin-top: 0.25rem; }
   .note { margin: 0 0 0.8rem; color: var(--muted); font-size: 0.82rem; line-height: 1.5; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
   li { padding: 0.55rem 0; border-top: 1px solid color-mix(in srgb, var(--muted) 18%, transparent); }

@@ -171,8 +171,9 @@ class Keys(private val activity: MainActivity) {
  * mark the sentence and fetch the next paragraph.
  */
 class Speech(private val activity: MainActivity) : TextToSpeech.OnInitListener {
-  private val tts = TextToSpeech(activity.applicationContext, this)
+  @Volatile private var tts: TextToSpeech = TextToSpeech(activity.applicationContext, this)
   @Volatile private var ready = false
+  @Volatile private var selectedEngine = ""
 
   override fun onInit(status: Int) {
     ready = status == TextToSpeech.SUCCESS
@@ -184,6 +185,7 @@ class Speech(private val activity: MainActivity) : TextToSpeech.OnInitListener {
       override fun onError(id: String) = send("error", id, activity.getString(R.string.speech_failed))
       override fun onError(id: String, code: Int) = send("error", id, activity.getString(R.string.speech_failed_code, code))
     })
+    activity.tell("window.dispatchEvent(new Event('readahead-speech-voices'))")
   }
 
   private fun send(type: String, id: String, message: String? = null) {
@@ -192,13 +194,64 @@ class Speech(private val activity: MainActivity) : TextToSpeech.OnInitListener {
     activity.tell("window.dispatchEvent(new CustomEvent('readahead-speech', { detail: $detail }))")
   }
 
+  /** Installed Android TTS engines (Google, Samsung, MultiTTS, RHVoice, etc.), or "null" while starting. */
+  @JavascriptInterface
+  fun engines(): String {
+    if (!ready) return "null"
+    val defaultPkg = tts.defaultEngine ?: ""
+    val list = JSONArray()
+    for (e in tts.engines.orEmpty().sortedBy { it.label }) {
+      list.put(
+        JSONObject()
+          .put("id", e.name)
+          .put("name", e.label)
+          .put("isDefault", e.name == defaultPkg),
+      )
+    }
+    return list.toString()
+  }
+
+  @JavascriptInterface
+  fun engine(): String = selectedEngine
+
+  /** Switch to another installed Android TTS engine ("" for the system default). */
+  @JavascriptInterface
+  @Synchronized
+  fun setEngine(pkg: String) {
+    val next = pkg.trim()
+    if (next == selectedEngine) return
+    selectedEngine = next
+    ready = false
+    val old = tts
+    try {
+      old.stop()
+      old.shutdown()
+    } catch (_: Exception) {}
+    tts = if (next.isEmpty()) TextToSpeech(activity.applicationContext, this)
+    else TextToSpeech(activity.applicationContext, this, next)
+  }
+
+  /** Open Android's system Text-to-speech settings so the user can install or pick higher-quality voices. */
+  @JavascriptInterface
+  fun openSettings() {
+    activity.runOnUiThread {
+      for (action in listOf("com.android.settings.TTS_SETTINGS", TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) {
+        try {
+          activity.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+          return@runOnUiThread
+        } catch (_: Exception) {}
+      }
+    }
+  }
+
   /** The voices, as a JSON list; "null" while the engine is still starting. */
   @JavascriptInterface
   fun voices(): String {
     if (!ready) return "null"
-    val default = tts.defaultVoice?.name
+    val engine = tts
+    val default = engine.defaultVoice?.name
     val list = JSONArray()
-    for (v in tts.voices.orEmpty().sortedWith(compareBy<Voice>({ it.locale.toLanguageTag() }, { -it.quality }, { it.name }))) {
+    for (v in engine.voices.orEmpty().sortedWith(compareBy<Voice>({ it.locale.toLanguageTag() }, { -it.quality }, { it.isNetworkConnectionRequired }, { it.name }))) {
       if (v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) == true) continue
       list.put(
         JSONObject()
@@ -224,15 +277,16 @@ class Speech(private val activity: MainActivity) : TextToSpeech.OnInitListener {
   @JavascriptInterface
   fun speak(json: String, rate: Float, pitch: Float, voice: String, lang: String) {
     if (!ready) return send("error", "", activity.getString(R.string.speech_not_ready))
-    val chosen = tts.voices.orEmpty().firstOrNull { it.name == voice }
-    if (chosen != null) tts.voice = chosen
-    else if (lang.isNotEmpty()) tts.language = Locale.forLanguageTag(lang)
-    tts.setSpeechRate(rate)
-    tts.setPitch(pitch)
+    val engine = tts
+    val chosen = engine.voices.orEmpty().firstOrNull { it.name == voice }
+    if (chosen != null) engine.voice = chosen
+    else if (lang.isNotEmpty()) engine.language = Locale.forLanguageTag(lang)
+    engine.setSpeechRate(rate)
+    engine.setPitch(pitch)
     val lines = JSONArray(json)
     for (i in 0 until lines.length()) {
       val line = lines.getJSONObject(i)
-      tts.speak(line.getString("text"), if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, line.getString("id"))
+      engine.speak(line.getString("text"), if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, line.getString("id"))
     }
   }
 

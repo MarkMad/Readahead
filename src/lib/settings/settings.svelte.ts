@@ -71,6 +71,8 @@ export interface ReaderSettings {
   speechPitch: number
   /** Reading aloud: the voice picked for each language ("ru", "en"), by its id. */
   speechVoices: Record<string, string>
+  /** Phones: chosen Android TTS engine package name ("" for the system default). */
+  speechEngine: string
   /** How bright the screen is while a book is open, 0.05..1; null leaves it to the system. See BRIGHTNESS. */
   brightness: number | null
   /** The search engine tried first, by id (lookup.ts), or "custom". */
@@ -294,6 +296,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   speechRate: 1,
   speechPitch: 1,
   speechVoices: {},
+  speechEngine: '',
   brightness: null,
   searchEngine: 'google',
   searchCustom: '',
@@ -343,6 +346,7 @@ function load(): ReaderSettings {
     const picked = saved.speechVoices
     if (picked && typeof picked === 'object')
       s.speechVoices = Object.fromEntries(Object.entries(picked).filter(([k, v]) => typeof k === 'string' && typeof v === 'string'))
+    if (typeof saved.speechEngine === 'string') s.speechEngine = saved.speechEngine.slice(0, 200)
     for (const key of ['searchEngine', 'searchCustom', 'translator', 'translateApp', 'translateCustom', 'translateTo'] as const)
       if (typeof saved[key] === 'string') s[key] = saved[key].slice(0, 500)
     if (typeof saved.searchPreview === 'boolean') s.searchPreview = saved.searchPreview

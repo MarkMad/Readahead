@@ -751,6 +751,12 @@ const ru: Messages = {
   // Natural voices: full-size Kokoro
   "voices.fullSize": "полный размер, быстрее на старых компьютерах",
   "voices.small": "меньший размер",
+  // Android speech engine
+  "voices.androidTitle": "Речевой движок телефона",
+  "voices.androidEngine": "Движок",
+  "voices.androidDefault": "По умолчанию",
+  "voices.androidNote": "Выберите Google, Samsung, MultiTTS, RHVoice или другой установленный на телефоне движок для чтения без интернета.",
+  "voices.androidSettings": "Открыть настройки речи Android",
   // About: the license
   "about.license": "Свободная программа под лицензией GNU GPL версии 3 или более поздней. Предоставляется без каких-либо гарантий.",
   "about.licenseLink": "Лицензия",

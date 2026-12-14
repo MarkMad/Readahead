@@ -751,6 +751,12 @@ const fr: Messages = {
   // Natural voices: full-size Kokoro
   "voices.fullSize": "taille complète, plus rapide sur les ordinateurs anciens",
   "voices.small": "plus léger",
+  // Android speech engine
+  "voices.androidTitle": "Moteur vocal du téléphone",
+  "voices.androidEngine": "Moteur",
+  "voices.androidDefault": "Par défaut du système",
+  "voices.androidNote": "Choisissez Google, Samsung, MultiTTS, RHVoice ou un autre moteur vocal installé sur ce téléphone pour la lecture hors ligne.",
+  "voices.androidSettings": "Ouvrir les réglages vocaux Android",
   // About: the license
   "about.license": "Logiciel libre sous licence GNU GPL, version 3 ou ultérieure. Fourni sans aucune garantie.",
   "about.licenseLink": "Licence",

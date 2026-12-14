@@ -751,6 +751,12 @@ const ro: Messages = {
   // Natural voices: full-size Kokoro
   "voices.fullSize": "mărime completă, mai rapidă pe calculatoare mai vechi",
   "voices.small": "mai mică",
+  // Android speech engine
+  "voices.androidTitle": "Motor vocal al telefonului",
+  "voices.androidEngine": "Motor",
+  "voices.androidDefault": "Implicit de sistem",
+  "voices.androidNote": "Alege Google, Samsung, MultiTTS, RHVoice sau alt motor vocal instalat pe telefon pentru citire fără internet.",
+  "voices.androidSettings": "Deschide setările vocale Android",
   // About: the license
   "about.license": "Software liber, sub licența GNU GPL, versiunea 3 sau mai nouă. Vine fără nicio garanție.",
   "about.licenseLink": "Licența",

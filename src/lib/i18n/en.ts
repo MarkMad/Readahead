@@ -756,6 +756,12 @@ const en = {
   // Natural voices: full-size Kokoro
   "voices.fullSize": "full size, faster on older computers",
   "voices.small": "smaller",
+  // Android speech engine
+  "voices.androidTitle": "Phone speech engine",
+  "voices.androidEngine": "Engine",
+  "voices.androidDefault": "System default",
+  "voices.androidNote": "Pick Google, Samsung, MultiTTS, RHVoice or another speech engine installed on this phone for offline reading.",
+  "voices.androidSettings": "Open Android speech settings",
   // About: the license
   "about.license": "Free software under the GNU GPL, version 3 or later. It comes with no warranty.",
   "about.licenseLink": "License",
