@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { open } from '@tauri-apps/plugin-dialog'
   import {
     sync,
@@ -38,10 +39,10 @@
   })
 
   const st = $derived(sync.status)
-  const label = $derived(st?.provider === 'gdrive' ? 'Google Drive' : st?.provider === 'folder' ? 'Folder' : '')
+  const label = $derived(st?.provider === 'gdrive' ? 'Google Drive' : st?.provider === 'folder' ? t('sync.folder') : '')
 
   async function pickFolder() {
-    const dir = await open({ directory: true, title: 'Choose a folder to sync through' })
+    const dir = await open({ directory: true, title: t('sync.chooseFolder') })
     if (typeof dir === 'string') {
       await connectFolder(dir)
       if (!sync.error) choosing = null
@@ -64,86 +65,82 @@
       <span class="who">
         <strong>{label}</strong>
         <span class="sub">
-          {#if st.paused}Sync is off{:else}{st.lastSync ? `Synced ${ago(st.lastSync)}` : 'Not synced yet'}{sync.summary ? ` · ${sync.summary}` : ''}{/if}
+          {#if st.paused}{t('sync.isOff')}{:else}{st.lastSync ? t('sync.synced', { ago: ago(st.lastSync) }) : t('sync.notYet')}{sync.summary ? ` · ${sync.summary}` : ''}{/if}
         </span>
         {#if st.provider === 'folder'}<span class="sub path" title={st.folder}>{st.folder}</span>{/if}
       </span>
     </div>
     <label class="line">
-      <span>Sync</span>
+      <span>{t('sync.sync')}</span>
       <input type="checkbox" role="switch" checked={!st.paused} disabled={sync.busy}
         onchange={(e) => setSyncPaused(!e.currentTarget.checked)} />
     </label>
     {#if st.paused}
       <p class="note">
-        Nothing syncs while this is off: changes stay on this device. You stay {st.provider === 'gdrive' ? 'signed in' : 'set up'},
-        so turning it back on catches up at once.
+        {st.provider === 'gdrive' ? t('sync.offNoteDrive') : t('sync.offNoteFolder')}
       </p>
     {:else}
       <p class="note">
-        Your books, reading position, highlights and bookmarks follow you between devices; a book removed here is removed
-        everywhere. A book’s ⋯ menu can keep it on this device only.
+        {t('sync.onNote')}
       </p>
     {/if}
     {#if st.excluded}
       <p class="note">
-        {st.excluded} {st.excluded === 1 ? 'book was' : 'books were'} removed from this device only.
-        <button class="link inline" onclick={restoreExcluded} disabled={sync.busy}>Download {st.excluded === 1 ? 'it' : 'them'} again</button>
+        {t('sync.excluded', { n: st.excluded })}
+        <button class="link inline" onclick={restoreExcluded} disabled={sync.busy}>{t('sync.downloadAgain', { n: st.excluded })}</button>
       </p>
     {/if}
     <div class="actions">
       {#if !st.paused}
-        <button class="primary" onclick={syncNow} disabled={sync.busy}>{sync.busy ? 'Syncing…' : 'Sync now'}</button>
+        <button class="primary" onclick={syncNow} disabled={sync.busy}>{sync.busy ? t('sync.syncing') : t('sync.now')}</button>
       {/if}
-      <button onclick={disconnectSync} disabled={sync.busy}>Disconnect</button>
+      <button onclick={disconnectSync} disabled={sync.busy}>{t('sync.disconnect')}</button>
     </div>
   {:else if choosing === 'own'}
     <p class="note">
-      To use your own Google project: in Google Cloud Console enable the Drive API, create an OAuth client ID
-      of type “Desktop app” and paste its ID and secret here. Readahead keeps its files in a “Readahead”
-      folder in your Drive and can only see files it created itself.
+      {t('sync.ownNote')}
     </p>
-    <input placeholder="Client ID" bind:value={clientId} spellcheck="false" autocomplete="off" />
-    <input placeholder="Client secret" type="password" bind:value={clientSecret} autocomplete="off" />
+    <input placeholder={t('sync.clientId')} bind:value={clientId} spellcheck="false" autocomplete="off" />
+    <input placeholder={t('sync.clientSecret')} type="password" bind:value={clientSecret} autocomplete="off" />
     <div class="actions">
       <button class="primary" onclick={() => connectDrive(true)} disabled={sync.busy || !clientId.trim() || !clientSecret.trim()}>
-        {signingIn ? `Waiting for the browser… ${timeLeft}` : 'Sign in with Google'}
+        {signingIn ? t('sync.waiting', { left: timeLeft }) : t('sync.signIn')}
       </button>
       {#if signingIn}
-        <button onclick={cancelSignIn}>Cancel</button>
+        <button onclick={cancelSignIn}>{t('ui.cancel')}</button>
       {:else}
-        <button onclick={() => (choosing = null)} disabled={sync.busy}>Back</button>
+        <button onclick={() => (choosing = null)} disabled={sync.busy}>{t('ui.back')}</button>
       {/if}
     </div>
   {:else}
-    <p class="note">Keep your books, reading position, highlights and bookmarks in step across your devices.</p>
+    <p class="note">{t('sync.intro')}</p>
     <button class="choice" onclick={() => (st?.gdriveBuiltin ? connectDrive(false) : (choosing = 'own'))} disabled={sync.busy}>
       <span class="badge"><Icon name="cloud" size={22} /></span>
       <span class="who">
         <strong>Google Drive</strong>
-        <span class="sub">{signingIn ? `Waiting for the browser… ${timeLeft}` : 'In a folder of your own Drive'}</span>
+        <span class="sub">{signingIn ? t('sync.waiting', { left: timeLeft }) : t('sync.driveSub')}</span>
       </span>
       <Icon name="chevron" size={16} />
     </button>
     {#if signingIn}
-      <div class="actions"><button onclick={cancelSignIn}>Cancel</button></div>
+      <div class="actions"><button onclick={cancelSignIn}>{t('ui.cancel')}</button></div>
     {:else}
       <button class="choice" onclick={pickFolder} disabled={sync.busy}>
         <span class="badge"><Icon name="folder" size={22} /></span>
         <span class="who">
-          <strong>A folder</strong>
-          <span class="sub">One that Dropbox, OneDrive or Syncthing keeps in step</span>
+          <strong>{t('sync.aFolder')}</strong>
+          <span class="sub">{t('sync.folderSub')}</span>
         </span>
         <Icon name="chevron" size={16} />
       </button>
     {/if}
     {#if signingIn}
       <p class="note wait">
-        Finish signing in in your browser within {timeLeft}. If Google shows an error there instead, cancel here.
+        {t('sync.finishInBrowser', { left: timeLeft })}
       </p>
     {/if}
     {#if st?.gdriveBuiltin && !signingIn}
-      <button class="link" onclick={() => (choosing = 'own')} disabled={sync.busy}>Advanced: use my own Google client</button>
+      <button class="link" onclick={() => (choosing = 'own')} disabled={sync.busy}>{t('sync.ownClient')}</button>
     {/if}
   {/if}
   {#if sync.error}<p class="error" role="alert">{sync.error}</p>{/if}

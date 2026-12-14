@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { decodeText, esc, makeHtmlBook, type TextBook } from './textbook'
 
 /**
@@ -12,7 +13,7 @@ import { decodeText, esc, makeHtmlBook, type TextBook } from './textbook'
  * Everything taken from a file is escaped, and colours are checked, so a file cannot add markup of its own.
  */
 export async function makeOfficeBook(bytes: ArrayBuffer, format: string): Promise<TextBook> {
-  if (format === 'csv') return sheetBook([{ name: 'Sheet', rows: parseCsv(decodeText(bytes)) }], {})
+  if (format === 'csv') return sheetBook([{ name: t('fmt.sheet'), rows: parseCsv(decodeText(bytes)) }], {})
   const zip = await openZip(bytes)
   const core = await zip.xml('docProps/core.xml')
   const meta = { title: text(core, 'title'), author: text(core, 'creator') }
@@ -95,7 +96,7 @@ interface Page {
 }
 
 function pagedBook(pages: Page[], css: string, meta: Meta, urls: string[]): TextBook {
-  if (!pages.length) pages = [{ html: '', width: 800, height: 600, label: 'Empty' }]
+  if (!pages.length) pages = [{ html: '', width: 800, height: 600, label: t('fmt.empty') }]
   const docs = pages.map((p) => {
     const str =
       `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=${p.width}, height=${p.height}">` +
@@ -238,7 +239,7 @@ async function readSheets(zip: Zip): Promise<Sheet[]> {
       }
       if (cells.length) rows[r] = cells
     }
-    sheets.push({ name: sheet.getAttribute('name') ?? 'Sheet', rows })
+    sheets.push({ name: sheet.getAttribute('name') ?? t('fmt.sheet'), rows })
   }
   return sheets
 }
@@ -661,7 +662,7 @@ async function slideBook(zip: Zip, meta: Meta): Promise<TextBook> {
       html: `<div style="position:absolute;inset:0;background:${background}"></div>${html}`,
       width,
       height,
-      label: title ? `${index + 1}. ${title}` : `Slide ${index + 1}`,
+      label: title ? `${index + 1}. ${title}` : t('fmt.slide', { n: index + 1 }),
     })
   }
   return pagedBook(pages, SLIDE_CSS, meta, urls)

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { untrack } from 'svelte'
   import Modal from '../ui/Modal.svelte'
   import { MAX_TAG_NAME } from './folders'
@@ -28,20 +29,20 @@
   }
 
   function merge() {
-    if (!picked.length) return (error = 'Pick a tag to merge with')
-    if (!name.trim()) return (error = 'Enter a name')
+    if (!picked.length) return (error = t('tags.pickMerge'))
+    if (!name.trim()) return (error = t('tags.enterName'))
     onMerge([tag, ...picked], name)
   }
 </script>
 
-<Modal title="Merge “{tag}” with" confirmLabel="Merge" onConfirm={merge} {onCancel}>
+<Modal title={t('tags.mergeTitle', { tag })} confirmLabel={t('tags.merge')} onConfirm={merge} {onCancel}>
   <div class="chips">
     {#each others as t (t)}
       <button type="button" aria-pressed={picked.includes(t)} class:on={picked.includes(t)} onclick={() => toggle(t)}>{t}</button>
     {/each}
   </div>
   <label>
-    Name of the merged tag
+    {t('tags.mergedName')}
     <input type="text" bind:value={name} oninput={() => (error = '')} maxlength={MAX_TAG_NAME} />
   </label>
   {#if error}<p role="alert">{error}</p>{/if}

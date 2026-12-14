@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { onMount } from 'svelte'
   import { openLink } from '../platform/links'
   import { onPlay } from '../platform/platform'
@@ -15,42 +16,49 @@
 
   const REPO = 'https://github.com/TimurCravtov/Readahead'
   const SPONSOR = 'https://github.com/sponsors/TimurCravtov'
+  const LICENSE = `${REPO}/blob/main/LICENSE`
 
   let showLog = $state(false)
 
   onMount(loadCurrentVersion)
 </script>
 
-<Dialog title={showLog ? "What's new" : 'About'} {onClose} onBack={showLog ? () => (showLog = false) : undefined} width={showLog ? 480 : 400}>
+<Dialog title={showLog ? t('upd.whatsNew') : t('about.title')} {onClose} onBack={showLog ? () => (showLog = false) : undefined} width={showLog ? 480 : 400}>
   {#if showLog}
     <ReleaseNotesList releases={changelog} />
   {:else}
     <div class="hero">
       <img src={logo} alt="" />
       <h3>Readahead</h3>
-      <p class="version">{updater.currentVersion ? `Version ${updater.currentVersion}` : ' '}</p>
-      <p class="about">An ebook reader for your computer and phone, with notes, highlights and sync through your own Google Drive.</p>
+      <p class="version">{updater.currentVersion ? t('upd.version', { version: updater.currentVersion }) : ' '}</p>
+      <p class="about">{t('about.text')}</p>
     </div>
 
     <div class="rows">
       {#if changelog.length}
         <button class="row" onclick={() => (showLog = true)}>
           <span class="round"><Icon name="info" size={19} /></span>
-          <span class="words"><span>What's new</span><small>What changed in each version</small></span>
+          <span class="words"><span>{t('upd.whatsNew')}</span><small>{t('about.changes')}</small></span>
           <span class="end"><Icon name="chevron" size={18} /></span>
         </button>
       {/if}
       <a class="row" href={REPO} onclick={(e) => (e.preventDefault(), openLink(REPO))}>
         <span class="round"><Icon name="external" size={18} /></span>
-        <span class="words"><span>Source code</span><small>github.com/TimurCravtov/Readahead</small></span>
+        <span class="words"><span>{t('about.source')}</span><small>github.com/TimurCravtov/Readahead</small></span>
       </a>
       {#if !onPlay}
         <a class="row" href={SPONSOR} onclick={(e) => (e.preventDefault(), openLink(SPONSOR))}>
           <span class="round"><Icon name="heart" size={18} /></span>
-          <span class="words"><span>Support Readahead</span><small>Sponsor it on GitHub</small></span>
+          <span class="words"><span>{t('about.support')}</span><small>{t('about.sponsor')}</small></span>
         </a>
       {/if}
     </div>
+    <!-- The attribution stays as it is in every language: NOTICE asks for these words. -->
+    <p class="legal">
+      Readahead by Timur Cravtov · © 2026<br />
+      {t('about.license')}
+      <a href={LICENSE} onclick={(e) => (e.preventDefault(), openLink(LICENSE))}>{t('about.licenseLink')}</a>
+    </p>
   {/if}
 </Dialog>
 
@@ -63,6 +71,8 @@
     color: var(--muted); background: var(--fill);
   }
   .about { margin: 0; max-width: 30ch; color: var(--muted); font-size: 0.92rem; line-height: 1.55; }
+  .legal { margin: 0.9rem 0 0; color: var(--muted); font-size: 0.75rem; line-height: 1.5; text-align: center; }
+  .legal a { color: inherit; text-decoration: underline; }
 
   /* Rows as in a phone's settings: a round icon, the words, and where it goes. */
   .rows { display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; background: var(--fill); }

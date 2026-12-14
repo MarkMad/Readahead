@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { onMount, tick } from 'svelte'
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import Reader from './Reader.svelte'
@@ -59,9 +60,9 @@
     <TitleBar />
     <EmptyState
       icon="book"
-      title="This book is not in the library"
-      text="It may have been removed. Open the library to find it again."
-      action="Open the library"
+      title={t('win.notInLibrary')}
+      text={t('win.removed')}
+      action={t('win.openLibrary')}
       actionIcon="book"
       onAction={back}
     />

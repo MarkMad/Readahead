@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { onMount } from 'svelte'
   import { flip } from 'svelte/animate'
   import { cubicOut } from 'svelte/easing'
@@ -78,14 +79,14 @@
       </div>
     {/each}
     {#if canAdd}
-      <button class="add-tile" onclick={onAdd} title="Add books" aria-label="Add books">
+      <button class="add-tile" onclick={onAdd} title={t('lib.addBooks')} aria-label={t('lib.addBooks')}>
         <span class="plate"><Icon name="plus" size={layout === 'grid' ? 30 : 20} /></span>
-        {#if layout === 'list'}<span class="label">Add books</span>{/if}
+        {#if layout === 'list'}<span class="label">{t('lib.addBooks')}</span>{/if}
       </button>
     {/if}
   </div>
 {:else}
-  <p class="none">No books match.</p>
+  <p class="none">{t('lib.noMatch')}</p>
 {/if}
 
 <style>

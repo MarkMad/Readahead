@@ -54,12 +54,30 @@ fn write_icons(dir: &std::path::Path, books: &[RecentBook]) -> Vec<Option<std::p
 }
 
 /// Put `books` (newest first) in the jump list. Elsewhere than on Windows there is no such list.
+/// The jump list's own words: its group of books and the task that opens one.
+#[cfg(windows)]
+struct Labels {
+    recent: String,
+    open: String,
+}
+
 #[tauri::command]
-pub fn set_recent_books(app: tauri::AppHandle, books: Vec<RecentBook>, add_icon: Option<Vec<u8>>) {
+pub fn set_recent_books(
+    app: tauri::AppHandle,
+    books: Vec<RecentBook>,
+    add_icon: Option<Vec<u8>>,
+    recent_label: Option<String>,
+    open_label: Option<String>,
+) {
     #[cfg(windows)]
     {
         use tauri::Manager;
         let dir = app.path().app_data_dir().map(|d| d.join("jumplist")).ok();
+        // In the app's language; English when not given.
+        let labels = Labels {
+            recent: recent_label.unwrap_or_else(|| "Recent books".into()),
+            open: open_label.unwrap_or_else(|| "Open a book…".into()),
+        };
         // COM wants a thread of its own; the list takes a moment and nothing waits for it.
         std::thread::spawn(move || {
             let icons = match &dir {
@@ -73,13 +91,13 @@ pub fn set_recent_books(app: tauri::AppHandle, books: Vec<RecentBook>, add_icon:
                 }
                 _ => None,
             };
-            if let Err(e) = win::build(&books, &icons, add.as_deref()) {
+            if let Err(e) = win::build(&books, &icons, add.as_deref(), &labels) {
                 eprintln!("Could not update the jump list: {e}");
             }
         });
     }
     #[cfg(not(windows))]
-    let _ = (app, books, add_icon);
+    let _ = (app, books, add_icon, recent_label, open_label);
 }
 
 #[cfg(windows)]
@@ -137,6 +155,7 @@ mod win {
         books: &[RecentBook],
         icons: &[Option<std::path::PathBuf>],
         add_icon: Option<&std::path::Path>,
+        labels: &super::Labels,
     ) -> Result<()> {
         let exe = match std::env::current_exe() {
             Ok(path) => HSTRING::from(path.as_os_str()),
@@ -163,13 +182,13 @@ mod win {
                 }
                 let recent: IObjectArray = recent.cast()?;
                 // Refused (E_ACCESSDENIED) when Windows is set not to show recently opened items.
-                let grouped = any && list.AppendCategory(&HSTRING::from("Recent books"), &recent).is_ok();
+                let grouped = any && list.AppendCategory(&HSTRING::from(labels.recent.as_str()), &recent).is_ok();
 
                 let tasks: IObjectCollection = CoCreateInstance(&EnumerableObjectCollection, None, CLSCTX_INPROC_SERVER)?;
                 if any && !grouped {
                     tasks.AddFromArray(&recent)?;
                 }
-                tasks.AddObject(&link(&exe, ADD_BOOKS, "Open a book…", add_icon)?)?;
+                tasks.AddObject(&link(&exe, ADD_BOOKS, &labels.open, add_icon)?)?;
                 list.AddUserTasks(&tasks.cast::<IObjectArray>()?)?;
                 list.CommitList()
             })();

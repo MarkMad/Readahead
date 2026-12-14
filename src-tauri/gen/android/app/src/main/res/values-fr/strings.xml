@@ -1,0 +1,44 @@
+<resources>
+    <string name="widget_name">"Continuer la lecture"</string>
+    <string name="widget_description">"Le livre que vous lisez, à un toucher de votre page"</string>
+    <string name="widget_open_a_book">"Ouvrir un livre"</string>
+    <string name="widget_nothing_yet">"rien lu pour l’instant"</string>
+    <string name="book_widget_name">"Un livre"</string>
+    <string name="book_widget_description">"Un livre de votre choix, à un toucher de votre page"</string>
+    <string name="widget_choose">"Choisir un livre"</string>
+    <string name="widget_choose_hint">"touchez pour en choisir un"</string>
+    <string name="widget_no_books">"Ajoutez d’abord des livres dans Readahead."</string>
+    <string name="shortcut_open">"Ouvrir un livre"</string>
+    <string name="shortcut_open_long">"Ouvrir un livre…"</string>
+    <string name="shortcut_book">"Livre"</string>
+    <string name="reminder_channel">"Rappel de lecture"</string>
+    <string name="reminder_title">"C’est l’heure de lire"</string>
+    <string name="signin_title">"Connexion à Google"</string>
+    <string name="signin_text">"Terminez dans le navigateur pour revenir à Readahead."</string>
+    <string name="signin_channel">"Connexion"</string>
+    <string name="speech_failed">"La voix n’a pas pu le dire"</string>
+    <string name="speech_failed_code" formatted="true">"La voix n’a pas pu le dire (%1$d)"</string>
+    <string name="speech_not_ready">"La voix n’est pas encore prête"</string>
+    <string-array name="reminder_lines">
+        <item>"Avec cette attitude, vous n’atteindrez jamais votre objectif de lecture."</item>
+        <item>"Votre livre prend la poussière numérique."</item>
+        <item>"Trois heures sur le téléphone, zéro page lue."</item>
+        <item>"Ce signet n’a pas bougé depuis des jours."</item>
+        <item>"Votre série de lecture ne tient qu’à un fil."</item>
+        <item>"Les personnages de votre livre oublient qui vous êtes."</item>
+        <item>"Cinq minutes de lecture ne vous tueront pas."</item>
+        <item>"Vous avez acheté le livre. Essayez maintenant de l’ouvrir."</item>
+        <item>"Votre pile à lire grandit plus vite que votre attention."</item>
+        <item>"Un chapitre maintenant, ou scroller jusqu’à 2 h du matin ?"</item>
+        <item>"À ce rythme, vous finirez ce chapitre en 2028."</item>
+        <item>"Votre objectif de lecture du jour se sent délaissé."</item>
+        <item>"Le temps d’une vidéo de plus ? Le temps de deux pages."</item>
+        <item>"Rebondissement : c’est vous, le méchant qui retarde l’histoire."</item>
+        <item>"Ne laissez pas la série d’hier mourir pour rien."</item>
+        <item>"Nourrissez votre cerveau d’une histoire, pas d’un algorithme de plus."</item>
+        <item>"Toujours à la même page ? Stratégie audacieuse."</item>
+        <item>"Juste dix minutes. Arrêtez ensuite si vous détestez."</item>
+        <item>"Sautez aujourd’hui, oubliez l’intrigue demain."</item>
+        <item>"Ouvrez l’appli. Prouvez-moi que j’ai tort."</item>
+    </string-array>
+</resources>

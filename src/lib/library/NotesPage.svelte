@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import { t, locale } from '../i18n'
   import { onMount } from 'svelte'
   import { slide } from 'svelte/transition'
   import { settings } from '../settings/settings.svelte'
@@ -51,8 +52,8 @@
   let query = $state('')
   let mode = $state<'books' | 'newest'>('books')
   const MODES = [
-    { id: 'books', label: 'By book' },
-    { id: 'newest', label: 'Newest first' },
+    { id: 'books', label: t('notesPage.byBook') },
+    { id: 'newest', label: t('notesPage.newest') },
   ] as const
 
   onMount(async () => {
@@ -113,7 +114,7 @@
   })
 
   const percent = (n: NoteEntry) => (n.progress == null ? '' : `${Math.round(n.progress * 100)}%`)
-  const day = (ms: number) => new Date(ms).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' })
+  const day = (ms: number) => new Date(ms).toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' })
 </script>
 
 {#snippet note(n: NoteEntry, showBook: boolean)}
@@ -129,27 +130,27 @@
       </span>
     </button>
     <span class="del">
-      <IconButton icon="trash" size={16} danger label="Delete note" onclick={() => (pending = { kind: 'note', note: n })} />
+      <IconButton icon="trash" size={16} danger label={t('notesPage.deleteNote')} onclick={() => (pending = { kind: 'note', note: n })} />
     </span>
   </li>
 {/snippet}
 
 <section class="notes">
   {#if loaded && !notes.length}
-    <p class="empty">No notes yet. Select some text while reading to highlight it, and it will show up here.</p>
+    <p class="empty">{t('notesPage.empty')}</p>
   {:else if loaded}
     <ControlsRow>
       {#snippet search()}
-        <SearchBox bind:query placeholder="Search notes" label="Search notes, titles or authors" />
+        <SearchBox bind:query placeholder={t('notesPage.search')} label={t('notesPage.searchLabel')} />
       {/snippet}
-      <PillSelect bind:value={mode} options={MODES} label="Group notes" />
+      <PillSelect bind:value={mode} options={MODES} label={t('notesPage.group')} />
       {#snippet tools()}
-        <IconButton icon="upload" label="Export notes" onclick={() => exportNotes(books, true)} />
+        <IconButton icon="upload" label={t('export.title')} onclick={() => exportNotes(books, true)} />
         {#if mode === 'books' && groups.length > 1}
           {@const all = opened.size >= groups.length}
           <IconButton
             icon={all ? 'fold' : 'unfold'}
-            label={all ? 'Collapse all' : 'Expand all'}
+            label={all ? t('notesPage.collapseAll') : t('notesPage.expandAll')}
             onclick={() => (opened = all ? new Set() : new Set(groups.map((g) => g.book.id)))}
           />
         {/if}
@@ -157,29 +158,29 @@
     </ControlsRow>
 
     {#if !shown.length}
-      <p class="empty">No notes match.</p>
+      <p class="empty">{t('notesPage.noMatch')}</p>
     {:else if mode === 'books'}
       {#each groups as g (g.book.id)}
         {@const open = !!query.trim() || opened.has(g.book.id)}
         <div class="group">
           <!-- svelte-ignore a11y_no_static_element_interactions (the right click only opens the menu the ⋯ button also opens) -->
           <div class="head" data-book={g.book.id} oncontextmenu={(e) => openMenuAtPointer(g.book.id, e)}>
-            <button class="fold" aria-expanded={open} aria-label={open ? 'Hide the notes' : 'Show the notes'} onclick={() => toggle(g.book.id)}>
+            <button class="fold" aria-expanded={open} aria-label={open ? t('notesPage.hide') : t('notesPage.show')} onclick={() => toggle(g.book.id)}>
               <span class="chev" class:open><Icon name="chevron" size={16} /></span>
             </button>
-            <button class="book" title="About {g.book.title}" onclick={() => onView(g.book)}>
+            <button class="book" title={t('card.about', { title: g.book.title })} onclick={() => onView(g.book)}>
               <span class="cover">
                 {#if coverUrl(g.book)}<img src={coverUrl(g.book)} alt="" />{:else}<span class="ph"><Icon name="book" size={18} /></span>{/if}
               </span>
               <span class="titles">
                 <span class="title">{g.book.title}</span>
-                <span class="author">{g.book.author || 'Unknown author'}</span>
+                <span class="author">{g.book.author || t('card.unknownAuthor')}</span>
               </span>
             </button>
-            <button class="count" aria-expanded={open} title={open ? 'Hide the notes' : 'Show the notes'} onclick={() => toggle(g.book.id)}>{g.notes.length}</button>
-            <IconButton icon="play" size={15} label="Open the book" onclick={() => onOpen(g.book)} />
-            <IconButton icon="trash" size={16} danger label="Delete all notes of this book" onclick={() => (pending = { kind: 'book', book: g.book, count: g.notes.length })} />
-            <span class="more"><IconButton icon="more" size={16} label="More actions" onclick={(e) => toggleMenuAtButton(g.book.id, e)} /></span>
+            <button class="count" aria-expanded={open} title={open ? t('notesPage.hide') : t('notesPage.show')} onclick={() => toggle(g.book.id)}>{g.notes.length}</button>
+            <IconButton icon="play" size={15} label={t('notesPage.openBook')} onclick={() => onOpen(g.book)} />
+            <IconButton icon="trash" size={16} danger label={t('notesPage.deleteBookNotes')} onclick={() => (pending = { kind: 'book', book: g.book, count: g.notes.length })} />
+            <span class="more"><IconButton icon="more" size={16} label={t('card.more')} onclick={(e) => toggleMenuAtButton(g.book.id, e)} /></span>
             {#if bookMenu.id === g.book.id}
               <BookActions book={g.book} {syncOn} selectable={false} {onOpen} {onRemove} {onSync} {onMove} {onTags} {onShare} {onMarkRead} />
             {/if}
@@ -201,10 +202,10 @@
 
 {#if pending}
   <ConfirmDialog
-    title={pending.kind === 'note' ? 'Delete this note?' : 'Delete all notes of this book?'}
+    title={pending.kind === 'note' ? t('notesPage.deleteNoteQ') : t('notesPage.deleteBookNotesQ')}
     message={pending.kind === 'note'
-      ? `“${excerpt(pending.note.text)}” will be removed from this device and, when you sync, from your others.`
-      : `All ${pending.count} note${pending.count === 1 ? '' : 's'} from “${pending.book.title}” will be removed from this device and, when you sync, from your others.`}
+      ? t('notesPage.deleteNoteMsg', { text: excerpt(pending.note.text) })
+      : t('notesPage.deleteBookNotesMsg', { n: pending.count, title: pending.book.title })}
     onConfirm={confirmDelete}
     onCancel={() => (pending = null)}
   />

@@ -1,3 +1,4 @@
+import { t, locale } from '../i18n'
 import { invoke, convertFileSrc } from '@tauri-apps/api/core'
 import { makeBook } from '../../../vendor/foliate-js/view.js'
 import { decodeText, makeTextBook, textKind, type TextBook } from '../formats/textbook'
@@ -53,9 +54,8 @@ export const canShare = !!sharer
 /** Send a book to another app (a messenger): its file, and a line saying where it was read. */
 export async function shareBook(book: Book): Promise<void> {
   const path = await invoke<string>('share_copy', { id: book.id })
-  const by = book.author ? ` by ${book.author}` : ''
   // A shared message is plain text, so the link cannot sit behind the app's name: it goes on its own line.
-  if (!sharer?.file(path, `I read ${book.title}${by} with Readahead\n${APP_LINK}`)) throw new Error('Android refused the file')
+  if (!sharer?.file(path, `${book.author ? t('share.textBy', { title: book.title, author: book.author }) : t('share.text', { title: book.title })}\n${APP_LINK}`)) throw new Error(t('share.refused'))
 }
 
 async function readBookBytes(book: Book): Promise<ArrayBuffer> {
@@ -145,7 +145,7 @@ const coverTried = new Set<string>()
 function queued(work: () => Promise<unknown>): Promise<void> {
   const timeout = () =>
     new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('reading the book took too long')), METADATA_TIMEOUT_MS),
+      setTimeout(() => reject(new Error(t('details.tooLong'))), METADATA_TIMEOUT_MS),
     )
   const run = metadataQueue.then(async () => {
     try {
@@ -230,7 +230,7 @@ export async function readDetails(book: Book): Promise<BookDetails> {
   const bytes = await readBookBytes(book)
   const size = bytes.byteLength
   const file = await fileFrom(book, bytes)
-  const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('reading the book took too long')), METADATA_TIMEOUT_MS))
+  const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error(t('details.tooLong'))), METADATA_TIMEOUT_MS))
   const parsed = (await Promise.race([file instanceof File ? makeBook(file) : Promise.resolve(file), timeout])) as unknown as ParsedBook
   try {
     const m = parsed.metadata ?? {}
@@ -241,7 +241,7 @@ export async function readDetails(book: Book): Promise<BookDetails> {
     return {
       description: plainText(formatLanguageMap(m.description)),
       subjects: [...new Set(names(m.subject))],
-      series: seriesName && series?.position && !Number.isNaN(Number(series.position)) ? `${seriesName}, book ${series.position}` : seriesName,
+      series: seriesName && series?.position && !Number.isNaN(Number(series.position)) ? t('details.seriesBook', { series: seriesName, n: series.position }) : seriesName,
       publisher: names(m.publisher).join(', '),
       published: dateText(m.published),
       language: names(m.language).map(languageName).join(', '),
@@ -266,7 +266,7 @@ interface TocItem { label?: string; href?: string; subitems?: TocItem[] | null }
 export async function readChapters(book: Book): Promise<string[]> {
   const bytes = await readBookBytes(book)
   const file = await fileFrom(book, bytes)
-  const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('reading the book took too long')), METADATA_TIMEOUT_MS))
+  const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error(t('details.tooLong'))), METADATA_TIMEOUT_MS))
   const parsed = (await Promise.race([file instanceof File ? makeBook(file) : Promise.resolve(file), timeout])) as unknown as ParsedBook
   try {
     const starts: { index: number; label: string }[] = []
@@ -310,12 +310,12 @@ function dateText(value: unknown): string {
   if (!full) return text
   // Only a year is meant when it says 1 January, as many files do.
   if (full[2] === '01' && full[3] === '01') return full[1]!
-  return new Date(`${full[0]}T12:00:00`).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' })
+  return new Date(`${full[0]}T12:00:00`).toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 function languageName(code: string): string {
   try {
-    return new Intl.DisplayNames([], { type: 'language' }).of(code) ?? code
+    return new Intl.DisplayNames([locale], { type: 'language' }).of(code) ?? code
   } catch {
     return code
   }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import Icon from '../ui/Icon.svelte'
   import Sheet from '../ui/Sheet.svelte'
 
@@ -6,21 +7,21 @@
   let { onFiles, onCatalogs, onClose }: { onFiles: () => void; onCatalogs: () => void; onClose: () => void } = $props()
 </script>
 
-<Sheet label="Add books" {onClose}>
+<Sheet label={t('add.title')} {onClose}>
   <div class="body">
-    <h2>Add books</h2>
+    <h2>{t('add.title')}</h2>
     <button onclick={onFiles}>
       <span class="round"><Icon name="upload" size={22} /></span>
       <span class="words">
-        <span>Import files</span>
-        <small>EPUB, MOBI, FB2, PDF, Word and more</small>
+        <span>{t('add.import')}</span>
+        <small>{t('add.importAbout')}</small>
       </span>
     </button>
     <button onclick={onCatalogs}>
       <span class="round"><Icon name="globe" size={22} /></span>
       <span class="words">
-        <span>Online catalogs</span>
-        <small>Free libraries (OPDS) or your own</small>
+        <span>{t('add.catalogs')}</span>
+        <small>{t('add.catalogsAbout')}</small>
       </span>
     </button>
   </div>

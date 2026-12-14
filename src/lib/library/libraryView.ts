@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 // What the library page shows: which books, and in which order.
 import type { Book } from './library'
 
@@ -5,11 +6,11 @@ export type Sort = 'recent' | 'added' | 'title' | 'author' | 'progress'
 export type Layout = 'grid' | 'list'
 
 export const SORTS: { id: Sort; label: string }[] = [
-  { id: 'recent', label: 'Recently read' },
-  { id: 'added', label: 'Recently added' },
-  { id: 'title', label: 'Title' },
-  { id: 'author', label: 'Author' },
-  { id: 'progress', label: 'Progress' },
+  { id: 'recent', label: t('lib.sortRecent') },
+  { id: 'added', label: t('lib.sortAdded') },
+  { id: 'title', label: t('lib.sortTitle') },
+  { id: 'author', label: t('lib.sortAuthor') },
+  { id: 'progress', label: t('lib.sortProgress') },
 ]
 
 /** Read: marked so, or read to the end and not marked unread since. */

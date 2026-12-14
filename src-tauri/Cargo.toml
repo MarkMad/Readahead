@@ -1,8 +1,9 @@
 [package]
 name = "readahead"
-version = "0.10.0"
+version = "0.11.0"
 description = "Readahead - a lightweight, fast, cross-platform ebook reader"
 edition = "2021"
+license = "GPL-3.0-or-later"
 
 [lib]
 name = "readahead_lib"
@@ -33,6 +34,11 @@ keyring = { version = "3", features = ["windows-native", "apple-native", "sync-s
 tauri-plugin-updater = "2"
 tauri-plugin-window-state = "2"
 tauri-plugin-single-instance = "2"
+# Natural voices for reading aloud (voices.rs): the engine, the phonemes (espeak-ng), and the downloaded packs.
+sherpa-onnx = "2.0.4"
+piper-phonemize = "1.6.1"
+tar = "0.4"
+bzip2 = "0.4"
 
 # Windows: the jump list (jumplist.rs), and notes exported as PDF (export.rs; the same version Tauri's webview uses).
 [target.'cfg(windows)'.dependencies]

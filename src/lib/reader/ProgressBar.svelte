@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   let {
     value,
     ticks = [],
@@ -54,7 +55,7 @@
   bind:this={el}
   role="slider"
   tabindex="-1"
-  aria-label="Reading progress"
+  aria-label={t('read.progress')}
   aria-valuemin="0"
   aria-valuemax="100"
   aria-valuenow={Math.round(shown * 100)}

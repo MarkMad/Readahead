@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { isLetter } from '../platform/keys'
   import { onMount, tick, untrack } from 'svelte'
   import { MediaQuery } from 'svelte/reactivity'
@@ -340,7 +341,7 @@
     }
     const b: Bookmark = {
       cfi: CFI.collapse(d.cfi),
-      name: d.tocItem?.label?.trim() || `Page ${page ? page.current + 1 : ''}`.trim(),
+      name: d.tocItem?.label?.trim() || (page ? t('reader.page', { n: page.current + 1 }) : ''),
       section: d.section?.current ?? 0,
       label: d.tocItem?.label ?? '',
       excerpt: (d.range?.toString() ?? '').replace(/\s+/g, ' ').trim().slice(0, 140),
@@ -445,7 +446,7 @@
   function pageOf(progress: number | null): string {
     if (progress == null || !page || page.total <= 0) return ''
     const n = Math.min(page.total, Math.max(1, Math.round(progress * page.total)))
-    return `p. ${page.estimated ? '~' : ''}${n}`
+    return t('reader.pageShort', { n: `${page.estimated ? '~' : ''}${n}` })
   }
 
   // Search the whole book. The line stays up, and the matches marked in the text, until it is closed.
@@ -508,7 +509,7 @@
         // A PDF's matches go by page: it may have no chapters at all.
         if (v.isFixedLayout) {
           const to = v.resolveNavigation(item.subitems[0]!.cfi) as { index: number }
-          label = `Page ${to.index + 1}${label ? ` · ${label}` : ''}`
+          label = `${t('reader.page', { n: to.index + 1 })}${label ? ` · ${label}` : ''}`
         }
         results = [...results, { label, items: item.subitems }]
       }
@@ -758,11 +759,11 @@
 
   const footnotes = new FootnoteHandler()
   const NOTE_LABELS: Record<string, string> = {
-    footnote: 'Footnote',
-    endnote: 'Endnote',
-    note: 'Note',
-    biblioentry: 'Reference',
-    definition: 'Definition',
+    footnote: t('reader.footnote'),
+    endnote: t('reader.endnote'),
+    note: t('reader.note'),
+    biblioentry: t('reader.reference'),
+    definition: t('reader.definition'),
   }
 
   function closeNote() {
@@ -796,7 +797,7 @@
   footnotes.addEventListener('render', (e: Event) => {
     const { view: nv, type, href } = (e as CustomEvent<{ view: FoliateView; type: string | null; href: string }>).detail
     if (nv !== noteView) return
-    note = { label: NOTE_LABELS[type ?? ''] ?? 'Note', href }
+    note = { label: NOTE_LABELS[type ?? ''] ?? t('reader.note'), href }
   })
   function goToNote() {
     const href = note?.href
@@ -2166,17 +2167,17 @@
 <TitleBar brand={false} reveal={titleUp} overlay fullscreenButton={false} onleave={armHide} middle={searchFillsBar ? searchLine : undefined}>
   {#snippet leading()}
     {#if !searchFillsBar}
-    <button class="ghost to-library" onclick={onBack} title="Back to library (Esc)" aria-label="Library">
+    <button class="ghost to-library" onclick={onBack} title="{t('reader.backToLibrary')} (Esc)" aria-label={t('reader.library')}>
       <Icon name="back" />
-      <span>Library</span>
+      <span>{t('reader.library')}</span>
     </button>
     <button
       class="ghost nav"
       class:on={tocOpen}
       aria-pressed={tocOpen}
       onclick={() => (tocOpen = !tocOpen)}
-      title="Table of contents"
-      aria-label="Table of contents"
+      title={t('reader.toc')}
+      aria-label={t('reader.toc')}
     >
       <Icon name="toc" />
     </button>
@@ -2185,12 +2186,12 @@
   {#snippet actions()}
     {#if !searchFillsBar}
     {#if fixedLayout && !isMobile && !searchOpen}
-      <div class="zoom" role="group" aria-label="Zoom">
-        <button class="ghost nav" onclick={() => zoomSteps(-3)} title="Zoom out (Ctrl+−)" aria-label="Zoom out">
+      <div class="zoom" role="group" aria-label={t('reader.zoom')}>
+        <button class="ghost nav" onclick={() => zoomSteps(-3)} title="{t('reader.zoomOut')} (Ctrl+−)" aria-label={t('reader.zoomOut')}>
           <Icon name="minus" size={18} />
         </button>
-        <button class="ghost pct" onclick={resetZoom} title="Fit the page (Ctrl+0)" aria-label="Fit the page">{zoomPercent}%</button>
-        <button class="ghost nav" onclick={() => zoomSteps(3)} title="Zoom in (Ctrl++)" aria-label="Zoom in">
+        <button class="ghost pct" onclick={resetZoom} title="{t('reader.fit')} (Ctrl+0)" aria-label={t('reader.fit')}>{zoomPercent}%</button>
+        <button class="ghost nav" onclick={() => zoomSteps(3)} title="{t('reader.zoomIn')} (Ctrl++)" aria-label={t('reader.zoomIn')}>
           <Icon name="plus" size={18} />
         </button>
       </div>
@@ -2203,8 +2204,8 @@
         class:on={searchOpen}
         aria-pressed={searchOpen}
         onclick={() => (searchOpen ? closeSearch() : openSearch())}
-        title="Search in book (Ctrl+F)"
-        aria-label="Search"
+        title="{t('reader.searchInBook')} (Ctrl+F)"
+        aria-label={t('reader.search')}
       >
         <Icon name="search" />
       </button>
@@ -2214,8 +2215,8 @@
       class:on={aloud}
       aria-pressed={aloud}
       onclick={() => (aloud = !aloud)}
-      title="Read aloud"
-      aria-label="Read aloud"
+      title={t('reader.readAloud')}
+      aria-label={t('reader.readAloud')}
     >
       <Icon name="listen" />
     </button>
@@ -2224,8 +2225,8 @@
       class:open={drawer === 'notes'}
       aria-pressed={drawer === 'notes'}
       onclick={() => toggleDrawer('notes')}
-      title="Notes"
-      aria-label="Notes"
+      title={t('reader.notes')}
+      aria-label={t('reader.notes')}
     >
       <Icon name="notes" />
     </button>
@@ -2234,8 +2235,8 @@
       class:open={drawer === 'bookmarks'}
       aria-pressed={drawer === 'bookmarks'}
       onclick={() => toggleDrawer('bookmarks')}
-      title="Bookmarks (Ctrl+D bookmarks this page)"
-      aria-label="Bookmarks"
+      title={t('reader.bookmarksTitle')}
+      aria-label={t('reader.bookmarks')}
     >
       <Icon name="bookmark" filled={bookmarked} />
     </button>
@@ -2245,8 +2246,8 @@
         class:open={drawer === 'characters'}
           aria-pressed={drawer === 'characters'}
         onclick={() => toggleDrawer('characters')}
-        title="Characters"
-        aria-label="Characters"
+        title={t('reader.characters')}
+        aria-label={t('reader.characters')}
       >
         <Icon name="person" />
       </button>
@@ -2265,15 +2266,15 @@
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (keys have their own) -->
   <header class="chapter" class:beside-clock={fullscreen.on && settings.fullscreenInfo} onpointerdown={() => (headPressedAt = performance.now())} onclick={onHeadTap}>{chapter}</header>
   <!-- "corner": as at the bookmark's, the mouse resting here does not bring the title bar over it. -->
-  <button class="corner theme-corner" aria-label="Switch between light and dark" title="Light or dark" onclick={toggleTheme}></button>
+  <button class="corner theme-corner" aria-label={t('reader.lightDark')} title={t('reader.lightOrDark')} onclick={toggleTheme}></button>
   <div class="pull" class:ready={pullReady} class:settling={!pulling} style:height="{pull}px" aria-hidden="true">
     <span class="pull-tag"><Icon name="bookmark" filled={bookmarked !== pullReady} size={18} /></span>
-    <span>{pullReady ? 'Release to' : 'Pull to'} {bookmarked ? 'remove the bookmark' : 'bookmark'}</span>
+    <span>{pullReady ? (bookmarked ? t('reader.releaseRemove') : t('reader.releaseAdd')) : bookmarked ? t('reader.pullRemove') : t('reader.pullAdd')}</span>
   </div>
   {#if here}
     <BookmarkCorner
       {bookmarked}
-      name={pageBookmarks[0]?.name || pageBookmarks[0]?.label || 'Bookmark'}
+      name={pageBookmarks[0]?.name || pageBookmarks[0]?.label || t('notes.bookmark')}
       bind:open={cornerOpen}
       onAdd={() => bookmarkPage(false)}
       onAddNamed={addNamedFromCorner}
@@ -2336,11 +2337,11 @@
   {#if aloud && openView()}
     <div class="aloud-slot" class:hidden={controlsVisible}><ReadAloud bind:this={player} view={openView()!} startAt={aloudFrom} onClose={() => ((aloud = false), (aloudFrom = null))} /></div>
   {/if}
-  <div class="note" class:open={!!note} class:raised={controlsVisible} aria-hidden={!note} role="region" aria-label="Note">
+  <div class="note" class:open={!!note} class:raised={controlsVisible} aria-hidden={!note} role="region" aria-label={t('reader.note')}>
     <div class="note-head">
       <span class="note-label">{note?.label ?? ''}</span>
-      <button class="ghost" onclick={goToNote}>Go to note</button>
-      <button class="close" aria-label="Close note" onclick={closeNote}><Icon name="close" size={16} /></button>
+      <button class="ghost" onclick={goToNote}>{t('reader.goToNote')}</button>
+      <button class="close" aria-label={t('reader.closeNote')} onclick={closeNote}><Icon name="close" size={16} /></button>
     </div>
     <div class="note-body" bind:this={noteHost}></div>
   </div>
@@ -2356,7 +2357,7 @@
     class:settings={settingsOpen}
     role="toolbar"
     tabindex="-1"
-    aria-label="Reading controls"
+    aria-label={t('reader.controls')}
     aria-hidden={!controlsVisible}
     onpointerenter={() => {
       hovering = true
@@ -2370,10 +2371,10 @@
     <div class="labels">
       <div class="side left">
       <div class="hist">
-        <button disabled={!canGoBack} onclick={() => view?.history.back()} title="Go back to where you were (Alt+Left)" aria-label="Go back">
+        <button disabled={!canGoBack} onclick={() => view?.history.back()} title="{t('reader.goBackTitle')} (Alt+Left)" aria-label={t('reader.goBack')}>
           <Icon name="undo" size={16} />
         </button>
-        <button disabled={!canGoForward} onclick={() => view?.history.forward()} title="Go forward (Alt+Right)" aria-label="Go forward">
+        <button disabled={!canGoForward} onclick={() => view?.history.forward()} title="{t('reader.goForwardTitle')} (Alt+Right)" aria-label={t('reader.goForward')}>
           <Icon name="redo" size={16} />
         </button>
       </div>
@@ -2398,9 +2399,9 @@
       <button
         class="aa"
         class:active={settingsOpen}
-        aria-label="Settings"
+        aria-label={t('reader.settings')}
         aria-expanded={settingsOpen}
-        title="Settings: theme, font, layout and full screen"
+        title={t('reader.settingsTitle')}
         onclick={() => {
           settingsOpen = !settingsOpen
           armHide()

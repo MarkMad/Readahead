@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { untrack } from 'svelte'
   import Icon from '../ui/Icon.svelte'
   import Sheet from '../ui/Sheet.svelte'
@@ -39,12 +40,12 @@
 </script>
 
 <!-- Escape is the reader's: it closes what is on top. -->
-<Sheet label="Characters" {onClose} escape={false} layer={46} width={520}>
+<Sheet label={t('chr.characters')} {onClose} escape={false} layer={46} width={520}>
   <div class="body">
     <header>
       <Icon name="person" size={18} />
-      <h2>{passage ? 'Add to a character' : 'Characters'}</h2>
-      <button class="close" aria-label="Close" onclick={onClose}><Icon name="close" size={16} /></button>
+      <h2>{passage ? t('chr.addTo') : t('chr.characters')}</h2>
+      <button class="close" aria-label={t('ui.close')} onclick={onClose}><Icon name="close" size={16} /></button>
     </header>
     {#if passage}<p class="quote">{words}</p>{/if}
     <div class="scroll">

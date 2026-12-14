@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t, locale } from '../i18n'
   import { onMount, tick } from 'svelte'
   import Icon from '../ui/Icon.svelte'
   import ImageViewer from '../ui/ImageViewer.svelte'
@@ -171,32 +172,34 @@
   const pct = $derived(Math.round(book.progress * 100))
   const hue = $derived([...book.title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7))
 
-  const day = (ms: number) => new Date(ms).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' })
-  const size = (bytes: number) => (bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1048576).toFixed(1)} MB`)
+  const day = (ms: number) => new Date(ms).toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' })
+  const size = (bytes: number) => (bytes < 1048576 ? t('size.kb', { n: Math.max(1, Math.round(bytes / 1024)) }) : t('size.mb', { n: (bytes / 1048576).toLocaleString(locale, { maximumFractionDigits: 1 }) }))
   const percent = (p: number | null | undefined) => (p == null ? '' : `${Math.round(p * 100)}%`)
 
+  type Fact = 'author' | 'series' | 'publisher' | 'published' | 'language' | 'translator' | 'contributors' | 'identifier'
+    | 'rights' | 'format' | 'size' | 'pages' | 'folder' | 'added' | 'lastRead' | 'sync'
   /** Only what is known is listed. */
   const facts = $derived(
     (
       [
-        ['Author', book.author],
-        ['Series', details?.series],
-        ['Publisher', details?.publisher],
-        ['Published', details?.published],
-        ['Language', details?.language],
-        ['Translator', details?.translator],
-        ['Contributors', details?.contributor],
-        ['Identifier', details?.identifier],
-        ['Rights', details?.rights],
-        ['Format', book.format.toUpperCase()],
-        ['Size', details && size(details.size)],
-        ['Pages', book.totalPages ? String(book.totalPages) : details?.pages ? String(details.pages) : ''],
-        ['Folder', folder || 'Root folder'],
-        ['Added', day(book.addedAt)],
-        ['Last read', book.lastReadAt ? ago(book.lastReadAt) : 'Not yet'],
-        ['Sync', syncOn ? (!book.syncEnabled ? 'This device only' : book.syncedAt ? `Synced ${ago(book.syncedAt)}` : 'Waiting to sync') : ''],
-      ] as [string, string | null | undefined][]
-    ).filter((f): f is [string, string] => !!f[1]),
+        ['author', book.author],
+        ['series', details?.series],
+        ['publisher', details?.publisher],
+        ['published', details?.published],
+        ['language', details?.language],
+        ['translator', details?.translator],
+        ['contributors', details?.contributor],
+        ['identifier', details?.identifier],
+        ['rights', details?.rights],
+        ['format', book.format.toUpperCase()],
+        ['size', details && size(details.size)],
+        ['pages', book.totalPages ? String(book.totalPages) : details?.pages ? String(details.pages) : ''],
+        ['folder', folder || t('details.rootFolder')],
+        ['added', day(book.addedAt)],
+        ['lastRead', book.lastReadAt ? ago(book.lastReadAt) : t('details.notYet')],
+        ['sync', syncOn ? (!book.syncEnabled ? t('card.thisDevice') : book.syncedAt ? t('book.syncedAgo', { ago: ago(book.syncedAt) }) : t('card.waiting')) : ''],
+      ] as [Fact, string | null | undefined][]
+    ).filter((f): f is [Fact, string] => !!f[1]),
   )
 </script>
 
@@ -205,12 +208,12 @@
 {#snippet readButton(where: 'wide' | 'row')}
   <div class="actions {where}">
     <button class="read" onclick={() => onRead(book)}>
-      <Icon name="play" size={18} /> {book.lastReadAt ? 'Continue' : 'Read'}
+      <Icon name="play" size={18} /> {book.lastReadAt ? t('page.continue') : t('page.read')}
     </button>
     <button
       class="more"
-      aria-label="More actions"
-      title="More actions"
+      aria-label={t('page.more')}
+      title={t('page.more')}
       aria-haspopup="menu"
       aria-expanded={bookMenu.id === book.id}
       onclick={(e) => toggleMenuAtButton(book.id, e)}
@@ -234,8 +237,8 @@
           onpointercancel={letGo}
           onpointerleave={letGo}
           oncontextmenu={(e) => cover && e.preventDefault()}
-          aria-label="{book.lastReadAt ? 'Continue' : 'Read'} {book.title}"
-          title={cover ? `${book.lastReadAt ? 'Continue' : 'Read'} (hold to see the cover)` : undefined}
+          aria-label="{book.lastReadAt ? t('page.continue') : t('page.read')} {book.title}"
+          title={cover ? t('page.holdCover', { action: book.lastReadAt ? t('page.continue') : t('page.read') }) : undefined}
         >
           {#if cover}
             <img src={cover} alt="" draggable="false" />
@@ -244,21 +247,21 @@
           {/if}
         </button>
         {#if cover}
-          <button class="expand" onclick={() => (viewingCover = true)} aria-label="Show the cover" title="Show the cover">
+          <button class="expand" onclick={() => (viewingCover = true)} aria-label={t('page.showCover')} title={t('page.showCover')}>
             <Icon name="expand" size={16} />
           </button>
         {/if}
       </div>
       <!-- Under the cover, so it stays put however long the title and author are. -->
       {#if book.progress > 0}
-        <div class="progress" aria-label="{pct}% read"><div style="width: {Math.max(2, pct)}%"></div></div>
-        <p class="at">{isFinished(book) ? 'Finished' : `${pct}% read`}</p>
+        <div class="progress" aria-label={t('page.pctRead', { pct })}><div style="width: {Math.max(2, pct)}%"></div></div>
+        <p class="at">{isFinished(book) ? t('card.finished') : t('page.pctRead', { pct })}</p>
       {/if}
       {@render readButton('wide')}
     </div>
     <div class="head">
       <h2>{book.title}</h2>
-      <p class="author">{book.author || 'Unknown author'}</p>
+      <p class="author">{book.author || t('card.unknownAuthor')}</p>
     </div>
     {#if bookMenu.id === book.id}
       <BookActions {book} {syncOn} onOpen={(b) => onRead(b)} {onRemove} {onSync} {onMove} {onTags} {onShare} {onMarkRead} />
@@ -266,53 +269,53 @@
     {@render readButton('row')}
     <!-- Wide: beside the cover, right under the title and author. -->
     <div class="desc">
-      <h3>Description</h3>
+      <h3>{t('page.description')}</h3>
       {#if details?.description}
         <p class="summary" class:long={overflows} class:cut={!uncut} style:--lines={lines} bind:this={summaryEl}>{details.description}</p>
-        {#if overflows}<button class="link" onclick={toggleSummary}>{wholeSummary ? 'Show less' : 'Show more'}</button>{/if}
+        {#if overflows}<button class="link" onclick={toggleSummary}>{wholeSummary ? t('page.showLess') : t('page.showMore')}</button>{/if}
       {:else}
-        <p class="none">{details ? 'This file has no description.' : unreadable ? 'The file could not be read.' : 'Reading the file…'}</p>
+        <p class="none">{details ? t('page.noDescription') : unreadable ? t('page.unreadable') : t('page.readingFile')}</p>
       {/if}
     </div>
   </header>
 
   {#if details?.subjects.length}
-    <h3>Genres</h3>
+    <h3>{t('page.genres')}</h3>
     <ul class="chips">{#each details.subjects as s (s)}<li>{s}</li>{/each}</ul>
   {/if}
 
-  <h3>Tags <button class="link" onclick={() => onTags(book)}>Edit</button></h3>
+  <h3>{t('page.tags')} <button class="link" onclick={() => onTags(book)}>{t('page.edit')}</button></h3>
   {#if book.tags.length}
     <ul class="chips">
-      {#each book.tags as t (t)}
-        <li class="tag" oncontextmenu={(e) => openMenuAtPointer(`tag:${t}`, e)}>
-          {t}
-          {#if bookMenu.id === `tag:${t}`}<TagMenu {canMerge} onPick={(action) => onTag(action, t)} />{/if}
+      {#each book.tags as tag (tag)}
+        <li class="tag" oncontextmenu={(e) => openMenuAtPointer(`tag:${tag}`, e)}>
+          {tag}
+          {#if bookMenu.id === `tag:${tag}`}<TagMenu {canMerge} onPick={(action) => onTag(action, tag)} />{/if}
         </li>
       {/each}
     </ul>
   {:else}
-    <p class="none">No tags.</p>
+    <p class="none">{t('page.noTags')}</p>
   {/if}
 
-  <h3>Details</h3>
+  <h3>{t('page.details')}</h3>
   <dl>
     {#each facts as [name, value] (name)}
-      <dt>{name}</dt>
+      <dt>{t(`details.${name}`)}</dt>
       <dd>
         {value}
-        {#if name === 'Folder'}<button class="link move" onclick={() => onMove(book)}>Move to folder</button>{/if}
+        {#if name === 'folder'}<button class="link move" onclick={() => onMove(book)}>{t('page.moveToFolder')}</button>{/if}
       </dd>
     {/each}
   </dl>
 
-  <h3>Bookmarks <span class="count">{bookmarks.length}</span></h3>
+  <h3>{t('page.bookmarks')} <span class="count">{bookmarks.length}</span></h3>
   {#if bookmarks.length}
     <ul class="places">
       {#each bookmarks as b (b.cfi)}
         <li>
           <button onclick={() => onRead(book, b.cfi)}>
-            <span class="what">{b.name || b.label || 'Bookmark'}</span>
+            <span class="what">{b.name || b.label || t('notes.bookmark')}</span>
             {#if b.excerpt}<span class="excerpt">{b.excerpt}</span>{/if}
             <span class="when">{[percent(b.progress), day(b.createdAt)].filter(Boolean).join(' · ')}</span>
           </button>
@@ -320,13 +323,13 @@
       {/each}
     </ul>
   {:else}
-    <p class="none">No bookmarks yet.</p>
+    <p class="none">{t('page.noBookmarks')}</p>
   {/if}
 
   <h3>
-    Notes <span class="count">{highlights.length}</span>
+    {t('page.notes')} <span class="count">{highlights.length}</span>
     {#if highlights.length || bookmarks.length || characters.length}
-      <button class="link" onclick={() => exportNotes([book])}>Export</button>
+      <button class="link" onclick={() => exportNotes([book])}>{t('page.export')}</button>
     {/if}
   </h3>
   {#if highlights.length}
@@ -342,11 +345,11 @@
       {/each}
     </ul>
   {:else}
-    <p class="none">No notes yet. Select text while reading to highlight it.</p>
+    <p class="none">{t('page.noNotes')}</p>
   {/if}
 
   {#if settings.characters}
-    <h3>Characters <span class="count">{characters.length}</span></h3>
+    <h3>{t('page.characters')} <span class="count">{characters.length}</span></h3>
     <CharacterList
       {characters}
       open={null}
@@ -358,7 +361,7 @@
 </section>
 
 {#if viewingCover && cover}
-  <ImageViewer picture={{ src: cover, alt: book.title }} name="{book.title} - cover" onClose={() => (viewingCover = false)} />
+  <ImageViewer picture={{ src: cover, alt: book.title }} name={t('page.coverFile', { title: book.title })} onClose={() => (viewingCover = false)} />
 {/if}
 
 {#if editing}

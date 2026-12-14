@@ -6,11 +6,23 @@
 
   // A choice that reads as a line of text (the sort order, how notes are grouped), with a list of our own that opens
   // under it: the system's looks different on every device.
+  // `group`: options with one start under a heading. `up`: the list opens above (a panel at the bottom of the
+  // screen). `wide`: it takes the width it is given, and a long choice ends in "…".
   let {
     value = $bindable(),
     options,
     label,
-  }: { value: T; options: readonly { id: T; label: string }[]; label: string } = $props()
+    up = false,
+    wide = false,
+    onchange,
+  }: {
+    value: T
+    options: readonly { id: T; label: string; group?: string }[]
+    label: string
+    up?: boolean
+    wide?: boolean
+    onchange?: (id: T) => void
+  } = $props()
 
   let open = $state(false)
   /** The list lines up with the button's right edge where it would run off the screen. */
@@ -37,6 +49,7 @@
   function pick(id: T) {
     value = id
     close()
+    onchange?.(id)
   }
 
   const outside = (e: Event) => !list?.contains(e.target as Node) && !button.contains(e.target as Node)
@@ -70,7 +83,7 @@
   onblur={() => (open = false)}
 />
 
-<span class="select">
+<span class="select" class:wide>
   <button
     bind:this={button}
     class="value"
@@ -81,12 +94,13 @@
     aria-label="{label}: {current}"
     title={label}
   >
-    {current}
+    <span class="current">{current}</span>
     <Icon name="chevron" size={14} />
   </button>
   {#if open}
-    <div class="list" class:from-right={fromRight} role="listbox" aria-label={label} bind:this={list} transition:pop>
-      {#each options as o (o.id)}
+    <div class="list" class:from-right={fromRight} class:up role="listbox" aria-label={label} bind:this={list} transition:pop>
+      {#each options as o, i (o.id)}
+        {#if o.group && o.group !== options[i - 1]?.group}<span class="group" role="presentation">{o.group}</span>{/if}
         <button role="option" aria-selected={o.id === value} onclick={() => pick(o.id)}>
           {o.label}
           {#if o.id === value}<Icon name="check" size={16} />{/if}
@@ -113,6 +127,16 @@
     box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
   }
   .list.from-right { left: auto; right: 0; transform-origin: top right; }
+  .list.up { top: auto; bottom: calc(100% + 4px); transform-origin: bottom left; }
+  .list.up.from-right { transform-origin: bottom right; }
+  .wide { flex: 1; min-width: 0; }
+  .wide .value { width: 100%; justify-content: space-between; }
+  .wide .list { right: 0; }
+  .current { overflow: hidden; text-overflow: ellipsis; }
+  .group {
+    padding: 0.55rem 0.7rem 0.25rem; color: var(--muted); font-size: 0.75rem; font-weight: 600;
+    position: sticky; top: -5px; background: var(--bg);
+  }
   .list button {
     display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-shrink: 0; padding: 0.5rem 0.7rem;
     border-radius: 10px; text-align: left; font-size: 0.88rem; white-space: nowrap;

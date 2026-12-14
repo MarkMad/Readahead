@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 // Folders and tags. Rust keeps the hierarchy valid (see organize.rs); these helpers just read it.
 import { invoke } from '@tauri-apps/api/core'
 import type { Book } from './library'
@@ -34,7 +35,7 @@ export async function changeTags(books: Book[], from: string[], to?: string) {
   const name = to?.trim().replace(/\s+/g, ' ')
   // Checked before anything is taken off a book.
   if (to !== undefined && (!name || [...name].length > MAX_TAG_NAME)) {
-    throw new Error(`Tag names are 1 to ${MAX_TAG_NAME} characters`)
+    throw new Error(t('tags.nameLength', { max: MAX_TAG_NAME }))
   }
   const gone = name ? [...from, name] : from
   const changed = books.filter((b) => b.tags.some((t) => hasTag(gone, t)))

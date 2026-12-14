@@ -1,0 +1,44 @@
+<resources>
+    <string name="widget_name">"Продолжить чтение"</string>
+    <string name="widget_description">"Книга, которую вы читаете, — в одном касании от вашей страницы"</string>
+    <string name="widget_open_a_book">"Открыть книгу"</string>
+    <string name="widget_nothing_yet">"пока ничего не прочитано"</string>
+    <string name="book_widget_name">"Книга"</string>
+    <string name="book_widget_description">"Книга на ваш выбор — в одном касании от вашей страницы"</string>
+    <string name="widget_choose">"Выбрать книгу"</string>
+    <string name="widget_choose_hint">"нажмите, чтобы выбрать"</string>
+    <string name="widget_no_books">"Сначала добавьте книги в Readahead."</string>
+    <string name="shortcut_open">"Открыть книгу"</string>
+    <string name="shortcut_open_long">"Открыть книгу…"</string>
+    <string name="shortcut_book">"Книга"</string>
+    <string name="reminder_channel">"Напоминание о чтении"</string>
+    <string name="reminder_title">"Пора читать"</string>
+    <string name="signin_title">"Вход в Google"</string>
+    <string name="signin_text">"Завершите вход в браузере, чтобы вернуться в Readahead."</string>
+    <string name="signin_channel">"Вход"</string>
+    <string name="speech_failed">"Голос не смог это произнести"</string>
+    <string name="speech_failed_code" formatted="true">"Голос не смог это произнести (%1$d)"</string>
+    <string name="speech_not_ready">"Голос ещё не готов"</string>
+    <string-array name="reminder_lines">
+        <item>"С таким настроем до цели по чтению не дойти."</item>
+        <item>"Ваша книга покрывается цифровой пылью."</item>
+        <item>"Три часа в телефоне, ноль страниц прочитано."</item>
+        <item>"Закладка не двигалась уже несколько дней."</item>
+        <item>"Ваша серия чтения висит на волоске."</item>
+        <item>"Герои вашей книги начинают вас забывать."</item>
+        <item>"Пять минут чтения вас не убьют."</item>
+        <item>"Книгу вы купили. Теперь попробуйте её открыть."</item>
+        <item>"Список «прочитать потом» растёт быстрее, чем ваше внимание."</item>
+        <item>"Одна глава сейчас или думскроллинг до двух ночи?"</item>
+        <item>"Такими темпами вы дочитаете эту главу к 2028 году."</item>
+        <item>"Ваша дневная цель по чтению скучает."</item>
+        <item>"Время на ещё одно видео? Значит, и на две страницы."</item>
+        <item>"Поворот сюжета: злодей, который тормозит историю, — это вы."</item>
+        <item>"Не дайте вчерашней серии пропасть зря."</item>
+        <item>"Накормите мозг историей, а не очередным алгоритмом."</item>
+        <item>"Всё ещё на той же странице? Смелая стратегия."</item>
+        <item>"Всего десять минут. Не понравится — бросите."</item>
+        <item>"Пропустите сегодня — завтра забудете сюжет."</item>
+        <item>"Откройте приложение. Докажите, что я ошибаюсь."</item>
+    </string-array>
+</resources>

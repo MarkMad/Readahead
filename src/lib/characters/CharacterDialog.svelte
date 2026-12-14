@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { onMount, untrack } from 'svelte'
   import Dialog from '../ui/Dialog.svelte'
   import Icon from '../ui/Icon.svelte'
@@ -66,7 +67,7 @@
   }
 </script>
 
-<Dialog title={isNew ? 'New character' : 'Edit character'} onClose={onCancel} action={{ label: 'Save', run: save }}>
+<Dialog title={isNew ? t('chr.new') : t('chr.edit')} onClose={onCancel} action={{ label: t('ui.save'), run: save }}>
   <div class="who" style="--h: {hue}">
     <span class="badge" class:blank={!badge}>{#if badge}{badge}{:else}<Icon name="person" size={28} />{/if}</span>
     <input
@@ -75,8 +76,8 @@
       type="text"
       bind:value={name}
       maxlength="200"
-      placeholder="Name"
-      aria-label="Name"
+      placeholder={t('chr.name')}
+      aria-label={t('chr.name')}
       enterkeyhint="next"
       onkeydown={(e) => e.key === 'Enter' && !e.ctrlKey && (e.preventDefault(), second.focus())}
     />
@@ -84,17 +85,17 @@
   </div>
 
   <label class="field">
-    <span class="field-label">Who they are</span>
-    <textarea class="filled" bind:this={second} bind:value={about} rows="5" maxlength="5000" placeholder="Stiva's sister, married to Karenin…"></textarea>
+    <span class="field-label">{t('chr.who')}</span>
+    <textarea class="filled" bind:this={second} bind:value={about} rows="5" maxlength="5000" placeholder={t('chr.whoExample')}></textarea>
   </label>
 
   <div class="field">
-    <label class="field-label" for="also-called">Also called</label>
+    <label class="field-label" for="also-called">{t('chr.alsoCalled')}</label>
     <div class="chips filled">
       {#each others as o, i (o)}
         <span class="chip">
           {o}
-          <button type="button" aria-label="Remove {o}" onclick={() => (others = others.filter((_, j) => j !== i))}><Icon name="close" size={13} /></button>
+          <button type="button" aria-label={t('chr.removeName', { name: o })} onclick={() => (others = others.filter((_, j) => j !== i))}><Icon name="close" size={13} /></button>
         </span>
       {/each}
       <input
@@ -102,7 +103,7 @@
         type="text"
         bind:value={typed}
         maxlength="200"
-        placeholder={others.length ? 'Another name' : 'Anna Arkadyevna, Anya…'}
+        placeholder={others.length ? t('chr.anotherName') : t('chr.aliasExample')}
         enterkeyhint="done"
         onkeydown={chipKey}
         onblur={addOther}
@@ -112,12 +113,12 @@
 
   {#if quotesOf(kept).length}
     <div class="field">
-      <span class="field-label">Quotes</span>
+      <span class="field-label">{t('chr.quotes')}</span>
       <ul class="quotes">
         {#each quotesOf(kept) as q (q.cfi)}
           <li>
             <span class="q">{q.text}</span>
-            <button type="button" aria-label="Remove quote" title="Remove quote" onclick={() => (kept = withoutQuote(kept, q.cfi))}>
+            <button type="button" aria-label={t('chr.removeQuote')} title={t('chr.removeQuote')} onclick={() => (kept = withoutQuote(kept, q.cfi))}>
               <Icon name="close" size={14} />
             </button>
           </li>
@@ -127,7 +128,7 @@
   {/if}
 
   {#if onDelete}
-    <button type="button" class="delete" onclick={onDelete}><Icon name="trash" size={17} /> Delete character</button>
+    <button type="button" class="delete" onclick={onDelete}><Icon name="trash" size={17} /> {t('chr.delete')}</button>
   {/if}
 </Dialog>
 

@@ -10,4 +10,37 @@
     <string name="widget_choose">"Choose a book"</string>
     <string name="widget_choose_hint">"tap to pick one"</string>
     <string name="widget_no_books">"Add books in Readahead first."</string>
+    <string name="shortcut_open">"Open a book"</string>
+    <string name="shortcut_open_long">"Open a book…"</string>
+    <string name="shortcut_book">"Book"</string>
+    <string name="reminder_channel">"Reading reminder"</string>
+    <string name="reminder_title">"Time to read"</string>
+    <string name="signin_title">"Signing in to Google"</string>
+    <string name="signin_text">"Finish in the browser to go back to Readahead."</string>
+    <string name="signin_channel">"Signing in"</string>
+    <string name="speech_failed">"The voice could not say it"</string>
+    <string name="speech_failed_code" formatted="true">"The voice could not say it (%1$d)"</string>
+    <string name="speech_not_ready">"The voice is not ready yet"</string>
+    <string-array name="reminder_lines">
+        <item>"You’ll never reach your reading goal with that attitude."</item>
+        <item>"Your book is collecting digital dust."</item>
+        <item>"Three hours on your phone, zero pages read."</item>
+        <item>"That bookmark hasn't moved in days."</item>
+        <item>"Your reading streak is hanging by a thread."</item>
+        <item>"Your book's characters are forgetting who you are."</item>
+        <item>"Five minutes of reading won't kill you."</item>
+        <item>"You bought the book. Now try opening it."</item>
+        <item>"Your TBR list is outgrowing your attention span."</item>
+        <item>"One chapter now, or doomscrolling until 2 AM?"</item>
+        <item>"At this pace, you'll finish this chapter in 2028."</item>
+        <item>"Your daily reading goal feels neglected."</item>
+        <item>"Time for one more video? Time for two pages."</item>
+        <item>"Plot twist: you're the villain delaying the story."</item>
+        <item>"Don't let yesterday's streak die for nothing."</item>
+        <item>"Feed your brain a story, not another algorithm."</item>
+        <item>"Still on the same page? Bold strategy."</item>
+        <item>"Just ten minutes. Quit after if you hate it."</item>
+        <item>"Skip today, forget the plot tomorrow."</item>
+        <item>"Open the app. Prove me wrong."</item>
+    </string-array>
 </resources>

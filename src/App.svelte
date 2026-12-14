@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reopenSettings, t } from './lib/i18n'
   import { onMount, tick } from 'svelte'
   import { onBackButtonPress } from '@tauri-apps/api/app'
   import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -23,14 +24,14 @@
   // Where in the book to open it (a note picked in the library); null: where it was left off.
   let startAt = $state<string | null>(null)
   // The library's page survives reading a book, so Back from a note lands on the notes again.
-  let libraryPage = $state<'library' | 'notes' | 'settings' | 'book' | 'catalogs'>('library')
+  let libraryPage = $state<'library' | 'notes' | 'settings' | 'book' | 'catalogs'>(reopenSettings() ? 'settings' : 'library')
   // What changed, shown once after an update.
   let whatsNew = $state<{ version: string; releases: ReleaseNotes[] } | null>(null)
 
   /** Open a book: here, or in a window of its own when the setting says so. `cover`: grow its cover first. */
   function read(b: Book, at: string | null = null, cover = false) {
     if (opensInWindows()) {
-      openInWindow(b, at).catch((e) => message(String(e), { title: 'Could not open the book', kind: 'error' }))
+      openInWindow(b, at).catch((e) => message(String(e), { title: t('app.couldNotOpen'), kind: 'error' }))
       return
     }
     const show = () => {
@@ -52,7 +53,7 @@
     autoCheckForUpdates()
     const stopOpening = onOpenedFiles(
       (b) => read(b),
-      (reason) => message(reason, { title: 'Could not open the book', kind: 'error' }),
+      (reason) => message(reason, { title: t('app.couldNotOpen'), kind: 'error' }),
     )
     // The taskbar's list: a book opens as one opened from outside; "Open a book…" picks files in the library.
     const stopJumpList = onJumpList(
@@ -107,7 +108,7 @@
     />
   {/if}
   {#if whatsNew}
-    <WhatsNewDialog title="What's new in Readahead {whatsNew.version}" releases={whatsNew.releases} onClose={() => (whatsNew = null)} />
+    <WhatsNewDialog title={t('upd.whatsNewIn', { version: whatsNew.version })} releases={whatsNew.releases} onClose={() => (whatsNew = null)} />
   {/if}
 </main>
 

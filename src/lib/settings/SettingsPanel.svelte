@@ -1,10 +1,11 @@
 <script lang="ts" module>
-  type Tab = 'theme' | 'text' | 'pages' | 'highlights' | 'lookup' | 'library' | 'sync' | 'screen' | 'advanced' | 'about'
+  type Tab = 'theme' | 'text' | 'pages' | 'highlights' | 'lookup' | 'library' | 'voices' | 'sync' | 'screen' | 'advanced' | 'about'
   /** The tab used last, over a book and on the page, so each opens where you left it. */
   const lastTab: Record<'above' | 'page', Tab> = { above: 'theme', page: 'theme' }
 </script>
 
 <script lang="ts">
+  import { t, LANGS, chosenLang, deviceLang, setLang, type Lang } from '../i18n'
   import {
     settings,
     updateSettings,
@@ -32,9 +33,12 @@
   } from './settings.svelte'
   import Icon, { type IconName } from '../ui/Icon.svelte'
   import StopSlider from './StopSlider.svelte'
+  import PillSelect from '../ui/PillSelect.svelte'
   import SyncSection from '../sync/SyncSection.svelte'
   import UpdateSection from '../updates/UpdateSection.svelte'
   import ReminderSection from './ReminderSection.svelte'
+  import VoicesSection from './VoicesSection.svelte'
+  import { voicesHere } from '../reader/voices.svelte'
   import { bridge as reminders } from './reminder'
   import AboutDialog from '../updates/AboutDialog.svelte'
   import { fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
@@ -52,24 +56,26 @@
   type Section =
     | 'pdf' | 'theme' | 'highlights' | 'css' | 'font' | 'spacing' | 'layout' | 'buttons' | 'turn' | 'margins'
     | 'library' | 'reminder' | 'lookup' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'update' | 'about'
+    | 'language' | 'voices'
   interface TabInfo { id: Tab; label: string; icon: IconName; about?: string; sections: Section[] }
   const PANEL_TABS: TabInfo[] = [
-    { id: 'theme', label: 'Theme', icon: 'palette', sections: ['theme', 'css'] },
-    { id: 'text', label: 'Text', icon: 'font', sections: ['font', 'spacing'] },
-    { id: 'pages', label: 'Pages', icon: 'layoutDouble', sections: ['pdf', 'layout', 'turn', 'margins', 'buttons'] },
-    { id: 'highlights', label: 'Selection', icon: 'marker', sections: ['highlights', 'lookup'] },
-    { id: 'screen', label: 'Screen', icon: 'screen', sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
+    { id: 'theme', label: t('set.tabTheme'), icon: 'palette', sections: ['theme', 'css'] },
+    { id: 'text', label: t('set.tabText'), icon: 'font', sections: ['font', 'spacing'] },
+    { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', sections: ['pdf', 'layout', 'turn', 'margins', 'buttons'] },
+    { id: 'highlights', label: t('set.tabSelection'), icon: 'marker', sections: ['highlights', 'lookup'] },
+    { id: 'screen', label: t('set.tabScreen'), icon: 'screen', sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
   ]
   const PAGE_TABS: TabInfo[] = [
-    { id: 'theme', label: 'Appearance', icon: 'palette', about: 'Colours for every book you read.', sections: ['theme', 'highlights'] },
-    { id: 'text', label: 'Text', icon: 'font', about: 'How the words look in books whose text flows.', sections: ['font', 'spacing'] },
-    { id: 'pages', label: 'Pages', icon: 'layoutDouble', about: 'How a book is laid out and how you move through it.', sections: ['layout', 'turn', 'margins', 'buttons', 'pdf'] },
-    { id: 'lookup', label: 'Selection', icon: 'search', about: 'What you can do with the words you select.', sections: ['lookup'] },
-    { id: 'library', label: 'Library', icon: 'book', about: 'Your books, and a nudge to read them.', sections: ['library', 'reminder'] },
-    { id: 'sync', label: 'Sync', icon: 'cloud', about: 'Your books, places and notes on all your devices.', sections: ['sync'] },
-    { id: 'screen', label: 'Screen', icon: 'screen', about: 'What the screen does while you read.', sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
-    { id: 'advanced', label: 'Advanced', icon: 'code', about: 'Your own styles, for the books and for the app.', sections: ['css'] },
-    { id: 'about', label: 'About', icon: 'info', sections: ['update', 'about'] },
+    { id: 'theme', label: t('set.tabAppearance'), icon: 'palette', about: t('set.aboutAppearance'), sections: ['language', 'theme', 'highlights'] },
+    { id: 'text', label: t('set.tabText'), icon: 'font', about: t('set.aboutText'), sections: ['font', 'spacing'] },
+    { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', about: t('set.aboutPages'), sections: ['layout', 'turn', 'margins', 'buttons', 'pdf'] },
+    { id: 'lookup', label: t('set.tabSelection'), icon: 'search', about: t('set.aboutSelection'), sections: ['lookup'] },
+    { id: 'library', label: t('set.tabLibrary'), icon: 'book', about: t('set.aboutLibrary'), sections: ['library', 'reminder'] },
+    ...(voicesHere ? [{ id: 'voices', label: t('set.tabVoices'), icon: 'listen', about: t('set.aboutVoices'), sections: ['voices'] } satisfies TabInfo] : []),
+    { id: 'sync', label: t('set.tabSync'), icon: 'cloud', about: t('set.aboutSync'), sections: ['sync'] },
+    { id: 'screen', label: t('set.tabScreen'), icon: 'screen', about: t('set.aboutScreen'), sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
+    { id: 'advanced', label: t('set.tabAdvanced'), icon: 'code', about: t('set.aboutAdvanced'), sections: ['css'] },
+    { id: 'about', label: t('set.tabAbout'), icon: 'info', sections: ['update', 'about'] },
   ]
   const page = $derived(placement === 'page')
   /** Fixed-layout books (PDFs, comics) have no text to reflow: no Text tab, and Pages only for a PDF's own choices. */
@@ -112,16 +118,26 @@
     if (page) requestAnimationFrame(() => heading?.scrollIntoView({ block: 'nearest' }))
   }
 
-  const searchChoices = [...SEARCH_ENGINES, { id: 'custom', label: 'My own' }]
-  const translatorChoices = [...(phoneTranslator ? [{ id: 'phone', label: 'Phone app' }] : []), ...TRANSLATORS, { id: 'custom', label: 'My own' }]
+  /** The app's language: the device's, or one picked here, which starts the app again in it. */
+  const languages: { id: Lang | 'device'; label: string }[] = [
+    { id: 'device', label: t('set.languageDevice', { name: LANGS.find((l) => l.id === deviceLang())!.name }) },
+    ...LANGS.map((l) => ({ id: l.id, label: l.name })),
+  ]
+  let language = $state<Lang | 'device'>(chosenLang() ?? 'device')
+  $effect(() => {
+    if (language !== (chosenLang() ?? 'device')) setLang(language === 'device' ? null : language)
+  })
+
+  const searchChoices = [...SEARCH_ENGINES, { id: 'custom', label: t('set.myOwn') }]
+  const translatorChoices = [...(phoneTranslator ? [{ id: 'phone', label: t('set.phoneApp') }] : []), ...TRANSLATORS, { id: 'custom', label: t('set.myOwn') }]
   /** The translator in force: a computer has no phone app to use. */
   const translator = $derived(settings.translator === 'phone' && !phoneTranslator ? 'google' : settings.translator)
   const apps = textApps()
 
   const keepAt = $derived(Math.max(0, KEEP_AWAKE.findIndex((k) => k.id === settings.keepAwake)))
   /** The margin step in words: only the ends have names. */
-  const marginText = (n: number) => (n === MARGIN_MIN ? 'None' : n === MARGIN_MAX ? 'Large' : String(n))
-  const themeName = (id: string) => THEMES.find((t) => t.id === id)?.label ?? id
+  const marginText = (n: number) => (n === MARGIN_MIN ? t('set.marginNone') : n === MARGIN_MAX ? t('set.marginLarge') : String(n))
+  const themeName = (id: string) => THEMES.find((th) => th.id === id)?.label ?? id
 
   /** How a theme's swatch looks: its own colors; "System" is half light, half dark; an unmade custom theme a rainbow. */
   function swatch(id: ThemeName): string {
@@ -141,9 +157,9 @@
   }
 
   const COLORS: { key: keyof CustomColors; label: string }[] = [
-    { key: 'bg', label: 'Page' },
-    { key: 'fg', label: 'Text' },
-    { key: 'accent', label: 'Accent' },
+    { key: 'bg', label: t('set.colorPage') },
+    { key: 'fg', label: t('set.colorText') },
+    { key: 'accent', label: t('set.colorAccent') },
   ]
 
   // CSS is applied while typing, but not on every key: re-laying out the book each time would stutter.
@@ -181,8 +197,8 @@
   <div class="row">
     <div class="row-head">
       <span>{label}</span>
-      <span class="val">{value === null ? 'Book' : fmt(value)}</span>
-      <button class="reset" disabled={value === null} onclick={() => set(null)} aria-label="Reset {label}">Reset</button>
+      <span class="val">{value === null ? t('set.book') : fmt(value)}</span>
+      <button class="reset" disabled={value === null} onclick={() => set(null)} aria-label={t('set.resetLabel', { label })}>{t('set.reset')}</button>
     </div>
     <input
       type="range"
@@ -197,12 +213,12 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_click_events_have_key_events (only marks the button clicked, for its bounce) -->
-<div class="panel" class:page role={page ? 'region' : 'dialog'} aria-label="Settings" onclick={markPicked}>
+<div class="panel" class:page role={page ? 'region' : 'dialog'} aria-label={t('set.title')} onclick={markPicked}>
   <div class="tabbar">
     <div class="tabs" role="tablist" aria-orientation="horizontal" bind:this={tabRow} onscroll={measureTabs}>
-      {#each tabs as t (t.id)}
-        <button role="tab" data-tab={t.id} aria-selected={active === t.id} class:active={active === t.id} onclick={() => choose(t.id)}>
-          <span class="ic"><Icon name={t.icon} size={18} /></span><span>{t.label}</span>
+      {#each tabs as tb (tb.id)}
+        <button role="tab" data-tab={tb.id} aria-selected={active === tb.id} class:active={active === tb.id} onclick={() => choose(tb.id)}>
+          <span class="ic"><Icon name={tb.icon} size={18} /></span><span>{tb.label}</span>
         </button>
       {/each}
     </div>
@@ -215,7 +231,7 @@
     <section>
       <h3>PDF</h3>
       <div class="row">
-        <div class="row-head"><span>Pages</span></div>
+        <div class="row-head"><span>{t('set.pdfPages')}</span></div>
         <div class="aligns pdf-layouts">
           {#each PDF_LAYOUTS as l}
             <button
@@ -230,7 +246,7 @@
         </div>
       </div>
       <label class="switch">
-        <span>Dark pages (invert colours)</span>
+        <span>{t('set.pdfInvert')}</span>
         <input
           type="checkbox"
           role="switch"
@@ -241,9 +257,9 @@
     </section>
   {/snippet}
   {#snippet cssFields()}
-      <p class="note">Your own styles. Add <code>!important</code> to override the theme.</p>
+      <p class="note">{#each t('set.cssNote').split('{important}') as part, i}{#if i}<code>!important</code>{/if}{part}{/each}</p>
       <label>
-        <span>Book pages</span>
+        <span>{t('set.cssBook')}</span>
         <textarea
           rows="5"
           spellcheck="false"
@@ -255,7 +271,7 @@
         ></textarea>
       </label>
       <label>
-        <span>App</span>
+        <span>{t('set.cssApp')}</span>
         <textarea
           rows="5"
           spellcheck="false"
@@ -269,7 +285,7 @@
   {/snippet}
   {#snippet customCss()}
     <details class="css">
-      <summary>Custom CSS</summary>
+      <summary>{t('set.customCss')}</summary>
       {@render cssFields()}
     </details>
   {/snippet}
@@ -283,26 +299,35 @@
   {/if}
 
   {#if !page && pdf && show('pdf')}{@render pdfPages()}{/if}
+  {#if show('language')}
+  <section>
+    <h3>{t('set.language')}</h3>
+    <div class="pick">
+      <span>{t('set.languageApp')}</span>
+      <PillSelect bind:value={language} options={languages} label={t('set.languageApp')} />
+    </div>
+    <p class="note">{t('set.languageNote')}</p>
+  </section>
+  {/if}
   {#if show('theme')}
   <section>
-    <h3>Theme</h3>
+    <h3>{t('set.theme')}</h3>
     <div class="themes">
-      {#each THEMES as t}
+      {#each THEMES as th}
         <button
           class="theme"
-          class:active={settings.theme === t.id}
-          class:paired={settings.theme !== t.id && (settings.lightTheme === t.id || settings.darkTheme === t.id)}
-          onclick={() => pickTheme(t.id)}
-          aria-pressed={settings.theme === t.id}
+          class:active={settings.theme === th.id}
+          class:paired={settings.theme !== th.id && (settings.lightTheme === th.id || settings.darkTheme === th.id)}
+          onclick={() => pickTheme(th.id)}
+          aria-pressed={settings.theme === th.id}
         >
-          <span class="swatch" style={swatch(t.id)}>Aa</span>
-          <span class="name">{t.label}</span>
+          <span class="swatch" style={swatch(th.id)}>Aa</span>
+          <span class="name">{th.label}</span>
         </button>
       {/each}
     </div>
     <p class="note">
-      The top left corner of a page switches between your last light and dark themes:
-      {themeName(settings.lightTheme)} and {themeName(settings.darkTheme)}.
+      {t('set.themeCorner', { light: themeName(settings.lightTheme), dark: themeName(settings.darkTheme) })}
     </p>
 
     {#if settings.theme === 'custom' && settings.customTheme}
@@ -325,7 +350,7 @@
   {/if}
   {#if show('highlights')}
     <section>
-      <h3>Highlight colours</h3>
+      <h3>{t('set.highlightColours')}</h3>
       <div class="palettes">
         {#each HIGHLIGHT_PALETTES as p}
           {@const chosen = p.colors.join() === settings.highlightColors.join()}
@@ -335,12 +360,12 @@
           </button>
         {/each}
       </div>
-      <p class="note">Or tap a colour to change it. Highlights you already made follow.</p>
+      <p class="note">{t('set.tapColour')}</p>
       <div class="shades">
         {#each settings.highlightColors as c, i}
           <input
             type="color"
-            aria-label="Highlight colour {i + 1}"
+            aria-label={t('set.highlightColour', { n: i + 1 })}
             value={c}
             oninput={(e) => updateSettings({ highlightColors: settings.highlightColors.map((old, j) => (j === i ? e.currentTarget.value : old)) })}
           />
@@ -351,64 +376,64 @@
 
   {#if show('lookup')}
     <section>
-      <h3>Search</h3>
+      <h3>{t('set.search')}</h3>
       <div class="aligns">
         {#each searchChoices as e (e.id)}
           <button class="align" class:active={settings.searchEngine === e.id} aria-pressed={settings.searchEngine === e.id} onclick={() => updateSettings({ searchEngine: e.id })}>{e.label}</button>
         {/each}
       </div>
       {#if settings.searchEngine === 'custom'}
-        <input class="address" type="url" aria-label="Search address" placeholder="https://example.com/?q=%s" value={settings.searchCustom} onchange={(e) => updateSettings({ searchCustom: e.currentTarget.value.trim() })} />
-        {#if !usableAddress(settings.searchCustom)}<p class="note">An address starting with https:// with %s where the words go.</p>{/if}
+        <input class="address" type="url" aria-label={t('set.searchAddress')} placeholder="https://example.com/?q=%s" value={settings.searchCustom} onchange={(e) => updateSettings({ searchCustom: e.currentTarget.value.trim() })} />
+        {#if !usableAddress(settings.searchCustom)}<p class="note">{t('set.searchAddressNote')}</p>{/if}
       {/if}
       <label class="switch">
-        <span>Preview from Wikipedia first</span>
+        <span>{t('set.wikiPreview')}</span>
         <input type="checkbox" role="switch" checked={settings.searchPreview} onchange={(e) => updateSettings({ searchPreview: e.currentTarget.checked })} />
       </label>
     </section>
     <section>
-      <h3>Translate</h3>
+      <h3>{t('set.translate')}</h3>
       <div class="aligns">
-        {#each translatorChoices as t (t.id)}
-          <button class="align" class:active={translator === t.id} aria-pressed={translator === t.id} onclick={() => updateSettings({ translator: t.id })}>{t.label}</button>
+        {#each translatorChoices as tc (tc.id)}
+          <button class="align" class:active={translator === tc.id} aria-pressed={translator === tc.id} onclick={() => updateSettings({ translator: tc.id })}>{tc.label}</button>
         {/each}
       </div>
       {#if translator === 'phone'}
         <label class="pick">
-          <span>App</span>
+          <span>{t('set.app')}</span>
           <select value={settings.translateApp} onchange={(e) => updateSettings({ translateApp: e.currentTarget.value })}>
-            <option value="">Automatic</option>
+            <option value="">{t('set.automatic')}</option>
             {#each apps as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
           </select>
         </label>
       {:else}
         {#if translator === 'custom'}
-          <input class="address" type="url" aria-label="Translator address" placeholder="https://example.com/?to=%l&text=%s" value={settings.translateCustom} onchange={(e) => updateSettings({ translateCustom: e.currentTarget.value.trim() })} />
-          {#if !usableAddress(settings.translateCustom)}<p class="note">With %s where the words go, and %l for the language.</p>{/if}
+          <input class="address" type="url" aria-label={t('set.translatorAddress')} placeholder="https://example.com/?to=%l&text=%s" value={settings.translateCustom} onchange={(e) => updateSettings({ translateCustom: e.currentTarget.value.trim() })} />
+          {#if !usableAddress(settings.translateCustom)}<p class="note">{t('set.translatorNote')}</p>{/if}
         {/if}
         <label class="pick">
-          <span>Translate into</span>
+          <span>{t('set.translateInto')}</span>
           <select value={settings.translateTo} onchange={(e) => updateSettings({ translateTo: e.currentTarget.value })}>
-            <option value="">Device language</option>
+            <option value="">{t('set.deviceLanguage')}</option>
             {#each LANGUAGES as [code, name] (code)}<option value={code}>{name}</option>{/each}
           </select>
         </label>
       {/if}
     </section>
     <section>
-      <h3>Characters</h3>
+      <h3>{t('set.characters')}</h3>
       <label class="switch">
-        <span>Keep track of characters</span>
+        <span>{t('set.trackCharacters')}</span>
         <input type="checkbox" role="switch" checked={settings.characters} onchange={(e) => updateSettings({ characters: e.currentTarget.checked })} />
       </label>
-      <p class="note">Handy for fiction. Off, their button and tab are hidden.</p>
+      <p class="note">{t('set.charactersNote')}</p>
     </section>
   {/if}
 
   {#if !fixedLayout}
     {#if show('font')}
     <section>
-      <h3>Font</h3>
+      <h3>{t('set.font')}</h3>
       <div class="fonts">
         {#each FONTS as f}
           <button
@@ -425,7 +450,7 @@
 
       <div class="size">
         <button
-          aria-label="Smaller text"
+          aria-label={t('set.smaller')}
           disabled={settings.fontSize <= FONT_SIZE_MIN}
           onclick={() => updateSettings({ fontSize: settings.fontSize - 1 })}
         >
@@ -437,11 +462,11 @@
           max={FONT_SIZE_MAX}
           step="1"
           value={settings.fontSize}
-          aria-label="Text size"
+          aria-label={t('set.textSize')}
           oninput={(e) => updateSettings({ fontSize: +e.currentTarget.value })}
         />
         <button
-          aria-label="Larger text"
+          aria-label={t('set.larger')}
           disabled={settings.fontSize >= FONT_SIZE_MAX}
           onclick={() => updateSettings({ fontSize: settings.fontSize + 1 })}
         >
@@ -453,12 +478,12 @@
     {/if}
     {#if show('spacing')}
     <section>
-      <h3>Spacing</h3>
-      {@render slider('Line spacing', settings.lineHeight, LINE_HEIGHT, (n) => n.toFixed(2), (v) => updateSettings({ lineHeight: v }))}
-      {@render slider('Paragraph spacing', settings.paragraphSpacing, PARAGRAPH_SPACING, (n) => `${n.toFixed(1)} em`, (v) => updateSettings({ paragraphSpacing: v }))}
-      {@render slider('First-line indent', settings.indent, INDENT, (n) => `${n} em`, (v) => updateSettings({ indent: v }))}
+      <h3>{t('set.spacing')}</h3>
+      {@render slider(t('set.lineSpacing'), settings.lineHeight, LINE_HEIGHT, (n) => n.toFixed(2), (v) => updateSettings({ lineHeight: v }))}
+      {@render slider(t('set.paragraphSpacing'), settings.paragraphSpacing, PARAGRAPH_SPACING, (n) => `${n.toFixed(1)} em`, (v) => updateSettings({ paragraphSpacing: v }))}
+      {@render slider(t('set.indent'), settings.indent, INDENT, (n) => `${n} em`, (v) => updateSettings({ indent: v }))}
       <div class="row">
-        <div class="row-head"><span>Alignment</span></div>
+        <div class="row-head"><span>{t('set.alignment')}</span></div>
         <div class="aligns">
           {#each ALIGNS as a}
             <button
@@ -476,7 +501,7 @@
     {/if}
     {#if show('layout')}
     <section>
-      <h3>Layout</h3>
+      <h3>{t('set.layout')}</h3>
       <div class="layouts">
         {#each LAYOUTS as l}
           <button
@@ -494,8 +519,8 @@
     {/if}
     {#if show('turn')}
     <section>
-      <h3>Page turn animation</h3>
-      {#if !settings.animations}<p class="note">All animations are off, under Screen.</p>{/if}
+      <h3>{t('set.pageTurn')}</h3>
+      {#if !settings.animations}<p class="note">{t('set.animationsOff')}</p>{/if}
       <div class="aligns turns">
         {#each PAGE_TURNS as p}
           <button
@@ -512,9 +537,9 @@
     {/if}
     {#if show('margins')}
     <section>
-      <h3>Margins</h3>
+      <h3>{t('set.margins')}</h3>
       <StopSlider
-        label="Page margins"
+        label={t('set.pageMargins')}
         text={marginText(settings.margins)}
         count={MARGIN_MAX - MARGIN_MIN + 1}
         at={settings.margins - MARGIN_MIN}
@@ -524,9 +549,9 @@
     {/if}
     {#if show('buttons') && isMobile}
       <section>
-        <h3>Buttons</h3>
+        <h3>{t('set.buttons')}</h3>
         <label class="switch">
-          <span>Turn pages with the volume buttons</span>
+          <span>{t('set.volumeKeys')}</span>
           <input
             type="checkbox"
             role="switch"
@@ -541,9 +566,9 @@
 
   {#if show('library')}
     <section>
-      <h3>Library</h3>
+      <h3>{t('set.library')}</h3>
       <label class="switch">
-        <span>Show Continue reading</span>
+        <span>{t('set.showContinue')}</span>
         <input
           type="checkbox"
           role="switch"
@@ -553,7 +578,7 @@
       </label>
       {#if canOpenWindows}
         <label class="switch">
-          <span>Open books in their own window</span>
+          <span>{t('set.ownWindow')}</span>
           <input
             type="checkbox"
             role="switch"
@@ -561,20 +586,21 @@
             onchange={(e) => updateSettings({ bookWindows: e.currentTarget.checked })}
           />
         </label>
-        <p class="note">The library stays open beside them. Any book can also open in a new window from its menu.</p>
+        <p class="note">{t('set.ownWindowNote')}</p>
       {/if}
     </section>
   {/if}
   {#if show('reminder') && reminders}<ReminderSection />{/if}
+  {#if show('voices')}<VoicesSection />{/if}
   {#if show('sync')}<SyncSection />{/if}
 
   {#if show('brightness')}
   <section>
-    <h3>Brightness</h3>
+    <h3>{t('set.brightness')}</h3>
     <div class="row">
       <div class="row-head">
-        <span>While you read</span>
-        <span class="px">{settings.brightness === null ? 'System' : `${Math.round(settings.brightness * 100)}%`}</span>
+        <span>{t('set.whileReading')}</span>
+        <span class="px">{settings.brightness === null ? t('set.system') : `${Math.round(settings.brightness * 100)}%`}</span>
       </div>
       <input
         type="range"
@@ -582,12 +608,12 @@
         max={BRIGHTNESS.max}
         step={BRIGHTNESS.step}
         value={settings.brightness ?? 1}
-        aria-label="Brightness"
+        aria-label={t('set.brightness')}
         oninput={(e) => updateSettings({ brightness: +e.currentTarget.value })}
       />
     </div>
     <label class="switch">
-      <span>Follow the system</span>
+      <span>{t('set.followSystem')}</span>
       <input
         type="checkbox"
         role="switch"
@@ -595,40 +621,40 @@
         onchange={(e) => updateSettings({ brightness: e.currentTarget.checked ? null : 0.6 })}
       />
     </label>
-    <p class="note">{isMobile ? 'Only while a book is open; your phone goes back to its own brightness after.' : 'A computer dims the window while a book is open; it cannot change the monitor itself.'}</p>
+    <p class="note">{isMobile ? t('set.brightnessPhone') : t('set.brightnessPc')}</p>
   </section>
   {/if}
   {#if show('awake')}
   <section>
-    <h3>Keep screen on</h3>
+    <h3>{t('set.keepOn')}</h3>
     <StopSlider
-      label="Turn the screen off after"
+      label={t('set.offAfter')}
       text={KEEP_AWAKE[keepAt]!.label}
       count={KEEP_AWAKE.length}
       at={keepAt}
       onPick={(i) => updateSettings({ keepAwake: KEEP_AWAKE[i]!.id })}
     />
     <p class="note">
-      While you read. {settings.keepAwake === 'system'
-        ? "The screen turns off when your system's timeout says so."
+      {t('set.whileYouRead')} {settings.keepAwake === 'system'
+        ? t('set.awakeSystem')
         : settings.keepAwake === 'always'
-          ? 'It stays on while a book is open.'
-          : `It turns off after ${settings.keepAwake} minutes without a touch, key or page turn.`}
+          ? t('set.awakeAlways')
+          : t('set.awakeMinutes', { n: Number(settings.keepAwake) })}
     </p>
   </section>
   {/if}
   {#if show('fullscreen')}
   <section>
-    <h3>Full screen</h3>
+    <h3>{t('set.fullScreen')}</h3>
     {#if !isMobile}
       <button class="fs" onclick={toggleFullscreen}>
         <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} size={16} />
-        {fullscreen.on ? 'Exit full screen' : 'Enter full screen'}
+        {fullscreen.on ? t('set.exitFull') : t('set.enterFull')}
         <kbd>F11</kbd>
       </button>
     {/if}
     <label class="switch">
-      <span>Show time and battery</span>
+      <span>{t('set.timeBattery')}</span>
       <input
         type="checkbox"
         role="switch"
@@ -640,9 +666,9 @@
   {/if}
   {#if show('motion')}
   <section>
-    <h3>Motion</h3>
+    <h3>{t('set.motion')}</h3>
     <label class="switch">
-      <span>Animations</span>
+      <span>{t('set.animations')}</span>
       <input
         type="checkbox"
         role="switch"
@@ -655,7 +681,7 @@
 
   {#if page && show('css')}
     <section class="css">
-      <h3>Custom CSS</h3>
+      <h3>{t('set.customCss')}</h3>
       {@render cssFields()}
     </section>
   {/if}
@@ -663,10 +689,10 @@
   {#if show('update')}<UpdateSection />{/if}
   {#if show('about')}
   <section>
-    <h3>About</h3>
+    <h3>{t('set.about')}</h3>
     <button class="fs" onclick={() => (aboutOpen = true)}>
       <Icon name="info" size={16} />
-      About Readahead
+      {t('set.aboutReadahead')}
     </button>
   </section>
   {/if}

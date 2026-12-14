@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { canShare, type Book } from './library'
   import { pick } from './selection.svelte'
   import Icon, { type IconName } from '../ui/Icon.svelte'
@@ -41,43 +42,43 @@
   const read = $derived(isFinished(book))
   const sync = $derived<{ icon: IconName; long: string }>(
     !book.syncEnabled
-      ? { icon: 'cloudOff', long: 'Only on this device (not synced)' }
+      ? { icon: 'cloudOff', long: t('book.notSynced') }
       : book.syncedAt
-        ? { icon: 'cloud', long: `Synced ${ago(book.syncedAt)}` }
-        : { icon: 'cloudWait', long: 'Waiting to sync: it uploads at the next sync' },
+        ? { icon: 'cloud', long: t('book.syncedAgo', { ago: ago(book.syncedAt) }) }
+        : { icon: 'cloudWait', long: t('book.waitingSync') },
   )
 </script>
 
 <Menu>
   <button role="menuitem" onclick={act(() => onOpen(book))}>
-    <Icon name="play" size={14} /> {book.lastReadAt ? 'Continue reading' : 'Start reading'}
+    <Icon name="play" size={14} /> {book.lastReadAt ? t('book.continue') : t('book.start')}
   </button>
   <!-- With the setting on, reading already opens one. -->
   {#if canOpenWindows && !opensInWindows()}
     <button role="menuitem" onclick={act(() => openInWindow(book).catch(console.error))}>
-      <Icon name="restore" size={14} /> Open in a new window
+      <Icon name="restore" size={14} /> {t('book.newWindow')}
     </button>
   {/if}
   <button role="menuitem" onclick={act(() => togglePin(book.id))}>
-    <Icon name="pin" size={14} /> {pinned ? 'Unpin' : 'Pin to top'}
+    <Icon name="pin" size={14} /> {pinned ? t('book.unpin') : t('book.pinTop')}
   </button>
   <button role="menuitem" onclick={act(() => onMarkRead(book, !read))}>
-    <Icon name={read ? 'undo' : 'check'} size={14} /> {read ? 'Mark as unread' : 'Mark as read'}
+    <Icon name={read ? 'undo' : 'check'} size={14} /> {read ? t('book.markUnread') : t('book.markRead')}
   </button>
   <button role="menuitem" onclick={act(() => onMove(book))}>
-    <Icon name="folder" size={14} /> Move to folder…
+    <Icon name="folder" size={14} /> {t('book.moveTo')}
   </button>
   <button role="menuitem" onclick={act(() => onTags(book))}>
-    <Icon name="tag" size={14} /> Tags…
+    <Icon name="tag" size={14} /> {t('book.tags')}
   </button>
   {#if selectable}
     <button role="menuitem" onclick={act(() => pick(book.id, [], false))}>
-      <Icon name="check" size={14} /> Select
+      <Icon name="check" size={14} /> {t('book.select')}
     </button>
   {/if}
   {#if canShare}
     <button role="menuitem" onclick={act(() => onShare(book))}>
-      <Icon name="share" size={14} /> Share…
+      <Icon name="share" size={14} /> {t('book.share')}
     </button>
   {/if}
 
@@ -86,7 +87,7 @@
     <button role="menuitem" class="two" onclick={act(() => onSync(book, !book.syncEnabled))}>
       <Icon name={book.syncEnabled ? 'cloudOff' : 'cloud'} size={14} />
       <span class="lines">
-        <span>{book.syncEnabled ? 'Stop syncing this book' : 'Sync this book'}</span>
+        <span>{book.syncEnabled ? t('book.stopSync') : t('book.sync')}</span>
         <small>{sync.long}</small>
       </span>
     </button>
@@ -94,7 +95,7 @@
   <hr />
   <!-- Asks where from: this device only, or everywhere when the book is synced. -->
   <button role="menuitem" class="danger" onclick={act(() => onRemove(book))}>
-    <Icon name="trash" size={14} /> Remove…
+    <Icon name="trash" size={14} /> {t('book.remove')}
   </button>
 </Menu>
 

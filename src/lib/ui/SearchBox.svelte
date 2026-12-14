@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import Icon from './Icon.svelte'
 
   // A page's search field.
   let {
     query = $bindable(),
-    placeholder = 'Search',
+    placeholder = t('ui.search'),
     label = placeholder,
   }: {
     query: string

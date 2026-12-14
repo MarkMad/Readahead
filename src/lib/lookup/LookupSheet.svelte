@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { untrack } from 'svelte'
   import Icon from '../ui/Icon.svelte'
   import Sheet from '../ui/Sheet.svelte'
@@ -33,7 +34,7 @@
 </script>
 
 <!-- Escape is the reader's: it closes what is on top. -->
-<Sheet label="Search" {onClose} escape={false} layer={46}>
+<Sheet label={t('look.search')} {onClose} escape={false} layer={46}>
   <div class="body">
     <form
       onsubmit={(e) => {
@@ -41,8 +42,8 @@
         if (query.trim()) asked = query.trim()
       }}
     >
-      <label class="field"><Icon name="search" size={15} /><input type="search" enterkeyhint="search" aria-label="Search for" bind:value={query} /></label>
-      <button type="button" class="close" aria-label="Close" onclick={onClose}><Icon name="close" size={16} /></button>
+      <label class="field"><Icon name="search" size={15} /><input type="search" enterkeyhint="search" aria-label={t('look.searchFor')} bind:value={query} /></label>
+      <button type="button" class="close" aria-label={t('ui.close')} onclick={onClose}><Icon name="close" size={16} /></button>
     </form>
 
     <h3>Wikipedia <span>{language}</span></h3>
@@ -56,12 +57,12 @@
         </li>
       {/each}
     </ul>
-    {#if failed}<p class="state">Couldn't reach Wikipedia.</p>
-    {:else if !results}<p class="state">Searching…</p>
-    {:else if !results.length}<p class="state">Nothing on Wikipedia for this.</p>{/if}
+    {#if failed}<p class="state">{t('look.noReach')}</p>
+    {:else if !results}<p class="state">{t('look.searching')}</p>
+    {:else if !results.length}<p class="state">{t('look.nothing')}</p>{/if}
 
-    <div class="engines" role="group" aria-label="Search in the browser">
-      <span>Open in browser:</span>
+    <div class="engines" role="group" aria-label={t('look.inBrowser')}>
+      <span>{t('look.openIn')}</span>
       {#each engines as engine (engine.id)}
         <button onclick={() => searchWith(engine, query.trim() || asked, language)}>{engine.label} ↗</button>
       {/each}

@@ -1,12 +1,16 @@
 <script lang="ts">
+  import { t, locale } from '../i18n'
   import type { ReleaseNotes } from './changelog'
 
   let { releases }: { releases: ReleaseNotes[] } = $props()
 
+  // The notes themselves are in English, as CHANGELOG.md has them; their headings are in the reader's language.
+  const GROUPS: Record<string, string> = { New: t('upd.groupNew'), Improved: t('upd.groupImproved'), Fixed: t('upd.groupFixed') }
+
   function when(date: string | null): string {
     if (!date) return ''
     const d = new Date(`${date}T12:00:00`)
-    return Number.isNaN(d.getTime()) ? date : d.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+    return Number.isNaN(d.getTime()) ? date : d.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })
   }
 </script>
 
@@ -14,10 +18,10 @@
   {#each releases as r (r.version)}
     <section>
       {#if releases.length > 1}
-        <h3>Version {r.version}{#if r.date}<span class="date">{when(r.date)}</span>{/if}</h3>
+        <h3>{t('upd.version', { version: r.version })}{#if r.date}<span class="date">{when(r.date)}</span>{/if}</h3>
       {/if}
       {#each r.groups as g, i (i)}
-        {#if g.title}<h4 class={g.title.toLowerCase()}>{g.title}</h4>{/if}
+        {#if g.title}<h4 class={g.title.toLowerCase()}>{GROUPS[g.title] ?? g.title}</h4>{/if}
         <ul>
           {#each g.items as item, j (j)}<li>{item}</li>{/each}
         </ul>

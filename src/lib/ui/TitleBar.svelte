@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import type { Snippet } from 'svelte'
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import Icon from './Icon.svelte'
@@ -72,18 +73,18 @@
     {/if}
     <div class="actions">{@render actions?.()}</div>
     {#if fullscreenButton}
-      <button class="ghost nav" onclick={toggleFullscreen} title={fullscreen.on ? 'Exit full screen (F11)' : 'Full screen (F11)'} aria-label="Full screen">
+      <button class="ghost nav" onclick={toggleFullscreen} title="{fullscreen.on ? t('ui.exitFullScreen') : t('ui.fullScreen')} (F11)" aria-label={t('ui.fullScreen')}>
         <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} />
       </button>
     {/if}
     <div class="controls">
-      <button aria-label="Minimize" onclick={() => win.minimize()}>
+      <button aria-label={t('ui.minimize')} onclick={() => win.minimize()}>
         <Icon name="minimize" />
       </button>
-      <button aria-label={maximized ? 'Restore' : 'Maximize'} onclick={() => win.toggleMaximize()}>
+      <button aria-label={maximized ? t('ui.restore') : t('ui.maximize')} onclick={() => win.toggleMaximize()}>
         <Icon name={maximized ? 'restore' : 'maximize'} />
       </button>
-      <button class="close" aria-label="Close" onclick={() => win.close()}>
+      <button class="close" aria-label={t('ui.close')} onclick={() => win.close()}>
         <Icon name="close" />
       </button>
     </div>
@@ -98,7 +99,7 @@
     {/if}
     <div class="actions">{@render actions?.()}</div>
     {#if !isMobile && fullscreenButton}
-      <button class="ghost nav" onclick={toggleFullscreen} title={fullscreen.on ? 'Exit full screen (F11)' : 'Full screen (F11)'} aria-label="Full screen">
+      <button class="ghost nav" onclick={toggleFullscreen} title="{fullscreen.on ? t('ui.exitFullScreen') : t('ui.fullScreen')} (F11)" aria-label={t('ui.fullScreen')}>
         <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} />
       </button>
     {/if}

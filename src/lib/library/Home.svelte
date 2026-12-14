@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { isLetter } from '../platform/keys'
   import { onMount, untrack } from 'svelte'
   import { open, ask } from '@tauri-apps/plugin-dialog'
@@ -36,6 +37,7 @@
   import BookShelf from './BookShelf.svelte'
   import EmptyLibrary from './EmptyLibrary.svelte'
   import SettingsPage from '../settings/SettingsPage.svelte'
+  import { packs, packName } from '../reader/voices.svelte'
   import ConfirmDialog from '../ui/ConfirmDialog.svelte'
   import ExportDialog from './ExportDialog.svelte'
   import { closeExport, exporting } from './exportNotes.svelte'
@@ -209,6 +211,26 @@
     goTo(parent)
   }
 
+  /** A folder in a sentence, “Novels”, or the library. */
+  const placeName = (f: Folder | undefined) => (f ? t('quote', { text: f.name }) : t('home.toLibrary'))
+  /** “Title” for one book, “3 books” for more. */
+  const which = (list: Book[]) => (list.length === 1 ? t('quote', { text: list[0]!.title }) : t('lib.books', { n: list.length }))
+
+  // A voice still downloading when Settings is left: how far it has got, then that it is there.
+  const voiceDownload = $derived.by(() => {
+    if (page === 'settings') return ''
+    const [id, done] = Object.entries(packs.progress)[0] ?? []
+    const pack = packs.list.find((p) => p.id === id)
+    return pack ? t('voices.downloadingToast', { name: packName(pack), pct: Math.round((done ?? 0) * 100) }) : ''
+  })
+  $effect(() => {
+    const id = packs.finished
+    if (!id) return
+    packs.finished = null
+    const pack = packs.list.find((p) => p.id === id)
+    if (pack && untrack(() => page) !== 'settings') say(t('voices.downloadedToast', { name: packName(pack) }), true)
+  })
+
   function say(msg: string, done = false) {
     toast = msg
     toastDone = done
@@ -218,7 +240,7 @@
 
   function hideContinue() {
     updateSettings({ showContinue: false })
-    say('Continue reading is hidden. Turn it back on in Settings.')
+    say(t('home.continueHidden'))
   }
 
   async function refresh() {
@@ -260,7 +282,7 @@
     const book = books.find((b) => b.id === id)
     if (!book || book.folderId === folder) return
     await organise(setBookFolder(id, folder))
-    say(`Moved “${book.title}” to ${folders.find((f) => f.id === folder)?.name ?? 'the library'}`)
+    say(t('home.moved', { title: book.title, where: placeName(folders.find((f) => f.id === folder)) }))
   }
 
   /** A book dragged onto another: ask what to call the folder that will hold both. */
@@ -268,10 +290,10 @@
     const target = books.find((b) => b.id === other)
     if (!target) return
     const parent = target.folderId
-    if (folderPath(folders, parent).length >= MAX_DEPTH) return say(`Folders only go ${MAX_DEPTH} deep`)
+    if (folderPath(folders, parent).length >= MAX_DEPTH) return say(t('home.tooDeep', { n: MAX_DEPTH }))
     const taken = new Set(childFolders(folders, parent).map((f) => f.name.toLowerCase()))
-    let name = 'Folder'
-    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `Folder ${n}`
+    let name = t('home.folder')
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = t('home.folderN', { n })
     dialog = { kind: 'group', books: [other, id], parent, name }
   }
 
@@ -292,8 +314,8 @@
     // Deepest first: removing a folder moves its books up a level, so they all end up in this one.
     const inside = [...subtree(folders, folder.id)].slice(1).reverse()
     const ok = await ask(
-      `Flatten “${folder.name}”? The books in its subfolders move into it, and ${inside.length === 1 ? 'the subfolder is' : `all ${inside.length} subfolders are`} removed. No books are deleted.`,
-      { title: 'Flatten folder', kind: 'warning', okLabel: 'Flatten' },
+      t('home.flattenMsg', { name: folder.name, n: inside.length }),
+      { title: t('lib.flatten'), kind: 'warning', okLabel: t('home.flatten'), cancelLabel: t('ui.cancel') },
     )
     if (ok) await organise(inside.reduce((done, id) => done.then(() => deleteFolder(id)), Promise.resolve()))
   }
@@ -312,10 +334,11 @@
     else if (action === 'merge') dialog = { kind: 'mergeTag', tag }
     else {
       const count = books.filter((b) => hasTag(b.tags, tag)).length
-      const ok = await ask(`Delete the tag “${tag}” from ${count === 1 ? '1 book' : `${count} books`}? No books are deleted.`, {
-        title: 'Delete tag',
+      const ok = await ask(t('home.deleteTagMsg', { tag, books: t('lib.books', { n: count }) }), {
+        title: t('home.deleteTag'),
         kind: 'warning',
-        okLabel: 'Delete tag',
+        okLabel: t('home.deleteTag'),
+        cancelLabel: t('ui.cancel'),
       })
       if (ok) await organise(retag([tag]))
     }
@@ -324,8 +347,8 @@
   async function removeFolder(folder: Folder) {
     const parent = folders.find((f) => f.id === folder.parentId)
     const ok = await ask(
-      `Delete the folder “${folder.name}”? Its books and subfolders move to ${parent ? `“${parent.name}”` : 'the library'}. No books are deleted.`,
-      { title: 'Delete folder', kind: 'warning', okLabel: 'Delete folder' },
+      t('home.deleteFolderMsg', { name: folder.name, where: placeName(parent) }),
+      { title: t('lib.deleteFolder'), kind: 'warning', okLabel: t('lib.deleteFolder'), cancelLabel: t('ui.cancel') },
     )
     if (ok) await organise(deleteFolder(folder.id))
   }
@@ -335,7 +358,7 @@
     const files = paths.filter(
       (p) => isContentUri(p) || SUPPORTED_EXTENSIONS.includes(p.split('.').pop()?.toLowerCase() ?? ''),
     )
-    if (!files.length) return say('No supported books in that selection')
+    if (!files.length) return say(t('home.noSupported'))
     importing = files.length
     // New books land in the folder being looked at.
     const into = libraryNav.folder
@@ -357,9 +380,9 @@
       await refresh()
     }
     const parts = []
-    if (added) parts.push(`Added ${added} book${added === 1 ? '' : 's'}`)
-    if (existing) parts.push(`${existing} already in library`)
-    if (failed.length) parts.push(`couldn't import ${failed.join(', ')}`)
+    if (added) parts.push(t('home.added', { n: added }))
+    if (existing) parts.push(t('home.already', { n: existing }))
+    if (failed.length) parts.push(t('home.failed', { list: failed.join(', ') }))
     say(parts.join(' · '))
   }
 
@@ -368,7 +391,7 @@
     const android = /Android/i.test(navigator.userAgent)
     const picked = await open({
       multiple: true,
-      filters: android ? undefined : [{ name: 'Books', extensions: SUPPORTED_EXTENSIONS }],
+      filters: android ? undefined : [{ name: t('home.filterBooks'), extensions: SUPPORTED_EXTENSIONS }],
     })
     if (picked?.length) await importPaths(picked)
   }
@@ -396,8 +419,8 @@
     const books = picked.filter((b) => b.syncEnabled !== on)
     for (const b of books) await setBookSync(b.id, on)
     await refresh()
-    const n = books.length === 1 ? '1 book' : `${books.length} books`
-    say(on ? `${n} will sync` : `${n} stay on this device only`)
+    const n = t('lib.books', { n: books.length })
+    say(on ? t('home.willSync', { books: n }) : t('home.stayHere', { books: n }))
     if (on) syncNow()
   }
 
@@ -419,8 +442,8 @@
     clearSelection()
     await refresh()
     if (synced && !everywhere) loadSyncStatus()
-    const n = books.length === 1 ? '1 book' : `${books.length} books`
-    say(everywhere ? `Deleted ${n} everywhere` : `Removed ${n}`)
+    const n = t('lib.books', { n: books.length })
+    say(everywhere ? t('home.deletedManyEverywhere', { books: n }) : t('home.removedMany', { books: n }))
     if (everywhere && syncOn) syncNow()
   }
 
@@ -456,7 +479,7 @@
     if (page !== 'library' || dialog || bookMenu.id) return
     // Ctrl+F: to the library's search, its text picked so typing replaces it.
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && isLetter(e, 'f')) {
-      const find = document.querySelector<HTMLInputElement>('input[type="search"][aria-label="Search title, author or tag"]')
+      const find = document.querySelector<HTMLInputElement>(`input[type="search"][aria-label="${CSS.escape(t('lib.searchLabel'))}"]`)
       if (find && !document.querySelector('[aria-modal="true"]')) {
         e.preventDefault()
         find.focus()
@@ -489,7 +512,7 @@
     await removeBook(book.id, everywhere)
     await refresh()
     if (synced && !everywhere) loadSyncStatus() // the "deleted here only" count changed
-    say(everywhere ? `Deleted “${book.title}” everywhere` : `Removed “${book.title}”`)
+    say(everywhere ? t('home.deletedEverywhere', { title: book.title }) : t('home.removed', { title: book.title }))
     if (everywhere && syncOn) syncNow() // send the removal out now rather than at the next sync
   }
 
@@ -498,7 +521,7 @@
       await shareBook(book)
     } catch (e) {
       console.error(e)
-      say(`Couldn't share “${book.title}”`)
+      say(t('home.shareFailed', { title: book.title }))
     }
   }
 
@@ -507,14 +530,14 @@
     // reaching the end later makes it read.
     await setBookRead(book.id, read ? true : book.progress >= 0.995 ? false : null)
     await refresh()
-    say(read ? `“${book.title}” is read: it moves to the end` : `“${book.title}” is unread`)
+    say(read ? t('home.isRead', { title: book.title }) : t('home.isUnread', { title: book.title }))
     syncNow()
   }
 
   async function setSync(book: Book, enabled: boolean) {
     await setBookSync(book.id, enabled)
     await refresh()
-    say(enabled ? `“${book.title}” will sync` : `“${book.title}” stays on this device only`)
+    say(enabled ? t('home.willSyncOne', { title: book.title }) : t('home.stayHereOne', { title: book.title }))
     if (enabled) syncNow() // upload it now
   }
 
@@ -559,17 +582,17 @@
 
 {#snippet back()}
   <!-- The arrow and the page's name are one button back: no box around it, the arrow nudges left on hover. -->
-  <button class="bar-back" onclick={backClick} onpointerdown={backPress} title="Back (Esc)">
+  <button class="bar-back" onclick={backClick} onpointerdown={backPress} title="{t('ui.back')} (Esc)">
     <Icon name="back" />
     <span class="bar-title">
     {#if page === 'notes'}
-      Notes {#if noteCount}<span class="bar-count">{noteCount}</span>{/if}
+      {t('page.notes')} {#if noteCount}<span class="bar-count">{noteCount}</span>{/if}
     {:else if page === 'book'}
-      Book
+      {t('home.book')}
     {:else if page === 'catalogs'}
-      {catalogs.trail.at(-1)?.title ?? 'Online catalogs'}
+      {catalogs.trail.at(-1)?.title ?? t('add.catalogs')}
     {:else}
-      Settings
+      {t('home.settings')}
     {/if}
     </span>
   </button>
@@ -581,13 +604,13 @@
       class="ghost nav"
       class:on={page === 'notes'}
       aria-pressed={page === 'notes'}
-      aria-label="All notes"
-      title="Notes from all books"
+      aria-label={t('home.allNotes')}
+      title={t('home.allNotesTitle')}
       onclick={() => (page = page === 'notes' ? 'library' : 'notes')}
     >
       <Icon name="notes" />
     </button>
-    <button class="add-outline" aria-haspopup="menu" onclick={addBooks} title="Add books" aria-label="Add books">
+    <button class="add-outline" aria-haspopup="menu" onclick={addBooks} title={t('add.title')} aria-label={t('add.title')}>
       <Icon name="plus" size={18} />
     </button>
     <SyncStatus />
@@ -595,8 +618,8 @@
       class="ghost nav"
       class:on={page === 'settings'}
       aria-pressed={page === 'settings'}
-      aria-label="Settings"
-      title="Settings"
+      aria-label={t('home.settings')}
+      title={t('home.settings')}
       onclick={() => (page = page === 'settings' ? 'library' : 'settings')}
     >
       <Icon name="gear" />
@@ -657,7 +680,7 @@
         <EmptyLibrary onAdd={addBooks} />
       {:else if loaded}
         <!-- A phone has the logo and name in the title bar, and the search here in their place. -->
-        {#if isMobile}<div class="find"><SearchBox bind:query label="Search title, author or tag" /></div>{:else}<PageHeader />{/if}
+        {#if isMobile}<div class="find"><SearchBox bind:query label={t('lib.searchLabel')} /></div>{:else}<PageHeader />{/if}
         {#if current && settings.showContinue && !narrowed}
           <div class="continue" transition:fold><ContinueChip book={current} {onOpen} onHide={hideContinue} /></div>
         {/if}
@@ -726,8 +749,8 @@
 
 {#if bookMenu.id === 'add'}
   <Menu>
-    <button role="menuitem" onclick={menuAction(pickFiles)}><Icon name="upload" size={14} /> Import files…</button>
-    <button role="menuitem" onclick={menuAction(openCatalogs)}><Icon name="globe" size={14} /> Online catalogs</button>
+    <button role="menuitem" onclick={menuAction(pickFiles)}><Icon name="upload" size={14} /> {t('home.importFiles')}</button>
+    <button role="menuitem" onclick={menuAction(openCatalogs)}><Icon name="globe" size={14} /> {t('add.catalogs')}</button>
   </Menu>
 {/if}
 
@@ -747,8 +770,8 @@
 {:else if dialog?.kind === 'group'}
   {@const into = dialog}
   <FolderNameDialog
-    title="New folder"
-    confirmLabel="Create"
+    title={t('lib.newFolder')}
+    confirmLabel={t('home.create')}
     initial={into.name}
     onSave={(name) => group(name, into.books, into.parent)}
     onCancel={() => (dialog = null)}
@@ -756,16 +779,16 @@
 {:else if dialog?.kind === 'new'}
   {@const parent = dialog.parent}
   <FolderNameDialog
-    title="New folder"
-    confirmLabel="Create"
+    title={t('lib.newFolder')}
+    confirmLabel={t('home.create')}
     onSave={(name) => newFolder(name, parent)}
     onCancel={() => (dialog = null)}
   />
 {:else if dialog?.kind === 'rename'}
   {@const folder = dialog.folder}
   <FolderNameDialog
-    title="Rename folder"
-    confirmLabel="Rename"
+    title={t('home.renameFolder')}
+    confirmLabel={t('lib.rename')}
     initial={folder.name}
     onSave={(name) => saveName(renameFolder(folder.id, name))}
     onCancel={() => (dialog = null)}
@@ -773,7 +796,7 @@
 {:else if dialog?.kind === 'moveFolder'}
   {@const folder = dialog.folder}
   <MoveDialog
-    title="Move “{folder.name}” to"
+    title={t('home.moveTo', { what: t('quote', { text: folder.name }) })}
     {folders}
     current={folder.parentId}
     moving={folder.id}
@@ -783,7 +806,7 @@
 {:else if dialog?.kind === 'moveBook'}
   {@const book = dialog.book}
   <MoveDialog
-    title="Move “{book.title}” to"
+    title={t('home.moveTo', { what: t('quote', { text: book.title }) })}
     {folders}
     current={book.folderId}
     onPick={(to) => organise(setBookFolder(book.id, to))}
@@ -792,10 +815,10 @@
 {:else if dialog?.kind === 'renameTag'}
   {@const tag = dialog.tag}
   <FolderNameDialog
-    title="Rename tag “{tag}”"
-    confirmLabel="Rename"
+    title={t('home.renameTag', { tag })}
+    confirmLabel={t('lib.rename')}
     initial={tag}
-    label="Tag name"
+    label={t('home.tagName')}
     maxlength={MAX_TAG_NAME}
     onSave={async (name) => {
       await retag([tag], name)
@@ -815,7 +838,7 @@
 {:else if dialog?.kind === 'tags'}
   {@const book = dialog.book}
   <TagsDialog
-    title="Tags for “{book.title}”"
+    title={t('home.tagsFor', { what: t('quote', { text: book.title }) })}
     tags={book.tags}
     known={tagsOf(books)}
     onSave={(tags) => organise(setBookTags(book.id, tags))}
@@ -825,7 +848,7 @@
   {@const books = dialog.books}
   {@const first = books[0]?.folderId ?? null}
   <MoveDialog
-    title="Move {books.length === 1 ? `“${books[0]!.title}”` : `${books.length} books`} to"
+    title={t('home.moveTo', { what: which(books) })}
     {folders}
     current={books.every((b) => b.folderId === first) ? first : undefined}
     onPick={(to) => organise(Promise.all(books.map((b) => setBookFolder(b.id, to))))}
@@ -835,7 +858,7 @@
   {@const books = dialog.books}
   {@const common = books[0]?.tags.filter((t) => books.every((b) => hasTag(b.tags, t))) ?? []}
   <TagsDialog
-    title="Tags for {books.length === 1 ? `“${books[0]!.title}”` : `${books.length} books`}"
+    title={t('home.tagsFor', { what: which(books) })}
     tags={common}
     known={tagsOf(books)}
     onSave={(tags) => organise(tagMany(books, common, tags))}
@@ -843,23 +866,23 @@
   />
 {:else if dialog?.kind === 'removeMany'}
   {@const d = dialog}
-  {@const n = d.books.length === 1 ? `“${d.books[0]!.title}”` : `${d.books.length} books`}
+  {@const n = which(d.books)}
   {@const synced = syncOn && d.books.some((b) => b.syncEnabled)}
   {#if synced}
     <ConfirmDialog
-      title="Remove {n}"
-      message="Some of these are synced. Delete them everywhere: they are removed from all your devices and from sync, along with their reading progress, highlights and bookmarks. Or remove them from this device only: synced ones stay in sync and on your other devices."
-      confirmLabel="Remove everywhere"
-      altLabel="Remove from device"
+      title={t('home.removeWhat', { what: n })}
+      message={t('home.removeManySynced')}
+      confirmLabel={t('home.removeEverywhere')}
+      altLabel={t('home.removeFromDevice')}
       onConfirm={() => removeMany(d.books, true)}
       onAlt={() => removeMany(d.books, false)}
       onCancel={() => (dialog = null)}
     />
   {:else}
     <ConfirmDialog
-      title="Remove {n}"
-      message="Remove {n} from your library? Their reading progress will be lost."
-      confirmLabel="Remove"
+      title={t('home.removeWhat', { what: n })}
+      message={t('home.removeManyMsg', { what: n })}
+      confirmLabel={t('home.remove')}
       onConfirm={() => removeMany(d.books, false)}
       onCancel={() => (dialog = null)}
     />
@@ -868,32 +891,29 @@
   {@const d = dialog}
   {@const synced = syncOn && d.book.syncEnabled}
   {@const title = d.book.title}
-  {@const gone = `all your devices and from sync, along with its reading progress, highlights and bookmarks`}
   {#if d.everywhere === undefined && synced}
     <ConfirmDialog
-      title="Remove book"
-      message="“{title}” is synced. Delete it everywhere: it is removed from {gone}. Or remove it from this device only: it stays in sync and on your other devices, and won't be downloaded here again unless you restore it in Settings → Sync."
-      confirmLabel="Remove everywhere"
-      altLabel="Remove from device"
+      title={t('home.removeBook')}
+      message={t('home.removeSynced', { title })}
+      confirmLabel={t('home.removeEverywhere')}
+      altLabel={t('home.removeFromDevice')}
       onConfirm={() => doRemove(d.book, true)}
       onAlt={() => doRemove(d.book, false)}
       onCancel={() => (dialog = null)}
     />
   {:else if d.everywhere}
     <ConfirmDialog
-      title="Delete everywhere"
-      message="Delete “{title}” everywhere? It is removed from {gone}."
-      confirmLabel="Delete everywhere"
+      title={t('home.deleteEverywhere')}
+      message={t('home.deleteEverywhereMsg', { title })}
+      confirmLabel={t('home.deleteEverywhere')}
       onConfirm={() => doRemove(d.book, true)}
       onCancel={() => (dialog = null)}
     />
   {:else}
     <ConfirmDialog
-      title="Remove book"
-      message={synced
-        ? `Remove “${title}” from this device only? It stays in sync and on your other devices, and won't be downloaded here again unless you restore it in Settings → Sync.`
-        : `Remove “${title}” from your library? Reading progress will be lost.`}
-      confirmLabel="Remove"
+      title={t('home.removeBook')}
+      message={synced ? t('home.removeHereMsg', { title }) : t('home.removeMsg', { title })}
+      confirmLabel={t('home.remove')}
       onConfirm={() => doRemove(d.book, false)}
       onCancel={() => (dialog = null)}
     />
@@ -902,14 +922,14 @@
 
 {#if dragging}
   <div class="drop">
-    <div><Icon name="upload" size={36} /><p>Drop to add to your library</p></div>
+    <div><Icon name="upload" size={36} /><p>{t('home.dropToAdd')}</p></div>
   </div>
 {/if}
 
-{#if importing || toast}
+{#if importing || toast || voiceDownload}
   <div class="toast" class:done={toastDone && !importing} role="status">
     {#if toastDone && !importing}<span class="tick"><Icon name="check" size={14} /></span>{/if}
-    {importing ? `Importing… ${importing} left` : toast}
+    {importing ? t('home.importing', { n: importing }) : toast || voiceDownload}
   </div>
 {/if}
 

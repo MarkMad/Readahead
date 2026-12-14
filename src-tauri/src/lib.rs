@@ -11,6 +11,8 @@ mod organize;
 mod pictures;
 mod sync;
 mod updater;
+#[cfg(desktop)]
+mod voices;
 
 use tauri::Manager;
 #[cfg(desktop)]
@@ -74,6 +76,8 @@ pub fn run() {
             let root = app.path().app_data_dir()?;
             migrate_old_data(&root);
             app.manage(library::Library::open(root)?);
+            #[cfg(desktop)]
+            app.manage(voices::Voices::default());
             let cwd = std::env::current_dir().unwrap_or_default();
             app.manage(opened::Opened(std::sync::Mutex::new(opened::files_in(std::env::args(), &cwd))));
             app.manage(opened::Asked(std::sync::Mutex::new(opened::asks_in(std::env::args()))));
@@ -138,6 +142,16 @@ pub fn run() {
             updater::update_current_version,
             updater::update_check,
             updater::update_install,
+            #[cfg(desktop)]
+            voices::voice_packs,
+            #[cfg(desktop)]
+            voices::voice_download,
+            #[cfg(desktop)]
+            voices::voice_cancel,
+            #[cfg(desktop)]
+            voices::voice_delete,
+            #[cfg(desktop)]
+            voices::voice_say,
         ])
         .build(context)
         .expect("error while building Readahead")

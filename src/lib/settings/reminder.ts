@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { Book } from '../library/library'
 import { isFinished } from '../library/libraryView'
 
@@ -44,7 +45,7 @@ export function saveReminder(reminder: Reminder) {
 
 /** Name the book being read in the next reminder. */
 export function remindAbout(book: Pick<Book, 'title' | 'progress'> | undefined) {
-  bridge?.say(book && !isFinished(book as Book) ? `Continue ${book.title}` : 'Time to read')
+  bridge?.say(book && !isFinished(book as Book) ? t('rem.continue', { title: book.title }) : t('rem.timeToRead'))
 }
 
 // Set the alarm again on every start: Android drops it when the app is force-stopped.

@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { invoke } from '@tauri-apps/api/core'
 import { settings } from '../settings/settings.svelte'
 
@@ -5,11 +6,11 @@ export type HighlightStyle = 'highlight' | 'underline'
 
 /** The five colours on offer. Highlights store the id; the shade is the reader's choice (Settings → Theme). */
 export const HIGHLIGHT_COLORS = [
-  { id: 'yellow', label: 'Colour 1' },
-  { id: 'green', label: 'Colour 2' },
-  { id: 'blue', label: 'Colour 3' },
-  { id: 'pink', label: 'Colour 4' },
-  { id: 'purple', label: 'Colour 5' },
+  { id: 'yellow', label: t('hl.colourN', { n: 1 }) },
+  { id: 'green', label: t('hl.colourN', { n: 2 }) },
+  { id: 'blue', label: t('hl.colourN', { n: 3 }) },
+  { id: 'pink', label: t('hl.colourN', { n: 4 }) },
+  { id: 'purple', label: t('hl.colourN', { n: 5 }) },
 ] as const
 
 export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number]['id']
