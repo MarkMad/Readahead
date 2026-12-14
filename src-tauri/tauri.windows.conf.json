@@ -12,5 +12,13 @@
         "zoomHotkeysEnabled": true
       }
     ]
+  },
+  "bundle": {
+    "fileAssociations": [
+      { "ext": ["pdf"], "name": "PDF document", "description": "PDF document", "mimeType": "application/pdf", "role": "Viewer" },
+      { "ext": ["epub"], "name": "EPUB book", "description": "EPUB book", "mimeType": "application/epub+zip", "role": "Viewer" },
+      { "ext": ["fb2", "fbz"], "name": "FictionBook", "description": "FictionBook", "mimeType": "application/x-fictionbook+xml", "role": "Viewer" },
+      { "ext": ["mobi", "azw", "azw3"], "name": "Kindle book", "description": "Kindle book", "mimeType": "application/x-mobipocket-ebook", "role": "Viewer" }
+    ]
   }
 }
