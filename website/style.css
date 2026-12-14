@@ -36,6 +36,25 @@ img { display: block; }
 .top nav a:hover { color: var(--accent); }
 @media (max-width: 640px) { .top nav a:not(:last-child) { display: none; } }
 
+/* The language menu, at the end of the bar. */
+.top nav { margin-left: auto; }
+.langs { position: relative; font-size: 0.9rem; }
+.langs summary {
+  padding: 0.25rem 0.7rem; border: 1px solid var(--line); border-radius: 999px; color: var(--muted);
+  cursor: pointer; list-style: none; user-select: none;
+}
+.langs summary::-webkit-details-marker { display: none; }
+.langs summary::after { content: ' ▾'; font-size: 0.75em; }
+.langs summary:hover, .langs[open] summary { color: var(--accent); }
+.langs div {
+  position: absolute; right: 0; top: calc(100% + 0.4rem); display: flex; flex-direction: column; min-width: 9rem;
+  padding: 0.35rem; border: 1px solid var(--line); border-radius: 12px; background: var(--card);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.15);
+}
+.langs a { padding: 0.4rem 0.7rem; border-radius: 8px; text-decoration: none; }
+.langs a:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); }
+.langs a[aria-current] { color: var(--accent); font-weight: 600; }
+
 main { max-width: 980px; margin: 0 auto; padding: 0 1.5rem 3rem; }
 section { padding: 3.5rem 0 0; }
 .hero { text-align: center; padding: 4.5rem 0 1rem; }
@@ -106,3 +125,6 @@ article p { margin: 0; color: var(--muted); font-size: 0.95rem; }
 .faq summary { cursor: pointer; font-weight: 600; }
 .faq summary:hover { color: var(--accent); }
 .faq details p { margin: 0.6rem 0 0; color: var(--muted); }
+
+/* On the translated policies: that the English one is what counts. */
+.legal .translated { padding: 0.6rem 0.9rem; border-left: 3px solid var(--accent); background: var(--card); font-size: 0.9rem; color: var(--muted); }

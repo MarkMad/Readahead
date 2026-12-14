@@ -120,9 +120,10 @@ Or put them in a `.env` at the project root (git-ignored): the client ID on the 
 
 ## Website
 
-The [website](https://timurcravtov.github.io/Readahead/) is the static page in [`website`](website/index.html) (HTML, CSS and a
-few lines of script, no build step), published to GitHub Pages when it changes on `main`. Open `website/index.html` to
-preview it.
+The [website](https://timurcravtov.github.io/Readahead/) is the static pages in [`website`](website/en/index.html) (HTML, CSS
+and a few lines of script, no build step), published to GitHub Pages when it changes on `main`. Each language has its
+own folder (`en`, `ru`, `ro`, `fr`) with the same pages; the addresses at the top send visitors on to their language.
+Preview it with `python -m http.server --directory website`.
 
 ## Built with
 
