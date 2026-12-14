@@ -1,3 +1,5 @@
+import { LOCAL, localSpeaker, voicesHere } from './voices.svelte'
+
 // Speaking text with the system's voices: the webview's own on Windows and macOS, Android's text to speech through
 // MainActivity.kt (`Speech`) on a phone, whose webview has none. One sentence at a time, so the reader can follow.
 
@@ -12,6 +14,8 @@ export interface Voice {
   online?: boolean
   /** A voice the system rates as natural sounding (Android's high quality ones). */
   natural?: boolean
+  /** One of the downloaded natural voices (voices.svelte.ts). */
+  local?: boolean
 }
 
 export interface Line {
@@ -137,12 +141,46 @@ function web(): Speaker {
   return speaker
 }
 
+/** The system's voices and the downloaded ones as one: each line goes to the one whose voice was chosen. */
+function both(system: Speaker | null, local: Speaker): Speaker {
+  const speaker: Speaker = {
+    async voices() {
+      const [mine, its] = await Promise.all([local.voices().catch(() => []), system?.voices() ?? []])
+      return [...mine, ...its]
+    },
+    speak(lines, options) {
+      if (options.voice?.startsWith(LOCAL)) {
+        system?.stop()
+        local.speak(lines, options)
+      } else {
+        local.stop()
+        system?.speak(lines, options)
+      }
+    },
+    stop() {
+      local.stop()
+      system?.stop()
+    },
+    onStart: () => {},
+    onDone: () => {},
+    onError: () => {},
+  }
+  for (const s of [system, local]) {
+    if (!s) continue
+    s.onStart = (id) => speaker.onStart(id)
+    s.onDone = (id) => speaker.onDone(id)
+    s.onError = (message) => speaker.onError(message)
+  }
+  return speaker
+}
+
 let made: Speaker | null | undefined
 
 /** The way to speak here, or null where there is none. */
 export function speaker(): Speaker | null {
   if (made !== undefined) return made
   const bridge = (window as unknown as { ReadaheadSpeech?: AndroidSpeech }).ReadaheadSpeech
-  made = bridge ? android(bridge) : 'speechSynthesis' in window ? web() : null
+  const system = bridge ? android(bridge) : 'speechSynthesis' in window ? web() : null
+  made = voicesHere ? both(system, localSpeaker()) : system
   return made
 }
