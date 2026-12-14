@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Politique de confidentialité · Readahead</title>
+  <meta name="description" content="Ce que la liseuse Readahead fait de vos données.">
+  <link rel="canonical" href="https://timurcravtov.github.io/Readahead/fr/privacy.html">
+  <link rel="alternate" hreflang="en" href="https://timurcravtov.github.io/Readahead/en/privacy.html">
+  <link rel="alternate" hreflang="ru" href="https://timurcravtov.github.io/Readahead/ru/privacy.html">
+  <link rel="alternate" hreflang="ro" href="https://timurcravtov.github.io/Readahead/ro/privacy.html">
+  <link rel="alternate" hreflang="fr" href="https://timurcravtov.github.io/Readahead/fr/privacy.html">
+  <link rel="alternate" hreflang="x-default" href="https://timurcravtov.github.io/Readahead/privacy.html">
+  <link rel="icon" type="image/svg+xml" href="../logo.svg">
+  <link rel="stylesheet" href="../style.css">
+  <script src="../langs.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./"><img src="../logo.svg" alt="" width="28" height="28"> Readahead</a>
+    <nav>
+      <a href="./">Accueil</a>
+    </nav>
+    <details class="langs">
+      <summary aria-label="Langue: Français">FR</summary>
+      <div>
+        <a href="../en/privacy.html" hreflang="en" lang="en">English</a>
+        <a href="../ru/privacy.html" hreflang="ru" lang="ru">Русский</a>
+        <a href="../ro/privacy.html" hreflang="ro" lang="ro">Română</a>
+        <a href="../fr/privacy.html" hreflang="fr" lang="fr" aria-current="page">Français</a>
+      </div>
+    </details>
+  </header>
+
+  <main class="legal">
+    <h1>Politique de confidentialité</h1>
+    <p class="updated">Mise à jour le 14 décembre 2026</p>
+    <p class="translated">Ceci est une traduction. En cas de différence avec la <a href="../en/privacy.html">version anglaise</a>, c'est la version anglaise qui s'applique.</p>
+    <p>Readahead est une liseuse d'ebooks gratuite et open source pour Windows et Android, créée par Timur Cravtov. Cette politique couvre toutes les versions : celles de ce site et de GitHub, de Google Play et du Microsoft Store. Readahead n'a ni comptes, ni publicité, ni mesure d'audience ; le développeur n'a aucun serveur pour l'application et ne reçoit aucune de vos données.</p>
+
+    <h2>Ce qui reste sur votre appareil</h2>
+    <p>Les livres que vous ajoutez, leurs couvertures et leurs informations, votre position de lecture, vos surlignages et notes, vos signets, les personnages que vous décrivez (noms, autres noms, descriptions et citations), les dossiers, étiquettes et réglages sont stockés sur votre appareil. Le rappel de lecture sur Android est programmé et affiché par le téléphone lui-même. Si la sauvegarde de votre téléphone est activée, Android peut y inclure les données de l'application.</p>
+
+    <h2 id="google">Données utilisateur Google</h2>
+    <p>La synchronisation avec Google Drive est facultative. Readahead n'envoie rien à Google et n'y lit rien tant que vous n'avez pas connecté Google Drive dans Réglages → Synchronisation.</p>
+
+    <h3>Données consultées</h3>
+    <ul>
+      <li>Readahead demande une seule autorisation, <code>https://www.googleapis.com/auth/drive.file</code> : l'accès aux fichiers et dossiers que Readahead crée lui-même dans votre Google Drive.</li>
+      <li>Il ne voit pas vos autres fichiers Drive et n'accède ni à votre nom, ni à votre adresse e-mail, ni à votre profil, ni à vos contacts, ni à aucune autre donnée Google.</li>
+      <li>Google remet aussi à l'application un jeton de connexion, pour que vous n'ayez pas à vous connecter à chaque fois.</li>
+    </ul>
+
+    <h3>Utilisation des données</h3>
+    <p>Readahead crée un dossier nommé <em>Readahead</em> dans votre propre Drive et y écrit des copies des livres que vous synchronisez et leurs couvertures, ainsi qu'un fichier contenant les titres et auteurs des livres, les formats, les dates, les positions de lecture, les surlignages et notes (y compris le texte surligné), les signets, les personnages (noms, autres noms, descriptions et citations), les dossiers, les étiquettes et les adresses des catalogues que vous avez ajoutés. Il relit ces fichiers sur vos autres appareils. Le seul but est que votre bibliothèque soit la même partout. Les données ne servent ni à la publicité, ni aux statistiques, ni au profilage, ni à entraîner des modèles d'IA.</p>
+
+    <h3>Partage des données</h3>
+    <p>Readahead ne partage, ne vend et ne transfère vos données utilisateur Google à personne. Les données ne circulent qu'entre votre appareil et Google. Le développeur n'a pas de serveur pour l'application et ne peut pas voir vos données.</p>
+
+    <h3>Stockage et protection des données</h3>
+    <ul>
+      <li>Les fichiers synchronisés sont stockés dans votre propre Google Drive, protégés par votre compte Google.</li>
+      <li>Toutes les communications avec Google sont chiffrées (HTTPS).</li>
+      <li>Vous vous connectez sur la page de Google, dans votre navigateur (OAuth 2.0 avec PKCE), donc Readahead ne voit jamais votre mot de passe.</li>
+      <li>Le jeton de connexion reste sur votre appareil : sous Windows dans le gestionnaire d'identifiants du système, sous Android dans l'espace privé de l'application, que les autres applications ne peuvent pas lire.</li>
+    </ul>
+
+    <h3>Conservation et suppression des données</h3>
+    <ul>
+      <li>Les données synchronisées restent dans votre Drive jusqu'à ce que vous les supprimiez.</li>
+      <li><strong>Supprimer partout</strong> sur un livre retire son fichier et sa couverture de votre Drive à la synchronisation suivante. Son entrée (titre, auteur et notes) reste dans le fichier de synchronisation pour que vos autres appareils sachent qu'il a été supprimé.</li>
+      <li>Pour tout effacer, supprimez le dossier <em>Readahead</em> de votre Google Drive.</li>
+      <li><strong>Déconnecter</strong> dans Réglages → Synchronisation retire le jeton de connexion de votre appareil. Vous pouvez aussi retirer l'accès de Readahead dans votre <a href="https://myaccount.google.com/connections">compte Google</a>.</li>
+    </ul>
+
+    <h3>Utilisation limitée</h3>
+    <p>L'utilisation et le transfert vers toute autre application, par Readahead, des informations reçues des API Google respectent le <a href="https://developers.google.com/terms/api-services-user-data-policy">Règlement sur les données utilisateur des services d'API Google</a>, y compris les exigences d'utilisation limitée (Limited Use).</p>
+
+    <h2>Synchronisation avec un dossier (facultatif)</h2>
+    <p>Si vous choisissez plutôt un dossier, les mêmes fichiers y sont écrits. Tout service qui copie ce dossier ailleurs (Dropbox, OneDrive, Syncthing, etc.) a sa propre politique de confidentialité.</p>
+
+    <h2>Autres connexions</h2>
+    <ul>
+      <li><strong>Mises à jour :</strong> la version de ce site demande à GitHub s'il existe une version plus récente et la télécharge depuis GitHub. GitHub voit votre adresse IP, comme pour toute requête web. Les versions de Google Play et du Microsoft Store ne contactent jamais GitHub : leur boutique les met à jour.</li>
+      <li><strong>Recherche de mots :</strong> quand vous cherchez des mots sélectionnés, l'application demande à Wikipédia (dans la langue du livre) un court article à leur sujet ; Wikipédia reçoit donc ces mots et voit votre adresse IP. La <a href="https://foundation.wikimedia.org/wiki/Policy:Privacy_policy">politique de confidentialité de Wikimedia</a> s'applique.</li>
+      <li><strong>Rechercher et Traduire :</strong> ouvrent les mots sélectionnés dans votre navigateur, dans le moteur de recherche ou le traducteur choisi dans les Réglages (comme Google, Bing, DuckDuckGo, DeepL ou Yandex). Ce service reçoit les mots, et sa propre politique de confidentialité s'applique. Rien n'est envoyé tant que vous n'avez pas choisi Rechercher ou Traduire.</li>
+      <li><strong>Lecture à voix haute :</strong> les voix sont celles de votre système ou, sur ordinateur, des voix naturelles que vous téléchargez dans les Réglages. La plupart des voix du système parlent sur votre appareil ; les voix en ligne (marquées « en ligne », et les voix naturelles de Microsoft sous Windows) envoient le texte lu à Microsoft ou à Google pour qu'il soit prononcé. Les voix téléchargées viennent de GitHub, qui voit votre adresse IP, puis parlent sur votre appareil sans rien envoyer.</li>
+      <li><strong>Livres :</strong> un livre peut faire référence à des images ou à d'autres contenus sur le web, et son ouverture peut les charger depuis ce serveur.</li>
+      <li><strong>Catalogues en ligne :</strong> quand vous ouvrez un catalogue ou y téléchargez un livre, votre appareil se connecte au serveur de ce catalogue, qui voit votre adresse IP et ce que vous y cherchez.</li>
+      <li><strong>Partage :</strong> quand vous partagez un livre, son fichier et votre message vont à l'application que vous choisissez.</li>
+      <li><strong>Export des notes :</strong> les fichiers Markdown et PDF exportés sont enregistrés là où vous le choisissez et ne vont nulle part ailleurs.</li>
+      <li><strong>Ce site</strong> est hébergé sur GitHub Pages et ses boutons de téléchargement demandent à GitHub la dernière version. Il ne dépose aucun cookie et n'a pas de mesure d'audience. La <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">déclaration de confidentialité de GitHub</a> s'applique.</li>
+    </ul>
+
+    <h2>Supprimer les données de votre appareil</h2>
+    <p>Vos données restent jusqu'à ce que vous les supprimiez. Vous pouvez retirer des livres dans l'application. Désinstaller l'application sous Android, ou la version du Microsoft Store sous Windows, efface ce qu'elle a stocké. Avec le programme d'installation de ce site, choisissez de supprimer les données de l'application lors de la désinstallation.</p>
+
+    <h2>Modifications et contact</h2>
+    <p>Les modifications de cette politique apparaissent sur cette page avec une nouvelle date. Questions : <a href="https://github.com/TimurCravtov/Readahead/issues">ouvrez une issue sur GitHub</a> (elle est publique, n'y mettez donc rien de privé).</p>
+  </main>
+
+  <footer class="foot">
+    <p>Readahead, une liseuse d'ebooks. <a href="privacy.html">Confidentialité</a> · <a href="terms.html">Conditions</a> · <a href="https://github.com/TimurCravtov/Readahead">GitHub</a> · <a href="https://github.com/sponsors/TimurCravtov">Soutenir</a></p>
+  </footer>
+</body>
+</html>

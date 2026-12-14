@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Readahead: cititor gratuit de EPUB și PDF pentru Windows și Android</title>
+  <meta name="description" content="Readahead este un cititor de cărți electronice gratuit și open source pentru Windows și Android. Citește EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT și Markdown, cu evidențieri, notițe, semne de carte, teme și sincronizare între dispozitive.">
+  <link rel="canonical" href="https://timurcravtov.github.io/Readahead/ro/">
+  <link rel="alternate" hreflang="en" href="https://timurcravtov.github.io/Readahead/en/">
+  <link rel="alternate" hreflang="ru" href="https://timurcravtov.github.io/Readahead/ru/">
+  <link rel="alternate" hreflang="ro" href="https://timurcravtov.github.io/Readahead/ro/">
+  <link rel="alternate" hreflang="fr" href="https://timurcravtov.github.io/Readahead/fr/">
+  <link rel="alternate" hreflang="x-default" href="https://timurcravtov.github.io/Readahead/">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#17171a" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Readahead">
+  <meta property="og:title" content="Readahead: cititor gratuit de EPUB și PDF pentru Windows și Android">
+  <meta property="og:description" content="Un cititor de cărți electronice gratuit pentru Windows și Android: EPUB, PDF, MOBI și altele, cu evidențieri, semne de carte și sincronizare.">
+  <meta property="og:url" content="https://timurcravtov.github.io/Readahead/ro/">
+  <meta property="og:image" content="https://timurcravtov.github.io/Readahead/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Readahead pe două telefoane: o bibliotecă de romane clasice și o pagină cu evidențieri">
+  <meta property="og:locale" content="ro_RO">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:locale:alternate" content="ru_RU">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Readahead: cititor gratuit de EPUB și PDF pentru Windows și Android">
+  <meta name="twitter:description" content="Un cititor de cărți electronice gratuit pentru Windows și Android: EPUB, PDF, MOBI și altele, cu evidențieri, semne de carte și sincronizare.">
+  <meta name="twitter:image" content="https://timurcravtov.github.io/Readahead/og.jpg">
+  <script type="application/ld+json">
+  {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Readahead", "inLanguage": "ro", "description": "Un cititor de cărți electronice gratuit și open source pentru Windows și Android, care deschide EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT și Markdown, cu evidențieri, semne de carte, teme și sincronizare între dispozitive.", "url": "https://timurcravtov.github.io/Readahead/", "image": "https://timurcravtov.github.io/Readahead/og.jpg", "applicationCategory": "ReferenceApplication", "operatingSystem": "Windows 10, Windows 11, Android", "downloadUrl": "https://github.com/TimurCravtov/Readahead/releases/latest", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "license": "https://www.gnu.org/licenses/gpl-3.0.html", "codeRepository": "https://github.com/TimurCravtov/Readahead"}
+  </script>
+  <script type="application/ld+json">
+  {"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "ro", "mainEntity": [{"@type": "Question", "name": "Readahead este gratuit?", "acceptedAnswer": {"@type": "Answer", "text": "Da. Readahead este gratuit și open source, fără reclame, fără cont și fără abonament."}}, {"@type": "Question", "name": "Ce formate poate deschide?", "acceptedAnswer": {"@type": "Answer", "text": "EPUB, PDF, MOBI, AZW3, FB2, benzi desenate CBZ, text simplu și Markdown, precum și documente Word, prezentări PowerPoint și foi de calcul. Cărțile vândute cu protecție la copiere (DRM), cum sunt cele din magazinul Kindle, pot fi deschise doar de aplicația magazinului."}}, {"@type": "Question", "name": "Funcționează fără internet?", "acceptedAnswer": {"@type": "Answer", "text": "Da. Cărțile sunt pe dispozitivul tău, așa că pentru citit nu e nevoie de internet. Doar sincronizarea și cataloagele online folosesc internetul."}}, {"@type": "Question", "name": "Pot citi pe telefon și pe calculator fără să pierd locul?", "acceptedAnswer": {"@type": "Answer", "text": "Da. Pornește sincronizarea cu Google Drive sau cu un folder pe care îl sincronizează Dropbox, OneDrive sau Syncthing, iar cărțile, locul în care ai rămas, evidențierile și semnele de carte te urmează între Windows și Android."}}, {"@type": "Question", "name": "Unde găsesc cărți gratuite?", "acceptedAnswer": {"@type": "Answer", "text": "Readahead are cataloage online gratuite incluse, cum ar fi Project Gutenberg. Caută în ele și descarcă o carte direct în bibliotecă."}}, {"@type": "Question", "name": "Există o versiune pentru iPhone, Mac sau Linux?", "acceptedAnswer": {"@type": "Answer", "text": "Încă nu. Readahead este făcut pentru Windows 10 și 11 și pentru telefoanele cu Android."}}]}
+  </script>
+  <link rel="icon" type="image/svg+xml" href="../logo.svg">
+  <link rel="stylesheet" href="../style.css">
+  <script src="../download.js" defer></script>
+  <script src="../changelog.js" defer></script>
+  <script src="../langs.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#top"><img src="../logo.svg" alt="" width="28" height="28"> Readahead</a>
+    <nav>
+      <a href="#changes">Noutăți</a>
+      <a href="#formats">Formate</a>
+      <a href="#reading">Citire</a>
+      <a href="#notes">Notițe</a>
+      <a href="#sync">Sincronizare</a>
+      <a href="#faq">Întrebări</a>
+      <a class="nav-download" href="#get">Descarcă</a>
+    </nav>
+    <details class="langs">
+      <summary aria-label="Limba: Română">RO</summary>
+      <div>
+        <a href="../en/" hreflang="en" lang="en">English</a>
+        <a href="../ru/" hreflang="ru" lang="ru">Русский</a>
+        <a href="../ro/" hreflang="ro" lang="ro" aria-current="page">Română</a>
+        <a href="../fr/" hreflang="fr" lang="fr">Français</a>
+      </div>
+    </details>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <img class="logo" src="../logo.svg" alt="Sigla Readahead: o carte deschisă cu doi ochi" width="112" height="112">
+      <h1>Un cititor de cărți ușor și rapid.</h1>
+      <p class="lead">Readahead este un cititor de cărți electronice gratuit pentru Windows și Android. Deschide cărțile EPUB, PDF și altele pe care le ai deja, ține minte unde ai rămas, păstrează evidențierile și semnele de carte și te urmează de pe un dispozitiv pe altul. Pornește repede, nu te încurcă și îți ține biblioteca la tine.</p>
+      <div class="download">
+        <a class="dl" data-download="windows" href="https://github.com/TimurCravtov/Readahead/releases/latest">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.4 10.5 4.3v7.2H3zM11.5 4.2 21 2.8v8.7h-9.5zM3 12.5h7.5v7.2L3 18.6zM11.5 12.5H21v8.7l-9.5-1.4z"/></svg>
+          <span><strong>Descarcă pentru Windows</strong><small>Windows 10 și 11</small></span>
+        </a>
+        <a class="dl" data-download="android" href="https://github.com/TimurCravtov/Readahead/releases/latest">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17a7 7 0 0 1 14 0v1H5zm4-1.2a1.1 1.1 0 1 0 0-2.2 1.1 1.1 0 0 0 0 2.2zm6 0a1.1 1.1 0 1 0 0-2.2 1.1 1.1 0 0 0 0 2.2z"/><path d="M7.6 12 5.8 8.9M16.4 12l1.8-3.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <span><strong>Descarcă pentru Android</strong><small>APK, telefoane pe 64 de biți</small></span>
+        </a>
+      </div>
+      <p class="small">Gratuit și open source. <a href="https://github.com/TimurCravtov/Readahead">Codul pe GitHub</a></p>
+    </section>
+
+    <section id="changes">
+      <h2>Noutăți</h2>
+      <div id="versions" data-shown="3"></div>
+      <p class="small"><a href="whats-new.html">Versiuni mai vechi</a></p>
+    </section>
+
+    <section id="formats">
+      <h2>Citește ce ai deja</h2>
+      <p class="sub">Trage fișierele în fereastră sau alege-le de pe disc. Dacă adaugi aceeași carte de două ori, nu apare o copie.</p>
+      <ul class="chips">
+        <li>EPUB</li><li>PDF</li><li>MOBI</li><li>AZW3</li><li>FB2</li><li>Benzi desenate CBZ</li><li>Text simplu</li><li>Markdown</li><li>Word</li><li>PowerPoint</li><li>Foi de calcul</li>
+      </ul>
+      <div class="grid">
+        <article>
+          <h3>O bibliotecă ușor de parcurs</h3>
+          <p>Coperți în grilă sau în listă, cu căutare, sortare (recente, adăugate, titlu, autor, progres), foldere și etichete.</p>
+        </article>
+        <article>
+          <h3>Continui de unde ai rămas</h3>
+          <p>Fiecare carte ține minte locul, cu pagina și procentul citit. Deschide biblioteca și continuă cu un clic.</p>
+        </article>
+        <article>
+          <h3>Cărți gratuite din cataloage online</h3>
+          <p>Răsfoiește și caută în biblioteci gratuite precum Project Gutenberg direct din aplicație și descarcă o carte direct în bibliotecă. Poți adăuga și propriul catalog OPDS.</p>
+        </article>
+        <article>
+          <h3>Text și Markdown ca niște cărți adevărate</h3>
+          <p>Textul simplu este așezat în pagină și împărțit în capitole; Markdown apare cu titluri, liste, tabele și cod, iar din titluri se face un cuprins.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="reading">
+      <h2>Comod de citit</h2>
+      <div class="grid">
+        <article>
+          <h3>Pagini sau derulare</h3>
+          <p>O coloană, două coloane sau derulare continuă. Dă clic pe margini sau folosește tastele ca să întorci pagina, cu animație dacă vrei (rapidă, normală sau lentă).</p>
+        </article>
+        <article>
+          <h3>Pe gustul tău</h3>
+          <p>Luminos, întunecat, sepia sau ca sistemul. Alege fontul, mărimea, marginile, spațierea rândurilor și a paragrafelor, alineatul și alinierea, sau lasă stilul cărții așa cum e.</p>
+        </article>
+        <article>
+          <h3>Zoom cum te aștepți</h3>
+          <p>Ctrl + rotița, ciupire pe touchpad sau cu două degete pe ecranul tactil. Cărțile text își schimbă mărimea literelor; PDF-urile și benzile desenate măresc pagina spre cursor.</p>
+        </article>
+        <article>
+          <h3>Te orientezi ușor</h3>
+          <p>Un panou cu cuprinsul, căutare în carte (Ctrl+F), note de subsol într-o fereastră mică și butoane Înapoi / Înainte care anulează un salt, de exemplu când ai apăsat din greșeală pe bara de progres.</p>
+        </article>
+        <article>
+          <h3>Ecran complet, fără să pierzi firul</h3>
+          <p>F11 ascunde tot. Butoanele revin când dai clic în mijlocul paginii sau duci cursorul la margine, iar în colț pot rămâne ceasul și nivelul bateriei. Fereastra ține minte mărimea, poziția și monitorul.</p>
+        </article>
+        <article>
+          <h3>Nu te încurcă</h3>
+          <p>Butoanele de citire apar doar când ai nevoie de ele. O linie subțire de progres arată capitolele, iar dacă o tragi vezi pagina la care ajungi.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="notes">
+      <h2>Fă-ți notițe</h2>
+      <div class="grid">
+        <article>
+          <h3>Evidențieri și sublinieri</h3>
+          <p>Selectează textul și deasupra lui apare o bară mică: alege o culoare, evidențiază sau subliniază, adaugă o notiță sau copiază. Selecția poate trece pe pagina următoare: ține la margine și pagina se întoarce.</p>
+        </article>
+        <article>
+          <h3>Semne de carte cu nume</h3>
+          <p>Pune un semn de carte pe pagina curentă (Ctrl+D), dă-i un nume și găsește-l din nou căutând.</p>
+        </article>
+        <article>
+          <h3>Toate notițele într-un loc</h3>
+          <p>Un panou arată semnele de carte, notițele și rezultatele căutării, fiecare cu pagina și locul în carte. Dă clic pe unul ca să ajungi acolo.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="sync">
+      <h2>Biblioteca ta, pe fiecare dispozitiv</h2>
+      <p class="sub">Sincronizarea este opțională și oprită până o configurezi. Locul în care ai rămas, evidențierile, semnele de carte și chiar cărțile pot trece de pe un dispozitiv pe altul.</p>
+      <div class="grid">
+        <article>
+          <h3>Google Drive</h3>
+          <p>Conectează-l o dată în browser. Readahead cere acces la Google Drive pentru un singur scop: să-ți păstreze cărțile, locul în care ai rămas și notițele într-un folder <em>Readahead</em> din Drive-ul tău, ca să le ai și pe celelalte dispozitive. Vede doar fișierele create de el. <a href="privacy.html#google">Cum sunt tratate datele tale</a>.</p>
+        </article>
+        <article>
+          <h3>Sau orice folder</h3>
+          <p>Alege un folder pe care îl sincronizează Dropbox, OneDrive, Syncthing sau o partajare în rețea. Nu e nevoie de cont.</p>
+        </article>
+        <article>
+          <h3>Sub control, carte cu carte</h3>
+          <p>Fiecare carte arată dacă este sincronizată. Clic dreapta pe o copertă ca s-o sincronizezi, s-o păstrezi doar pe acest dispozitiv, s-o scoți de pe el sau s-o ștergi peste tot.</p>
+        </article>
+        <article>
+          <h3>Îmbinare sigură</h3>
+          <p>Câștigă cel mai nou loc de citire, evidențierile și semnele de carte din ambele părți se păstrează, iar ștergerile ajung peste tot fără să aducă înapoi copiile vechi. Un fișier de sincronizare pe care aplicația nu-l poate citi nu este suprascris niciodată.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="under">
+      <h2>Mic și privat</h2>
+      <div class="grid">
+        <article>
+          <h3>Rapid și ușor</h3>
+          <p>Făcut cu Rust și Tauri, fără un browser întreg inclus, așa că se descarcă repede și se deschide rapid.</p>
+        </article>
+        <article>
+          <h3>Cărțile tale rămân ale tale</h3>
+          <p>Biblioteca stă pe calculatorul tău. Cărțile și notițele nu sunt trimise nicăieri până nu pornești sincronizarea, iar atunci doar unde ai ales tu.</p>
+        </article>
+        <article>
+          <h3>Open source</h3>
+          <p>Codul este public. Afișarea folosește foliate-js și pdf.js, bine testate.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="faq">
+      <h2>Întrebări</h2>
+      <div class="faq">
+        <details>
+          <summary>Readahead este gratuit?</summary>
+          <p>Da. Readahead este gratuit și open source, fără reclame, fără cont și fără abonament.</p>
+        </details>
+        <details>
+          <summary>Ce formate poate deschide?</summary>
+          <p>EPUB, PDF, MOBI, AZW3, FB2, benzi desenate CBZ, text simplu și Markdown, precum și documente Word, prezentări PowerPoint și foi de calcul. Cărțile vândute cu protecție la copiere (DRM), cum sunt cele din magazinul Kindle, pot fi deschise doar de aplicația magazinului.</p>
+        </details>
+        <details>
+          <summary>Funcționează fără internet?</summary>
+          <p>Da. Cărțile sunt pe dispozitivul tău, așa că pentru citit nu e nevoie de internet. Doar sincronizarea și cataloagele online folosesc internetul.</p>
+        </details>
+        <details>
+          <summary>Pot citi pe telefon și pe calculator fără să pierd locul?</summary>
+          <p>Da. Pornește sincronizarea cu Google Drive sau cu un folder pe care îl sincronizează Dropbox, OneDrive sau Syncthing, iar cărțile, locul în care ai rămas, evidențierile și semnele de carte te urmează între Windows și Android.</p>
+        </details>
+        <details>
+          <summary>Unde găsesc cărți gratuite?</summary>
+          <p>Readahead are cataloage online gratuite incluse, cum ar fi Project Gutenberg. Caută în ele și descarcă o carte direct în bibliotecă.</p>
+        </details>
+        <details>
+          <summary>Există o versiune pentru iPhone, Mac sau Linux?</summary>
+          <p>Încă nu. Readahead este făcut pentru Windows 10 și 11 și pentru telefoanele cu Android.</p>
+        </details>
+      </div>
+    </section>
+
+    <section id="get" class="get">
+      <h2>Descarcă Readahead</h2>
+      <p class="sub">Ultima versiune pentru Windows și Android. Pe Android, deschide fișierul descărcat și, dacă ești întrebat, permite browserului să instaleze aplicații.</p>
+      <div class="download">
+        <a class="dl" data-download="windows" href="https://github.com/TimurCravtov/Readahead/releases/latest">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.4 10.5 4.3v7.2H3zM11.5 4.2 21 2.8v8.7h-9.5zM3 12.5h7.5v7.2L3 18.6zM11.5 12.5H21v8.7l-9.5-1.4z"/></svg>
+          <span><strong>Descarcă pentru Windows</strong><small>Windows 10 și 11</small></span>
+        </a>
+        <a class="dl" data-download="android" href="https://github.com/TimurCravtov/Readahead/releases/latest">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17a7 7 0 0 1 14 0v1H5zm4-1.2a1.1 1.1 0 1 0 0-2.2 1.1 1.1 0 0 0 0 2.2zm6 0a1.1 1.1 0 1 0 0-2.2 1.1 1.1 0 0 0 0 2.2z"/><path d="M7.6 12 5.8 8.9M16.4 12l1.8-3.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <span><strong>Descarcă pentru Android</strong><small>APK, telefoane pe 64 de biți</small></span>
+        </a>
+      </div>
+      <p class="small"><a href="https://github.com/TimurCravtov/Readahead/releases">Toate versiunile</a> · <a href="https://github.com/TimurCravtov/Readahead#readme">Compilează-l singur</a> · <a href="https://github.com/sponsors/TimurCravtov">Susține Readahead</a></p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Readahead, un cititor de cărți electronice. <a href="privacy.html">Politica de confidențialitate</a> · <a href="terms.html">Termeni și condiții</a> · <a href="https://github.com/TimurCravtov/Readahead">GitHub</a> · <a href="https://github.com/sponsors/TimurCravtov">Susține</a></p>
+  </footer>
+</body>
+</html>

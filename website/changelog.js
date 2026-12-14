@@ -2,6 +2,16 @@
 // changes, a sentence apiece. Without this (scripts off, or GitHub refuses) the section keeps its link to the releases.
 const CHANGELOG = 'https://raw.githubusercontent.com/TimurCravtov/Readahead/main/CHANGELOG.md'
 
+// The page's language names the versions and their groups; the changes themselves are in English, as CHANGELOG.md is.
+const LANG = document.documentElement.lang || 'en'
+const WORDS = {
+  en: { version: 'Version', New: 'New', Improved: 'Improved', Fixed: 'Fixed', note: '' },
+  ru: { version: 'Версия', New: 'Новое', Improved: 'Улучшено', Fixed: 'Исправлено', note: 'Список изменений пока только на английском.' },
+  ro: { version: 'Versiunea', New: 'Noutăți', Improved: 'Îmbunătățiri', Fixed: 'Remedieri', note: 'Lista modificărilor este deocamdată doar în engleză.' },
+  fr: { version: 'Version', New: 'Nouveautés', Improved: 'Améliorations', Fixed: 'Corrections', note: 'La liste des changements est pour l’instant en anglais seulement.' },
+}
+const words = WORDS[LANG] ?? WORDS.en
+
 const element = (tag, text) => {
   const el = document.createElement(tag)
   if (text) el.textContent = text
@@ -29,7 +39,7 @@ function parse(markdown) {
 const short = (item) => item.replace(/\*\*|`/g, '').split(/(?<=\.)\s+(?=\p{Lu})/u)[0]
 
 const day = (iso) =>
-  iso && new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+  iso && new Date(`${iso}T00:00:00Z`).toLocaleDateString(LANG === 'en' ? 'en-GB' : LANG, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 fetch(CHANGELOG)
   .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
@@ -40,14 +50,19 @@ fetch(CHANGELOG)
     for (const { version, date, groups } of versions) {
       const details = element('details')
       const summary = element('summary')
-      summary.append(element('strong', `Version ${version}`), element('span', day(date)))
+      summary.append(element('strong', `${words.version} ${version}`), element('span', day(date)))
       details.append(summary)
       for (const group of groups) {
         const ul = element('ul')
         ul.append(...group.items.map((item) => element('li', short(item))))
-        details.append(element('h3', group.title), ul)
+        details.append(element('h3', words[group.title] ?? group.title), ul)
       }
       list.append(details)
+    }
+    if (words.note && versions.length) {
+      const note = element('p', words.note)
+      note.className = 'small'
+      list.append(note)
     }
   })
   .catch(() => {})
