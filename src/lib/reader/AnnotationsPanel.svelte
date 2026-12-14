@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import { t } from '../i18n'
   import { cubicOut } from 'svelte/easing'
   import Icon from '../ui/Icon.svelte'
   import EmptyState from '../ui/EmptyState.svelte'
@@ -129,12 +130,12 @@
       {#if bookmarks.length}
         <button class="add" class:on={bookmarked} onclick={onToggleBookmark}>
           <Icon name="bookmark" size={16} filled={bookmarked} />
-          {bookmarked ? 'Remove bookmark from this page' : 'Bookmark this page'}
+          {bookmarked ? t('panel.unbookmark') : t('mark.this')}
           <kbd>Ctrl D</kbd>
         </button>
         <label class="field">
           <Icon name="search" size={15} />
-          <input type="search" placeholder="Search bookmarks" bind:value={filter.bookmarks} />
+          <input type="search" placeholder={t('panel.searchBookmarks')} bind:value={filter.bookmarks} />
         </label>
       {/if}
 
@@ -146,7 +147,7 @@
                 <div class="naming">
                   <input
                     class="rename"
-                    aria-label="Bookmark name"
+                    aria-label={t('panel.bookmarkName')}
                     bind:value={draft}
                     use:focusSelect
                     onblur={() => finishRename(true)}
@@ -157,24 +158,24 @@
                     }}
                   />
                   <!-- Pressing it must not take the focus first: leaving the field saves, and the button would be gone. -->
-                  <button class="ok" aria-label="OK" title="OK (Enter)" onpointerdown={(e) => e.preventDefault()} onclick={() => finishRename(true)}>
+                  <button class="ok" aria-label={t('panel.ok')} title="{t('panel.ok')} (Enter)" onpointerdown={(e) => e.preventDefault()} onclick={() => finishRename(true)}>
                     <Icon name="check" size={18} />
                   </button>
                 </div>
               {:else}
                 <button class="item" onclick={() => onJump(b.cfi)}>
                   <span class="head">
-                    <span class="label">{b.name || b.label || 'Bookmark'}</span>
+                    <span class="label">{b.name || b.label || t('notes.bookmark')}</span>
                     <span class="pct">{pos(b.progress)}</span>
                   </span>
                   {#if b.label && b.label !== b.name}<span class="chapter">{b.label}</span>{/if}
                   {#if b.excerpt}<span class="text">{b.excerpt}</span>{/if}
                 </button>
                 <span class="row-actions">
-                  <button class="del" aria-label="Rename bookmark" title="Rename" onclick={() => startRename(b)}>
+                  <button class="del" aria-label={t('panel.renameBookmark')} title={t('panel.rename')} onclick={() => startRename(b)}>
                     <Icon name="pencil" size={15} />
                   </button>
-                  <button class="del" aria-label="Remove bookmark" title="Remove" onclick={() => onDeleteBookmark(b.cfi)}>
+                  <button class="del remove" aria-label={t('mark.remove')} title={t('panel.remove')} onclick={() => onDeleteBookmark(b.cfi)}>
                     <Icon name="trash" size={15} />
                   </button>
                 </span>
@@ -187,9 +188,9 @@
       {:else}
         <EmptyState
           icon="bookmark"
-          title="No bookmarks yet"
-          text={`Bookmark a page to come back to it later.${isMobile ? '' : ' Ctrl+D does it too.'}`}
-          action="Bookmark this page"
+          title={t('panel.noBookmarks')}
+          text={t('panel.noBookmarksText') + (isMobile ? '' : t('panel.ctrlD'))}
+          action={t('mark.this')}
           actionIcon="bookmark"
           onAction={onToggleBookmark}
         />
@@ -208,7 +209,7 @@
       {#if highlights.length}
         <label class="field">
           <Icon name="search" size={15} />
-          <input type="search" placeholder="Search notes" bind:value={filter.notes} />
+          <input type="search" placeholder={t('panel.searchNotes')} bind:value={filter.notes} />
         </label>
       {/if}
       {#if shownHighlights.length}
@@ -225,10 +226,10 @@
                 {#if pos(h.progress)}<span class="pct where">{pos(h.progress)}</span>{/if}
               </button>
               <span class="row-actions">
-                <button class="del" aria-label={h.note ? 'Edit note' : 'Add a note'} title={h.note ? 'Edit note' : 'Add a note'} onclick={() => onEditNote(h.cfi)}>
+                <button class="del" aria-label={h.note ? t('note.edit') : t('note.add')} title={h.note ? t('note.edit') : t('note.add')} onclick={() => onEditNote(h.cfi)}>
                   <Icon name="pencil" size={15} />
                 </button>
-                <button class="del" aria-label="Remove highlight" title="Remove" onclick={() => onDeleteHighlight(h.cfi)}>
+                <button class="del remove" aria-label={t('hl.remove')} title={t('panel.remove')} onclick={() => onDeleteHighlight(h.cfi)}>
                   <Icon name="trash" size={15} />
                 </button>
               </span>
@@ -240,8 +241,8 @@
       {:else}
         <EmptyState
           icon="notes"
-          title="No notes yet"
-          text="Select some text in the book to highlight or underline it, or to write a note about it."
+          title={t('panel.noNotes')}
+          text={t('panel.noNotesText')}
         />
       {/if}
     {/if}
@@ -291,7 +292,7 @@
     display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: 7px;
   }
   .del:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
-  .del[aria-label^='Remove']:hover { background: color-mix(in srgb, #e5484d 16%, transparent); color: #e5484d; }
+  .del.remove:hover { background: color-mix(in srgb, #e5484d 16%, transparent); color: #e5484d; }
 
   .field {
     display: flex; align-items: center; gap: 0.5rem; padding: 0 0.65rem; margin-bottom: 0.6rem; height: 34px; border-radius: 10px;

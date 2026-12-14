@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import Icon from '../ui/Icon.svelte'
   import { isMobile } from '../platform/platform'
   import { HIGHLIGHT_COLORS, colorValue, type HighlightColor, type HighlightStyle } from './highlights'
@@ -68,7 +69,7 @@
 <div
   class="toolbar"
   role="toolbar"
-  aria-label="Highlight"
+  aria-label={t('hl.toolbar')}
   tabindex="-1"
   style="left: {left}px; top: {top}px"
   bind:clientWidth={width}
@@ -76,12 +77,12 @@
   onpointerdown={(e) => e.preventDefault()}
 >
   <div class="row">
-  <div class="styles" role="group" aria-label="Style">
+  <div class="styles" role="group" aria-label={t('hl.style')}>
     <button
       class:active={style === 'highlight'}
       aria-pressed={style === 'highlight'}
-      title="Highlight"
-      aria-label="Highlight"
+      title={t('hl.highlight')}
+      aria-label={t('hl.highlight')}
       onclick={() => onStyle('highlight')}
     >
       <Icon name="marker" size={17} />
@@ -89,8 +90,8 @@
     <button
       class:active={style === 'underline'}
       aria-pressed={style === 'underline'}
-      title="Underline"
-      aria-label="Underline"
+      title={t('hl.underline')}
+      aria-label={t('hl.underline')}
       onclick={() => onStyle('underline')}
     >
       <Icon name="underline" size={17} />
@@ -99,7 +100,7 @@
 
   <span class="divider"></span>
 
-  <div class="colors" role="group" aria-label="Colour">
+  <div class="colors" role="group" aria-label={t('hl.colour')}>
     {#each HIGHLIGHT_COLORS as c}
       <button
         class="color"
@@ -117,24 +118,24 @@
   </div>
   {#snippet lookUp()}
     {#if onCharacter}
-      <button class="tool" title="Characters" aria-label="Characters" onclick={onCharacter}><Icon name="person" size={16} /></button>
+      <button class="tool" title={t('hl.characters')} aria-label={t('hl.characters')} onclick={onCharacter}><Icon name="person" size={16} /></button>
     {/if}
-    {#if onSearch}<button class="tool" title="Search" aria-label="Search" onclick={onSearch}><Icon name="search" size={16} /></button>{/if}
-    {#if onTranslate}<button class="tool" title="Translate" aria-label="Translate" onclick={onTranslate}><Icon name="translate" size={16} /></button>{/if}
+    {#if onSearch}<button class="tool" title={t('hl.search')} aria-label={t('hl.search')} onclick={onSearch}><Icon name="search" size={16} /></button>{/if}
+    {#if onTranslate}<button class="tool" title={t('hl.translate')} aria-label={t('hl.translate')} onclick={onTranslate}><Icon name="translate" size={16} /></button>{/if}
   {/snippet}
   <div class="actions">
-    <button class="tool" title={note ? 'Edit note' : 'Add a note'} aria-label={note ? 'Edit note' : 'Add a note'} onclick={onNote}>
+    <button class="tool" title={note ? t('note.edit') : t('note.add')} aria-label={note ? t('note.edit') : t('note.add')} onclick={onNote}>
       <Icon name="pencil" size={16} />
     </button>
     {#if mode === 'new' && onCopy}
-      <button class="tool" title="Copy" aria-label="Copy" onclick={onCopy}><Icon name="copy" size={16} /></button>
+      <button class="tool" title={t('hl.copy')} aria-label={t('hl.copy')} onclick={onCopy}><Icon name="copy" size={16} /></button>
       {#if onRead}
-        <button class="tool" title="Read aloud from here" aria-label="Read aloud from here" onclick={onRead}><Icon name="listen" size={16} /></button>
+        <button class="tool" title={t('hl.readFrom')} aria-label={t('hl.readFrom')} onclick={onRead}><Icon name="listen" size={16} /></button>
       {/if}
       {@render lookUp()}
     {:else if mode === 'edit' && onDelete}
       {@render lookUp()}
-      <button class="tool danger" title="Remove highlight" aria-label="Remove highlight" onclick={onDelete}><Icon name="trash" size={16} /></button>
+      <button class="tool danger" title={t('hl.remove')} aria-label={t('hl.remove')} onclick={onDelete}><Icon name="trash" size={16} /></button>
     {/if}
   </div>
   {#if who && onCharacter}
