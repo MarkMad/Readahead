@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { reopenSettings } from './lib/i18n'
+  import { reopenSettings, t } from './lib/i18n'
   import { onMount, tick } from 'svelte'
   import { onBackButtonPress } from '@tauri-apps/api/app'
   import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -108,7 +108,7 @@
     />
   {/if}
   {#if whatsNew}
-    <WhatsNewDialog title="What's new in Readahead {whatsNew.version}" releases={whatsNew.releases} onClose={() => (whatsNew = null)} />
+    <WhatsNewDialog title={t('upd.whatsNewIn', { version: whatsNew.version })} releases={whatsNew.releases} onClose={() => (whatsNew = null)} />
   {/if}
 </main>
 

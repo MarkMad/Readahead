@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { onMount } from 'svelte'
   import { openLink } from '../platform/links'
   import { onPlay } from '../platform/platform'
@@ -21,33 +22,33 @@
   onMount(loadCurrentVersion)
 </script>
 
-<Dialog title={showLog ? "What's new" : 'About'} {onClose} onBack={showLog ? () => (showLog = false) : undefined} width={showLog ? 480 : 400}>
+<Dialog title={showLog ? t('upd.whatsNew') : t('about.title')} {onClose} onBack={showLog ? () => (showLog = false) : undefined} width={showLog ? 480 : 400}>
   {#if showLog}
     <ReleaseNotesList releases={changelog} />
   {:else}
     <div class="hero">
       <img src={logo} alt="" />
       <h3>Readahead</h3>
-      <p class="version">{updater.currentVersion ? `Version ${updater.currentVersion}` : ' '}</p>
-      <p class="about">An ebook reader for your computer and phone, with notes, highlights and sync through your own Google Drive.</p>
+      <p class="version">{updater.currentVersion ? t('upd.version', { version: updater.currentVersion }) : ' '}</p>
+      <p class="about">{t('about.text')}</p>
     </div>
 
     <div class="rows">
       {#if changelog.length}
         <button class="row" onclick={() => (showLog = true)}>
           <span class="round"><Icon name="info" size={19} /></span>
-          <span class="words"><span>What's new</span><small>What changed in each version</small></span>
+          <span class="words"><span>{t('upd.whatsNew')}</span><small>{t('about.changes')}</small></span>
           <span class="end"><Icon name="chevron" size={18} /></span>
         </button>
       {/if}
       <a class="row" href={REPO} onclick={(e) => (e.preventDefault(), openLink(REPO))}>
         <span class="round"><Icon name="external" size={18} /></span>
-        <span class="words"><span>Source code</span><small>github.com/TimurCravtov/Readahead</small></span>
+        <span class="words"><span>{t('about.source')}</span><small>github.com/TimurCravtov/Readahead</small></span>
       </a>
       {#if !onPlay}
         <a class="row" href={SPONSOR} onclick={(e) => (e.preventDefault(), openLink(SPONSOR))}>
           <span class="round"><Icon name="heart" size={18} /></span>
-          <span class="words"><span>Support Readahead</span><small>Sponsor it on GitHub</small></span>
+          <span class="words"><span>{t('about.support')}</span><small>{t('about.sponsor')}</small></span>
         </a>
       {/if}
     </div>

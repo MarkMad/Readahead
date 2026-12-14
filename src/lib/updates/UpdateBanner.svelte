@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { updater, installUpdate, dismissUpdate } from './updater.svelte'
   import { updateNotes } from './changelog'
   import WhatsNewDialog from './WhatsNewDialog.svelte'
@@ -12,33 +13,33 @@
     updater.installing
       ? updater.progress !== null
         ? `${updater.progress}%`
-        : 'Updating…'
+        : t('upd.updating')
       : updater.available?.mode === 'in-app'
-        ? 'Update'
-        : 'Download',
+        ? t('upd.update')
+        : t('upd.downloadShort'),
   )
 </script>
 
 {#if visible && updater.available}
   <div class="update-banner" role="status" aria-live="polite">
     <span class="text">
-      Readahead <strong>v{updater.available.version}</strong> is available
+      {t('upd.isAvailable', { version: `v${updater.available.version}` })}
     </span>
     <div class="actions">
       {#if notes.length}
-        <button onclick={() => (showNotes = true)}>What's new</button>
+        <button onclick={() => (showNotes = true)}>{t('upd.whatsNew')}</button>
       {/if}
       <button class="primary" onclick={installUpdate} disabled={updater.installing}>
         {actionLabel}
       </button>
-      <button onclick={dismissUpdate} disabled={updater.installing} aria-label="Dismiss update notice">
-        Later
+      <button onclick={dismissUpdate} disabled={updater.installing} aria-label={t('upd.dismiss')}>
+        {t('upd.later')}
       </button>
     </div>
   </div>
   {#if showNotes}
     <WhatsNewDialog
-      title="Readahead {updater.available.version} is available"
+      title={t('upd.isAvailable', { version: updater.available.version })}
       releases={notes}
       onClose={() => (showNotes = false)}
       action={{ label: actionLabel, run: installUpdate, disabled: updater.installing }}

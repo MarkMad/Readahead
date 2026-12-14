@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { openLink } from '../platform/links'
   import { onMount } from 'svelte'
   import { updater, loadCurrentVersion, checkForUpdates, installUpdate } from './updater.svelte'
@@ -16,27 +17,27 @@
   const installLabel = $derived(
     updater.installing
       ? updater.progress !== null
-        ? `Downloading… ${updater.progress}%`
+        ? t('upd.downloading', { n: updater.progress })
         : updater.available?.mode === 'in-app'
-          ? 'Installing…'
-          : 'Opening download…'
+          ? t('upd.installing')
+          : t('upd.opening')
       : updater.available?.mode === 'in-app'
-        ? `Update to v${updater.available.version}`
-        : `Download v${updater.available?.version ?? ''}`,
+        ? t('upd.updateTo', { version: updater.available.version })
+        : t('upd.download', { version: updater.available?.version ?? '' }),
   )
 </script>
 
 <section>
-  <h3>Updates</h3>
+  <h3>{t('upd.title')}</h3>
   <p class="note">
-    Current version: <strong>{updater.currentVersion ? `v${updater.currentVersion}` : '—'}</strong>
+    {t('upd.current')} <strong>{updater.currentVersion ? `v${updater.currentVersion}` : '—'}</strong>
   </p>
 
   {#if fromStore}
-    <p class="note">Updates come from {storeName}.</p>
+    <p class="note">{t('upd.fromStore', { store: storeName === 'Google Play' ? t('upd.storePlay') : t('upd.storeMicrosoft') })}</p>
   {:else if updater.available}
     <p class="line">
-      <strong>v{updater.available.version}</strong> is available.
+      {t('upd.available', { version: `v${updater.available.version}` })}
     </p>
     {#if notes.length}
       <div class="notes"><ReleaseNotesList releases={notes} /></div>
@@ -46,17 +47,17 @@
         {installLabel}
       </button>
       <a class="btn-link" href={updater.available.releaseUrl} onclick={(e) => (e.preventDefault(), openLink(updater.available!.releaseUrl))}>
-        Release notes
+        {t('upd.releaseNotes')}
       </a>
     </div>
   {:else}
     <div class="actions">
       <button onclick={() => checkForUpdates()} disabled={updater.checking}>
-        {updater.checking ? 'Checking…' : 'Check for updates'}
+        {updater.checking ? t('upd.checking') : t('upd.check')}
       </button>
     </div>
     {#if updater.upToDate}
-      <p class="note">You’re on the latest version.</p>
+      <p class="note">{t('upd.latest')}</p>
     {/if}
   {/if}
 
