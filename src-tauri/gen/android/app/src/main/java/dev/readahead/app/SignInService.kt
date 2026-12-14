@@ -25,8 +25,8 @@ class SignInService : Service() {
     try {
       val notification = NotificationCompat.Builder(this, channel())
         .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
-        .setContentTitle("Signing in to Google")
-        .setContentText("Finish in the browser to go back to Readahead.")
+        .setContentTitle(getString(R.string.signin_title))
+        .setContentText(getString(R.string.signin_text))
         .setOngoing(true)
         .build()
       if (Build.VERSION.SDK_INT >= 34) {
@@ -48,7 +48,7 @@ class SignInService : Service() {
 
   private fun channel(): String {
     if (Build.VERSION.SDK_INT >= 26) {
-      val channel = NotificationChannel(CHANNEL, "Signing in", NotificationManager.IMPORTANCE_LOW)
+      val channel = NotificationChannel(CHANNEL, getString(R.string.signin_channel), NotificationManager.IMPORTANCE_LOW)
       getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
     return CHANNEL

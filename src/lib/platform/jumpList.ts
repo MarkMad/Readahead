@@ -95,7 +95,7 @@ export async function showRecentBooks(books: Book[]) {
   if (now !== last) return // the list changed again meanwhile
   if (android) {
     const books = recent.map((b, i) => ({ id: b.id, title: b.title, icon: base64(icons[i]!) }))
-    android.set(JSON.stringify({ books, add: base64(add) }))
+    android.set(JSON.stringify({ books, add: base64(add), open: t('jump.open') }))
   } else {
     const books = recent.map((b, i) => ({ id: b.id, title: b.title, icon: icons[i] ? [...icons[i]!] : null }))
     invoke('set_recent_books', { books, addIcon: add ? [...add] : null, recentLabel: t('jump.recent'), openLabel: t('jump.open') }).catch(console.warn)

@@ -26,30 +26,6 @@ object Reminder {
   /** How many days ahead the alarm is set. */
   private const val DAYS = 7
 
-  /** One of these goes under the book's name, never the same twice in a row. */
-  private val LINES = listOf(
-    "You’ll never reach your reading goal with that attitude.",
-    "Your book is collecting digital dust.",
-    "Three hours on your phone, zero pages read.",
-    "That bookmark hasn't moved in days.",
-    "Your reading streak is hanging by a thread.",
-    "Your book's characters are forgetting who you are.",
-    "Five minutes of reading won't kill you.",
-    "You bought the book. Now try opening it.",
-    "Your TBR list is outgrowing your attention span.",
-    "One chapter now, or doomscrolling until 2 AM?",
-    "At this pace, you'll finish this chapter in 2028.",
-    "Your daily reading goal feels neglected.",
-    "Time for one more video? Time for two pages.",
-    "Plot twist: you're the villain delaying the story.",
-    "Don't let yesterday's streak die for nothing.",
-    "Feed your brain a story, not another algorithm.",
-    "Still on the same page? Bold strategy.",
-    "Just ten minutes. Quit after if you hate it.",
-    "Skip today, forget the plot tomorrow.",
-    "Open the app. Prove me wrong.",
-  )
-
   private fun prefs(context: Context) = context.getSharedPreferences("reminder", Context.MODE_PRIVATE)
 
   fun set(context: Context, minutes: Int) {
@@ -104,7 +80,7 @@ object Reminder {
     if (!manager.areNotificationsEnabled()) return
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-        NotificationChannel(CHANNEL, "Reading reminder", NotificationManager.IMPORTANCE_HIGH),
+        NotificationChannel(CHANNEL, context.getString(R.string.reminder_channel), NotificationManager.IMPORTANCE_HIGH),
       )
     }
     val open = PendingIntent.getActivity(
@@ -112,13 +88,15 @@ object Reminder {
       PendingIntent.FLAG_IMMUTABLE,
     )
     val saved = prefs(context)
-    val line = (LINES.indices - saved.getInt("line", -1)).random()
+    // One of these goes under the book's name, never the same twice in a row.
+    val lines = context.resources.getStringArray(R.array.reminder_lines)
+    val line = (lines.indices - saved.getInt("line", -1)).random()
     saved.edit().putInt("line", line).apply()
     val notification = NotificationCompat.Builder(context, CHANNEL)
       .setSmallIcon(R.drawable.ic_stat_reading)
-      .setContentTitle(saved.getString("title", "Time to read"))
-      .setContentText(LINES[line])
-      .setStyle(NotificationCompat.BigTextStyle().bigText(LINES[line]))
+      .setContentTitle(saved.getString("title", null) ?: context.getString(R.string.reminder_title))
+      .setContentText(lines[line])
+      .setStyle(NotificationCompat.BigTextStyle().bigText(lines[line]))
       .setPriority(NotificationCompat.PRIORITY_HIGH)
       .setContentIntent(open)
       .setAutoCancel(true)

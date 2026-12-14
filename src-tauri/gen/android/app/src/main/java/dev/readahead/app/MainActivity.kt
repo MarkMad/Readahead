@@ -181,8 +181,8 @@ class Speech(private val activity: MainActivity) : TextToSpeech.OnInitListener {
       override fun onStart(id: String) = send("start", id)
       override fun onDone(id: String) = send("done", id)
       @Deprecated("Deprecated in Java")
-      override fun onError(id: String) = send("error", id, "The voice could not say it")
-      override fun onError(id: String, code: Int) = send("error", id, "The voice could not say it ($code)")
+      override fun onError(id: String) = send("error", id, activity.getString(R.string.speech_failed))
+      override fun onError(id: String, code: Int) = send("error", id, activity.getString(R.string.speech_failed_code, code))
     })
   }
 
@@ -223,7 +223,7 @@ class Speech(private val activity: MainActivity) : TextToSpeech.OnInitListener {
   /** Say the sentences in `json` ([{id, text}]) in place of what is being said. */
   @JavascriptInterface
   fun speak(json: String, rate: Float, pitch: Float, voice: String, lang: String) {
-    if (!ready) return send("error", "", "The voice is not ready yet")
+    if (!ready) return send("error", "", activity.getString(R.string.speech_not_ready))
     val chosen = tts.voices.orEmpty().firstOrNull { it.name == voice }
     if (chosen != null) tts.voice = chosen
     else if (lang.isNotEmpty()) tts.language = Locale.forLanguageTag(lang)
@@ -309,7 +309,7 @@ class Shortcuts(private val activity: Activity) {
     val room = (manager.maxShortcutCountPerActivity - 1).coerceAtLeast(0)
     for (i in 0 until minOf(books.length(), room)) {
       val book = books.getJSONObject(i)
-      val title = book.getString("title").ifBlank { "Book" }
+      val title = book.getString("title").ifBlank { activity.getString(R.string.shortcut_book) }
       list += ShortcutInfo.Builder(activity, "book-" + book.getString("id"))
         .setShortLabel(if (title.length > 24) title.take(23) + "…" else title)
         .setLongLabel(if (title.length > 40) title.take(39) + "…" else title)
@@ -319,8 +319,8 @@ class Shortcuts(private val activity: Activity) {
         .build()
     }
     list += ShortcutInfo.Builder(activity, "add")
-      .setShortLabel("Open a book")
-      .setLongLabel("Open a book…")
+      .setShortLabel(data.optString("open").removeSuffix("…").ifEmpty { activity.getString(R.string.shortcut_open) })
+      .setLongLabel(data.optString("open").ifEmpty { activity.getString(R.string.shortcut_open_long) })
       .setIcon(icon(data.optString("add").ifEmpty { null }) ?: Icon.createWithResource(activity, R.mipmap.ic_launcher))
       .setIntent(open(Asks.ADD_BOOKS))
       .setRank(0)

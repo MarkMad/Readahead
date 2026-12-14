@@ -1,0 +1,44 @@
+<resources>
+    <string name="widget_name">"Continuă lectura"</string>
+    <string name="widget_description">"Cartea pe care o citești, la o atingere de pagina ta"</string>
+    <string name="widget_open_a_book">"Deschide o carte"</string>
+    <string name="widget_nothing_yet">"nimic citit încă"</string>
+    <string name="book_widget_name">"O carte"</string>
+    <string name="book_widget_description">"O carte la alegere, la o atingere de pagina ta"</string>
+    <string name="widget_choose">"Alege o carte"</string>
+    <string name="widget_choose_hint">"atinge ca să alegi una"</string>
+    <string name="widget_no_books">"Adaugă mai întâi cărți în Readahead."</string>
+    <string name="shortcut_open">"Deschide o carte"</string>
+    <string name="shortcut_open_long">"Deschide o carte…"</string>
+    <string name="shortcut_book">"Carte"</string>
+    <string name="reminder_channel">"Memento de lectură"</string>
+    <string name="reminder_title">"E timpul să citești"</string>
+    <string name="signin_title">"Conectare la Google"</string>
+    <string name="signin_text">"Termină în browser ca să revii în Readahead."</string>
+    <string name="signin_channel">"Conectare"</string>
+    <string name="speech_failed">"Vocea nu a putut rosti textul"</string>
+    <string name="speech_failed_code" formatted="true">"Vocea nu a putut rosti textul (%1$d)"</string>
+    <string name="speech_not_ready">"Vocea nu e încă pregătită"</string>
+    <string-array name="reminder_lines">
+        <item>"Cu atitudinea asta nu-ți atingi niciodată obiectivul de lectură."</item>
+        <item>"Cartea ta adună praf digital."</item>
+        <item>"Trei ore pe telefon, zero pagini citite."</item>
+        <item>"Semnul de carte nu s-a mișcat de zile întregi."</item>
+        <item>"Seria ta de lectură atârnă de un fir de păr."</item>
+        <item>"Personajele cărții tale încep să uite cine ești."</item>
+        <item>"Cinci minute de citit nu te omoară."</item>
+        <item>"Ai cumpărat cartea. Acum încearcă s-o deschizi."</item>
+        <item>"Lista de citit crește mai repede decât atenția ta."</item>
+        <item>"Un capitol acum sau scroll până la 2 noaptea?"</item>
+        <item>"În ritmul ăsta, termini capitolul în 2028."</item>
+        <item>"Obiectivul tău zilnic de lectură se simte neglijat."</item>
+        <item>"Ai timp de încă un video? Ai timp și de două pagini."</item>
+        <item>"Răsturnare de situație: tu ești răufăcătorul care amână povestea."</item>
+        <item>"Nu lăsa seria de ieri să moară degeaba."</item>
+        <item>"Hrănește-ți mintea cu o poveste, nu cu încă un algoritm."</item>
+        <item>"Tot pe aceeași pagină? Strategie îndrăzneață."</item>
+        <item>"Doar zece minute. Dacă nu-ți place, te lași."</item>
+        <item>"Sari peste azi și mâine uiți acțiunea."</item>
+        <item>"Deschide aplicația. Demonstrează-mi că greșesc."</item>
+    </string-array>
+</resources>
