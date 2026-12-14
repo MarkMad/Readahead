@@ -43,7 +43,7 @@
   import { closeExport, exporting } from './exportNotes.svelte'
   import SyncStatus from '../sync/SyncStatus.svelte'
   import NotesPage from './NotesPage.svelte'
-  import { currentBook, visibleBooks, type Sort, type Layout } from './libraryView'
+  import { currentBook, isFinished, visibleBooks, type Sort, type Layout } from './libraryView'
   import { remindAbout } from '../settings/reminder'
   import PullToSync from '../sync/PullToSync.svelte'
   import { sync, autoSync, syncNow, loadSyncStatus } from '../sync/sync.svelte'
@@ -303,6 +303,11 @@
         for (const id of ids) await setBookFolder(id, folder.id)
       }),
     )
+  }
+
+  function dropOnRead(id: string) {
+    const book = books.find((b) => b.id === id)
+    if (book) void markRead(book, !isFinished(book))
   }
 
   function dropOnBin(id: string) {
@@ -727,7 +732,13 @@
   {/key}
 </div>
 
-{#if page === 'library'}<BookDrag onFolder={dropOnFolder} onBook={dropOnBook} onRemove={dropOnBin} />{/if}
+{#if page === 'library'}<BookDrag
+    onFolder={dropOnFolder}
+    onBook={dropOnBook}
+    onRemove={dropOnBin}
+    isRead={(id) => books.some((b) => b.id === id && isFinished(b))}
+    onRead={dropOnRead}
+  />{/if}
 
 
 {#if page === 'library' && (picked.length || selection.active)}
