@@ -6,6 +6,7 @@
 </script>
 
 <script lang="ts">
+  import { t } from '../i18n'
   import { tick, untrack } from 'svelte'
   import Icon from '../ui/Icon.svelte'
   import { dropDown } from '../ui/motion'
@@ -100,8 +101,8 @@
         bind:value={text}
         type="search"
         enterkeyhint="search"
-        placeholder="Search in this book"
-        aria-label="Search in this book"
+        placeholder={t('find.placeholder')}
+        aria-label={t('find.placeholder')}
         onkeydown={onKey}
       />
       <button
@@ -109,30 +110,30 @@
         class:on={matchCase}
         aria-pressed={matchCase}
         onclick={() => setOption({ matchCase: !matchCase, wholeWords })}
-        title="Match capital letters"
-        aria-label="Match capital letters">Aa</button
+        title={t('find.case')}
+        aria-label={t('find.case')}>Aa</button
       >
       <button
         class="opt words"
         class:on={wholeWords}
         aria-pressed={wholeWords}
         onclick={() => setOption({ matchCase, wholeWords: !wholeWords })}
-        title="Whole words only"
-        aria-label="Whole words only">ab</button
+        title={t('find.words')}
+        aria-label={t('find.words')}>ab</button
       >
     </label>
     {#if current}
-      <button class="count" onclick={onToggleList} aria-expanded={listOpen} title="Show or hide the results">
+      <button class="count" onclick={onToggleList} aria-expanded={listOpen} title={t('find.list')}>
         {at >= 0 ? `${at + 1}/${found}` : found}{searching ? '…' : ''}
       </button>
-      <button class="step back" disabled={!found} onclick={() => onStep(-1)} aria-label="Previous result" title="Previous (Shift+Enter)">
+      <button class="step back" disabled={!found} onclick={() => onStep(-1)} aria-label={t('find.prev')} title="{t('find.prevKey')} (Shift+Enter)">
         <Icon name="chevron" size={18} />
       </button>
-      <button class="step" disabled={!found} onclick={() => onStep(1)} aria-label="Next result" title="Next (Enter)">
+      <button class="step" disabled={!found} onclick={() => onStep(1)} aria-label={t('find.next')} title="{t('find.nextKey')} (Enter)">
         <Icon name="chevron" size={18} />
       </button>
     {/if}
-    <button class="step" onclick={onClose} aria-label="Close search" title="Close (Esc)">
+    <button class="step shut" onclick={onClose} aria-label={t('find.close')} title="{t('ui.close')} (Esc)">
       <Icon name="close" size={16} />
     </button>
   </div>
@@ -140,17 +141,17 @@
   {#if listOpen && query}
     <div class="list" bind:this={list} transition:dropDown>
       {#if query.length < 2}
-        <p class="empty">Type at least two letters.</p>
+        <p class="empty">{t('find.twoLetters')}</p>
       {:else}
         {#each groups as g (g.from)}
-          <h3>{g.label || 'Untitled section'}</h3>
+          <h3>{g.label || t('find.untitledSection')}</h3>
           {#each g.items as r, i (r.cfi)}
             <button class="match" class:current={g.from + i === at} aria-current={g.from + i === at} onclick={() => onPick(g.from + i)}>
               {r.excerpt.pre}<mark>{r.excerpt.match}</mark>{r.excerpt.post}
             </button>
           {/each}
         {/each}
-        {#if searching}<p class="empty">Searching…</p>{:else if !found}<p class="empty">Nothing found.</p>{/if}
+        {#if searching}<p class="empty">{t('find.searching')}</p>{:else if !found}<p class="empty">{t('find.nothing')}</p>{/if}
       {/if}
     </div>
   {/if}
@@ -184,7 +185,7 @@
   /* The icon points right: the next match is below, the one before above. */
   .step :global(svg) { rotate: 90deg; }
   .step.back :global(svg) { rotate: -90deg; }
-  .step[aria-label='Close search'] :global(svg) { rotate: none; }
+  .step.shut :global(svg) { rotate: none; }
 
   .list {
     position: absolute; top: calc(100% + 8px); right: 0; width: 100%; min-width: 340px; max-height: min(70vh, 560px); overflow-y: auto;

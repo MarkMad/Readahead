@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { onMount, untrack } from 'svelte'
   import Modal from '../ui/Modal.svelte'
 
@@ -32,9 +33,9 @@
   }
 </script>
 
-<Modal title={initial ? 'Edit note' : 'Add a note'} onConfirm={() => onSave(note)} {onCancel}>
+<Modal title={initial ? t('note.edit') : t('note.add')} onConfirm={() => onSave(note)} {onCancel}>
   <p class="quote">{quote}</p>
-  <textarea bind:this={input} bind:value={note} onkeydown={keydown} rows="5" maxlength="5000" placeholder="Your thoughts…" aria-label="Note"></textarea>
+  <textarea bind:this={input} bind:value={note} onkeydown={keydown} rows="5" maxlength="5000" placeholder={t('note.placeholder')} aria-label={t('note.label')}></textarea>
 </Modal>
 
 <style>

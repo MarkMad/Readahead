@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale } from '../i18n'
   import { onMount } from 'svelte'
 
   // The Battery Status API is there in WebView2 (Windows) but not in the macOS
@@ -11,7 +12,7 @@
   let time = $state('')
   let battery = $state<{ level: number; charging: boolean } | null>(null)
 
-  const tick = () => (time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
+  const tick = () => (time = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }))
 
   onMount(() => {
     tick()

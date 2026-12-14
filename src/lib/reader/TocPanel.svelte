@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { tick } from 'svelte'
   import Icon from '../ui/Icon.svelte'
   import { sidePanel } from './sidePanel'
@@ -50,17 +51,17 @@
   })
 </script>
 
-<aside class="panel" aria-label="Table of contents" transition:sidePanel={{ from: 'left' }}>
+<aside class="panel" aria-label={t('toc.label')} transition:sidePanel={{ from: 'left' }}>
   <header>
-    <span class="title">Contents</span>
-    <button class="close" aria-label="Close" onclick={onClose}><Icon name="close" size={16} /></button>
+    <span class="title">{t('toc.title')}</span>
+    <button class="close" aria-label={t('ui.close')} onclick={onClose}><Icon name="close" size={16} /></button>
   </header>
 
   <div class="body" bind:this={list}>
     {#if rows.length > 6}
       <label class="field">
         <Icon name="search" size={15} />
-        <input type="search" placeholder="Search chapters" bind:value={filter} />
+        <input type="search" placeholder={t('toc.search')} bind:value={filter} />
       </label>
     {/if}
 
@@ -75,7 +76,7 @@
               style="padding-left: {0.7 + r.depth * 0.9}rem"
               onclick={() => onGo(r.href)}
             >
-              <span class="label">{r.label || 'Untitled'}</span>
+              <span class="label">{r.label || t('toc.untitled')}</span>
               {#if pages.has(r.href)}<span class="page">{pages.get(r.href)}</span>{/if}
             </button>
           </li>
@@ -84,7 +85,7 @@
     {:else if rows.length}
       <p class="empty">No chapter matches “{filter}”.</p>
     {:else}
-      <p class="empty">This book has no table of contents.</p>
+      <p class="empty">{t('toc.none')}</p>
     {/if}
   </div>
 </aside>

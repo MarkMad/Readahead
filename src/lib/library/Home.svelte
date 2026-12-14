@@ -463,7 +463,7 @@
     if (page !== 'library' || dialog || bookMenu.id) return
     // Ctrl+F: to the library's search, its text picked so typing replaces it.
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && isLetter(e, 'f')) {
-      const find = document.querySelector<HTMLInputElement>('input[type="search"][aria-label="Search title, author or tag"]')
+      const find = document.querySelector<HTMLInputElement>(`input[type="search"][aria-label="${CSS.escape(t('lib.searchLabel'))}"]`)
       if (find && !document.querySelector('[aria-modal="true"]')) {
         e.preventDefault()
         find.focus()

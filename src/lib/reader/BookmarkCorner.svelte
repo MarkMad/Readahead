@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { onDestroy } from 'svelte'
   import Icon from '../ui/Icon.svelte'
   import { isMobile } from '../platform/platform'
@@ -85,7 +86,7 @@
 <div class="corner" class:open role="presentation" onpointerenter={enter} onpointerleave={leave}>
   <button
     class="hit"
-    aria-label={bookmarked ? 'This page is bookmarked' : 'Bookmark corner'}
+    aria-label={bookmarked ? t('mark.bookmarked') : t('mark.corner')}
     aria-haspopup="menu"
     aria-expanded={open}
     onpointerdown={down}
@@ -100,14 +101,14 @@
   {#if open && bookmarked}
     <div class="menu" role="menu">
       <span class="name">{name}</span>
-      <button role="menuitem" onclick={onRename}><Icon name="pencil" size={16} /> Change name</button>
-      <button role="menuitem" class="danger" onclick={onRemove}><Icon name="trash" size={16} /> Remove bookmark</button>
+      <button role="menuitem" onclick={onRename}><Icon name="pencil" size={16} /> {t('mark.rename')}</button>
+      <button role="menuitem" class="danger" onclick={onRemove}><Icon name="trash" size={16} /> {t('mark.remove')}</button>
     </div>
   {:else if open}
     <div class="menu row" role="menu">
-      <button role="menuitem" class="grow" onclick={onAddNamed}>Name the bookmark</button>
-      <button role="menuitem" class="icon" aria-label="Do not bookmark" title="Cancel" onclick={() => (open = false)}><Icon name="close" size={18} /></button>
-      <button role="menuitem" class="icon keep" aria-label="Bookmark this page" title="Bookmark" onclick={onAdd}><Icon name="check" size={18} /></button>
+      <button role="menuitem" class="grow" onclick={onAddNamed}>{t('mark.name')}</button>
+      <button role="menuitem" class="icon" aria-label={t('mark.dont')} title={t('ui.cancel')} onclick={() => (open = false)}><Icon name="close" size={18} /></button>
+      <button role="menuitem" class="icon keep" aria-label={t('mark.this')} title={t('mark.bookmark')} onclick={onAdd}><Icon name="check" size={18} /></button>
     </div>
   {/if}
 </div>
