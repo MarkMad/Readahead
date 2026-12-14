@@ -9,6 +9,13 @@ each with a list.
 
 ## Unreleased
 
+## 0.11.1 — 2026-12-14
+
+### Fixed
+
+- On Android, opening a book from Telegram no longer freezes the app.
+- On Android, "Open with" lists Readahead once, not twice.
+
 ## 0.11.0 — 2026-12-14
 
 ### New
