@@ -5,6 +5,7 @@
   import { textWalker } from '../../../vendor/foliate-js/text-walker.js'
   import Icon from '../ui/Icon.svelte'
   import { speaker, baseLang, speaks, type Voice } from './speech'
+  import { cleanSpeechText, detectLangFromText, normalizeLang, shouldMergeWithNext } from './speechText'
   import { voicesHere } from './voices.svelte'
   import PillSelect from '../ui/PillSelect.svelte'
   import { settings, updateSettings, SPEECH_RATE, SPEECH_RATE_PRESETS, SPEECH_PITCH } from '../settings/settings.svelte'
@@ -38,16 +39,23 @@
 
   const bookLang = () => {
     const l = (view.book.metadata as { language?: string | string[] } | undefined)?.language
-    return (Array.isArray(l) ? l[0] : l) ?? ''
+    const raw = (Array.isArray(l) ? l[0] : l) ?? ''
+    return normalizeLang(raw)
   }
 
   /** The voices for the language being read; the chosen one is remembered for that language. */
   const forLang = $derived(voices.filter((v) => speaks(v, lang)))
   const chosen = $derived(settings.speechVoices[baseLang(lang)] ?? null)
-  /** The voice that reads: the one picked, else a downloaded one, else the system's own for the language. */
+  /** The voice that reads: the one picked, else a downloaded one, else Android's natural, else the system's default. */
   const inUse = $derived(
-    (forLang.find((v) => v.id === chosen) ?? forLang.find((v) => v.local) ?? forLang.find((v) => v.isDefault) ?? forLang[0])
-      ?.id ?? null,
+    (
+      forLang.find((v) => v.id === chosen) ??
+      forLang.find((v) => v.local) ??
+      forLang.find((v) => v.natural && !v.online) ??
+      forLang.find((v) => v.natural) ??
+      forLang.find((v) => v.isDefault) ??
+      forLang[0]
+    )?.id ?? null,
   )
 
   /** Mark the sentence being said, and bring it into view when the voice has gone past the page. */
@@ -94,33 +102,58 @@
     if (!content) return false
     doc = content.doc
     section = index
-    tts = new TTS(doc, textWalker, highlight, 'sentence')
+    const fallback = lang || bookLang() || detectLangFromText(doc.body?.textContent?.slice(0, 600) ?? '')
+    if (!lang && fallback) lang = fallback
+    tts = new TTS(doc, textWalker, highlight, 'sentence', fallback || 'en')
     return true
   }
 
   /** A paragraph's SSML as the sentences to say, each with the mark that shows it. */
-  function parse(ssml: string): Line[] {
+  function parse(ssml: string, updateLang = true): Line[] {
     const x = new DOMParser().parseFromString(ssml, 'application/xml')
-    lang = x.documentElement.getAttributeNS(XML_NS, 'lang') || bookLang() || lang
-    const out: Line[] = []
+    const raw: Line[] = []
     let current: Line = { id: '', text: '', mark: null }
     const walk = (node: Node) => {
       for (const child of node.childNodes) {
         if (child.nodeType === Node.TEXT_NODE || child.nodeType === Node.CDATA_SECTION_NODE) current.text += child.textContent
         else if (child.nodeType === Node.ELEMENT_NODE) {
           if ((child as Element).localName === 'mark') {
-            out.push(current)
+            raw.push(current)
             current = { id: '', text: '', mark: (child as Element).getAttribute('name') }
           } else walk(child)
         }
       }
     }
     walk(x.documentElement)
-    out.push(current)
-    return out
-      .map((l) => ({ ...l, text: l.text.replace(/\s+/g, ' ').trim() }))
+    raw.push(current)
+
+    const sample = raw.map((l) => l.text).join(' ')
+    const detected = normalizeLang(x.documentElement.getAttributeNS(XML_NS, 'lang')) || bookLang() || detectLangFromText(sample) || lang
+    if (updateLang && detected) lang = detected
+
+    // Clean text and merge false splits after initials/abbreviations ("А. С. Пушкин", "и т. д.").
+    const cleaned = raw
+      .map((l) => ({ ...l, text: cleanSpeechText(l.text, detected) }))
       .filter((l) => /[\p{L}\p{N}]/u.test(l.text))
-      .map((l, i) => ({ ...l, id: `${round}:${i}` }))
+    const merged: Line[] = []
+    for (const item of cleaned) {
+      const prev = merged.at(-1)
+      if (prev && shouldMergeWithNext(prev.text, detected)) {
+        prev.text = `${prev.text} ${item.text}`
+      } else {
+        merged.push(item)
+      }
+    }
+    return merged.map((l, i) => ({ ...l, id: `${round}:${i}` }))
+  }
+
+  /** Warm up the next paragraph's audio so there is no pause across paragraph boundaries. */
+  function prefetchNext() {
+    if (!playing || !voice?.prefetch || !tts) return
+    const nextSsml = tts.peekNext?.()
+    if (!nextSsml) return
+    const nextLines = parse(nextSsml, false)
+    if (nextLines.length) voice.prefetch(nextLines, options())
   }
 
   /** Say a paragraph; none left in the chapter: on to the next one. */
@@ -314,6 +347,8 @@
       at = i
       if (lines[i]!.mark) tts?.setMark(lines[i]!.mark!)
       userActive()
+      // Prefetch the next paragraph while the last sentence plays so there is no pause between paragraphs.
+      if (i === lines.length - 1) prefetchNext()
     }
     voice.onDone = (id) => {
       if (playing && lines.at(-1)?.id === id) say(tts?.next())
@@ -324,12 +359,27 @@
     }
   }
 
+  const refreshVoices = () => {
+    void voice?.voices().then((v) => {
+      voices = v
+    })
+  }
+
   onMount(() => {
     if (!voice) return
+    let alive = true
     lang = bookLang()
-    voice.voices().then((v) => (voices = v))
-    if (startAt) readFrom(startAt)
-    else play()
+    addEventListener('readahead-speech-voices', refreshVoices)
+    void voice.voices().then((v) => {
+      if (!alive) return
+      voices = v
+      if (startAt) readFrom(startAt)
+      else play()
+    })
+    return () => {
+      alive = false
+      removeEventListener('readahead-speech-voices', refreshVoices)
+    }
   })
   onDestroy(() => {
     clearInterval(ticking)
