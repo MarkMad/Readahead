@@ -85,6 +85,7 @@
             <strong>{p.engine === 'piper' ? p.voices[0]!.name : engineName(p)}</strong>
             <span class="sub">
               {languages(p)} · {p.engine === 'piper' ? t('voices.piper') : t('voices.count', { n: p.voices.length })}
+              {#if p.engine === 'kokoro'}· {p.id.includes('int8') ? t('voices.small') : t('voices.fullSize')}{/if}
               · {t('voices.mb', { n: p.size })}
             </span>
           </span>

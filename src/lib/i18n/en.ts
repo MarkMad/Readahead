@@ -753,6 +753,9 @@ const en = {
   // Natural voices: downloads seen from other pages
   "voices.downloadingToast": "Downloading the voice {name}: {pct}%",
   "voices.downloadedToast": "The voice {name} is ready",
+  // Natural voices: full-size Kokoro
+  "voices.fullSize": "full size, faster on older computers",
+  "voices.small": "smaller",
 } as const satisfies Record<string, string | Plural>
 
 export default en

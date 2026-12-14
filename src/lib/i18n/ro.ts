@@ -748,6 +748,9 @@ const ro: Messages = {
   // Natural voices: downloads seen from other pages
   "voices.downloadingToast": "Se descarcă vocea {name}: {pct}%",
   "voices.downloadedToast": "Vocea {name} e gata",
+  // Natural voices: full-size Kokoro
+  "voices.fullSize": "mărime completă, mai rapidă pe calculatoare mai vechi",
+  "voices.small": "mai mică",
 }
 
 export default ro

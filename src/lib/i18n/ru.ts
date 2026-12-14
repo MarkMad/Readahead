@@ -748,6 +748,9 @@ const ru: Messages = {
   // Natural voices: downloads seen from other pages
   "voices.downloadingToast": "Скачивается голос {name}: {pct}%",
   "voices.downloadedToast": "Голос {name} готов",
+  // Natural voices: full-size Kokoro
+  "voices.fullSize": "полный размер, быстрее на старых компьютерах",
+  "voices.small": "меньший размер",
 }
 
 export default ru
