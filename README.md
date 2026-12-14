@@ -13,11 +13,13 @@
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Android-555" alt="Platforms: Windows and Android" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-555" alt="License: Apache 2.0" /></a>
   <a href="https://timurcravtov.github.io/Readahead/"><img src="https://img.shields.io/badge/website-readahead-a4202a" alt="Website" /></a>
+  <a href="https://github.com/sponsors/TimurCravtov"><img src="https://img.shields.io/badge/sponsor-%E2%9D%A4-a4202a" alt="Sponsor on GitHub" /></a>
 </p>
 
 <p align="center">
   <a href="https://timurcravtov.github.io/Readahead/"><b>Website</b></a> ·
-  <a href="https://github.com/TimurCravtov/Readahead/releases/latest"><b>Download</b></a>
+  <a href="https://github.com/TimurCravtov/Readahead/releases/latest"><b>Download</b></a> ·
+  <a href="https://github.com/sponsors/TimurCravtov"><b>Sponsor</b></a>
 </p>
 
 <p align="center">
@@ -56,6 +58,7 @@
 - [Website](#website)
 - [Built with](#built-with)
 - [Fonts](#fonts)
+- [Support](#support)
 - [Contributing](#contributing)
 - [License](#license)
 
@@ -133,6 +136,11 @@ Readahead ships these fonts, so text looks the same on every device. They are fr
 [Literata](https://fonts.google.com/specimen/Literata), [Source Serif 4](https://fonts.google.com/specimen/Source+Serif+4),
 [Lora](https://fonts.google.com/specimen/Lora), [Atkinson Hyperlegible](https://brailleinstitute.org/freefont) and
 [OpenDyslexic](https://opendyslexic.org). The list is in `src/lib/settings/fonts.ts`.
+
+## Support
+
+Readahead is free, with no ads and no account. If it is useful to you, you can support its development by
+[sponsoring it on GitHub](https://github.com/sponsors/TimurCravtov). Starring the repository and telling a friend help too.
 
 ## Contributing
 
