@@ -110,7 +110,7 @@
               <div class="actions">
                 {#if onEdit}<button onclick={() => onEdit(c)}><Icon name="pencil" size={14} /> Edit</button>{/if}
                 {#if onPassage && words.trim()}
-                  <button onclick={() => onPassage(c)}><Icon name="notes" size={14} /> Add as a quote</button>
+                  <button onclick={() => onPassage(c)}><Icon name="notes" size={14} /> {t('chr.addQuote')}</button>
                 {/if}
                 {#if onAlias && words.trim() && !isPassage(words) && !knownAs(c, words)}
                   <button onclick={() => onAlias(c, words)}><Icon name="plus" size={14} /> “{words.trim()}” is them</button>

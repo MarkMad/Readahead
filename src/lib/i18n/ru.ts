@@ -726,6 +726,8 @@ const ru: Messages = {
   "fmt.empty": "Пусто",
   "fmt.slide": "Слайд {n}",
   "fmt.start": "Начало",
+  // Characters: one more
+  "chr.addQuote": "Добавить как цитату",
 }
 
 export default ru

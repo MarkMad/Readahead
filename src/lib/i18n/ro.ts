@@ -726,6 +726,8 @@ const ro: Messages = {
   "fmt.empty": "Gol",
   "fmt.slide": "Diapozitivul {n}",
   "fmt.start": "Început",
+  // Characters: one more
+  "chr.addQuote": "Adaugă ca citat",
 }
 
 export default ro

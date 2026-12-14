@@ -731,6 +731,8 @@ const en = {
   "fmt.empty": "Empty",
   "fmt.slide": "Slide {n}",
   "fmt.start": "Start",
+  // Characters: one more
+  "chr.addQuote": "Add as a quote",
 } as const satisfies Record<string, string | Plural>
 
 export default en

@@ -726,6 +726,8 @@ const fr: Messages = {
   "fmt.empty": "Vide",
   "fmt.slide": "Diapositive {n}",
   "fmt.start": "Début",
+  // Characters: one more
+  "chr.addQuote": "Ajouter comme citation",
 }
 
 export default fr
