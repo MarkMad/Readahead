@@ -11,7 +11,7 @@
   <a href="https://github.com/TimurCravtov/Readahead/releases/latest"><img src="https://img.shields.io/github/v/release/TimurCravtov/Readahead?label=release&color=a4202a" alt="Latest release" /></a>
   <a href="https://github.com/TimurCravtov/Readahead/actions/workflows/ci.yml"><img src="https://github.com/TimurCravtov/Readahead/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Android-555" alt="Platforms: Windows and Android" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-555" alt="License: Apache 2.0" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-555" alt="License: GPL 3.0" /></a>
   <a href="https://timurcravtov.github.io/Readahead/"><img src="https://img.shields.io/badge/website-readahead-a4202a" alt="Website" /></a>
   <a href="https://github.com/sponsors/TimurCravtov"><img src="https://img.shields.io/badge/sponsor-%E2%9D%A4-a4202a" alt="Sponsor on GitHub" /></a>
 </p>
@@ -128,6 +128,9 @@ preview it.
 
 [Tauri 2](https://tauri.app) and Rust, [Svelte 5](https://svelte.dev), with
 [foliate-js](https://github.com/johnfactotum/foliate-js) and [pdf.js](https://mozilla.github.io/pdf.js/) for rendering.
+The natural voices for reading aloud run with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) and
+[espeak-ng](https://github.com/espeak-ng/espeak-ng); the voices themselves (Supertonic, Kokoro, Piper) are downloaded
+in the app when wanted, each under its own license.
 
 ## Fonts
 
@@ -149,6 +152,7 @@ Bug reports, ideas and pull requests are welcome: see [CONTRIBUTING](CONTRIBUTIN
 
 ## License
 
-[Apache License 2.0](LICENSE): use, change and share Readahead freely. Anything you distribute must keep the credit in
-[NOTICE](NOTICE) to its original author, Timur Cravtov, and this project. The bundled libraries and fonts keep their own
-licenses.
+Readahead is free software under the [GNU General Public License, version 3 or later](LICENSE): use, change and share
+it freely, and share what you change under the same license. As the [NOTICE](NOTICE) file says, anything you distribute
+must keep the credit "Readahead by Timur Cravtov", with a link to this project, in its About screen and documentation,
+and a changed version must say it has been changed. The bundled libraries and fonts keep their own licenses.

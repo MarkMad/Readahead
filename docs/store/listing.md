@@ -63,7 +63,7 @@ Sync is optional and off until you set it up. Connect Google Drive, or pick a fo
 <b>Small and private</b>
 Your library stays on your device. Your books and notes go nowhere unless you turn sync on, and then only to the place you chose. No ads, no analytics, no account.
 
-Open source under the Apache 2.0 license: https://github.com/TimurCravtov/Readahead
+Open source under the GNU GPL 3.0 license: https://github.com/TimurCravtov/Readahead
 
 Books with copy protection (DRM), such as books bought in the Kindle store, open only in their store's own app.
 
@@ -146,7 +146,7 @@ Sync is optional and off until you set it up. Connect Google Drive, or pick a fo
 Small and private
 Built with Rust and Tauri rather than a bundled browser engine, so it is small to download and quick to open. Your library stays on your computer, and your books and notes go nowhere unless you turn sync on. No ads, no analytics, no account.
 
-Open source under the Apache 2.0 license: https://github.com/TimurCravtov/Readahead
+Open source under the GNU GPL 3.0 license: https://github.com/TimurCravtov/Readahead
 
 Books with copy protection (DRM), such as books bought in the Kindle store, open only in their store's own app.
 
@@ -194,7 +194,7 @@ Leave it empty for the first submission. For later ones, paste that version's no
 - **Category:** Books & reference
 - **Copyright and trademark info:** © 2026 Timur Cravtov
 - **Developed by:** Timur Cravtov
-- **Applicable license terms:** Apache License 2.0, https://github.com/TimurCravtov/Readahead/blob/main/LICENSE
+- **Applicable license terms:** GNU General Public License 3.0 or later, https://github.com/TimurCravtov/Readahead/blob/main/LICENSE
 - **Privacy policy:** https://timurcravtov.github.io/Readahead/privacy.html (required: the app connects to the
   internet and to Google Drive)
 - **Website:** https://timurcravtov.github.io/Readahead/
