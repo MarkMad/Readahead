@@ -9,9 +9,20 @@ each with a list.
 
 ## Unreleased
 
+## 0.11.0 — 2026-12-14
+
 ### New
 
+- Readahead is now in Russian, Romanian and French as well as English. It follows the device's language, or pick one
+  in Settings → Appearance → Language.
+- On a computer, natural voices for reading aloud: download them in Settings → Read aloud (Supertonic, in 31
+  languages including Russian and Romanian; Kokoro; Piper). They work without the internet.
 - Mark a book as read, or unread, from its menu. Read books move to the end of the library, and the mark syncs.
+- A Support Readahead link in About.
+
+### Fixed
+
+- Reading aloud no longer reads footnote markers such as [3].
 
 ## 0.10.0 — 2026-12-12
 
