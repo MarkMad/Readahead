@@ -64,6 +64,18 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="readahead" android:host="signed-in" />
             </intent-filter>
+            <!-- tauri-file-associations. AUTO-GENERATED. DO NOT REMOVE. -->
+            <!-- tauri-file-associations. AUTO-GENERATED. DO NOT REMOVE. -->
+        </activity>
+
+        <!-- Receives "Open with" and "Share", and hands the file to MainActivity (see OpenFile.kt). -->
+        <activity
+            android:name=".OpenFile"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <!-- "Open with" for books, from Downloads, a file manager or a chat. Android does not know every book type
                  and calls those application/octet-stream, so that is listed too. -->
             <intent-filter>
@@ -104,8 +116,6 @@
                 <data android:mimeType="application/pdf" />
                 <data android:mimeType="application/octet-stream" />
             </intent-filter>
-            <!-- tauri-file-associations. AUTO-GENERATED. DO NOT REMOVE. -->
-            <!-- tauri-file-associations. AUTO-GENERATED. DO NOT REMOVE. -->
         </activity>
 
         <service
