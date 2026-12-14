@@ -745,6 +745,9 @@ const fr: Messages = {
   "voices.languages": { one: "{n} langue", other: "{n} langues" },
   "voices.woman": "Féminine {n}",
   "voices.man": "Masculine {n}",
+  // Natural voices: downloads seen from other pages
+  "voices.downloadingToast": "Téléchargement de la voix {name} : {pct} %",
+  "voices.downloadedToast": "La voix {name} est prête",
 }
 
 export default fr

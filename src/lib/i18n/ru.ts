@@ -745,6 +745,9 @@ const ru: Messages = {
   "voices.languages": { one: "{n} язык", few: "{n} языка", many: "{n} языков", other: "{n} языка" },
   "voices.woman": "Женский {n}",
   "voices.man": "Мужской {n}",
+  // Natural voices: downloads seen from other pages
+  "voices.downloadingToast": "Скачивается голос {name}: {pct}%",
+  "voices.downloadedToast": "Голос {name} готов",
 }
 
 export default ru

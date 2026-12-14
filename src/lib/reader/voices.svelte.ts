@@ -24,10 +24,17 @@ export const voicesHere = !isMobile && '__TAURI_INTERNALS__' in window
 /** A voice id of these voices: they are told apart from the system's by it. */
 export const LOCAL = 'local:'
 
-export const packs = $state<{ list: VoicePack[]; progress: Record<string, number>; failed: Record<string, string> }>({
+export const packs = $state<{
+  list: VoicePack[]
+  progress: Record<string, number>
+  failed: Record<string, string>
+  /** A download that has just finished, for a page other than Settings to say so. */
+  finished: string | null
+}>({
   list: [],
   progress: {},
   failed: {},
+  finished: null,
 })
 
 export async function loadPacks() {
@@ -46,6 +53,7 @@ export async function downloadPack(id: string) {
   delete packs.failed[id]
   try {
     await invoke('voice_download', { packId: id })
+    packs.finished = id
   } catch (e) {
     if (e !== 'cancelled') packs.failed[id] = String(e)
   } finally {
@@ -62,6 +70,9 @@ export async function deletePack(id: string) {
 }
 
 export const engineName = (p: VoicePack) => ({ supertonic: 'Supertonic', kokoro: 'Kokoro', piper: 'Piper' })[p.engine]
+
+/** What a pack is called: Piper's by its one voice. */
+export const packName = (p: VoicePack) => (p.engine === 'piper' ? p.voices[0]!.name : engineName(p))
 
 /** Supertonic's voices are called F1…M5. */
 export const voiceName = (name: string) =>

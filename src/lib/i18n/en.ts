@@ -750,6 +750,9 @@ const en = {
   "voices.languages": { one: "{n} language", other: "{n} languages" },
   "voices.woman": "Woman {n}",
   "voices.man": "Man {n}",
+  // Natural voices: downloads seen from other pages
+  "voices.downloadingToast": "Downloading the voice {name}: {pct}%",
+  "voices.downloadedToast": "The voice {name} is ready",
 } as const satisfies Record<string, string | Plural>
 
 export default en

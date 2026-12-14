@@ -37,6 +37,7 @@
   import BookShelf from './BookShelf.svelte'
   import EmptyLibrary from './EmptyLibrary.svelte'
   import SettingsPage from '../settings/SettingsPage.svelte'
+  import { packs, packName } from '../reader/voices.svelte'
   import ConfirmDialog from '../ui/ConfirmDialog.svelte'
   import ExportDialog from './ExportDialog.svelte'
   import { closeExport, exporting } from './exportNotes.svelte'
@@ -214,6 +215,21 @@
   const placeName = (f: Folder | undefined) => (f ? t('quote', { text: f.name }) : t('home.toLibrary'))
   /** “Title” for one book, “3 books” for more. */
   const which = (list: Book[]) => (list.length === 1 ? t('quote', { text: list[0]!.title }) : t('lib.books', { n: list.length }))
+
+  // A voice still downloading when Settings is left: how far it has got, then that it is there.
+  const voiceDownload = $derived.by(() => {
+    if (page === 'settings') return ''
+    const [id, done] = Object.entries(packs.progress)[0] ?? []
+    const pack = packs.list.find((p) => p.id === id)
+    return pack ? t('voices.downloadingToast', { name: packName(pack), pct: Math.round((done ?? 0) * 100) }) : ''
+  })
+  $effect(() => {
+    const id = packs.finished
+    if (!id) return
+    packs.finished = null
+    const pack = packs.list.find((p) => p.id === id)
+    if (pack && untrack(() => page) !== 'settings') say(t('voices.downloadedToast', { name: packName(pack) }), true)
+  })
 
   function say(msg: string, done = false) {
     toast = msg
@@ -910,10 +926,10 @@
   </div>
 {/if}
 
-{#if importing || toast}
+{#if importing || toast || voiceDownload}
   <div class="toast" class:done={toastDone && !importing} role="status">
     {#if toastDone && !importing}<span class="tick"><Icon name="check" size={14} /></span>{/if}
-    {importing ? t('home.importing', { n: importing }) : toast}
+    {importing ? t('home.importing', { n: importing }) : toast || voiceDownload}
   </div>
 {/if}
 

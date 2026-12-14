@@ -745,6 +745,9 @@ const ro: Messages = {
   "voices.languages": { one: "{n} limbă", few: "{n} limbi", other: "{n} de limbi" },
   "voices.woman": "Feminină {n}",
   "voices.man": "Masculină {n}",
+  // Natural voices: downloads seen from other pages
+  "voices.downloadingToast": "Se descarcă vocea {name}: {pct}%",
+  "voices.downloadedToast": "Vocea {name} e gata",
 }
 
 export default ro
