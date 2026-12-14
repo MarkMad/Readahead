@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { onMount } from 'svelte'
   import Icon from '../ui/Icon.svelte'
   import { bookDrag } from '../library/bookDrag'
@@ -64,22 +65,22 @@
   })
 
   async function run() {
-    if (!sync.status?.provider) return say('Sync is not set up yet: Settings → Sync.')
-    if (sync.status.paused) return say('Sync is off: turn it on in Settings → Sync.')
+    if (!sync.status?.provider) return say(t('sync.notSetUp'))
+    if (sync.status.paused) return say(t('sync.offPull'))
     working = true
     // One may be running already (the app syncs by itself): wait for that one.
     if (sync.busy) while (sync.busy) await new Promise((r) => setTimeout(r, 200))
     else await syncNow()
     working = false
-    if (sync.error) say(`Sync problem: ${sync.error}`)
-    else say(sync.summary ? `Synced: ${sync.summary}` : 'Your library is up to date', true)
+    if (sync.error) say(t('sync.problem', { error: sync.error }))
+    else say(sync.summary ? t('sync.syncedSummary', { summary: sync.summary }) : t('sync.upToDate'), true)
   }
 </script>
 
 <div class="pull" class:settling={!pulling} bind:this={marker} style:height="{working ? 48 : pull}px" role="status">
   {#if pulling || working}
     <Icon name="cloud" size={20} />
-    <span>{working ? 'Syncing…' : pull >= NEEDED ? 'Release to sync' : 'Pull to sync'}</span>
+    <span>{working ? t('sync.syncing') : pull >= NEEDED ? t('sync.release') : t('sync.pull')}</span>
   {/if}
 </div>
 

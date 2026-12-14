@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { onMount } from 'svelte'
   import Icon from '../ui/Icon.svelte'
   import { sync, syncNow, ago } from './sync.svelte'
@@ -7,20 +8,20 @@
   // whether everything is up to date, and a click syncs now.
   let now = $state(Date.now())
   onMount(() => {
-    const t = setInterval(() => (now = Date.now()), 30_000)
-    return () => clearInterval(t)
+    const timer = setInterval(() => (now = Date.now()), 30_000)
+    return () => clearInterval(timer)
   })
 
   const phase = $derived(sync.busy ? 'busy' : sync.error ? 'error' : 'ok')
 
   const label = $derived(
     phase === 'busy'
-      ? 'Syncing with Google Drive…'
+      ? t('sync.withDrive')
       : phase === 'error'
-        ? `Sync problem: ${sync.error}. Click to try again.`
+        ? t('sync.problemRetry', { error: sync.error })
         : sync.status?.lastSync
-          ? `Google Drive: synced ${ago(sync.status.lastSync, now)}${sync.summary ? ` (${sync.summary})` : ''}. Click to sync now.`
-          : 'Google Drive: not synced yet. Click to sync now.',
+          ? t('sync.driveSynced', { ago: ago(sync.status.lastSync, now), summary: sync.summary ? ` (${sync.summary})` : '' })
+          : t('sync.driveNotYet'),
   )
 </script>
 

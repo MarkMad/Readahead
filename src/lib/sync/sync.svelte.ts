@@ -64,11 +64,10 @@ async function guarded<T>(action: () => Promise<T>): Promise<T | undefined> {
 }
 
 function summarize(r: SyncReport): string {
-  const n = (count: number, what: string) => (count ? `${count} ${what}${count === 1 ? '' : 's'}` : '')
   return [
-    n(r.booksDownloaded, 'book') && `${n(r.booksDownloaded, 'book')} downloaded`,
-    n(r.booksUploaded, 'book') && `${n(r.booksUploaded, 'book')} uploaded`,
-    n(r.booksRemoved, 'book') && `${n(r.booksRemoved, 'book')} removed`,
+    r.booksDownloaded && tr('sync.downloaded', { n: r.booksDownloaded }),
+    r.booksUploaded && tr('sync.uploaded', { n: r.booksUploaded }),
+    r.booksRemoved && tr('sync.removed', { n: r.booksRemoved }),
   ]
     .filter(Boolean)
     .join(', ')
@@ -100,7 +99,7 @@ export async function connectGoogleDrive(clientId?: string, clientSecret?: strin
   const tooLong = new Promise<never>((_, reject) => {
     giveUp = setTimeout(() => {
       cancelSignIn().catch(() => {})
-      reject('Signing in took too long. Try again.')
+      reject(tr('sync.tooLong'))
     }, SIGN_IN_GIVE_UP_MS)
   })
   sync.signInUntil = Date.now() + SIGN_IN_MS
