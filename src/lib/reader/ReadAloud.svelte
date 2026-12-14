@@ -6,6 +6,7 @@
   import Icon from '../ui/Icon.svelte'
   import { speaker, baseLang, type Voice } from './speech'
   import { voicesHere } from './voices.svelte'
+  import PillSelect from '../ui/PillSelect.svelte'
   import { settings, updateSettings, SPEECH_RATE, SPEECH_RATE_PRESETS, SPEECH_PITCH } from '../settings/settings.svelte'
   import { isMobile } from '../platform/platform'
   import { userActive } from '../platform/keepAwake'
@@ -298,6 +299,11 @@
   const others = $derived(voices.filter((v) => baseLang(v.lang) !== baseLang(lang)))
   const voiceLabel = (v: Voice) =>
     `${v.name.replace(/^Microsoft /, '').replace(/ - .*$/, '')}${v.natural ? t('aloud.natural') : ''}${v.online ? t('aloud.online') : ''}`
+  /** The language being read first, then the rest. */
+  const voiceOptions = $derived([
+    ...forLang.map((v) => ({ id: v.id, label: voiceLabel(v), group: langName(lang) })),
+    ...others.map((v) => ({ id: v.id, label: `${voiceLabel(v)} (${langName(v.lang)})`, group: t('aloud.otherLanguages') })),
+  ])
 
   // The voice moved on: show the sentence; a paragraph said: the next one. The screen stays on while it reads.
   if (voice) {
@@ -338,23 +344,10 @@
 <div class="aloud" role="toolbar" aria-label={t('aloud.label')}>
   {#if panel && voice}
     <div class="panel" role="group" aria-label={t('aloud.settings')}>
-      <label class="row">
+      <div class="row">
         <span class="name">{t('aloud.voice')}</span>
-        <select onchange={(e) => setVoice((e.target as HTMLSelectElement).value)} aria-label={t('aloud.voice')}>
-          {#if forLang.length}
-            <optgroup label={langName(lang)}>
-              {#each forLang as v (v.id)}<option value={v.id} selected={v.id === inUse}>{voiceLabel(v)}</option>{/each}
-            </optgroup>
-          {/if}
-          {#if others.length}
-            <optgroup label={t('aloud.otherLanguages')}>
-              {#each others as v (v.id)}
-                <option value={v.id} selected={v.id === inUse}>{voiceLabel(v)} ({langName(v.lang)})</option>
-              {/each}
-            </optgroup>
-          {/if}
-        </select>
-      </label>
+        <PillSelect value={inUse ?? ''} options={voiceOptions} label={t('aloud.voice')} up wide onchange={setVoice} />
+      </div>
       {#if !forLang.length}
         <p class="hint">{t('aloud.noVoice', { language: langName(lang) })} {isMobile ? t('aloud.addAndroid') : t('aloud.addWindows')}{voicesHere ? ` ${t('aloud.orDownload')}` : ''}</p>
       {/if}
@@ -377,12 +370,17 @@
         <span class="value">{fmtPitch(pitchShown)}</span>
       </div>
 
-      <label class="row">
+      <div class="row">
         <span class="name">{t('aloud.sleep')}</span>
-        <select onchange={(e) => setSleep(SLEEP[+(e.target as HTMLSelectElement).value]!.id)} aria-label={t('aloud.sleepTimer')}>
-          {#each SLEEP as o, i (o.label)}<option value={i} selected={sleep === o.id}>{o.label}</option>{/each}
-        </select>
-      </label>
+        <PillSelect
+          value={String(SLEEP.findIndex((o) => o.id === sleep))}
+          options={SLEEP.map((o, i) => ({ id: String(i), label: o.label }))}
+          label={t('aloud.sleepTimer')}
+          up
+          wide
+          onchange={(i) => setSleep(SLEEP[+i]!.id)}
+        />
+      </div>
     </div>
   {/if}
 
@@ -443,10 +441,5 @@
   .name { width: 3rem; flex-shrink: 0; color: var(--muted); }
   .value { min-width: 3.2rem; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
   .row input[type='range'] { flex: 1; min-width: 0; accent-color: var(--accent); }
-  select {
-    flex: 1; min-width: 0; height: 34px; padding: 0 0.5rem; border-radius: 10px; font: inherit;
-    border: 1px solid color-mix(in srgb, var(--fg) 15%, transparent); background: transparent; color: inherit;
-  }
-  select option, select optgroup { background: var(--bg); color: var(--fg); }
   .hint { margin: 0; color: var(--muted); font-size: 0.8rem; }
 </style>
