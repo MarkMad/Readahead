@@ -410,6 +410,14 @@ const ru: Messages = {
   "set.animations": "Анимации",
   "set.about": "О программе",
   "set.aboutReadahead": "О Readahead",
+  // The reading reminder
+  "rem.title": "Напоминание о чтении",
+  "rem.remind": "Напоминать читать",
+  "rem.every": "Каждый день в",
+  "rem.blocked": "Android не разрешает Readahead отправлять уведомления.",
+  "rem.openSettings": "Открыть настройки уведомлений",
+  "rem.continue": "Продолжить «{title}»",
+  "rem.timeToRead": "Пора читать",
 }
 
 export default ru

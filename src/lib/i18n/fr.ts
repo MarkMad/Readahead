@@ -410,6 +410,14 @@ const fr: Messages = {
   "set.animations": "Animations",
   "set.about": "À propos",
   "set.aboutReadahead": "À propos de Readahead",
+  // The reading reminder
+  "rem.title": "Rappel de lecture",
+  "rem.remind": "Me rappeler de lire",
+  "rem.every": "Chaque jour à",
+  "rem.blocked": "Android n’autorise pas Readahead à envoyer des notifications.",
+  "rem.openSettings": "Ouvrir les réglages des notifications",
+  "rem.continue": "Reprendre « {title} »",
+  "rem.timeToRead": "C’est l’heure de lire",
 }
 
 export default fr

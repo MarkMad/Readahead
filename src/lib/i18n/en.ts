@@ -415,6 +415,14 @@ const en = {
   "set.animations": "Animations",
   "set.about": "About",
   "set.aboutReadahead": "About Readahead",
+  // The reading reminder
+  "rem.title": "Reading reminder",
+  "rem.remind": "Remind me to read",
+  "rem.every": "Every day at",
+  "rem.blocked": "Android is not letting Readahead send notifications.",
+  "rem.openSettings": "Open notification settings",
+  "rem.continue": "Continue {title}",
+  "rem.timeToRead": "Time to read",
 } as const satisfies Record<string, string | Plural>
 
 export default en

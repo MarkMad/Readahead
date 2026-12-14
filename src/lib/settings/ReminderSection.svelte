@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { onMount } from 'svelte'
   import { bridge, loadReminder, saveReminder, type Reminder } from './reminder'
 
@@ -20,20 +21,20 @@
 </script>
 
 <section>
-  <h3>Reading reminder</h3>
+  <h3>{t('rem.title')}</h3>
   <label class="line">
-    <span>Remind me to read</span>
+    <span>{t('rem.remind')}</span>
     <input type="checkbox" role="switch" checked={reminder.on} onchange={(e) => change({ on: e.currentTarget.checked })} />
   </label>
   {#if reminder.on}
     <label class="line">
-      <span>Every day at</span>
+      <span>{t('rem.every')}</span>
       <input type="time" value={reminder.time} onchange={(e) => e.currentTarget.value && change({ time: e.currentTarget.value })} />
     </label>
   {/if}
   {#if !allowed && reminder.on}
-    <p class="note" role="alert">Android is not letting Readahead send notifications.</p>
-    <button onclick={() => bridge!.openSettings()}>Open notification settings</button>
+    <p class="note" role="alert">{t('rem.blocked')}</p>
+    <button onclick={() => bridge!.openSettings()}>{t('rem.openSettings')}</button>
   {/if}
 </section>
 

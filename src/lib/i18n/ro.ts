@@ -410,6 +410,14 @@ const ro: Messages = {
   "set.animations": "Animații",
   "set.about": "Despre",
   "set.aboutReadahead": "Despre Readahead",
+  // The reading reminder
+  "rem.title": "Memento de lectură",
+  "rem.remind": "Amintește-mi să citesc",
+  "rem.every": "Zilnic la",
+  "rem.blocked": "Android nu permite ca Readahead să trimită notificări.",
+  "rem.openSettings": "Deschide setările notificărilor",
+  "rem.continue": "Continuă „{title}”",
+  "rem.timeToRead": "E timpul să citești",
 }
 
 export default ro
