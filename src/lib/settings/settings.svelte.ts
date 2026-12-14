@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 /** Reader preferences, saved in localStorage and shared by the whole app. */
 
 import { isMobile } from '../platform/platform'
@@ -99,12 +100,12 @@ export const BRIGHTNESS = { min: 0.05, max: 1, step: 0.01 }
 export const FONT_SIZE_MIN = 12
 export const FONT_SIZE_MAX = 36
 export const HIGHLIGHT_PALETTES: { name: string; colors: string[] }[] = [
-  { name: 'Classic', colors: ['#f2c230', '#4fb866', '#4a95ee', '#ec5f95', '#9a78e8'] },
-  { name: 'Pastel', colors: ['#f5d97a', '#9fd8a8', '#9cc5f5', '#f5a8c4', '#c3aff2'] },
-  { name: 'Vivid', colors: ['#ffd400', '#00c853', '#0091ff', '#ff2d75', '#9c3dff'] },
-  { name: 'Earth', colors: ['#d9a441', '#8a9a5b', '#5f8a8b', '#c1666b', '#8d6a9f'] },
-  { name: 'Ocean', colors: ['#7fd1c1', '#3fb0ac', '#4a95ee', '#5b6ee1', '#8f7ee7'] },
-  { name: 'Sunset', colors: ['#ffc94d', '#ff9457', '#f2646b', '#d9569c', '#8e6cd0'] },
+  { name: t('pal.classic'), colors: ['#f2c230', '#4fb866', '#4a95ee', '#ec5f95', '#9a78e8'] },
+  { name: t('pal.pastel'), colors: ['#f5d97a', '#9fd8a8', '#9cc5f5', '#f5a8c4', '#c3aff2'] },
+  { name: t('pal.vivid'), colors: ['#ffd400', '#00c853', '#0091ff', '#ff2d75', '#9c3dff'] },
+  { name: t('pal.earth'), colors: ['#d9a441', '#8a9a5b', '#5f8a8b', '#c1666b', '#8d6a9f'] },
+  { name: t('pal.ocean'), colors: ['#7fd1c1', '#3fb0ac', '#4a95ee', '#5b6ee1', '#8f7ee7'] },
+  { name: t('pal.sunset'), colors: ['#ffc94d', '#ff9457', '#f2646b', '#d9569c', '#8e6cd0'] },
 ]
 
 export const DEFAULT_FONT_SIZE = 18
@@ -117,19 +118,19 @@ export const INDENT = { min: 0, max: 4, step: 0.25, start: 1.5 }
 export type PageTurnName = 'off' | 'fast' | 'normal' | 'slow'
 
 export const PAGE_TURNS: { id: PageTurnName; label: string; ms: number }[] = [
-  { id: 'off', label: 'Off', ms: 0 },
-  { id: 'fast', label: 'Fast', ms: 150 },
-  { id: 'normal', label: 'Normal', ms: 300 },
-  { id: 'slow', label: 'Slow', ms: 500 },
+  { id: 'off', label: t('turn.off'), ms: 0 },
+  { id: 'fast', label: t('turn.fast'), ms: 150 },
+  { id: 'normal', label: t('turn.normal'), ms: 300 },
+  { id: 'slow', label: t('turn.slow'), ms: 500 },
 ]
 
 /** PDF pages: side by side where the window is wide, one page at a time (centred), or all in one scrolling column. */
 export type PdfLayoutName = 'pages' | 'single' | 'scroll'
 
 export const PDF_LAYOUTS: { id: PdfLayoutName; label: string }[] = [
-  { id: 'pages', label: 'Side by side' },
-  { id: 'single', label: 'One page' },
-  { id: 'scroll', label: 'Scroll' },
+  { id: 'pages', label: t('pdf.sideBySide') },
+  { id: 'single', label: t('pdf.onePage') },
+  { id: 'scroll', label: t('pdf.scroll') },
 ]
 
 /** How long the screen stays on while reading: the system's own timeout, some minutes without touching, or always. */
@@ -137,17 +138,17 @@ export type KeepAwakeName = 'system' | '5' | '10' | '30' | 'always'
 
 /** `minutes`: 0 leaves the screen to the system, -1 never lets it turn off. */
 export const KEEP_AWAKE: { id: KeepAwakeName; label: string; minutes: number }[] = [
-  { id: 'system', label: 'Default', minutes: 0 },
-  { id: '5', label: '5 minutes', minutes: 5 },
-  { id: '10', label: '10 minutes', minutes: 10 },
-  { id: '30', label: '30 minutes', minutes: 30 },
-  { id: 'always', label: "Don't turn off", minutes: -1 },
+  { id: 'system', label: t('awake.default'), minutes: 0 },
+  { id: '5', label: t('awake.minutes', { n: 5 }), minutes: 5 },
+  { id: '10', label: t('awake.minutes', { n: 10 }), minutes: 10 },
+  { id: '30', label: t('awake.minutes', { n: 30 }), minutes: 30 },
+  { id: 'always', label: t('awake.always'), minutes: -1 },
 ]
 
 export const ALIGNS: { id: AlignName; label: string }[] = [
-  { id: 'book', label: 'Book' },
-  { id: 'left', label: 'Left' },
-  { id: 'justify', label: 'Justify' },
+  { id: 'book', label: t('align.book') },
+  { id: 'left', label: t('align.left') },
+  { id: 'justify', label: t('align.justify') },
 ]
 
 export const MARGIN_MIN = 0
@@ -183,22 +184,22 @@ const DARK = palette('#121212', '#e6e4dd', '#8d8b84', '#d8434f', true)
 
 /** `palette` is null for "system" (it follows the OS, see style.css) and "custom" (made from `customTheme`). */
 export const THEMES: { id: ThemeName; label: string; palette: Palette | null }[] = [
-  { id: 'system', label: 'System', palette: null },
-  { id: 'light', label: 'Light', palette: LIGHT },
-  { id: 'dark', label: 'Dark', palette: DARK },
-  { id: 'sepia', label: 'Sepia', palette: palette('#f4ecd8', '#433422', '#8a7a63', '#9c2a1f', false) },
-  { id: 'paper', label: 'Paper', palette: palette('#ffffff', '#202124', '#6b6f76', '#1a73e8', false) },
-  { id: 'mint', label: 'Mint', palette: palette('#e6efe6', '#1f2d22', '#5e7a63', '#2e7d4f', false) },
+  { id: 'system', label: t('theme.system'), palette: null },
+  { id: 'light', label: t('theme.light'), palette: LIGHT },
+  { id: 'dark', label: t('theme.dark'), palette: DARK },
+  { id: 'sepia', label: t('theme.sepia'), palette: palette('#f4ecd8', '#433422', '#8a7a63', '#9c2a1f', false) },
+  { id: 'paper', label: t('theme.paper'), palette: palette('#ffffff', '#202124', '#6b6f76', '#1a73e8', false) },
+  { id: 'mint', label: t('theme.mint'), palette: palette('#e6efe6', '#1f2d22', '#5e7a63', '#2e7d4f', false) },
   { id: 'solarized-light', label: 'Solarized', palette: palette('#fdf6e3', '#586e75', '#93a1a1', '#268bd2', false) },
-  { id: 'solarized-dark', label: 'Solar dark', palette: palette('#002b36', '#93a1a1', '#657b83', '#2aa198', true) },
+  { id: 'solarized-dark', label: t('theme.solarDark'), palette: palette('#002b36', '#93a1a1', '#657b83', '#2aa198', true) },
   { id: 'nord', label: 'Nord', palette: palette('#2e3440', '#d8dee9', '#8a93a6', '#88c0d0', true) },
   { id: 'gruvbox', label: 'Gruvbox', palette: palette('#282828', '#ebdbb2', '#a89984', '#fabd2f', true) },
   { id: 'dracula', label: 'Dracula', palette: palette('#282a36', '#f8f8f2', '#9aa0c0', '#bd93f9', true) },
-  { id: 'midnight', label: 'Midnight', palette: palette('#0f172a', '#e2e8f0', '#8393ab', '#60a5fa', true) },
-  { id: 'forest', label: 'Forest', palette: palette('#14201a', '#d9e6d6', '#84a08a', '#8fd18f', true) },
-  { id: 'amber', label: 'Amber', palette: palette('#1a1208', '#ffb454', '#b07d3a', '#ffcc66', true) },
-  { id: 'black', label: 'Black', palette: palette('#000000', '#d4d4d4', '#7d7d7d', '#ff6b6b', true) },
-  { id: 'custom', label: 'Custom', palette: null },
+  { id: 'midnight', label: t('theme.midnight'), palette: palette('#0f172a', '#e2e8f0', '#8393ab', '#60a5fa', true) },
+  { id: 'forest', label: t('theme.forest'), palette: palette('#14201a', '#d9e6d6', '#84a08a', '#8fd18f', true) },
+  { id: 'amber', label: t('theme.amber'), palette: palette('#1a1208', '#ffb454', '#b07d3a', '#ffcc66', true) },
+  { id: 'black', label: t('theme.black'), palette: palette('#000000', '#d4d4d4', '#7d7d7d', '#ff6b6b', true) },
+  { id: 'custom', label: t('theme.custom'), palette: null },
 ]
 
 const HEX = /^#[0-9a-f]{6}$/i
@@ -239,7 +240,7 @@ export function currentPalette(): Palette {
  * `bundled` names the font files shipped with the app (see fonts.ts) that the stack starts with.
  */
 export const FONTS: { id: FontName; label: string; stack: string | null; bundled?: string }[] = [
-  { id: 'book', label: 'Book default', stack: null },
+  { id: 'book', label: t('font.book'), stack: null },
   { id: 'literata', label: 'Literata', stack: "'Literata', Georgia, serif", bundled: 'Literata' },
   { id: 'source-serif', label: 'Source Serif', stack: "'Source Serif 4', Georgia, serif", bundled: 'Source Serif 4' },
   { id: 'lora', label: 'Lora', stack: "'Lora', Georgia, serif", bundled: 'Lora' },
@@ -252,23 +253,23 @@ export const FONTS: { id: FontName; label: string; stack: string | null; bundled
   { id: 'opendyslexic', label: 'OpenDyslexic', stack: "'OpenDyslexic', system-ui, sans-serif", bundled: 'OpenDyslexic' },
   {
     id: 'serif',
-    label: 'Serif',
+    label: t('font.serif'),
     stack: "Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Times New Roman', serif",
   },
   {
     id: 'sans',
-    label: 'Sans-serif',
+    label: t('font.sans'),
     stack: "system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
   },
-  { id: 'mono', label: 'Monospace', stack: "'Cascadia Mono', Consolas, Menlo, 'DejaVu Sans Mono', monospace" },
+  { id: 'mono', label: t('font.mono'), stack: "'Cascadia Mono', Consolas, Menlo, 'DejaVu Sans Mono', monospace" },
 ]
 
 export const LAYOUTS: { id: LayoutName; label: string }[] = [
-  { id: 'scroll', label: 'Scroll' },
+  { id: 'scroll', label: t('layout.scroll') },
   // A phone has no room for two columns, so there is only one kind of page there.
   ...(isMobile
-    ? [{ id: 'single' as const, label: 'Pages' }]
-    : [{ id: 'single' as const, label: '1 column' }, { id: 'double' as const, label: '2 columns' }]),
+    ? [{ id: 'single' as const, label: t('layout.pages') }]
+    : [{ id: 'single' as const, label: t('layout.one') }, { id: 'double' as const, label: t('layout.two') }]),
 ]
 
 const KEY = 'readahead.settings'
