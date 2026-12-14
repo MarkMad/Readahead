@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t, locale } from '../i18n'
   import { onDestroy, onMount } from 'svelte'
   import { TTS } from '../../../vendor/foliate-js/tts.js'
   import { textWalker } from '../../../vendor/foliate-js/text-walker.js'
@@ -252,12 +253,12 @@
     ticking = setInterval(tick, 1000)
   }
   const SLEEP: { id: number | 'chapter' | null; label: string }[] = [
-    { id: null, label: 'No sleep timer' },
-    { id: 10, label: '10 min' },
-    { id: 20, label: '20 min' },
-    { id: 30, label: '30 min' },
-    { id: 60, label: '1 hour' },
-    { id: 'chapter', label: 'End of chapter' },
+    { id: null, label: t('aloud.noSleep') },
+    { id: 10, label: t('aloud.min', { n: 10 }) },
+    { id: 20, label: t('aloud.min', { n: 20 }) },
+    { id: 30, label: t('aloud.min', { n: 30 }) },
+    { id: 60, label: t('aloud.hour') },
+    { id: 'chapter', label: t('aloud.endChapter') },
   ]
 
   // The panel with the voice, speed, pitch and sleep timer.
@@ -273,7 +274,7 @@
     const next = SPEECH_RATE_PRESETS.find((r) => r > settings.speechRate + 0.001) ?? SPEECH_RATE_PRESETS[0]!
     setRate(next)
   }
-  const fmtPitch = (p: number) => (Math.abs(p - 1) < 0.001 ? 'Normal' : `${p > 1 ? '+' : '−'}${Math.round(Math.abs(p - 1) * 100)}%`)
+  const fmtPitch = (p: number) => (Math.abs(p - 1) < 0.001 ? t('aloud.normal') : `${p > 1 ? '+' : '−'}${Math.round(Math.abs(p - 1) * 100)}%`)
   function setRate(r: number) {
     rateDraft = null
     updateSettings({ speechRate: Math.min(SPEECH_RATE.max, Math.max(SPEECH_RATE.min, Math.round(r * 100) / 100)) })
@@ -287,14 +288,14 @@
 
   const langName = (tag: string) => {
     try {
-      return new Intl.DisplayNames([navigator.language], { type: 'language' }).of(tag) ?? tag
+      return new Intl.DisplayNames([locale], { type: 'language' }).of(tag) ?? tag
     } catch {
       return tag
     }
   }
   const others = $derived(voices.filter((v) => baseLang(v.lang) !== baseLang(lang)))
   const voiceLabel = (v: Voice) =>
-    `${v.name.replace(/^Microsoft /, '').replace(/ - .*$/, '')}${v.natural ? ' · natural' : ''}${v.online ? ' · online' : ''}`
+    `${v.name.replace(/^Microsoft /, '').replace(/ - .*$/, '')}${v.natural ? t('aloud.natural') : ''}${v.online ? t('aloud.online') : ''}`
 
   // The voice moved on: show the sentence; a paragraph said: the next one. The screen stays on while it reads.
   if (voice) {
@@ -332,19 +333,19 @@
   }
 </script>
 
-<div class="aloud" role="toolbar" aria-label="Read aloud">
+<div class="aloud" role="toolbar" aria-label={t('aloud.label')}>
   {#if panel && voice}
-    <div class="panel" role="group" aria-label="Read aloud settings">
+    <div class="panel" role="group" aria-label={t('aloud.settings')}>
       <label class="row">
-        <span class="name">Voice</span>
-        <select onchange={(e) => setVoice((e.target as HTMLSelectElement).value)} aria-label="Voice">
+        <span class="name">{t('aloud.voice')}</span>
+        <select onchange={(e) => setVoice((e.target as HTMLSelectElement).value)} aria-label={t('aloud.voice')}>
           {#if forLang.length}
             <optgroup label={langName(lang)}>
               {#each forLang as v (v.id)}<option value={v.id} selected={v.id === inUse}>{voiceLabel(v)}</option>{/each}
             </optgroup>
           {/if}
           {#if others.length}
-            <optgroup label="Other languages">
+            <optgroup label={t('aloud.otherLanguages')}>
               {#each others as v (v.id)}
                 <option value={v.id} selected={v.id === inUse}>{voiceLabel(v)} ({langName(v.lang)})</option>
               {/each}
@@ -353,30 +354,30 @@
         </select>
       </label>
       {#if !forLang.length}
-        <p class="hint">No voice speaks {langName(lang)} here. {isMobile ? 'Add one in Android Settings → Text-to-speech.' : 'Add one in Windows Settings → Time & language → Speech.'}</p>
+        <p class="hint">{t('aloud.noVoice', { language: langName(lang) })} {isMobile ? t('aloud.addAndroid') : t('aloud.addWindows')}</p>
       {/if}
 
       <div class="row">
-        <span class="name">Speed</span>
+        <span class="name">{t('aloud.speed')}</span>
         <input type="range" min={SPEECH_RATE.min} max={SPEECH_RATE.max} step={SPEECH_RATE.step} value={settings.speechRate}
           oninput={(e) => (rateDraft = +(e.target as HTMLInputElement).value)}
           onchange={(e) => setRate(+(e.target as HTMLInputElement).value)}
-          ondblclick={() => setRate(1)} aria-label="Speed" />
+          ondblclick={() => setRate(1)} aria-label={t('aloud.speed')} />
         <span class="value">{fmtRate(rateShown)}</span>
       </div>
 
       <div class="row">
-        <span class="name">Pitch</span>
+        <span class="name">{t('aloud.pitch')}</span>
         <input type="range" min={SPEECH_PITCH.min} max={SPEECH_PITCH.max} step={SPEECH_PITCH.step} value={settings.speechPitch}
           oninput={(e) => (pitchDraft = +(e.target as HTMLInputElement).value)}
           onchange={(e) => setPitch(+(e.target as HTMLInputElement).value)}
-          ondblclick={() => setPitch(1)} aria-label="Pitch" />
+          ondblclick={() => setPitch(1)} aria-label={t('aloud.pitch')} />
         <span class="value">{fmtPitch(pitchShown)}</span>
       </div>
 
       <label class="row">
-        <span class="name">Sleep</span>
-        <select onchange={(e) => setSleep(SLEEP[+(e.target as HTMLSelectElement).value]!.id)} aria-label="Sleep timer">
+        <span class="name">{t('aloud.sleep')}</span>
+        <select onchange={(e) => setSleep(SLEEP[+(e.target as HTMLSelectElement).value]!.id)} aria-label={t('aloud.sleepTimer')}>
           {#each SLEEP as o, i (o.label)}<option value={i} selected={sleep === o.id}>{o.label}</option>{/each}
         </select>
       </label>
@@ -385,21 +386,21 @@
 
   <div class="pill">
     {#if !voice}
-      <span class="note">There are no voices to read aloud with here.</span>
+      <span class="note">{t('aloud.noVoices')}</span>
     {:else}
-      <button onclick={() => sentence(-1)} title="Previous sentence" aria-label="Previous sentence"><Icon name="back" size={18} /></button>
-      <button class="main" onclick={() => (playing ? pause() : play())} title={playing ? 'Pause' : 'Read aloud'} aria-label={playing ? 'Pause' : 'Play'}>
+      <button onclick={() => sentence(-1)} title={t('aloud.prev')} aria-label={t('aloud.prev')}><Icon name="back" size={18} /></button>
+      <button class="main" onclick={() => (playing ? pause() : play())} title={playing ? t('aloud.pause') : t('aloud.read')} aria-label={playing ? t('aloud.pause') : t('aloud.play')}>
         <Icon name={playing ? 'pause' : 'play'} size={18} />
       </button>
-      <button onclick={() => sentence(1)} title="Next sentence" aria-label="Next sentence"><Icon name="chevron" size={18} /></button>
-      <button class="rate" onclick={nextPreset} title="Speed (a tap steps through)">{fmtRate(settings.speechRate)}</button>
-      {#if sleep !== null}<span class="sleep" title="Stops then">{sleep === 'chapter' ? 'End of chapter' : left}</span>{/if}
-      <button class:on={panel} onclick={() => (panel = !panel)} title="Voice, speed and sleep timer" aria-label="Read aloud settings" aria-expanded={panel}>
+      <button onclick={() => sentence(1)} title={t('aloud.next')} aria-label={t('aloud.next')}><Icon name="chevron" size={18} /></button>
+      <button class="rate" onclick={nextPreset} title={t('aloud.speedTap')}>{fmtRate(settings.speechRate)}</button>
+      {#if sleep !== null}<span class="sleep" title={t('aloud.stopsThen')}>{sleep === 'chapter' ? t('aloud.endChapter') : left}</span>{/if}
+      <button class:on={panel} onclick={() => (panel = !panel)} title={t('aloud.panelTitle')} aria-label={t('aloud.settings')} aria-expanded={panel}>
         <Icon name="sliders" size={16} />
       </button>
-      {#if failed}<span class="note">Stopped: {failed}</span>{/if}
+      {#if failed}<span class="note">{t('aloud.stopped', { reason: failed })}</span>{/if}
     {/if}
-    <button onclick={close} title="Stop reading aloud" aria-label="Stop reading aloud"><Icon name="close" size={16} /></button>
+    <button onclick={close} title={t('aloud.stop')} aria-label={t('aloud.stop')}><Icon name="close" size={16} /></button>
   </div>
 </div>
 
