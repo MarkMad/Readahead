@@ -1,3 +1,4 @@
+import { t, locale } from '../i18n'
 // Exporting a book's notes, or every book's: highlights with what was written on them, bookmarks and characters, as
 // Markdown (for a notes app) or a PDF (to read, print or send). The export dialog (ExportDialog.svelte) asks which.
 import { invoke } from '@tauri-apps/api/core'
@@ -58,9 +59,8 @@ export async function addChapters(list: BookNotes[], onBook?: (done: number, of:
 }
 
 const percent = (p: number | null) => (p == null ? '' : `${Math.round(p * 100)}%`)
-const day = (ms: number) => new Date(ms).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' })
-const today = () => new Date().toLocaleDateString([], { year: 'numeric', month: 'long', day: 'numeric' })
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+const day = (ms: number) => new Date(ms).toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' })
+const today = () => new Date().toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' })
 /** The aliases of a character, one a line in the app, as a list. */
 const aliasesOf = (c: Character) => c.aliases.split('\n').map((a) => a.trim()).filter(Boolean)
 
@@ -68,9 +68,9 @@ const aliasesOf = (c: Character) => c.aliases.split('\n').map((a) => a.trim()).f
 export function summary(list: BookNotes[], parts: ExportParts): string {
   const sum = (f: (n: BookNotes) => unknown[]) => list.reduce((s, n) => s + f(n).length, 0)
   return [
-    parts.highlights && sum((n) => n.highlights) && plural(sum((n) => n.highlights), 'highlight'),
-    parts.bookmarks && sum((n) => n.bookmarks) && plural(sum((n) => n.bookmarks), 'bookmark'),
-    parts.characters && sum((n) => n.characters) && plural(sum((n) => n.characters), 'character'),
+    parts.highlights && sum((n) => n.highlights) && t('notes.highlights', { n: sum((n) => n.highlights) }),
+    parts.bookmarks && sum((n) => n.bookmarks) && t('notes.bookmarks', { n: sum((n) => n.bookmarks) }),
+    parts.characters && sum((n) => n.characters) && t('notes.characters', { n: sum((n) => n.characters) }),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -116,8 +116,8 @@ export function toMarkdown(list: BookNotes[], parts: ExportParts): string {
     const { book } = list[0]!
     out.push(`# ${literal(book.title)}`)
     if (book.author) out.push(`*${literal(book.author)}*`)
-  } else out.push('# Notes from Readahead')
-  out.push(`Exported from Readahead on ${today()} · ${summary(list, parts)}`)
+  } else out.push(`# ${t('notes.fromReadahead')}`)
+  out.push(`${t('notes.exportedOn', { date: today() })} · ${summary(list, parts)}`)
 
   for (const n of list.filter((n) => hasAny(n, parts))) {
     if (!one) {
@@ -125,7 +125,7 @@ export function toMarkdown(list: BookNotes[], parts: ExportParts): string {
       if (n.book.author) out.push(`*${literal(n.book.author)}*`)
     }
     if (parts.highlights && n.highlights.length) {
-      out.push(`${h(2)}Highlights and notes`)
+      out.push(`${h(2)}${t('export.highlights')}`)
       for (const g of byChapter(n)) {
         if (g.chapter) out.push(`${h(3)}${literal(g.chapter)}`)
         for (const x of g.highlights) {
@@ -136,23 +136,23 @@ export function toMarkdown(list: BookNotes[], parts: ExportParts): string {
       }
     }
     if (parts.bookmarks && n.bookmarks.length) {
-      out.push(`${h(2)}Bookmarks`)
+      out.push(`${h(2)}${t('export.bookmarks')}`)
       out.push(
         n.bookmarks
           .map((b) => {
             const where = [b.label && b.label !== b.name ? literal(b.label) : '', percent(b.progress)].filter(Boolean).join(' · ')
-            const head = `- **${literal(b.name || b.label || 'Bookmark')}**${where ? ` · ${where}` : ''}`
+            const head = `- **${literal(b.name || b.label || t('notes.bookmark'))}**${where ? ` · ${where}` : ''}`
             return b.excerpt?.trim() ? `${head}\n  ${literal(b.excerpt.trim().replace(/\s+/g, ' '))}` : head
           })
           .join('\n'),
       )
     }
     if (parts.characters && n.characters.length) {
-      out.push(`${h(2)}Characters`)
+      out.push(`${h(2)}${t('export.characters')}`)
       for (const c of n.characters) {
         out.push(`${h(3)}${literal(c.name)}`)
         const aliases = aliasesOf(c)
-        if (aliases.length) out.push(`*Also called:* ${aliases.map(literal).join(', ')}`)
+        if (aliases.length) out.push(`*${t('notes.alsoCalled')}* ${aliases.map(literal).join(', ')}`)
         if (c.about.trim()) out.push(c.about.trim())
         for (const q of quotesOf(c)) {
           out.push(quoted(literal(q.text)))
@@ -170,7 +170,7 @@ const esc = (text: string) =>
   text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 /** Text with its line breaks kept. */
 const lines = (text: string) => esc(text.trim()).replace(/\r?\n/g, '<br>')
-const dayLong = (ms: number) => new Date(ms).toLocaleDateString([], { year: 'numeric', month: 'long', day: 'numeric' })
+const dayLong = (ms: number) => new Date(ms).toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' })
 
 /** A highlight's shade, for its card. */
 const shade = (h: Highlight) => esc(colorValue(h.color) ?? '#f2c230')
@@ -178,14 +178,14 @@ const shade = (h: Highlight) => esc(colorValue(h.color) ?? '#f2c230')
 function bookHtml(n: BookNotes, parts: ExportParts, one: boolean): string {
   const out: string[] = ['<article class="book">']
   out.push('<header class="title">')
-  out.push(`<p class="kicker">${one ? 'Reading notes' : 'Notes'}</p>`)
+  out.push(`<p class="kicker">${one ? t('notes.readingNotes') : t('notes.notes')}</p>`)
   out.push(`<h1>${esc(n.book.title)}</h1>`)
   if (n.book.author) out.push(`<p class="by">${esc(n.book.author)}</p>`)
   out.push(`<p class="meta">${esc(summary([n], parts))}${one ? ` · ${esc(today())}` : ''}</p>`)
   out.push('</header>')
 
   if (parts.highlights && n.highlights.length) {
-    out.push('<section><h2><span>Highlights and notes</span></h2>')
+    out.push(`<section><h2><span>${esc(t('export.highlights'))}</span></h2>`)
     for (const g of byChapter(n)) {
       if (g.chapter) out.push(`<h3>${esc(g.chapter)}</h3>`)
       for (const x of g.highlights) {
@@ -193,7 +193,7 @@ function bookHtml(n: BookNotes, parts: ExportParts, one: boolean): string {
         out.push(
           `<figure class="hl${x.style === 'underline' ? ' underline' : ''}" style="--c:${shade(x)}">` +
             `<blockquote>${lines(x.text)}</blockquote>` +
-            (x.note?.trim() ? `<p class="note"><span>Note</span>${lines(x.note)}</p>` : '') +
+            (x.note?.trim() ? `<p class="note"><span>${esc(t('notes.note'))}</span>${lines(x.note)}</p>` : '') +
             `<figcaption>${esc(where)}</figcaption></figure>`,
         )
       }
@@ -202,12 +202,12 @@ function bookHtml(n: BookNotes, parts: ExportParts, one: boolean): string {
   }
 
   if (parts.bookmarks && n.bookmarks.length) {
-    out.push('<section><h2><span>Bookmarks</span></h2><ol class="marks">')
+    out.push(`<section><h2><span>${esc(t('export.bookmarks'))}</span></h2><ol class="marks">`)
     for (const b of n.bookmarks) {
       const chapter = b.label && b.label !== b.name ? b.label : ''
       out.push(
         '<li><div class="line">' +
-          `<strong>${esc(b.name || b.label || 'Bookmark')}</strong>` +
+          `<strong>${esc(b.name || b.label || t('notes.bookmark'))}</strong>` +
           `<span class="at">${esc([chapter, percent(b.progress)].filter(Boolean).join('  ·  '))}</span></div>` +
           (b.excerpt?.trim() ? `<p>${esc(b.excerpt.trim().replace(/\s+/g, ' '))}…</p>` : '') +
           '</li>',
@@ -217,12 +217,12 @@ function bookHtml(n: BookNotes, parts: ExportParts, one: boolean): string {
   }
 
   if (parts.characters && n.characters.length) {
-    out.push('<section><h2><span>Characters</span></h2>')
+    out.push(`<section><h2><span>${esc(t('export.characters'))}</span></h2>`)
     for (const c of n.characters) {
       const aliases = aliasesOf(c)
       const quotes = quotesOf(c)
       out.push('<div class="char">')
-      out.push(`<div class="name"><strong>${esc(c.name)}</strong>${c.progress != null ? `<span class="at">first seen ${percent(c.progress)}</span>` : ''}</div>`)
+      out.push(`<div class="name"><strong>${esc(c.name)}</strong>${c.progress != null ? `<span class="at">${esc(t('notes.firstSeen', { at: percent(c.progress) }))}</span>` : ''}</div>`)
       if (aliases.length) out.push(`<p class="aka">${aliases.map((a) => `<span>${esc(a)}</span>`).join('')}</p>`)
       if (c.about.trim()) out.push(`<p class="about">${lines(c.about)}</p>`)
       for (const q of quotes) {
@@ -246,7 +246,7 @@ export function toHtml(list: BookNotes[], parts: ExportParts): string {
   const out: string[] = []
   if (!one) {
     out.push('<header class="cover">')
-    out.push('<p class="kicker">Readahead</p><h1>Reading notes</h1>')
+    out.push(`<p class="kicker">Readahead</p><h1>${esc(t('notes.readingNotes'))}</h1>`)
     out.push(`<p class="meta">${esc(summary(books, parts))} · ${esc(today())}</p>`)
     out.push('<ol class="contents">')
     for (const n of books) {
@@ -347,7 +347,7 @@ function letterPaper(): boolean {
 /** A file name from a title: without the characters file systems refuse. */
 export function fileName(title: string, ext: ExportFormat): string {
   const clean = title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).replace(/[. ]+$/, '')
-  return `${clean || 'Notes'}.${ext}`
+  return `${clean || t('notes.notes')}.${ext}`
 }
 
 /** Save Markdown where the reader picks. Returns where it went ('' on a phone), or null if they cancelled. */
@@ -371,7 +371,7 @@ export async function savePdf(name: string, html: string): Promise<string | null
   document.documentElement.classList.add('printing')
   await document.fonts.ready
   if (isMobile) {
-    if (!printer) throw new Error('This phone cannot make a PDF here')
+    if (!printer) throw new Error(t('notes.noPrinter'))
     // The print dialog lays the page out after this returns, and again for each change made in it: the export stays
     // in the page (printing only, never seen) until the next one replaces it.
     printer.print(name.replace(/\.pdf$/, ''))

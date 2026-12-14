@@ -117,6 +117,19 @@ const fr: Messages = {
   "export.nothing": "Rien à exporter pour l’instant. Surlignez du texte, ajoutez des signets ou des personnages en lisant.",
   "export.eachPage": " · chaque livre sur une nouvelle page",
   "export.pick": "Choisissez quoi inclure.",
+  // The exported notes, Markdown and PDF
+  "notes.highlights": { one: "{n} surlignage", many: "{n} surlignages", other: "{n} surlignages" },
+  "notes.bookmarks": { one: "{n} signet", many: "{n} signets", other: "{n} signets" },
+  "notes.characters": { one: "{n} personnage", many: "{n} personnages", other: "{n} personnages" },
+  "notes.fromReadahead": "Notes de Readahead",
+  "notes.exportedOn": "Exporté de Readahead le {date}",
+  "notes.bookmark": "Signet",
+  "notes.alsoCalled": "Aussi appelé :",
+  "notes.readingNotes": "Notes de lecture",
+  "notes.notes": "Notes",
+  "notes.note": "Note",
+  "notes.firstSeen": "première apparition : {at}",
+  "notes.noPrinter": "Ce téléphone ne peut pas créer de PDF ici",
 }
 
 export default fr

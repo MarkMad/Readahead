@@ -117,6 +117,19 @@ const ro: Messages = {
   "export.nothing": "Încă nu ai ce exporta. Evidențiază text, pune semne de carte sau adaugă personaje în timp ce citești.",
   "export.eachPage": " · fiecare carte de pe o pagină nouă",
   "export.pick": "Alege ce să incluzi.",
+  // The exported notes, Markdown and PDF
+  "notes.highlights": { one: "{n} evidențiere", few: "{n} evidențieri", other: "{n} de evidențieri" },
+  "notes.bookmarks": { one: "{n} semn de carte", few: "{n} semne de carte", other: "{n} de semne de carte" },
+  "notes.characters": { one: "{n} personaj", few: "{n} personaje", other: "{n} de personaje" },
+  "notes.fromReadahead": "Notițe din Readahead",
+  "notes.exportedOn": "Exportat din Readahead pe {date}",
+  "notes.bookmark": "Semn de carte",
+  "notes.alsoCalled": "Numit și:",
+  "notes.readingNotes": "Notițe de lectură",
+  "notes.notes": "Notițe",
+  "notes.note": "Notă",
+  "notes.firstSeen": "apare prima dată: {at}",
+  "notes.noPrinter": "Acest telefon nu poate crea un PDF aici",
 }
 
 export default ro

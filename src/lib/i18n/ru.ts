@@ -117,6 +117,19 @@ const ru: Messages = {
   "export.nothing": "Пока нечего экспортировать. Выделяйте текст, ставьте закладки или добавляйте персонажей во время чтения.",
   "export.eachPage": " · каждая книга с новой страницы",
   "export.pick": "Выберите, что включить.",
+  // The exported notes, Markdown and PDF
+  "notes.highlights": { one: "{n} выделение", few: "{n} выделения", many: "{n} выделений", other: "{n} выделения" },
+  "notes.bookmarks": { one: "{n} закладка", few: "{n} закладки", many: "{n} закладок", other: "{n} закладки" },
+  "notes.characters": { one: "{n} персонаж", few: "{n} персонажа", many: "{n} персонажей", other: "{n} персонажа" },
+  "notes.fromReadahead": "Заметки из Readahead",
+  "notes.exportedOn": "Экспортировано из Readahead {date}",
+  "notes.bookmark": "Закладка",
+  "notes.alsoCalled": "Также зовут:",
+  "notes.readingNotes": "Заметки о чтении",
+  "notes.notes": "Заметки",
+  "notes.note": "Заметка",
+  "notes.firstSeen": "впервые: {at}",
+  "notes.noPrinter": "Этот телефон не может создать здесь PDF",
 }
 
 export default ru

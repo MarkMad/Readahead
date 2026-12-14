@@ -122,6 +122,19 @@ const en = {
   "export.nothing": "Nothing to export yet. Highlight text, bookmark pages or add characters while reading.",
   "export.eachPage": " · each book from a new page",
   "export.pick": "Pick something to include.",
+  // The exported notes, Markdown and PDF
+  "notes.highlights": { one: "{n} highlight", other: "{n} highlights" },
+  "notes.bookmarks": { one: "{n} bookmark", other: "{n} bookmarks" },
+  "notes.characters": { one: "{n} character", other: "{n} characters" },
+  "notes.fromReadahead": "Notes from Readahead",
+  "notes.exportedOn": "Exported from Readahead on {date}",
+  "notes.bookmark": "Bookmark",
+  "notes.alsoCalled": "Also called:",
+  "notes.readingNotes": "Reading notes",
+  "notes.notes": "Notes",
+  "notes.note": "Note",
+  "notes.firstSeen": "first seen {at}",
+  "notes.noPrinter": "This phone cannot make a PDF here",
 } as const satisfies Record<string, string | Plural>
 
 export default en
