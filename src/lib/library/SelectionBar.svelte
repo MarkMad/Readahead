@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { cubicOut } from 'svelte/easing'
   import Icon from '../ui/Icon.svelte'
   import { settings } from '../settings/settings.svelte'
@@ -62,23 +63,23 @@
 
 <svelte:window onkeydown={keys} />
 
-<div class="bar" role="toolbar" aria-label="Selected books" transition:rise>
-  <button class="icon" onclick={onClear} aria-label="Clear selection" title="Clear selection (Esc)"><Icon name="close" size={16} /></button>
-  <span class="count">{count ? `${count} selected` : 'Select books'}</span>
+<div class="bar" role="toolbar" aria-label={t('pick.bar')} transition:rise>
+  <button class="icon" onclick={onClear} aria-label={t('pick.clear')} title="{t('pick.clear')} (Esc)"><Icon name="close" size={16} /></button>
+  <span class="count">{count ? t('pick.count', { n: count }) : t('pick.none')}</span>
   {#if count < total}
-    <button class="text" onclick={onAll} title="Select all (Ctrl+A)">Select all</button>
+    <button class="text" onclick={onAll} title="{t('pick.all')} (Ctrl+A)">{t('pick.all')}</button>
   {/if}
   <span class="gap"></span>
   <fieldset class="actions" disabled={!count}>
-  <button onclick={onPin} title={allPinned ? 'Unpin (Ctrl+P)' : 'Pin to top (Ctrl+P)'}><Icon name="pin" size={16} /><span>{allPinned ? 'Unpin' : 'Pin'}</span></button>
-  <button onclick={onMove} title="Move to folder (Ctrl+M)"><Icon name="folder" size={16} /><span>Move</span></button>
-  <button onclick={onTags} title="Tags (Ctrl+T)"><Icon name="tag" size={16} /><span>Tags</span></button>
+  <button onclick={onPin} title="{allPinned ? t('book.unpin') : t('book.pinTop')} (Ctrl+P)"><Icon name="pin" size={16} /><span>{allPinned ? t('pick.unpin') : t('pick.pin')}</span></button>
+  <button onclick={onMove} title="{t('pick.moveTitle')} (Ctrl+M)"><Icon name="folder" size={16} /><span>{t('pick.move')}</span></button>
+  <button onclick={onTags} title="{t('pick.tags')} (Ctrl+T)"><Icon name="tag" size={16} /><span>{t('pick.tags')}</span></button>
   {#if syncOn}
-    <button onclick={onSync} title={allSynced ? 'Stop syncing (Ctrl+S)' : 'Sync (Ctrl+S)'}>
-      <Icon name={allSynced ? 'cloudOff' : 'cloud'} size={16} /><span>{allSynced ? 'Stop syncing' : 'Sync'}</span>
+    <button onclick={onSync} title="{allSynced ? t('pick.stopSync') : t('pick.sync')} (Ctrl+S)">
+      <Icon name={allSynced ? 'cloudOff' : 'cloud'} size={16} /><span>{allSynced ? t('pick.stopSync') : t('pick.sync')}</span>
     </button>
   {/if}
-  <button class="danger" onclick={onRemove} title="Remove (Delete)"><Icon name="trash" size={16} /><span>Remove</span></button>
+  <button class="danger" onclick={onRemove} title="{t('pick.remove')} (Delete)"><Icon name="trash" size={16} /><span>{t('pick.remove')}</span></button>
   </fieldset>
 </div>
 

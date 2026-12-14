@@ -1,4 +1,8 @@
 import { invoke } from '@tauri-apps/api/core'
+import { t as tr, locale } from '../i18n'
+
+/** "5 min ago" in the reader's language. */
+const since = new Intl.RelativeTimeFormat(locale, { style: 'short', numeric: 'auto' })
 
 export interface SyncStatus {
   provider: 'folder' | 'gdrive' | null
@@ -128,10 +132,10 @@ export const restoreExcluded = () =>
 /** "just now", "5 min ago", "3 h ago", or a date. */
 export function ago(t: number, now = Date.now()) {
   const s = Math.max(0, Math.round((now - t) / 1000))
-  if (s < 60) return 'just now'
-  if (s < 3600) return `${Math.round(s / 60)} min ago`
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`
-  return new Date(t).toLocaleDateString()
+  if (s < 60) return tr('time.justNow')
+  if (s < 3600) return since.format(-Math.round(s / 60), 'minute')
+  if (s < 86400) return since.format(-Math.round(s / 3600), 'hour')
+  return new Date(t).toLocaleDateString(locale)
 }
 
 /** Turn syncing off for now (signed in still), or on again, which syncs at once. */
