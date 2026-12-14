@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { untrack } from 'svelte'
   import { slide } from 'svelte/transition'
   import Icon from '../ui/Icon.svelte'
@@ -65,13 +66,13 @@
   {#if characters.length > 3 || query}
     <label class="field">
       <Icon name="search" size={15} />
-      <input bind:this={field} type="search" placeholder="Find a character" aria-label="Find a character" bind:value={query} />
+      <input bind:this={field} type="search" placeholder={t('chr.find')} aria-label={t('chr.find')} bind:value={query} />
     </label>
   {/if}
   {#if onAdd && (characters.length || query)}
     <button class="add" onclick={() => onAdd(query.trim())}>
       <Icon name="plus" size={16} />
-      <span>{query.trim() ? `New character “${query.trim()}”` : 'New character'}</span>
+      <span>{query.trim() ? t('chr.newNamed', { name: query.trim() }) : t('chr.new')}</span>
     </button>
   {/if}
 
@@ -93,12 +94,12 @@
               {#if others(c).length}
                 <ul class="names">{#each others(c) as n (n)}<li>{n}</li>{/each}</ul>
               {/if}
-              {#if c.about}<p class="about">{c.about}</p>{:else if !quotes.length}<p class="empty-about">Nothing written about them yet.</p>{/if}
+              {#if c.about}<p class="about">{c.about}</p>{:else if !quotes.length}<p class="empty-about">{t('chr.nothingYet')}</p>{/if}
               {#if quotes.length}
-                <ul class="quotes" aria-label="Quotes">
+                <ul class="quotes" aria-label={t('chr.quotes')}>
                   {#each quotes as q (q.cfi)}
                     <li>
-                      <button disabled={!onJump} onclick={() => onJump?.(q.cfi)} title={onJump ? 'Go to this passage' : undefined}>
+                      <button disabled={!onJump} onclick={() => onJump?.(q.cfi)} title={onJump ? t('chr.goTo') : undefined}>
                         <span class="quote">{q.text}</span>
                         {#if q.progress != null}<span class="at">{pageOf?.(q.progress) || `${Math.round(q.progress * 100)}%`}</span>{/if}
                       </button>
@@ -129,9 +130,9 @@
   {:else}
     <EmptyState
       icon="person"
-      title="No characters yet"
-      text="Select a name in the book and tap the person button, or add someone here."
-      action={onAdd && 'New character'}
+      title={t('chr.none')}
+      text={t('chr.noneText')}
+      action={onAdd && t('chr.new')}
       onAction={() => onAdd?.('')}
     />
   {/if}

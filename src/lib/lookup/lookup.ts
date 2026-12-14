@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 // Looking up selected words: web search (with a preview from Wikipedia) and translation, by the phone's own
 // translator or a web one. Which of each is the reader's choice (Settings).
 import { openLink } from '../platform/links'
@@ -51,7 +52,7 @@ function address(url: string, words: string, bookLanguage: string): string {
 
 /** The search engines on offer, the reader's own included, with the usual one first. */
 export function searchEngines(): Engine[] {
-  const own = usableAddress(settings.searchCustom) ? [{ id: 'custom', label: 'My engine', url: settings.searchCustom }] : []
+  const own = usableAddress(settings.searchCustom) ? [{ id: 'custom', label: t('look.myEngine'), url: settings.searchCustom }] : []
   return [...SEARCH_ENGINES, ...own].sort((a, b) => Number(b.id === settings.searchEngine) - Number(a.id === settings.searchEngine))
 }
 
@@ -73,7 +74,7 @@ export async function previews(words: string, language: string, signal: AbortSig
     piprop: 'thumbnail', pithumbsize: '120', inprop: 'url',
   })
   const response = await fetch(`https://${language}.wikipedia.org/w/api.php?${query}`, { signal })
-  if (!response.ok) throw new Error(`Wikipedia answered ${response.status}`)
+  if (!response.ok) throw new Error(t('look.answered', { status: response.status }))
   type Page = { index: number; title: string; extract?: string; fullurl: string; thumbnail?: { source: string } }
   const pages = Object.values(((await response.json()) as { query?: { pages: Record<string, Page> } }).query?.pages ?? {})
   return pages
