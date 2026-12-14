@@ -5,6 +5,7 @@
   import { textWalker } from '../../../vendor/foliate-js/text-walker.js'
   import Icon from '../ui/Icon.svelte'
   import { speaker, baseLang, type Voice } from './speech'
+  import { voicesHere } from './voices.svelte'
   import { settings, updateSettings, SPEECH_RATE, SPEECH_RATE_PRESETS, SPEECH_PITCH } from '../settings/settings.svelte'
   import { isMobile } from '../platform/platform'
   import { userActive } from '../platform/keepAwake'
@@ -42,9 +43,10 @@
   /** The voices for the language being read; the chosen one is remembered for that language. */
   const forLang = $derived(voices.filter((v) => baseLang(v.lang) === baseLang(lang)))
   const chosen = $derived(settings.speechVoices[baseLang(lang)] ?? null)
-  /** The voice that reads: the one picked, else the system's own for the language. */
+  /** The voice that reads: the one picked, else a downloaded one, else the system's own for the language. */
   const inUse = $derived(
-    (forLang.find((v) => v.id === chosen) ?? forLang.find((v) => v.isDefault) ?? forLang[0])?.id ?? null,
+    (forLang.find((v) => v.id === chosen) ?? forLang.find((v) => v.local) ?? forLang.find((v) => v.isDefault) ?? forLang[0])
+      ?.id ?? null,
   )
 
   /** Mark the sentence being said, and bring it into view when the voice has gone past the page. */
@@ -354,7 +356,7 @@
         </select>
       </label>
       {#if !forLang.length}
-        <p class="hint">{t('aloud.noVoice', { language: langName(lang) })} {isMobile ? t('aloud.addAndroid') : t('aloud.addWindows')}</p>
+        <p class="hint">{t('aloud.noVoice', { language: langName(lang) })} {isMobile ? t('aloud.addAndroid') : t('aloud.addWindows')}{voicesHere ? ` ${t('aloud.orDownload')}` : ''}</p>
       {/if}
 
       <div class="row">

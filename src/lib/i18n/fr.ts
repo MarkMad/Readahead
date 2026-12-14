@@ -728,6 +728,19 @@ const fr: Messages = {
   "fmt.start": "Début",
   // Characters: one more
   "chr.addQuote": "Ajouter comme citation",
+  // Natural voices for reading aloud
+  "set.tabVoices": "Lecture à voix haute",
+  "set.aboutVoices": "Des voix naturelles pour lire les livres à voix haute.",
+  "voices.title": "Voix naturelles",
+  "voices.intro": "Ces voix fonctionnent sur cet ordinateur, donc sans internet. Téléchargez celles des langues que vous lisez, puis choisissez-en une pour la lecture à voix haute.",
+  "voices.kokoro": { one: "les plus naturelles, {n} voix", other: "les plus naturelles, {n} voix" },
+  "voices.piper": "légère et rapide",
+  "voices.mb": "{n} Mo",
+  "voices.download": "Télécharger",
+  "voices.downloading": "Téléchargement",
+  "voices.listen": "Écouter",
+  "voices.failed": "Échec du téléchargement : {reason}",
+  "aloud.orDownload": "Ou téléchargez une voix naturelle dans Réglages → Lecture à voix haute.",
 }
 
 export default fr

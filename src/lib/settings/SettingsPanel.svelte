@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  type Tab = 'theme' | 'text' | 'pages' | 'highlights' | 'lookup' | 'library' | 'sync' | 'screen' | 'advanced' | 'about'
+  type Tab = 'theme' | 'text' | 'pages' | 'highlights' | 'lookup' | 'library' | 'voices' | 'sync' | 'screen' | 'advanced' | 'about'
   /** The tab used last, over a book and on the page, so each opens where you left it. */
   const lastTab: Record<'above' | 'page', Tab> = { above: 'theme', page: 'theme' }
 </script>
@@ -37,6 +37,8 @@
   import SyncSection from '../sync/SyncSection.svelte'
   import UpdateSection from '../updates/UpdateSection.svelte'
   import ReminderSection from './ReminderSection.svelte'
+  import VoicesSection from './VoicesSection.svelte'
+  import { voicesHere } from '../reader/voices.svelte'
   import { bridge as reminders } from './reminder'
   import AboutDialog from '../updates/AboutDialog.svelte'
   import { fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
@@ -54,7 +56,7 @@
   type Section =
     | 'pdf' | 'theme' | 'highlights' | 'css' | 'font' | 'spacing' | 'layout' | 'buttons' | 'turn' | 'margins'
     | 'library' | 'reminder' | 'lookup' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'update' | 'about'
-    | 'language'
+    | 'language' | 'voices'
   interface TabInfo { id: Tab; label: string; icon: IconName; about?: string; sections: Section[] }
   const PANEL_TABS: TabInfo[] = [
     { id: 'theme', label: t('set.tabTheme'), icon: 'palette', sections: ['theme', 'css'] },
@@ -69,6 +71,7 @@
     { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', about: t('set.aboutPages'), sections: ['layout', 'turn', 'margins', 'buttons', 'pdf'] },
     { id: 'lookup', label: t('set.tabSelection'), icon: 'search', about: t('set.aboutSelection'), sections: ['lookup'] },
     { id: 'library', label: t('set.tabLibrary'), icon: 'book', about: t('set.aboutLibrary'), sections: ['library', 'reminder'] },
+    ...(voicesHere ? [{ id: 'voices', label: t('set.tabVoices'), icon: 'listen', about: t('set.aboutVoices'), sections: ['voices'] } satisfies TabInfo] : []),
     { id: 'sync', label: t('set.tabSync'), icon: 'cloud', about: t('set.aboutSync'), sections: ['sync'] },
     { id: 'screen', label: t('set.tabScreen'), icon: 'screen', about: t('set.aboutScreen'), sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
     { id: 'advanced', label: t('set.tabAdvanced'), icon: 'code', about: t('set.aboutAdvanced'), sections: ['css'] },
@@ -588,6 +591,7 @@
     </section>
   {/if}
   {#if show('reminder') && reminders}<ReminderSection />{/if}
+  {#if show('voices')}<VoicesSection />{/if}
   {#if show('sync')}<SyncSection />{/if}
 
   {#if show('brightness')}

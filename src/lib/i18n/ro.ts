@@ -728,6 +728,19 @@ const ro: Messages = {
   "fmt.start": "Început",
   // Characters: one more
   "chr.addQuote": "Adaugă ca citat",
+  // Natural voices for reading aloud
+  "set.tabVoices": "Citire cu voce tare",
+  "set.aboutVoices": "Voci naturale pentru citirea cărților cu voce tare.",
+  "voices.title": "Voci naturale",
+  "voices.intro": "Aceste voci rulează pe acest calculator, așa că merg fără internet. Descarcă-le pe cele pentru limbile în care citești, apoi alege una când citești cu voce tare.",
+  "voices.kokoro": { one: "cele mai naturale, {n} voce", few: "cele mai naturale, {n} voci", other: "cele mai naturale, {n} de voci" },
+  "voices.piper": "ușoară și rapidă",
+  "voices.mb": "{n} MB",
+  "voices.download": "Descarcă",
+  "voices.downloading": "Se descarcă",
+  "voices.listen": "Ascultă",
+  "voices.failed": "Nu s-a putut descărca: {reason}",
+  "aloud.orDownload": "Sau descarcă o voce naturală din Setări → Citire cu voce tare.",
 }
 
 export default ro

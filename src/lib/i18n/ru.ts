@@ -728,6 +728,19 @@ const ru: Messages = {
   "fmt.start": "Начало",
   // Characters: one more
   "chr.addQuote": "Добавить как цитату",
+  // Natural voices for reading aloud
+  "set.tabVoices": "Чтение вслух",
+  "set.aboutVoices": "Естественные голоса для чтения книг вслух.",
+  "voices.title": "Естественные голоса",
+  "voices.intro": "Эти голоса работают на этом компьютере, поэтому интернет им не нужен. Скачайте голоса для языков, на которых вы читаете, и выберите один при чтении вслух.",
+  "voices.kokoro": { one: "самые естественные, {n} голос", few: "самые естественные, {n} голоса", many: "самые естественные, {n} голосов", other: "самые естественные, {n} голоса" },
+  "voices.piper": "лёгкий и быстрый",
+  "voices.mb": "{n} МБ",
+  "voices.download": "Скачать",
+  "voices.downloading": "Скачивание",
+  "voices.listen": "Прослушать",
+  "voices.failed": "Не удалось скачать: {reason}",
+  "aloud.orDownload": "Или скачайте естественный голос в Настройках → Чтение вслух.",
 }
 
 export default ru
