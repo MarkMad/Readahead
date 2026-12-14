@@ -39,6 +39,7 @@ sherpa-onnx = "2.0.4"
 piper-phonemize = "1.6.1"
 tar = "0.4"
 bzip2 = "0.4"
+flate2 = "1"
 
 # Windows: the jump list (jumplist.rs), and notes exported as PDF (export.rs; the same version Tauri's webview uses).
 [target.'cfg(windows)'.dependencies]

@@ -9,6 +9,10 @@ mod opds;
 mod opened;
 mod organize;
 mod pictures;
+#[cfg(desktop)]
+mod ort_lite;
+#[cfg(desktop)]
+mod ru_g2p;
 mod sync;
 mod updater;
 #[cfg(desktop)]
