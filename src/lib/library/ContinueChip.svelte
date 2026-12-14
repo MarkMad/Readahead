@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { coverUrl, type Book } from './library'
   import Icon from '../ui/Icon.svelte'
 
@@ -6,7 +7,7 @@
   let { book, onOpen, onHide }: { book: Book; onOpen: (b: Book) => void; onHide: () => void } = $props()
   const percent = $derived(Math.round(book.progress * 100))
   const cover = $derived(coverUrl(book))
-  const label = $derived(`Continue reading ${book.author ? `${book.author} – ` : ''}${book.title} (${percent}%)`)
+  const label = $derived(t('lib.continueLabel', { book: `${book.author ? `${book.author} – ` : ''}${book.title}`, percent }))
 </script>
 
 <div class="chip" data-book={book.id}>
@@ -15,7 +16,7 @@
       {#if cover}<img src={cover} alt="" draggable="false" />{:else}<Icon name="book" size={18} />{/if}
     </span>
     <span class="text">
-      <span class="eyebrow">Continue reading</span>
+      <span class="eyebrow">{t('lib.continueReading')}</span>
       <span class="name">{book.title}</span>
       <span class="progress">
         <span class="track"><span class="done" style="width: {percent}%"></span></span>
@@ -24,7 +25,7 @@
     </span>
     <span class="play"><Icon name="play" size={18} filled /></span>
   </button>
-  <button class="close" title="Hide" aria-label="Hide Continue reading" onclick={onHide}>
+  <button class="close" title={t('lib.hide')} aria-label={t('lib.hideContinue')} onclick={onHide}>
     <Icon name="close" size={14} />
   </button>
 </div>

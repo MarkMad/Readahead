@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import Icon from '../ui/Icon.svelte'
   import Menu from '../ui/Menu.svelte'
   import { bookMenu, menuAction, openMenuAtPointer, toggleMenuAtButton } from './bookMenu.svelte'
@@ -35,8 +36,8 @@
 </script>
 
 {#if current}
-  <nav aria-label="Folder path">
-    <button data-drop-folder="" onclick={() => onGo(null)}>Library</button>
+  <nav aria-label={t('lib.folderPath')}>
+    <button data-drop-folder="" onclick={() => onGo(null)}>{t('lib.library')}</button>
     {#each path as f, i (f.id)}
       <Icon name="chevron" size={13} />
       <button
@@ -54,14 +55,14 @@
       {@const count = booksWithin(books, folders, folder.id).length}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="folder" data-drop-folder={folder.id} oncontextmenu={(e) => openMenuAtPointer(`folder:${folder.id}`, e)}>
-        <button class="open" onclick={() => onGo(folder.id)} title="{folder.name}, {count} {count === 1 ? 'book' : 'books'}">
+        <button class="open" onclick={() => onGo(folder.id)} title="{folder.name}, {t('lib.books', { n: count })}">
           <Icon name="folder" size={18} />
           <span class="name">{folder.name}</span>
           <span class="count">{count}</span>
         </button>
         <button
           class="more"
-          aria-label="Actions for folder {folder.name}"
+          aria-label={t('lib.folderActions', { name: folder.name })}
           aria-haspopup="menu"
           aria-expanded={bookMenu.id === `folder:${folder.id}`}
           onclick={(e) => toggleMenuAtButton(`folder:${folder.id}`, e)}
@@ -74,17 +75,17 @@
           <!-- These folders are one level below the path, and the deepest level holds no folders. -->
           {#if path.length + 1 < MAX_DEPTH}
             <button role="menuitem" onclick={menuAction(() => onNew(folder.id))}>
-              <Icon name="folderPlus" size={14} /> New folder inside
+              <Icon name="folderPlus" size={14} /> {t('lib.newFolderInside')}
             </button>
           {/if}
-          <button role="menuitem" onclick={menuAction(() => onRename(folder))}><Icon name="pencil" size={14} /> Rename</button>
-          <button role="menuitem" onclick={menuAction(() => onMove(folder))}><Icon name="folder" size={14} /> Move to…</button>
+          <button role="menuitem" onclick={menuAction(() => onRename(folder))}><Icon name="pencil" size={14} /> {t('lib.rename')}</button>
+          <button role="menuitem" onclick={menuAction(() => onMove(folder))}><Icon name="folder" size={14} /> {t('lib.moveTo')}</button>
           {#if childFolders(folders, folder.id).length}
-            <button role="menuitem" onclick={menuAction(() => onFlatten(folder))}><Icon name="flatten" size={14} /> Flatten folder</button>
+            <button role="menuitem" onclick={menuAction(() => onFlatten(folder))}><Icon name="flatten" size={14} /> {t('lib.flatten')}</button>
           {/if}
           <hr />
           <button role="menuitem" class="danger" onclick={menuAction(() => onDelete(folder))}>
-            <Icon name="trash" size={14} /> Delete folder
+            <Icon name="trash" size={14} /> {t('lib.deleteFolder')}
           </button>
         </Menu>
       {/if}

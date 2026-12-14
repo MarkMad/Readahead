@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { onMount, untrack } from 'svelte'
   import Dialog from '../ui/Dialog.svelte'
   import Icon from '../ui/Icon.svelte'
@@ -58,7 +59,7 @@
   }
 </script>
 
-<Dialog {title} onClose={onCancel} action={{ label: 'Save', run: save }}>
+<Dialog {title} onClose={onCancel} action={{ label: t('ui.save'), run: save }}>
   <div class="new filled">
     <Icon name="tag" size={18} />
     <input
@@ -66,8 +67,8 @@
       type="text"
       bind:value={draft}
       maxlength="30"
-      placeholder="New tag"
-      aria-label="New tag"
+      placeholder={t('lib.newTag')}
+      aria-label={t('lib.newTag')}
       enterkeyhint="done"
       onkeydown={key}
     />
@@ -78,7 +79,7 @@
 
   {#if all.length}
     <div class="group">
-      <span class="field-label">{picked.length ? `${picked.length} picked` : 'Tap to pick'}</span>
+      <span class="field-label">{picked.length ? t('lib.tagsPicked', { n: picked.length }) : t('lib.tapToPick')}</span>
       <div class="chips">
         {#each all as tag (tag.toLowerCase())}
           {@const on = hasTag(picked, tag)}
@@ -90,7 +91,7 @@
       </div>
     </div>
   {:else}
-    <p class="hint">No tags yet. Type one above to make it: tags gather books across folders, “to read” or “French” say.</p>
+    <p class="hint">{t('lib.noTags')}</p>
   {/if}
 </Dialog>
 

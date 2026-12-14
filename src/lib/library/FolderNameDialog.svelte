@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { onMount, untrack } from 'svelte'
   import Dialog from '../ui/Dialog.svelte'
 
@@ -8,7 +9,7 @@
     title,
     confirmLabel,
     initial = '',
-    label = 'Folder name',
+    label = t('lib.folderName'),
     maxlength = 60,
     onSave,
     onCancel,

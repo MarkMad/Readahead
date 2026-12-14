@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n'
   import { flushSync } from 'svelte'
   import { ControlsRow, IconButton, PillSelect, SearchBox } from '../ui'
   import { settings } from '../settings/settings.svelte'
@@ -46,19 +47,19 @@
 </script>
 
 {#snippet find()}
-  <SearchBox bind:query label="Search title, author or tag" />
+  <SearchBox bind:query label={t('lib.searchLabel')} />
 {/snippet}
 
 <!-- A phone has its search above these (Home). -->
 <ControlsRow search={isMobile ? undefined : find}>
-  <PillSelect bind:value={sort} options={SORTS} label="Sort by" />
+  <PillSelect bind:value={sort} options={SORTS} label={t('lib.sortBy')} />
   {#snippet tools()}
-    {#if onSelect}<IconButton icon="select" size={19} label={selecting ? 'Stop selecting' : 'Select books'} pressed={selecting} onclick={onSelect} />{/if}
-    {#if onNewFolder}<IconButton icon="folderPlus" size={19} label="New folder" onclick={onNewFolder} />{/if}
+    {#if onSelect}<IconButton icon="select" size={19} label={selecting ? t('lib.stopSelecting') : t('lib.selectBooks')} pressed={selecting} onclick={onSelect} />{/if}
+    {#if onNewFolder}<IconButton icon="folderPlus" size={19} label={t('lib.newFolder')} onclick={onNewFolder} />{/if}
     <!-- One button, showing the layout a press switches to. -->
     <IconButton
       icon={layout === 'grid' ? 'list' : 'grid'}
-      label={layout === 'grid' ? 'Show as a list' : 'Show as a grid'}
+      label={layout === 'grid' ? t('lib.asList') : t('lib.asGrid')}
       onclick={switchLayout}
     />
   {/snippet}
