@@ -37,7 +37,7 @@ const getAlphabet = el => {
 }
 
 const getSegmenter = (lang = 'en', granularity = 'word') => {
-    const segmenter = new Intl.Segmenter(lang, { granularity })
+    const segmenter = new Intl.Segmenter(lang || 'en', { granularity })
     const granularityIsWord = granularity === 'word'
     return function* (strs, makeRange) {
         const str = strs.join('')
@@ -116,8 +116,8 @@ const fragmentToSSML = (fragment, inherited) => {
     return ssml
 }
 
-const getFragmentWithMarks = (range, textWalker, granularity) => {
-    const lang = getLang(range.commonAncestorContainer)
+const getFragmentWithMarks = (range, textWalker, granularity, fallbackLang) => {
+    const lang = getLang(range.commonAncestorContainer) || fallbackLang || 'en'
     const alphabet = getAlphabet(range.commonAncestorContainer)
 
     const segmenter = getSegmenter(lang, granularity)
@@ -188,6 +188,16 @@ class ListIterator {
             return this.#f(this.#arr[newIndex])
         }
     }
+    peekNext() {
+        const newIndex = this.#index + 1
+        if (this.#arr[newIndex]) return this.#arr[newIndex]
+        while (true) {
+            const { done, value } = this.#iter.next()
+            if (done) break
+            this.#arr.push(value)
+            if (this.#arr[newIndex]) return this.#arr[newIndex]
+        }
+    }
     next() {
         const newIndex = this.#index + 1
         if (this.#arr[newIndex]) {
@@ -227,11 +237,17 @@ export class TTS {
     #ranges
     #lastMark
     #serializer = new XMLSerializer()
-    constructor(doc, textWalker, highlight, granularity) {
+    #textWalker
+    #granularity
+    #fallbackLang
+    constructor(doc, textWalker, highlight, granularity, fallbackLang) {
         this.doc = doc
         this.highlight = highlight
+        this.#textWalker = textWalker
+        this.#granularity = granularity
+        this.#fallbackLang = fallbackLang
         this.#list = new ListIterator(getBlocks(doc), range => {
-            const { entries, ssml } = getFragmentWithMarks(range, textWalker, granularity)
+            const { entries, ssml } = getFragmentWithMarks(range, textWalker, granularity, fallbackLang)
             this.#ranges = new Map(entries)
             return [ssml, range]
         })
@@ -269,6 +285,13 @@ export class TTS {
         const [doc, range] = this.#list.prev() ?? []
         if (paused && range) this.highlight(range.cloneRange())
         return this.#speak(doc)
+    }
+    /** Non-destructively serialize the next block's SSML so TTS engines can prefetch audio without pauses. */
+    peekNext() {
+        const range = this.#list.peekNext()
+        if (!range) return
+        const { ssml } = getFragmentWithMarks(range, this.#textWalker, this.#granularity, this.#fallbackLang)
+        return this.#speak(ssml)
     }
     next(paused) {
         this.#lastMark = null

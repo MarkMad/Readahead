@@ -71,8 +71,13 @@ export async function deletePack(id: string) {
 
 export const engineName = (p: VoicePack) => ({ supertonic: 'Supertonic', kokoro: 'Kokoro', piper: 'Piper' })[p.engine]
 
-/** What a pack is called: Piper's by its one voice. */
-export const packName = (p: VoicePack) => (p.engine === 'piper' ? p.voices[0]!.name : engineName(p))
+/** What a pack is called: Piper's by its one voice, Russian Kokoro with its speaker names. */
+export const packName = (p: VoicePack) =>
+  p.engine === 'piper'
+    ? p.voices[0]!.name
+    : p.id.startsWith('kokoro-ru')
+      ? `${engineName(p)} (${p.voices.map((v) => v.name).join(', ')})`
+      : engineName(p)
 
 /** Supertonic's voices are called F1…M5. */
 export const voiceName = (name: string) =>
@@ -99,10 +104,33 @@ export function localSpeaker(): Speaker {
   let round = 0
   let context: AudioContext | null = null
   let playing: AudioBufferSourceNode | null = null
-  const make = (voice: string, text: string, speed: number, lang: string | null) =>
-    invoke<ArrayBuffer>('voice_say', { voice, text, speed, lang })
+  let prefetched: { key: string; promise: Promise<ArrayBuffer> } | null = null
+  const keyOf = (voice: string, text: string, speed: number, lang: string | null) =>
+    `${voice}|${speed.toFixed(2)}|${lang ?? ''}|${text}`
+  const make = (voice: string, text: string, speed: number, lang: string | null) => {
+    const k = keyOf(voice, text, speed, lang)
+    if (prefetched?.key === k) {
+      const p = prefetched.promise
+      prefetched = null
+      return p
+    }
+    return invoke<ArrayBuffer>('voice_say', { voice, text, speed, lang })
+  }
   const speaker: Speaker = {
     voices: localVoices,
+    prefetch(lines, { rate, pitch, voice, lang }) {
+      if (!voice?.startsWith(LOCAL) || !lines.length) return
+      const id = voice.slice(LOCAL.length)
+      const speed = rate / pitch
+      const text = lines[0]!.text
+      const k = keyOf(id, text, speed, lang)
+      if (prefetched?.key === k) return
+      const promise = invoke<ArrayBuffer>('voice_say', { voice: id, text, speed, lang })
+      promise.catch(() => {
+        if (prefetched?.key === k) prefetched = null
+      })
+      prefetched = { key: k, promise }
+    },
     speak(lines, { rate, pitch, voice, lang }) {
       const mine = ++round
       playing?.stop()
