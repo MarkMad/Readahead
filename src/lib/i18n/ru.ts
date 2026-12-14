@@ -733,7 +733,6 @@ const ru: Messages = {
   "set.aboutVoices": "Естественные голоса для чтения книг вслух.",
   "voices.title": "Естественные голоса",
   "voices.intro": "Эти голоса работают на этом компьютере, поэтому интернет им не нужен. Скачайте голоса для языков, на которых вы читаете, и выберите один при чтении вслух.",
-  "voices.kokoro": { one: "самые естественные, {n} голос", few: "самые естественные, {n} голоса", many: "самые естественные, {n} голосов", other: "самые естественные, {n} голоса" },
   "voices.piper": "лёгкий и быстрый",
   "voices.mb": "{n} МБ",
   "voices.download": "Скачать",
@@ -741,6 +740,11 @@ const ru: Messages = {
   "voices.listen": "Прослушать",
   "voices.failed": "Не удалось скачать: {reason}",
   "aloud.orDownload": "Или скачайте естественный голос в Настройках → Чтение вслух.",
+  // Natural voices: Supertonic
+  "voices.count": { one: "{n} голос", few: "{n} голоса", many: "{n} голосов", other: "{n} голоса" },
+  "voices.languages": { one: "{n} язык", few: "{n} языка", many: "{n} языков", other: "{n} языка" },
+  "voices.woman": "Женский {n}",
+  "voices.man": "Мужской {n}",
 }
 
 export default ru

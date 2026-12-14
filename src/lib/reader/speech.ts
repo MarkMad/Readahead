@@ -16,6 +16,8 @@ export interface Voice {
   natural?: boolean
   /** One of the downloaded natural voices (voices.svelte.ts). */
   local?: boolean
+  /** The languages (base tags) it speaks, where it speaks several; `lang` is then "mul". */
+  langs?: string[]
 }
 
 export interface Line {
@@ -45,6 +47,9 @@ export interface Speaker {
 
 /** The language part of a tag: "ru" for "ru-RU". */
 export const baseLang = (tag: string | null | undefined) => (tag ?? '').toLowerCase().split(/[-_]/)[0] ?? ''
+
+/** Whether a voice reads `lang`. */
+export const speaks = (v: Voice, lang: string) => baseLang(v.lang) === baseLang(lang) || !!v.langs?.includes(baseLang(lang))
 
 interface AndroidSpeech {
   voices(): string

@@ -733,7 +733,6 @@ const fr: Messages = {
   "set.aboutVoices": "Des voix naturelles pour lire les livres à voix haute.",
   "voices.title": "Voix naturelles",
   "voices.intro": "Ces voix fonctionnent sur cet ordinateur, donc sans internet. Téléchargez celles des langues que vous lisez, puis choisissez-en une pour la lecture à voix haute.",
-  "voices.kokoro": { one: "les plus naturelles, {n} voix", other: "les plus naturelles, {n} voix" },
   "voices.piper": "légère et rapide",
   "voices.mb": "{n} Mo",
   "voices.download": "Télécharger",
@@ -741,6 +740,11 @@ const fr: Messages = {
   "voices.listen": "Écouter",
   "voices.failed": "Échec du téléchargement : {reason}",
   "aloud.orDownload": "Ou téléchargez une voix naturelle dans Réglages → Lecture à voix haute.",
+  // Natural voices: Supertonic
+  "voices.count": { one: "{n} voix", other: "{n} voix" },
+  "voices.languages": { one: "{n} langue", other: "{n} langues" },
+  "voices.woman": "Féminine {n}",
+  "voices.man": "Masculine {n}",
 }
 
 export default fr

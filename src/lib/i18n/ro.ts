@@ -733,7 +733,6 @@ const ro: Messages = {
   "set.aboutVoices": "Voci naturale pentru citirea cărților cu voce tare.",
   "voices.title": "Voci naturale",
   "voices.intro": "Aceste voci rulează pe acest calculator, așa că merg fără internet. Descarcă-le pe cele pentru limbile în care citești, apoi alege una când citești cu voce tare.",
-  "voices.kokoro": { one: "cele mai naturale, {n} voce", few: "cele mai naturale, {n} voci", other: "cele mai naturale, {n} de voci" },
   "voices.piper": "ușoară și rapidă",
   "voices.mb": "{n} MB",
   "voices.download": "Descarcă",
@@ -741,6 +740,11 @@ const ro: Messages = {
   "voices.listen": "Ascultă",
   "voices.failed": "Nu s-a putut descărca: {reason}",
   "aloud.orDownload": "Sau descarcă o voce naturală din Setări → Citire cu voce tare.",
+  // Natural voices: Supertonic
+  "voices.count": { one: "{n} voce", few: "{n} voci", other: "{n} de voci" },
+  "voices.languages": { one: "{n} limbă", few: "{n} limbi", other: "{n} de limbi" },
+  "voices.woman": "Feminină {n}",
+  "voices.man": "Masculină {n}",
 }
 
 export default ro

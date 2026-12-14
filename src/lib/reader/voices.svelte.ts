@@ -4,15 +4,18 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { isMobile } from '../platform/platform'
+import { t } from '../i18n'
 import type { Speaker, Voice } from './speech'
 
 export interface VoicePack {
   id: string
-  engine: 'kokoro' | 'piper'
+  engine: 'supertonic' | 'kokoro' | 'piper'
   /** The download, in MB. */
   size: number
   installed: boolean
+  /** `lang` is "mul" for a voice that speaks all of `langs` (Supertonic's). */
   voices: { id: string; name: string; lang: string }[]
+  langs: string[]
 }
 
 /** Not on phones yet. */
@@ -58,14 +61,26 @@ export async function deletePack(id: string) {
   await loadPacks()
 }
 
-export const engineName = (p: VoicePack) => (p.engine === 'kokoro' ? 'Kokoro' : 'Piper')
+export const engineName = (p: VoicePack) => ({ supertonic: 'Supertonic', kokoro: 'Kokoro', piper: 'Piper' })[p.engine]
+
+/** Supertonic's voices are called F1…M5. */
+export const voiceName = (name: string) =>
+  name.replace(/^([FM])(\d)$/, (_, kind: string, n: string) => t(kind === 'F' ? 'voices.woman' : 'voices.man', { n }))
 
 /** The downloaded voices, as the reader lists voices. */
 export async function localVoices(): Promise<Voice[]> {
   const list = await loadPacks()
   return list
     .filter((p) => p.installed)
-    .flatMap((p) => p.voices.map((v) => ({ id: LOCAL + v.id, name: `${v.name} · ${engineName(p)}`, lang: v.lang, local: true })))
+    .flatMap((p) =>
+      p.voices.map((v) => ({
+        id: LOCAL + v.id,
+        name: `${voiceName(v.name)} · ${engineName(p)}`,
+        lang: v.lang,
+        langs: p.langs.length ? p.langs : undefined,
+        local: true,
+      })),
+    )
 }
 
 /** A new speaker with these voices (each keeps its own handlers). Pitch: the sound is played faster or slower, and made that much slower or faster. */
@@ -73,11 +88,11 @@ export function localSpeaker(): Speaker {
   let round = 0
   let context: AudioContext | null = null
   let playing: AudioBufferSourceNode | null = null
-  const make = (voice: string, text: string, speed: number) =>
-    invoke<ArrayBuffer>('voice_say', { voice, text, speed })
+  const make = (voice: string, text: string, speed: number, lang: string | null) =>
+    invoke<ArrayBuffer>('voice_say', { voice, text, speed, lang })
   const speaker: Speaker = {
     voices: localVoices,
-    speak(lines, { rate, pitch, voice }) {
+    speak(lines, { rate, pitch, voice, lang }) {
       const mine = ++round
       playing?.stop()
       playing = null
@@ -85,7 +100,7 @@ export function localSpeaker(): Speaker {
       const id = voice.slice(LOCAL.length)
       const ctx = (context ??= new AudioContext())
       void ctx.resume()
-      const sound = (i: number) => (lines[i] ? make(id, lines[i]!.text, rate / pitch) : null)
+      const sound = (i: number) => (lines[i] ? make(id, lines[i]!.text, rate / pitch, lang) : null)
       let next = sound(0)
       const play = async (i: number) => {
         const line = lines[i]

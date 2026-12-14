@@ -1,6 +1,7 @@
-//! Natural voices made on this computer, for reading aloud: Kokoro and Piper models run with sherpa-onnx. None comes
-//! with the app; each pack is downloaded when asked for, into the app's folder (`voices/<pack>`). The words are
-//! turned into sounds (phonemes) with espeak-ng first (piper-phonemize), as sherpa-onnx no longer does that itself.
+//! Natural voices made on this computer, for reading aloud: Supertonic, Kokoro and Piper models run with sherpa-onnx.
+//! None comes with the app; each pack is downloaded when asked for, into the app's folder (`voices/<pack>`).
+//! Supertonic reads the text as it is. For Kokoro and Piper the words are turned into sounds (phonemes) with espeak-ng
+//! first (piper-phonemize), as sherpa-onnx no longer does that itself.
 
 use std::collections::HashSet;
 use std::io::Write;
@@ -11,7 +12,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use sherpa_onnx::{
     GenerationConfig, OfflineTts, OfflineTtsConfig, OfflineTtsKokoroModelConfig, OfflineTtsModelConfig,
-    OfflineTtsVitsModelConfig,
+    OfflineTtsSupertonicModelConfig, OfflineTtsVitsModelConfig,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -23,6 +24,7 @@ const READY: &str = ".ready";
 #[derive(Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 enum Engine {
+    Supertonic,
     Kokoro,
     Piper,
 }
@@ -34,6 +36,8 @@ struct Pack {
     /// The download, in MB.
     size: u32,
     voices: &'static [V],
+    /// Every voice speaks all of these (Supertonic): in the book's language, when it is one of them.
+    langs: &'static [&'static str],
 }
 
 struct V {
@@ -52,13 +56,37 @@ const fn v(sid: i32, name: &'static str, lang: &'static str, espeak: &'static st
 
 macro_rules! piper {
     ($id:literal, $size:literal, $name:literal, $lang:literal, $espeak:literal) => {
-        Pack { id: $id, engine: Engine::Piper, size: $size, voices: &[v(0, $name, $lang, $espeak)] }
+        Pack { id: $id, engine: Engine::Piper, size: $size, voices: &[v(0, $name, $lang, $espeak)], langs: &[] }
     };
 }
 
-/// The packs on offer. Kokoro: one download, the best voices, in English, French, Spanish, Italian, Portuguese and
-/// Hindi. Piper: a voice per download, small, and in the languages Kokoro lacks (Russian, Romanian, …).
+/// Supertonic's ten voices, each speaking all its languages ("mul": the language comes with the text).
+const SUPERTONIC: &[V] = &[
+    v(0, "F1", "mul", ""),
+    v(1, "F2", "mul", ""),
+    v(2, "F3", "mul", ""),
+    v(3, "F4", "mul", ""),
+    v(4, "F5", "mul", ""),
+    v(5, "M1", "mul", ""),
+    v(6, "M2", "mul", ""),
+    v(7, "M3", "mul", ""),
+    v(8, "M4", "mul", ""),
+    v(9, "M5", "mul", ""),
+];
+
+/// The packs on offer. Supertonic: one download, 31 languages, Russian and Romanian among them. Kokoro: one download,
+/// English, French, Spanish, Italian, Portuguese and Hindi. Piper: a voice per download, small.
 const PACKS: &[Pack] = &[
+    Pack {
+        id: "sherpa-onnx-supertonic-3-tts-int8-2026-05-11",
+        engine: Engine::Supertonic,
+        size: 122,
+        voices: SUPERTONIC,
+        langs: &[
+            "ar", "bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "hi", "hr", "hu", "id", "it", "ja", "ko",
+            "lt", "lv", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "tr", "uk", "vi",
+        ],
+    },
     Pack {
         id: "kokoro-int8-multi-lang-v1_0",
         engine: Engine::Kokoro,
@@ -84,6 +112,7 @@ const PACKS: &[Pack] = &[
             v(31, "Alpha", "hi-IN", "hi"),
             v(33, "Omega", "hi-IN", "hi"),
         ],
+        langs: &[],
     },
     piper!("vits-piper-en_US-lessac-medium-int8", 19, "Lessac", "en-US", "en-us"),
     piper!("vits-piper-en_US-ryan-medium-int8", 20, "Ryan", "en-US", "en-us"),
@@ -127,6 +156,7 @@ pub struct PackInfo {
     size: u32,
     installed: bool,
     voices: Vec<VoiceInfo>,
+    langs: &'static [&'static str],
 }
 
 #[derive(Serialize)]
@@ -153,6 +183,7 @@ pub fn voice_packs(app: AppHandle) -> Result<Vec<PackInfo>, String> {
                 .iter()
                 .map(|v| VoiceInfo { id: format!("{}/{}", p.id, v.sid), name: v.name, lang: v.lang })
                 .collect(),
+            langs: p.langs,
         })
         .collect())
 }
@@ -254,26 +285,27 @@ pub fn voice_delete(app: AppHandle, voices: State<'_, Voices>, pack_id: String) 
     }
 }
 
-/// Say `text` with a voice (`<pack>/<speaker>`, from voice_packs). The sound comes back as bytes: the sample rate
-/// (u32), then the samples (f32), all little-endian.
+/// Say `text` with a voice (`<pack>/<speaker>`, from voice_packs), in `lang` where the voice speaks several. The
+/// sound comes back as bytes: the sample rate (u32), then the samples (f32), all little-endian.
 #[tauri::command]
 pub async fn voice_say(
     app: AppHandle,
     voice: String,
     text: String,
     speed: f32,
+    lang: Option<String>,
 ) -> Result<tauri::ipc::Response, String> {
     let root = root(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let voices = app.state::<Voices>();
-        say(&voices, &root, &voice, &text, speed)
+        say(&voices, &root, &voice, &text, speed, lang.as_deref().unwrap_or(""))
     })
     .await
     .map_err(|e| e.to_string())?
     .map(tauri::ipc::Response::new)
 }
 
-fn say(voices: &Voices, root: &Path, voice: &str, text: &str, speed: f32) -> Result<Vec<u8>, String> {
+fn say(voices: &Voices, root: &Path, voice: &str, text: &str, speed: f32, lang: &str) -> Result<Vec<u8>, String> {
     let (pack_id, sid) = voice.rsplit_once('/').ok_or("Not a voice")?;
     let pack = pack(pack_id)?;
     let sid: i32 = sid.parse().map_err(|_| "Not a voice")?;
@@ -282,28 +314,49 @@ fn say(voices: &Voices, root: &Path, voice: &str, text: &str, speed: f32) -> Res
     let tts = engine(voices, root, pack)?;
     let rate = tts.sample_rate() as u32;
     let mut out = rate.to_le_bytes().to_vec();
-    let phonemes = piper_phonemize::phonemize(text, v.espeak).ok_or("The voice could not read that")?;
-    let sentences: Vec<Vec<i32>> = (0..phonemes.num_sentences())
-        .filter_map(|i| phonemes.get_phonemes(i))
-        .filter(|s| !s.is_empty())
-        .collect();
-    if sentences.is_empty() {
+    if text.trim().is_empty() {
         return Ok(out);
     }
-    let config = GenerationConfig {
-        sid,
-        speed: speed.clamp(0.3, 4.0),
-        phoneme_codepoints: Some(sentences),
-        ..Default::default()
+    let config = if pack.engine == Engine::Supertonic {
+        // Its own language code, or "na": read without one.
+        let base = lang.split(['-', '_']).next().unwrap_or("").to_lowercase();
+        let lang = pack.langs.iter().find(|l| **l == base).copied().unwrap_or("na");
+        GenerationConfig {
+            sid,
+            speed: speed.clamp(0.3, 4.0),
+            num_steps: 6,
+            extra: Some([("lang".to_string(), serde_json::json!(lang))].into()),
+            ..Default::default()
+        }
+    } else {
+        phonemized(v, sid, text, speed)?
     };
+    if config.phoneme_codepoints.as_ref().is_some_and(|s| s.is_empty()) {
+        return Ok(out);
+    }
+    let text = if pack.engine == Engine::Supertonic { text } else { "" };
     let audio = tts
-        .generate_with_config("", &config, None::<fn(&[f32], f32) -> bool>)
+        .generate_with_config(text, &config, None::<fn(&[f32], f32) -> bool>)
         .ok_or("The voice could not say it")?;
     out.reserve(audio.samples().len() * 4);
     for s in audio.samples() {
         out.extend_from_slice(&s.to_le_bytes());
     }
     Ok(out)
+}
+
+fn phonemized(v: &V, sid: i32, text: &str, speed: f32) -> Result<GenerationConfig, String> {
+    let phonemes = piper_phonemize::phonemize(text, v.espeak).ok_or("The voice could not read that")?;
+    let sentences: Vec<Vec<i32>> = (0..phonemes.num_sentences())
+        .filter_map(|i| phonemes.get_phonemes(i))
+        .filter(|s| !s.is_empty())
+        .collect();
+    Ok(GenerationConfig {
+        sid,
+        speed: speed.clamp(0.3, 4.0),
+        phoneme_codepoints: Some(sentences),
+        ..Default::default()
+    })
 }
 
 /// The pack's model, loaded (or the one kept from last time).
@@ -325,6 +378,17 @@ fn engine(voices: &Voices, root: &Path, pack: &Pack) -> Result<Arc<OfflineTts>, 
         ..Default::default()
     };
     match pack.engine {
+        Engine::Supertonic => {
+            model.supertonic = OfflineTtsSupertonicModelConfig {
+                duration_predictor: path("duration_predictor.int8.onnx"),
+                text_encoder: path("text_encoder.int8.onnx"),
+                vector_estimator: path("vector_estimator.int8.onnx"),
+                vocoder: path("vocoder.int8.onnx"),
+                tts_json: path("tts.json"),
+                unicode_indexer: path("unicode_indexer.bin"),
+                voice_style: path("voice.bin"),
+            }
+        }
         Engine::Kokoro => {
             model.kokoro = OfflineTtsKokoroModelConfig {
                 model: path("model.int8.onnx"),

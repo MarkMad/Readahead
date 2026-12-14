@@ -4,7 +4,7 @@
   import { TTS } from '../../../vendor/foliate-js/tts.js'
   import { textWalker } from '../../../vendor/foliate-js/text-walker.js'
   import Icon from '../ui/Icon.svelte'
-  import { speaker, baseLang, type Voice } from './speech'
+  import { speaker, baseLang, speaks, type Voice } from './speech'
   import { voicesHere } from './voices.svelte'
   import PillSelect from '../ui/PillSelect.svelte'
   import { settings, updateSettings, SPEECH_RATE, SPEECH_RATE_PRESETS, SPEECH_PITCH } from '../settings/settings.svelte'
@@ -42,7 +42,7 @@
   }
 
   /** The voices for the language being read; the chosen one is remembered for that language. */
-  const forLang = $derived(voices.filter((v) => baseLang(v.lang) === baseLang(lang)))
+  const forLang = $derived(voices.filter((v) => speaks(v, lang)))
   const chosen = $derived(settings.speechVoices[baseLang(lang)] ?? null)
   /** The voice that reads: the one picked, else a downloaded one, else the system's own for the language. */
   const inUse = $derived(
@@ -296,7 +296,8 @@
       return tag
     }
   }
-  const others = $derived(voices.filter((v) => baseLang(v.lang) !== baseLang(lang)))
+  // A voice of many languages is only offered for the book's.
+  const others = $derived(voices.filter((v) => !speaks(v, lang) && !v.langs))
   const voiceLabel = (v: Voice) =>
     `${v.name.replace(/^Microsoft /, '').replace(/ - .*$/, '')}${v.natural ? t('aloud.natural') : ''}${v.online ? t('aloud.online') : ''}`
   /** The language being read first, then the rest. */

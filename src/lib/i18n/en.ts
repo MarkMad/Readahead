@@ -738,7 +738,6 @@ const en = {
   "set.aboutVoices": "Natural voices for reading books aloud.",
   "voices.title": "Natural voices",
   "voices.intro": "These voices are made on this computer, so they work without the internet. Download the ones for the languages you read, then pick one when reading aloud.",
-  "voices.kokoro": { one: "the most natural, {n} voice", other: "the most natural, {n} voices" },
   "voices.piper": "light and quick",
   "voices.mb": "{n} MB",
   "voices.download": "Download",
@@ -746,6 +745,11 @@ const en = {
   "voices.listen": "Listen",
   "voices.failed": "Could not download it: {reason}",
   "aloud.orDownload": "Or download a natural voice in Settings → Read aloud.",
+  // Natural voices: Supertonic
+  "voices.count": { one: "{n} voice", other: "{n} voices" },
+  "voices.languages": { one: "{n} language", other: "{n} languages" },
+  "voices.woman": "Woman {n}",
+  "voices.man": "Man {n}",
 } as const satisfies Record<string, string | Plural>
 
 export default en

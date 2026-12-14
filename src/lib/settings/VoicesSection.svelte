@@ -4,7 +4,7 @@
   import Icon from '../ui/Icon.svelte'
   import { baseLang } from '../reader/speech'
   import {
-    packs, loadPacks, downloadPack, cancelPack, deletePack, engineName, localSpeaker, LOCAL, type VoicePack,
+    packs, loadPacks, downloadPack, cancelPack, deletePack, engineName, voiceName, localSpeaker, LOCAL, type VoicePack,
   } from '../reader/voices.svelte'
 
   const speaker = localSpeaker()
@@ -22,15 +22,21 @@
     }
   }
 
-  /** Kokoro first, then the voices in the app's language, then the rest by language. */
+  /** The packs of many voices first, then the voices in the app's language, then the rest by language. */
   const sorted = $derived(
     [...packs.list].sort((a, b) => {
-      const rank = (p: VoicePack) => (p.engine === 'kokoro' ? 0 : baseLang(p.voices[0]!.lang) === lang ? 1 : 2)
+      const rank = (p: VoicePack) => (p.engine !== 'piper' ? 0 : baseLang(p.voices[0]!.lang) === lang ? 1 : 2)
       return rank(a) - rank(b) || langName(a.voices[0]!.lang).localeCompare(langName(b.voices[0]!.lang), locale)
     }),
   )
 
-  const languages = (p: VoicePack) => [...new Set(p.voices.map((v) => langName(baseLang(v.lang))))].join(', ')
+  const languages = (p: VoicePack) =>
+    p.langs.length
+      ? t('voices.languages', { n: p.langs.length })
+      : [...new Set(p.voices.map((v) => langName(baseLang(v.lang))))].join(', ')
+  /** A voice of many languages says its sample in the app's language. */
+  const sampleLang = (p: VoicePack, v: { lang: string }) =>
+    p.langs.length ? (p.langs.includes(lang) ? lang : 'en') : v.lang
 
   const SAMPLES: Record<string, string> = {
     en: 'Once upon a time, in a quiet town by the sea, there lived a girl who loved to read.',
@@ -48,7 +54,7 @@
   let trying = $state<string | null>(null)
   let tryFailed = $state('')
 
-  function listen(voice: { id: string; lang: string }) {
+  function listen(p: VoicePack, voice: { id: string; lang: string }) {
     if (trying === voice.id) {
       speaker.stop()
       trying = null
@@ -61,8 +67,9 @@
       tryFailed = message
       trying = null
     }
-    const text = SAMPLES[baseLang(voice.lang)] ?? SAMPLES.en!
-    speaker.speak([{ id: 'sample', text }], { rate: 1, pitch: 1, voice: LOCAL + voice.id, lang: voice.lang })
+    const said = sampleLang(p, voice)
+    const text = SAMPLES[baseLang(said)] ?? SAMPLES.en!
+    speaker.speak([{ id: 'sample', text }], { rate: 1, pitch: 1, voice: LOCAL + voice.id, lang: said })
   }
 </script>
 
@@ -75,9 +82,9 @@
       <li>
         <div class="head">
           <span class="who">
-            <strong>{p.engine === 'kokoro' ? engineName(p) : p.voices[0]!.name}</strong>
+            <strong>{p.engine === 'piper' ? p.voices[0]!.name : engineName(p)}</strong>
             <span class="sub">
-              {languages(p)} · {p.engine === 'kokoro' ? t('voices.kokoro', { n: p.voices.length }) : t('voices.piper')}
+              {languages(p)} · {p.engine === 'piper' ? t('voices.piper') : t('voices.count', { n: p.voices.length })}
               · {t('voices.mb', { n: p.size })}
             </span>
           </span>
@@ -95,9 +102,9 @@
         {#if p.installed}
           <div class="voices">
             {#each p.voices as v (v.id)}
-              <button class="voice" class:on={trying === v.id} onclick={() => listen(v)} title={t('voices.listen')}>
+              <button class="voice" class:on={trying === v.id} onclick={() => listen(p, v)} title={t('voices.listen')}>
                 <Icon name={trying === v.id ? 'pause' : 'play'} size={12} />
-                {v.name}{#if p.engine === 'kokoro'}<span class="lang">{langName(v.lang)}</span>{/if}
+                {voiceName(v.name)}{#if p.engine === 'kokoro'}<span class="lang">{langName(v.lang)}</span>{/if}
               </button>
             {/each}
           </div>
