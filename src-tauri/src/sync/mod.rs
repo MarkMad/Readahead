@@ -153,7 +153,8 @@ fn read_local(db: &Connection) -> Result<SyncState, String> {
     let mut stmt = db
         .prepare(
             "SELECT id, title, author, format, location, progress, page, total_pages, last_read_at,
-                    COALESCE(sync_since, added_at), folder_id, folder_at, read, read_at FROM books WHERE sync_enabled = 1",
+                    COALESCE(sync_since, added_at), folder_id, folder_at, read, read_at, details, meta_at
+             FROM books WHERE sync_enabled = 1",
         )
         .map_err(err)?;
     let rows = stmt
@@ -178,6 +179,8 @@ fn read_local(db: &Connection) -> Result<SyncState, String> {
                     folder_at: r.get(11)?,
                     read: r.get::<_, Option<i64>>(12)?.map(|v| v != 0),
                     read_at: r.get(13)?,
+                    details: r.get(14)?,
+                    meta_at: r.get(15)?,
                     ..Default::default()
                 },
             ))
@@ -372,6 +375,11 @@ fn apply(db: &mut Connection, local: &SyncState, merged: &SyncState) -> Result<u
         tx.execute(
             "UPDATE books SET read = ?2, read_at = ?3 WHERE id = ?1 AND read_at < ?3",
             params![id, book.read, book.read_at],
+        )
+        .map_err(err)?;
+        tx.execute(
+            "UPDATE books SET title = ?2, author = ?3, details = ?4, meta_at = ?5 WHERE id = ?1 AND meta_at < ?5",
+            params![id, book.title, book.author, book.details, book.meta_at],
         )
         .map_err(err)?;
         for t in &book.tags {
@@ -856,6 +864,40 @@ mod tests {
     }
 
     /** Each character on a device: name, description and quotes. */
+    #[test]
+    fn edited_details_travel_and_the_latest_edit_wins() {
+        let (a, b, cloud) = (device("details-a"), device("details-b"), Memory::default());
+        add_book(&a, "book");
+        add_book(&b, "book");
+        let edit = |lib: &Library, title: &str, series: &str, at: i64| {
+            let details = crate::library::BookDetails { series: series.into(), ..Default::default() };
+            lib.db
+                .lock()
+                .unwrap()
+                .execute(
+                    "UPDATE books SET title = ?1, details = ?2, meta_at = ?3 WHERE id = 'book'",
+                    params![title, details.to_json(), at],
+                )
+                .unwrap();
+        };
+        let read = |lib: &Library| -> (String, String) {
+            let db = lib.db.lock().unwrap();
+            let (title, details): (String, Option<String>) =
+                db.query_row("SELECT title, details FROM books WHERE id = 'book'", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+            (title, crate::library::BookDetails::from_json(details).series)
+        };
+
+        edit(&a, "War and Peace", "Tolstoy", 100);
+        edit(&b, "Older edit", "Old", 50);
+        block_on(async {
+            run(&a, &cloud).await.unwrap();
+            run(&b, &cloud).await.unwrap();
+            run(&a, &cloud).await.unwrap();
+        });
+        assert_eq!(read(&a), ("War and Peace".into(), "Tolstoy".into()));
+        assert_eq!(read(&b), ("War and Peace".into(), "Tolstoy".into()));
+    }
+
     fn characters(lib: &Library) -> Vec<(String, String, String)> {
         let db = lib.db.lock().unwrap();
         let mut q = db.prepare("SELECT name, about, quotes FROM characters WHERE book_id = 'book' ORDER BY name").unwrap();

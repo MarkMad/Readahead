@@ -27,7 +27,28 @@ export interface Book {
   tags: string[]
   /** Marked read (true) or unread (false) by the reader; null if never, when how far they got decides. */
   read: boolean | null
+  details: BookDetails
 }
+
+/** What a book says about itself besides title and author, as edited (BookDetailsDialog). Empty fields are unknown. */
+export interface BookDetails {
+  series: string
+  /** The book's number in its series: "2", "2.5". */
+  seriesIndex: string
+  publisher: string
+  /** A language tag: "ru", "en-GB". */
+  language: string
+  /** When it was published, as written: "1869", "2004-05-12". */
+  published: string
+  isbn: string
+  description: string
+}
+
+export const NO_DETAILS: BookDetails = { series: '', seriesIndex: '', publisher: '', language: '', published: '', isbn: '', description: '' }
+
+/** Save the reader's edit of a book's title, author and details (the latest edit wins across devices). */
+export const setBookDetails = (id: string, title: string, author: string, details: BookDetails) =>
+  invoke('set_book_details', { id, title, author, details })
 
 /** Word, PowerPoint and spreadsheet files, which `office.ts` turns into books. */
 const OFFICE_FORMATS = ['docx', 'pptx', 'xlsx', 'csv']

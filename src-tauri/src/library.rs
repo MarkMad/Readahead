@@ -149,6 +149,34 @@ pub struct Book {
     tags: Vec<String>,
     /// Marked read (true) or unread (false) by the reader; none if never, when how far they got decides.
     read: Option<bool>,
+    details: BookDetails,
+}
+
+/// What a book says about itself besides title and author, as edited in the app (BookDetailsDialog). Empty fields are
+/// unknown.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct BookDetails {
+    pub series: String,
+    /// The book's number in its series: "2", "2.5".
+    pub series_index: String,
+    pub publisher: String,
+    /// A language tag: "ru", "en-GB".
+    pub language: String,
+    /// When it was published, as written: "1869", "2004-05-12".
+    pub published: String,
+    pub isbn: String,
+    pub description: String,
+}
+
+impl BookDetails {
+    pub(crate) fn from_json(json: Option<String>) -> Self {
+        json.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default()
+    }
+
+    pub(crate) fn to_json(&self) -> Option<String> {
+        (*self != Self::default()).then(|| serde_json::to_string(self).unwrap_or_default())
+    }
 }
 
 /// A highlighted passage. `cfi` is foliate's address of the selected range.
@@ -269,6 +297,10 @@ impl Library {
         add_column(&db, "books", "read_at", "INTEGER NOT NULL DEFAULT 0");
         add_column(&db, "bookmarks", "updated_at", "INTEGER NOT NULL DEFAULT 0");
         add_column(&db, "characters", "quotes", "TEXT NOT NULL DEFAULT ''");
+        // What the reader wrote about the book besides title and author (series, publisher, description...), as JSON
+        // (`BookDetails`), and when the title, author or these were last edited (0: never).
+        add_column(&db, "books", "details", "TEXT");
+        add_column(&db, "books", "meta_at", "INTEGER NOT NULL DEFAULT 0");
         Ok(Self { db: Mutex::new(db), root })
     }
 
@@ -309,6 +341,7 @@ impl Library {
             folder_id: row.get("folder_id")?,
             tags: Vec::new(),
             read: row.get::<_, Option<i64>>("read")?.map(|r| r != 0),
+            details: BookDetails::from_json(row.get("details")?),
         })
     }
 
@@ -504,6 +537,8 @@ pub async fn read_library_book(lib: State<'_, Library>, id: String) -> Result<Re
         .map_err(|e| format!("Could not read book file: {e}"))
 }
 
+/// The title and author read from the book's file when it was added. Not an edit: a later edit, or one from another
+/// device, is kept.
 #[tauri::command]
 pub async fn set_book_meta(
     lib: State<'_, Library>,
@@ -513,8 +548,30 @@ pub async fn set_book_meta(
 ) -> Result<(), String> {
     let db = lib.db.lock().map_err(err)?;
     db.execute(
-        "UPDATE books SET title = ?2, author = ?3 WHERE id = ?1",
+        "UPDATE books SET title = ?2, author = ?3 WHERE id = ?1 AND meta_at = 0",
         params![id, title, author],
+    )
+    .map_err(err)?;
+    Ok(())
+}
+
+/// The reader's edit of a book's title, author and details; the latest edit wins across devices.
+#[tauri::command]
+pub async fn set_book_details(
+    lib: State<'_, Library>,
+    id: String,
+    title: String,
+    author: String,
+    details: BookDetails,
+) -> Result<(), String> {
+    let title = title.trim();
+    if title.is_empty() {
+        return Err("A book needs a title".into());
+    }
+    let db = lib.db.lock().map_err(err)?;
+    db.execute(
+        "UPDATE books SET title = ?2, author = ?3, details = ?4, meta_at = ?5 WHERE id = ?1",
+        params![id, title, author.trim(), details.to_json(), now()],
     )
     .map_err(err)?;
     Ok(())
