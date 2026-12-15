@@ -245,7 +245,7 @@
           </div>
           <div class="pair">
             <label class="field">
-              <span class="field-label">{labels.language}{#if details.language} · {languageLabel(details.language)}{/if}</span>
+              <span class="field-label">{labels.language}{#if details.language}{` · ${languageLabel(details.language)}`}{/if}</span>
               {@render input('language')}
             </label>
             <label class="field"><span class="field-label">{labels.isbn}</span>{@render input('isbn')}</label>
