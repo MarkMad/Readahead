@@ -488,7 +488,7 @@ const en = {
   "set.ownWindow": "Open books in their own window",
   "set.ownWindowNote": "The library stays open beside them. Any book can also open in a new window from its menu.",
   "set.detailsToFile": "Edited details into the book's file",
-  "set.detailsToFile.ask": "Ask each time",
+  "set.detailsToFile.ask": "Ask",
   "set.detailsToFile.always": "Always",
   "set.detailsToFile.never": "Never",
   "set.detailsToFileNote": "For EPUB and FB2: a new title, author, series or cover written into the file too, so other apps show them. The file is kept as it came.",

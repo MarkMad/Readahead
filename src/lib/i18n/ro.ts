@@ -483,7 +483,7 @@ const ro: Messages = {
   "set.ownWindow": "Deschide cărțile în fereastra lor",
   "set.ownWindowNote": "Biblioteca rămâne deschisă alături. Orice carte se poate deschide și într-o fereastră nouă din meniul ei.",
   "set.detailsToFile": "Detaliile modificate în fișierul cărții",
-  "set.detailsToFile.ask": "Întreabă de fiecare dată",
+  "set.detailsToFile.ask": "Întreabă",
   "set.detailsToFile.always": "Mereu",
   "set.detailsToFile.never": "Niciodată",
   "set.detailsToFileNote": "Pentru EPUB și FB2: un titlu, autor, serie sau copertă nouă se scriu și în fișier, ca să le vadă alte aplicații. Fișierul original se păstrează.",

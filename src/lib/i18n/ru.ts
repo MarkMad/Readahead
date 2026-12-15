@@ -483,7 +483,7 @@ const ru: Messages = {
   "set.ownWindow": "Открывать книги в отдельном окне",
   "set.ownWindowNote": "Библиотека остаётся открытой рядом. Любую книгу можно открыть в новом окне и из её меню.",
   "set.detailsToFile": "Изменённые сведения в файл книги",
-  "set.detailsToFile.ask": "Спрашивать каждый раз",
+  "set.detailsToFile.ask": "Спрашивать",
   "set.detailsToFile.always": "Всегда",
   "set.detailsToFile.never": "Никогда",
   "set.detailsToFileNote": "Для EPUB и FB2: новое название, автор, серия или обложка записываются и в файл, чтобы их видели другие приложения. Исходный файл сохраняется.",

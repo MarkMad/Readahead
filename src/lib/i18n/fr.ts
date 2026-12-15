@@ -483,7 +483,7 @@ const fr: Messages = {
   "set.ownWindow": "Ouvrir les livres dans leur propre fenêtre",
   "set.ownWindowNote": "La bibliothèque reste ouverte à côté. Tout livre peut aussi s’ouvrir dans une nouvelle fenêtre depuis son menu.",
   "set.detailsToFile": "Informations modifiées dans le fichier du livre",
-  "set.detailsToFile.ask": "Demander à chaque fois",
+  "set.detailsToFile.ask": "Demander",
   "set.detailsToFile.always": "Toujours",
   "set.detailsToFile.never": "Jamais",
   "set.detailsToFileNote": "Pour EPUB et FB2 : un nouveau titre, auteur, série ou couverture est aussi écrit dans le fichier, pour que les autres applications les voient. Le fichier d'origine est conservé.",
