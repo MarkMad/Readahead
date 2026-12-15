@@ -152,7 +152,11 @@
   }
   .grid .cover { width: 100%; }
   .list .cover { width: 52px; flex-shrink: 0; border-radius: 6px; }
-  .cover:hover { transform: translateY(-3px); box-shadow: 0 2px 4px rgb(0 0 0 / 0.14), 0 12px 28px rgb(0 0 0 / 0.14); }
+  /* Lifted under a pointer. Not on a touch screen: there the last tap leaves the page "hovering" where it was, and the
+     cover under a menu that has just closed stayed lifted, as if picked. */
+  @media (hover: hover) {
+    .cover:hover { transform: translateY(-3px); box-shadow: 0 2px 4px rgb(0 0 0 / 0.14), 0 12px 28px rgb(0 0 0 / 0.14); }
+  }
   .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
   /* Pressed: a veil in the text colour, so the cover dims on a light theme and lightens on a dark one. */
   .cover::after {
