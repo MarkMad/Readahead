@@ -9,7 +9,8 @@
   import { isPinned, togglePin } from './pins.svelte'
   import { canOpenWindows, openInWindow, opensInWindows } from '../platform/bookWindows'
   import { isFinished } from './libraryView'
-  import { editDetails } from './bookEdit.svelte'
+  import { editDetails, editText } from './bookEdit.svelte'
+  import { EDITABLE_FORMATS } from '../editor/bookFiles'
 
   // A book's menu: from its card in the library (the ⋯ button or a right click) and from its own page.
   let {
@@ -75,6 +76,11 @@
   <button role="menuitem" onclick={act(() => editDetails(book))}>
     <Icon name="pencil" size={14} /> {t('book.edit')}
   </button>
+  {#if EDITABLE_FORMATS.includes(book.format)}
+    <button role="menuitem" onclick={act(() => editText(book))}>
+      <Icon name="code" size={14} /> {t('book.editText')}
+    </button>
+  {/if}
   {#if selectable}
     <button role="menuitem" onclick={act(() => pick(book.id, [], false))}>
       <Icon name="check" size={14} /> {t('book.select')}

@@ -57,6 +57,7 @@
   import MoveDialog from './MoveDialog.svelte'
   import TagsDialog from './TagsDialog.svelte'
   import BookDetailsDialog from './BookDetailsDialog.svelte'
+  import BookEditor from '../editor/BookEditor.svelte'
   import { bookEdit } from './bookEdit.svelte'
   import MergeTagsDialog from './MergeTagsDialog.svelte'
   import { libraryNav } from './libraryNav.svelte'
@@ -942,6 +943,10 @@
       onCancel={() => (dialog = null)}
     />
   {/if}
+{/if}
+
+{#if bookEdit.text}
+  <BookEditor book={bookEdit.text} onClose={() => (bookEdit.text = null)} onSaved={async () => { await refresh(); syncNow() }} />
 {/if}
 
 {#if dragging}
