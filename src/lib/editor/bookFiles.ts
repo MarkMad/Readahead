@@ -372,3 +372,46 @@ ${styles.join('\n')}
 </html>
 `
 }
+
+// ---- renaming a file (an EPUB) ------------------------------------------------------------------------------------
+
+/** Links in a file's code to other files: attributes (href, src…) and a style's url() and @import. Each has four
+ *  groups (before, quote, the link, after), the last empty where nothing follows the quote. */
+const LINKS = [
+  /(\s(?:href|src|xlink:href|full-path|poster|data)\s*=\s*)(["'])(.*?)\2()/g,
+  /(url\(\s*)(["']?)([^"')]+)\2(\s*\))/g,
+  /(@import\s+)(["'])(.*?)\2()/g,
+]
+
+/** Rename the file at `path` to `name` in its own folder, and every link to it in the book's other files, the package
+ *  file and the contents among them, with it. Says the new path, or null if a file there has that name already. */
+export function renameFile(book: EditableBook, path: string, name: string): string | null {
+  const file = byPath(book, path)
+  if (!file) return null
+  const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : ''
+  const clean = name.replace(/[\\/:*?"<>|#%]+/g, '-').trim()
+  if (!clean) return null
+  const to = folder + clean
+  if (to === path) return path
+  if (byPath(book, to)) return null
+  for (const f of book.files) {
+    if (f.text == null || f === file) continue
+    let text = f.text
+    for (const re of LINKS) {
+      text = text.replace(re, (whole, before: string, quote: string, href: string, after: string) => {
+        if (/^[a-z][\w+.-]*:/i.test(href) || href.startsWith('#')) return whole
+        if (resolvePath(f.path, href) !== path) return whole
+        const rest = /[#?].*$/.exec(href)?.[0] ?? ''
+        const written = relativePath(f.path, to).split('/').map(encodeURIComponent).join('/')
+        return `${before}${quote}${written}${rest}${quote}${after}`
+      })
+    }
+    if (text !== f.text) {
+      f.text = text
+      f.bytes = strToU8(text)
+    }
+  }
+  // Its type stays: a new ending does not make a PNG a JPEG, and the package file still says what it is.
+  file.path = to
+  return to
+}
