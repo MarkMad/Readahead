@@ -223,6 +223,11 @@ const ro: Messages = {
   "details.tooLong": "citirea cărții a durat prea mult",
   // Editing a book's details (BookDetailsDialog)
   "book.edit": "Editează detaliile",
+  "book.editMenu": "Editează",
+  "book.editDetails": "Detalii",
+  "book.editDetailsHint": "Titlu, autor, copertă, serie…",
+  "book.editText": "Text și fișiere",
+  "book.editTextHint": "Capitole, stiluri și imagini, cu previzualizare",
   "edit.heading": "Detaliile cărții",
   "edit.title": "Titlu",
   "edit.author": "Autor",
@@ -245,7 +250,6 @@ const ro: Messages = {
   "edit.done": "Gata",
   "edit.add": "Adaugă",
   // The book editor (BookEditor)
-  "book.editText": "Editează cartea",
   "editor.heading": "Editare: {title}",
   "editor.loading": "Se deschide cartea…",
   "editor.cantOpen": "Cartea nu a putut fi deschisă pentru editare: {error}",

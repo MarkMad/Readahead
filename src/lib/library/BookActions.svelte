@@ -40,6 +40,12 @@
     onMarkRead: (b: Book, read: boolean) => void
   } = $props()
 
+  // Edit holds two: the book's details, and its text and files (for the books that can be edited). A pointer over it
+  // opens them under it; a tap does the same, as a finger cannot hover.
+  const canEditText = $derived(EDITABLE_FORMATS.includes(book.format))
+  let editOpen = $state(false)
+  const hovers = matchMedia('(hover: hover)').matches
+
   const pinned = $derived(isPinned(book.id))
   const read = $derived(isFinished(book))
   const sync = $derived<{ icon: IconName; long: string }>(
@@ -73,12 +79,29 @@
   <button role="menuitem" onclick={act(() => onTags(book))}>
     <Icon name="tag" size={14} /> {t('book.tags')}
   </button>
-  <button role="menuitem" onclick={act(() => editDetails(book))}>
-    <Icon name="pencil" size={14} /> {t('book.edit')}
-  </button>
-  {#if EDITABLE_FORMATS.includes(book.format)}
-    <button role="menuitem" onclick={act(() => editText(book))}>
-      <Icon name="code" size={14} /> {t('book.editText')}
+  {#if canEditText}
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="group" onmouseenter={() => hovers && (editOpen = true)} onmouseleave={() => hovers && (editOpen = false)}>
+      <button role="menuitem" aria-haspopup="true" aria-expanded={editOpen} onclick={() => (editOpen = !editOpen)}>
+        <Icon name="pencil" size={14} /> <span class="grow">{t('book.editMenu')}</span>
+        <span class="chev" class:open={editOpen}><Icon name="chevron" size={12} /></span>
+      </button>
+      {#if editOpen}
+        <div class="sub" role="group">
+          <button role="menuitem" class="two" onclick={act(() => editDetails(book))}>
+            <Icon name="info" size={14} />
+            <span class="lines"><span>{t('book.editDetails')}</span><small>{t('book.editDetailsHint')}</small></span>
+          </button>
+          <button role="menuitem" class="two" onclick={act(() => editText(book))}>
+            <Icon name="code" size={14} />
+            <span class="lines"><span>{t('book.editText')}</span><small>{t('book.editTextHint')}</small></span>
+          </button>
+        </div>
+      {/if}
+    </div>
+  {:else}
+    <button role="menuitem" onclick={act(() => editDetails(book))}>
+      <Icon name="pencil" size={14} /> {t('book.edit')}
     </button>
   {/if}
   {#if selectable}
@@ -111,6 +134,12 @@
 
 <style>
   .lines { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+  .group { display: flex; flex-direction: column; }
+  .group > button { width: 100%; }
+  .grow { flex: 1; }
+  .chev { display: grid; transition: rotate 150ms ease; rotate: 90deg; }
+  .chev.open { rotate: -90deg; }
+  .sub { display: flex; flex-direction: column; margin: 2px 0 4px 0.9rem; padding-left: 0.35rem; border-left: 2px solid color-mix(in srgb, var(--muted) 25%, transparent); }
   .lines small { font-size: 0.75rem; color: var(--muted); }
   :global(html.mobile) .lines small { font-size: 0.85rem; }
 </style>

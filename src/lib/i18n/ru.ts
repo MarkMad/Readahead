@@ -223,6 +223,11 @@ const ru: Messages = {
   "details.tooLong": "чтение книги заняло слишком много времени",
   // Editing a book's details (BookDetailsDialog)
   "book.edit": "Изменить сведения",
+  "book.editMenu": "Изменить",
+  "book.editDetails": "Сведения",
+  "book.editDetailsHint": "Название, автор, обложка, серия…",
+  "book.editText": "Текст и файлы",
+  "book.editTextHint": "Главы, стили и картинки, с просмотром",
   "edit.heading": "Сведения о книге",
   "edit.title": "Название",
   "edit.author": "Автор",
@@ -245,7 +250,6 @@ const ru: Messages = {
   "edit.done": "Готово",
   "edit.add": "Добавить",
   // The book editor (BookEditor)
-  "book.editText": "Редактировать книгу",
   "editor.heading": "Редактирование: {title}",
   "editor.loading": "Открываю книгу…",
   "editor.cantOpen": "Не удалось открыть книгу для редактирования: {error}",

@@ -228,6 +228,11 @@ const en = {
   "details.tooLong": "reading the book took too long",
   // Editing a book's details (BookDetailsDialog)
   "book.edit": "Edit details",
+  "book.editMenu": "Edit",
+  "book.editDetails": "Details",
+  "book.editDetailsHint": "Title, author, cover, series…",
+  "book.editText": "Text and files",
+  "book.editTextHint": "Chapters, styles and pictures, with a preview",
   "edit.heading": "Edit details",
   "edit.title": "Title",
   "edit.author": "Author",
@@ -250,7 +255,6 @@ const en = {
   "edit.done": "Done",
   "edit.add": "Add",
   // The book editor (BookEditor)
-  "book.editText": "Edit book",
   "editor.heading": "Editing {title}",
   "editor.loading": "Opening the book…",
   "editor.cantOpen": "The book could not be opened for editing: {error}",

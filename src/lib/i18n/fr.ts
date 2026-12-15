@@ -223,6 +223,11 @@ const fr: Messages = {
   "details.tooLong": "la lecture du livre a pris trop de temps",
   // Editing a book's details (BookDetailsDialog)
   "book.edit": "Modifier les informations",
+  "book.editMenu": "Modifier",
+  "book.editDetails": "Informations",
+  "book.editDetailsHint": "Titre, auteur, couverture, série…",
+  "book.editText": "Texte et fichiers",
+  "book.editTextHint": "Chapitres, styles et images, avec un aperçu",
   "edit.heading": "Informations du livre",
   "edit.title": "Titre",
   "edit.author": "Auteur",
@@ -245,7 +250,6 @@ const fr: Messages = {
   "edit.done": "OK",
   "edit.add": "Ajouter",
   // The book editor (BookEditor)
-  "book.editText": "Modifier le livre",
   "editor.heading": "Modification : {title}",
   "editor.loading": "Ouverture du livre…",
   "editor.cantOpen": "Le livre n'a pas pu être ouvert pour modification : {error}",
