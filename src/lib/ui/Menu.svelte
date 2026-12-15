@@ -80,10 +80,18 @@
   }
   /* Quiet: the words in the text colour, their icons grey; red only on the item that removes, and only when pointed at. */
   .popover :global(svg) { width: 17px; height: 17px; flex-shrink: 0; color: var(--muted); }
-  .popover :global(button:hover) { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
-  .popover :global(button:hover svg) { color: var(--fg); }
-  .popover :global(.danger:hover), .popover :global(.danger:hover svg) { color: #e5484d; }
-  .popover :global(.danger:hover) { background: color-mix(in srgb, #e5484d 10%, transparent); }
+  /* Pointed at with a mouse. A touch screen keeps "hovering" the last item tapped, which then looked pressed after its
+     side menu had closed: there an item only lights up while the finger is on it. */
+  @media (hover: hover) {
+    .popover :global(button:hover) { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
+    .popover :global(button:hover svg) { color: var(--fg); }
+    .popover :global(.danger:hover), .popover :global(.danger:hover svg) { color: #e5484d; }
+    .popover :global(.danger:hover) { background: color-mix(in srgb, #e5484d 10%, transparent); }
+  }
+  @media (hover: none) {
+    .popover :global(button:active) { background: color-mix(in srgb, var(--fg) 8%, transparent); }
+    .popover :global(.danger:active) { color: #e5484d; background: color-mix(in srgb, #e5484d 10%, transparent); }
+  }
   :global(html.mobile) .popover :global(button) { gap: 0.8rem; font-size: 1rem; }
   :global(html.mobile) .popover :global(svg) { width: 20px; height: 20px; }
   .popover :global(hr) { flex-shrink: 0; width: 100%; margin: 4px 0; border: none; border-top: 1px solid color-mix(in srgb, var(--muted) 25%, transparent); }
