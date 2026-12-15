@@ -141,7 +141,8 @@
     const title = naming?.trim() || t('editor.untitled')
     naming = null
     if (!ebook) return
-    const slug = title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 40) || 'chapter'
+    // Latin letters only: some readers cannot open a book whose file names have others.
+    const slug = title.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'chapter'
     const path = freePath(ebook, folderFor(ebook, 'text'), `${slug}.xhtml`)
     const file = addFile(ebook, path, newChapter(ebook, path, title), chapter?.path)
     rev++

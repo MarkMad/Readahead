@@ -279,8 +279,8 @@ export function removeFile(book: EditableBook, path: string) {
     const item = Array.from(pkg.querySelectorAll('manifest > item')).find((i) => resolvePath(book.opf!, i.getAttribute('href') ?? '') === path)
     if (!item) return
     const id = item.getAttribute('id')
-    for (const ref of Array.from(pkg.querySelectorAll('spine > itemref'))) if (ref.getAttribute('idref') === id) ref.remove()
-    item.remove()
+    for (const ref of Array.from(pkg.querySelectorAll('spine > itemref'))) if (ref.getAttribute('idref') === id) removeLine(ref)
+    removeLine(item)
   })
   renumberSpine(book)
 }
@@ -338,6 +338,13 @@ export function addFile(book: EditableBook, path: string, data: Uint8Array | str
 }
 
 /** Each chapter's place in the reading order, again from the package file. */
+/** Take `el` out with the line break and indent before it, so the file reads as it did before it was added. */
+function removeLine(el: Element) {
+  const before = el.previousSibling
+  if (before?.nodeType === Node.TEXT_NODE && !before.textContent?.trim()) before.remove()
+  el.remove()
+}
+
 function renumberSpine(book: EditableBook) {
   const opf = book.opf ? byPath(book, book.opf) : null
   if (!opf?.text) return
