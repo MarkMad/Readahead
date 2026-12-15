@@ -529,10 +529,6 @@
     return () => document.fonts.delete(face)
   })
 
-  async function focusCode() {
-    await tick()
-    code?.focus()
-  }
 </script>
 
 <svelte:window onkeydown={keydown} />
@@ -690,7 +686,8 @@
     {#if isMobile}
       <nav class="tabs">
         <button class:on={tab === 'files'} onclick={() => (tab = 'files')}><Icon name="list" size={20} /><span>{t('editor.files')}</span></button>
-        <button class:on={tab === 'text'} onclick={() => ((tab = 'text'), focusCode())}><Icon name="code" size={20} /><span>{t('editor.text')}</span></button>
+        <!-- Not focused on its own: the phone's keyboard would cover the code. A tap in it brings the keyboard. -->
+        <button class:on={tab === 'text'} onclick={() => (tab = 'text')}><Icon name="code" size={20} /><span>{t('editor.text')}</span></button>
         <button class:on={tab === 'preview'} onclick={() => (tab = 'preview')}><Icon name="book" size={20} /><span>{t('editor.preview')}</span></button>
       </nav>
     {/if}
