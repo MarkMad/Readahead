@@ -27,7 +27,28 @@ export interface Book {
   tags: string[]
   /** Marked read (true) or unread (false) by the reader; null if never, when how far they got decides. */
   read: boolean | null
+  details: BookDetails
 }
+
+/** What a book says about itself besides title and author, as edited (BookDetailsDialog). Empty fields are unknown. */
+export interface BookDetails {
+  series: string
+  /** The book's number in its series: "2", "2.5". */
+  seriesIndex: string
+  publisher: string
+  /** A language tag: "ru", "en-GB". */
+  language: string
+  /** When it was published, as written: "1869", "2004-05-12". */
+  published: string
+  isbn: string
+  description: string
+}
+
+export const NO_DETAILS: BookDetails = { series: '', seriesIndex: '', publisher: '', language: '', published: '', isbn: '', description: '' }
+
+/** Save the reader's edit of a book's title, author and details (the latest edit wins across devices). */
+export const setBookDetails = (id: string, title: string, author: string, details: BookDetails) =>
+  invoke('set_book_details', { id, title, author, details })
 
 /** Word, PowerPoint and spreadsheet files, which `office.ts` turns into books. */
 const OFFICE_FORMATS = ['docx', 'pptx', 'xlsx', 'csv']
@@ -207,8 +228,63 @@ async function saveCover(book: Book, parsed: ParsedBook): Promise<boolean> {
   return true
 }
 
+/** The title, author and details as the book's file gives them: what the edit form starts from, or goes back to. */
+export async function detailsFromFile(book: Book): Promise<{ title: string; author: string; details: BookDetails }> {
+  const parsed = await parseBook(book)
+  try {
+    const m = parsed.metadata ?? {}
+    const list = (x: unknown) => (x == null ? [] : Array.isArray(x) ? x : [x]) as Contributor[]
+    const names = (x: unknown) => list(x).map(formatContributor).filter(Boolean)
+    const series = list(m.belongsTo?.series)[0] as { name?: LanguageMap; position?: string | number } | undefined
+    const identifiers = list(m.identifier).map((x) => String(typeof x === 'string' ? x : ((x as { value?: string }).value ?? '')))
+    const isbn = identifiers.map((x) => x.replace(/^urn:isbn:/i, '')).find((x) => /^[\d-]{10,17}[\dXx]?$/.test(x.trim())) ?? ''
+    const published = String(m.published ?? '').trim()
+    return {
+      title: usableTitle(formatLanguageMap(m.title)) || book.title,
+      author: formatContributor(m.author),
+      details: {
+        series: series ? formatContributor(series as Contributor) : '',
+        seriesIndex: series?.position != null ? String(series.position) : '',
+        publisher: names(m.publisher).join(', '),
+        language: names(m.language)[0] ?? '',
+        // A whole date when it says one; a year alone when it says 1 January, as many files do for a year.
+        published: /^\d{4}-01-01/.test(published) ? published.slice(0, 4) : published.slice(0, 10),
+        isbn: isbn.trim(),
+        description: plainText(formatLanguageMap(m.description)),
+      },
+    }
+  } finally {
+    parsed.destroy?.()
+  }
+}
+
+/** Make `picture` the book's cover; returns where it is kept. */
+export async function changeCover(book: Book, picture: Blob): Promise<string> {
+  return invoke<string>('save_cover', await picture.arrayBuffer(), {
+    headers: { 'x-book-id': book.id, 'content-type': picture.type || 'image/jpeg', 'x-cover-edit': '1' },
+  })
+}
+
+/** The picture the book's file has for a cover, if any. */
+export async function coverInFile(book: Book): Promise<Blob | null> {
+  const parsed = await parseBook(book)
+  try {
+    const cover = await parsed.getCover?.()
+    return cover?.size ? cover : null
+  } finally {
+    parsed.destroy?.()
+  }
+}
+
+export const removeCover = (id: string) => invoke<void>('remove_cover', { id })
+
+/** The name of a language tag in the app's language ("русский" for "ru"); the tag itself if it is not one. */
+export function languageLabel(code: string): string {
+  return code ? languageName(code) : ''
+}
+
 /** What a book's file says about itself, for the book's page; '' for what it does not say. */
-export interface BookDetails {
+export interface FileDetails {
   /** Plain text. */
   description: string
   subjects: string[]
@@ -226,7 +302,7 @@ export interface BookDetails {
   pages: number
 }
 
-export async function readDetails(book: Book): Promise<BookDetails> {
+export async function readDetails(book: Book): Promise<FileDetails> {
   const bytes = await readBookBytes(book)
   const size = bytes.byteLength
   const file = await fileFrom(book, bytes)

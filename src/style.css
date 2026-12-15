@@ -23,13 +23,19 @@ html.no-motion *, html.no-motion *::before, html.no-motion *::after {
 * { -webkit-tap-highlight-color: transparent; }
 /* A touch also leaves a focus ring on the button that was tapped. Keyboard focus keeps its ring. */
 button:focus:not(:focus-visible), select:focus:not(:focus-visible) { outline: none; }
-/* A phone's webview counts a list that has just closed as keyboard focus, and outlines it. */
-html.mobile select:focus { outline: none; }
+/* A phone's webview counts focus given back after a menu, a dialog or a file picker closes as keyboard focus, and rings
+   the control it went back to (a book's cover, a list): a phone has no keyboard to need the ring. */
+html.mobile select:focus, html.mobile button:focus { outline: none; }
 html, body, #app { height: 100%; margin: 0; overflow: hidden; }
 body { background: var(--bg); color: var(--fg); }
 button {
   font: inherit; color: inherit; background: transparent;
   border: 1px solid var(--muted); border-radius: 6px; padding: 0.45rem 0.9rem; cursor: pointer;
+}
+/* What is pressed is not text to select or copy: a button's words, a tab's, a menu item's, a switch's. A long press on
+   a phone selected them; a drag across them on a computer did too. */
+button, [role='button'], [role='menuitem'], [role='tab'], [role='switch'], [role='option'], label:has(input[type='checkbox']), summary {
+  -webkit-user-select: none; user-select: none;
 }
 button:hover { border-color: var(--accent); color: var(--accent); }
 button.ghost {

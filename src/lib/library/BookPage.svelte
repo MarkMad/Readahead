@@ -7,7 +7,7 @@
   import BookActions from './BookActions.svelte'
   import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from './bookMenu.svelte'
   import type { TagAction } from './folders'
-  import { coverUrl, readDetails, type Book, type BookDetails } from './library'
+  import { coverUrl, languageLabel, readDetails, type Book, type FileDetails } from './library'
   import { isFinished } from './libraryView'
   import { listBookmarks, type Bookmark } from '../reader/bookmarks'
   import { colorValue, listHighlights, type Highlight } from '../reader/highlights'
@@ -51,7 +51,7 @@
     onTag: (action: TagAction, tag: string) => void
   } = $props()
 
-  let details = $state<BookDetails | null>(null)
+  let details = $state<FileDetails | null>(null)
   let unreadable = $state(false)
   let bookmarks = $state<Bookmark[]>([])
   let highlights = $state<Highlight[]>([])
@@ -176,6 +176,13 @@
   const size = (bytes: number) => (bytes < 1048576 ? t('size.kb', { n: Math.max(1, Math.round(bytes / 1024)) }) : t('size.mb', { n: (bytes / 1048576).toLocaleString(locale, { maximumFractionDigits: 1 }) }))
   const percent = (p: number | null | undefined) => (p == null ? '' : `${Math.round(p * 100)}%`)
 
+  // What the reader wrote about the book comes first; what its file says fills in the rest.
+  const mine = $derived(book.details)
+  const series = $derived(
+    mine.series ? (mine.seriesIndex ? t('details.seriesBook', { series: mine.series, n: mine.seriesIndex }) : mine.series) : details?.series,
+  )
+  const description = $derived(mine.description || details?.description || '')
+
   type Fact = 'author' | 'series' | 'publisher' | 'published' | 'language' | 'translator' | 'contributors' | 'identifier'
     | 'rights' | 'format' | 'size' | 'pages' | 'folder' | 'added' | 'lastRead' | 'sync'
   /** Only what is known is listed. */
@@ -183,13 +190,13 @@
     (
       [
         ['author', book.author],
-        ['series', details?.series],
-        ['publisher', details?.publisher],
-        ['published', details?.published],
-        ['language', details?.language],
+        ['series', series],
+        ['publisher', mine.publisher || details?.publisher],
+        ['published', mine.published || details?.published],
+        ['language', mine.language ? languageLabel(mine.language) : details?.language],
         ['translator', details?.translator],
         ['contributors', details?.contributor],
-        ['identifier', details?.identifier],
+        ['identifier', mine.isbn ? `ISBN ${mine.isbn}` : details?.identifier],
         ['rights', details?.rights],
         ['format', book.format.toUpperCase()],
         ['size', details && size(details.size)],
@@ -270,8 +277,8 @@
     <!-- Wide: beside the cover, right under the title and author. -->
     <div class="desc">
       <h3>{t('page.description')}</h3>
-      {#if details?.description}
-        <p class="summary" class:long={overflows} class:cut={!uncut} style:--lines={lines} bind:this={summaryEl}>{details.description}</p>
+      {#if description}
+        <p class="summary" class:long={overflows} class:cut={!uncut} style:--lines={lines} bind:this={summaryEl}>{description}</p>
         {#if overflows}<button class="link" onclick={toggleSummary}>{wholeSummary ? t('page.showLess') : t('page.showMore')}</button>{/if}
       {:else}
         <p class="none">{details ? t('page.noDescription') : unreadable ? t('page.unreadable') : t('page.readingFile')}</p>

@@ -149,6 +149,34 @@ pub struct Book {
     tags: Vec<String>,
     /// Marked read (true) or unread (false) by the reader; none if never, when how far they got decides.
     read: Option<bool>,
+    details: BookDetails,
+}
+
+/// What a book says about itself besides title and author, as edited in the app (BookDetailsDialog). Empty fields are
+/// unknown.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct BookDetails {
+    pub series: String,
+    /// The book's number in its series: "2", "2.5".
+    pub series_index: String,
+    pub publisher: String,
+    /// A language tag: "ru", "en-GB".
+    pub language: String,
+    /// When it was published, as written: "1869", "2004-05-12".
+    pub published: String,
+    pub isbn: String,
+    pub description: String,
+}
+
+impl BookDetails {
+    pub(crate) fn from_json(json: Option<String>) -> Self {
+        json.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default()
+    }
+
+    pub(crate) fn to_json(&self) -> Option<String> {
+        (*self != Self::default()).then(|| serde_json::to_string(self).unwrap_or_default())
+    }
 }
 
 /// A highlighted passage. `cfi` is foliate's address of the selected range.
@@ -269,11 +297,58 @@ impl Library {
         add_column(&db, "books", "read_at", "INTEGER NOT NULL DEFAULT 0");
         add_column(&db, "bookmarks", "updated_at", "INTEGER NOT NULL DEFAULT 0");
         add_column(&db, "characters", "quotes", "TEXT NOT NULL DEFAULT ''");
+        // What the reader wrote about the book besides title and author (series, publisher, description...), as JSON
+        // (`BookDetails`), and when the title, author or these were last edited (0: never).
+        add_column(&db, "books", "details", "TEXT");
+        add_column(&db, "books", "meta_at", "INTEGER NOT NULL DEFAULT 0");
+        // When the book's file was last edited in the app (0: never), and which edit this device last stored for sync.
+        add_column(&db, "books", "file_at", "INTEGER NOT NULL DEFAULT 0");
+        add_column(&db, "books", "file_stored_at", "INTEGER NOT NULL DEFAULT 0");
+        // When the reader last chose the cover (0: never), so the latest choice reaches their other devices.
+        add_column(&db, "books", "cover_at", "INTEGER NOT NULL DEFAULT 0");
         Ok(Self { db: Mutex::new(db), root })
     }
 
     pub(crate) fn book_file(&self, id: &str, format: &str) -> PathBuf {
         self.root.join("books").join(format!("{id}.{format}"))
+    }
+
+    /// The book's file as it was before it was first edited in the app.
+    pub(crate) fn original_file(&self, id: &str, format: &str) -> PathBuf {
+        self.root.join("books").join(format!("{id}.original.{format}"))
+    }
+
+    /// Put the edited `bytes` in place of the book's file, keeping the file as it came the first time.
+    pub fn replace_file(&self, id: &str, bytes: &[u8]) -> Result<i64, String> {
+        if bytes.is_empty() {
+            return Err("The edited book is empty".into());
+        }
+        let format = self.format_of(id)?;
+        let file = self.book_file(id, &format);
+        let original = self.original_file(id, &format);
+        if !original.exists() {
+            fs::copy(&file, &original).map_err(err)?;
+        }
+        // Written beside it and then moved over it, so a crash never leaves half a book.
+        let part = file.with_extension(format!("{format}.part"));
+        fs::write(&part, bytes).map_err(err)?;
+        fs::rename(&part, &file).map_err(err)?;
+        let at = now();
+        let db = self.db.lock().map_err(err)?;
+        db.execute("UPDATE books SET file_at = ?2 WHERE id = ?1", params![id, at]).map_err(err)?;
+        Ok(at)
+    }
+
+    /// Back to the file as it came, before any edit.
+    pub fn restore_file(&self, id: &str) -> Result<(), String> {
+        let format = self.format_of(id)?;
+        let original = self.original_file(id, &format);
+        if !original.exists() {
+            return Ok(());
+        }
+        let bytes = fs::read(&original).map_err(err)?;
+        self.replace_file(id, &bytes)?;
+        fs::remove_file(&original).map_err(err)
     }
 
     /** A copy of a book's file in `dir`, named after the book rather than its id. */
@@ -309,6 +384,7 @@ impl Library {
             folder_id: row.get("folder_id")?,
             tags: Vec::new(),
             read: row.get::<_, Option<i64>>("read")?.map(|r| r != 0),
+            details: BookDetails::from_json(row.get("details")?),
         })
     }
 
@@ -504,6 +580,8 @@ pub async fn read_library_book(lib: State<'_, Library>, id: String) -> Result<Re
         .map_err(|e| format!("Could not read book file: {e}"))
 }
 
+/// The title and author read from the book's file when it was added. Not an edit: a later edit, or one from another
+/// device, is kept.
 #[tauri::command]
 pub async fn set_book_meta(
     lib: State<'_, Library>,
@@ -513,8 +591,30 @@ pub async fn set_book_meta(
 ) -> Result<(), String> {
     let db = lib.db.lock().map_err(err)?;
     db.execute(
-        "UPDATE books SET title = ?2, author = ?3 WHERE id = ?1",
+        "UPDATE books SET title = ?2, author = ?3 WHERE id = ?1 AND meta_at = 0",
         params![id, title, author],
+    )
+    .map_err(err)?;
+    Ok(())
+}
+
+/// The reader's edit of a book's title, author and details; the latest edit wins across devices.
+#[tauri::command]
+pub async fn set_book_details(
+    lib: State<'_, Library>,
+    id: String,
+    title: String,
+    author: String,
+    details: BookDetails,
+) -> Result<(), String> {
+    let title = title.trim();
+    if title.is_empty() {
+        return Err("A book needs a title".into());
+    }
+    let db = lib.db.lock().map_err(err)?;
+    db.execute(
+        "UPDATE books SET title = ?2, author = ?3, details = ?4, meta_at = ?5 WHERE id = ?1",
+        params![id, title, author.trim(), details.to_json(), now()],
     )
     .map_err(err)?;
     Ok(())
@@ -551,13 +651,40 @@ pub(crate) fn body_bytes(body: &InvokeBody) -> Result<Cow<'_, [u8]>, String> {
 impl Library {
     /// Keep a picture as a book's cover; returns where it is.
     pub fn set_cover(&self, id: &str, ext: &str, bytes: &[u8]) -> Result<String, String> {
-        let name = format!("{id}.{ext}");
+        self.keep_cover(format!("{id}.{ext}"), id, bytes)
+    }
+
+    /// A cover the reader picked: under a new name, so the page shows it at once rather than the old one it has kept.
+    pub fn change_cover(&self, id: &str, ext: &str, bytes: &[u8]) -> Result<String, String> {
+        // "<id>.<time>.<ext>": sync finds a book's covers by their name starting with its id and a dot.
+        let at = now();
+        let path = self.keep_cover(format!("{id}.{at}.{ext}"), id, bytes)?;
+        let db = self.db.lock().map_err(err)?;
+        db.execute("UPDATE books SET cover_at = ?2 WHERE id = ?1", params![id, at]).map_err(err)?;
+        Ok(path)
+    }
+
+    fn keep_cover(&self, name: String, id: &str, bytes: &[u8]) -> Result<String, String> {
         let path = self.root.join("covers").join(&name);
         fs::write(&path, bytes).map_err(err)?;
         let db = self.db.lock().map_err(err)?;
+        let old: Option<String> = db.query_row("SELECT cover FROM books WHERE id = ?1", [id], |r| r.get(0)).optional().map_err(err)?.flatten();
         db.execute("UPDATE books SET cover = ?2 WHERE id = ?1", params![id, name])
             .map_err(err)?;
+        if let Some(old) = old.filter(|o| *o != name) {
+            let _ = fs::remove_file(self.root.join("covers").join(old));
+        }
         Ok(path.to_string_lossy().into_owned())
+    }
+
+    pub fn remove_cover(&self, id: &str) -> Result<(), String> {
+        let db = self.db.lock().map_err(err)?;
+        let old: Option<String> = db.query_row("SELECT cover FROM books WHERE id = ?1", [id], |r| r.get(0)).optional().map_err(err)?.flatten();
+        db.execute("UPDATE books SET cover = NULL, cover_at = ?2 WHERE id = ?1", params![id, now()]).map_err(err)?;
+        if let Some(old) = old {
+            let _ = fs::remove_file(self.root.join("covers").join(old));
+        }
+        Ok(())
     }
 }
 
@@ -579,7 +706,38 @@ pub async fn save_cover(lib: State<'_, Library>, request: Request<'_>) -> Result
         Some("image/svg+xml") => "svg",
         _ => "jpg",
     };
-    lib.set_cover(&id, ext, &bytes)
+    // "x-cover-edit": the reader picked it, rather than it being read from the book.
+    if header("x-cover-edit").is_some() {
+        lib.change_cover(&id, ext, &bytes)
+    } else {
+        lib.set_cover(&id, ext, &bytes)
+    }
+}
+
+/// Save an edited book file (BookEditor). Raw body = the file's bytes; header `x-book-id`. Returns when it was saved.
+#[tauri::command]
+pub async fn replace_book_file(lib: State<'_, Library>, request: Request<'_>) -> Result<i64, String> {
+    let bytes = body_bytes(request.body())?;
+    let id = request.headers().get("x-book-id").and_then(|v| v.to_str().ok()).ok_or("Missing x-book-id header")?;
+    lib.replace_file(id, &bytes)
+}
+
+/// Whether the book was edited in the app, so it can go back to how it came.
+#[tauri::command]
+pub async fn book_was_edited(lib: State<'_, Library>, id: String) -> Result<bool, String> {
+    let format = lib.format_of(&id)?;
+    Ok(lib.original_file(&id, &format).exists())
+}
+
+#[tauri::command]
+pub async fn restore_book_file(lib: State<'_, Library>, id: String) -> Result<(), String> {
+    lib.restore_file(&id)
+}
+
+/// Take a book's cover away (the library then draws one from its title).
+#[tauri::command]
+pub async fn remove_cover(lib: State<'_, Library>, id: String) -> Result<(), String> {
+    lib.remove_cover(&id)
 }
 
 #[tauri::command]
@@ -877,6 +1035,7 @@ impl Library {
         };
         // Files are best-effort: the catalogue row is what matters.
         let _ = fs::remove_file(self.book_file(id, &format));
+        let _ = fs::remove_file(self.original_file(id, &format));
         if let Some(c) = cover {
             let _ = fs::remove_file(self.root.join("covers").join(c));
         }
@@ -937,6 +1096,22 @@ mod tests {
         assert_eq!(again.book.title, "Solaris");
         // A name it has already is kept.
         assert_eq!(lib.add_book(b"%PDF-1.7 same bytes", "pdf", "Other").unwrap().book.title, "Solaris");
+    }
+
+        #[test]
+    fn an_edited_file_keeps_the_original_and_can_go_back() {
+        let root = std::env::temp_dir().join(format!("readahead-edit-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let lib = Library::open(root.clone()).unwrap();
+        let book = lib.add_book(b"first", "txt", "A book").unwrap().book;
+        lib.replace_file(&book.id, b"second").unwrap();
+        lib.replace_file(&book.id, b"third").unwrap();
+        assert_eq!(fs::read(lib.book_file(&book.id, "txt")).unwrap(), b"third");
+        assert_eq!(fs::read(lib.original_file(&book.id, "txt")).unwrap(), b"first");
+        lib.restore_file(&book.id).unwrap();
+        assert_eq!(fs::read(lib.book_file(&book.id, "txt")).unwrap(), b"first");
+        assert!(!lib.original_file(&book.id, "txt").exists());
+        let _ = fs::remove_dir_all(root);
     }
 
     #[test]

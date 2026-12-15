@@ -9,6 +9,33 @@ each with a list.
 
 ## Unreleased
 
+## 0.12.0 — 2026-12-15
+
+### New
+
+- Edit a book's details: title, author, series, publisher, language, date, ISBN, description and cover. Pick Edit…
+  from its menu. Your changes sync to your other devices.
+- For EPUB and FB2, the new details and cover can go into the book's file too, so other apps show them: asked each
+  time, or always or never in Settings → Library.
+- Edit an EPUB, FB2, text or Markdown book itself, like Calibre: its files, their code and a live preview, with the
+  book's table of contents. On a phone, tap a paragraph in the preview to change it. Add chapters and files, rename
+  files (links to them follow) and delete them; on a phone, hold a file to select several. The book as it came is
+  kept, and one button goes back to it.
+- Drag a book to the bottom left corner to mark it read, or unread.
+- Russian voices on a computer read stresses much better (за́мок and замо́к, до́ма and дома́, ё), and Kokoro now
+  has Russian voices.
+- On Android, pick the phone's speech engine (RHVoice, MultiTTS, Google…) in Settings → Read aloud.
+
+### Improved
+
+- Reading aloud on a computer leaves no pause between paragraphs.
+
+### Fixed
+
+- Reading aloud picks the right voice for a book that doesn't say its language, and no longer stops after initials
+  such as "А. С. Пушкин".
+- A button's words can no longer be selected or copied by mistake.
+
 ## 0.11.1 — 2026-12-14
 
 ### Fixed

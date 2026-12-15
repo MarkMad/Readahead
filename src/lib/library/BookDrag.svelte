@@ -5,18 +5,24 @@
   import { bookDrag } from './bookDrag'
   import { closeBookMenu } from './bookMenu.svelte'
 
-  // Dragging a book in the library: onto a folder, onto another book, or into the bin's corner, bottom right.
+  // Dragging a book in the library: onto a folder, onto another book, into the bin's corner, bottom right, or into the
+  // corner that marks it read (or unread, if it is read), bottom left.
   // With a mouse, press and move; with a finger, hold and then move (holding still opens the book's menu).
   // Not the browser's own drag and drop, which a phone lacks and which Tauri takes over for dropped files.
   let {
     onFolder,
     onBook,
     onRemove,
+    isRead,
+    onRead,
   }: {
     /** `folder` is null for the top level of the library. */
     onFolder: (book: string, folder: string | null) => void
     onBook: (book: string, other: string) => void
     onRemove: (book: string) => void
+    isRead: (book: string) => boolean
+    /** Mark it read, or unread when it is read. */
+    onRead: (book: string) => void
   } = $props()
 
   /** How long a finger rests on a book to pick it up. */
@@ -26,6 +32,9 @@
 
   let dragging = $state(false)
   let overBin = $state(false)
+  let overRead = $state(false)
+  /** Whether the book being dragged is read: the corner then marks it unread. */
+  let read = $state(false)
 
   onMount(() => {
     let card: HTMLElement | null = null
@@ -59,6 +68,7 @@
       card!.classList.add('dragged')
       scroller = card!.parentElement
       while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
+      read = isRead(card!.dataset.book!)
       dragging = true
       closeBookMenu()
       move()
@@ -67,7 +77,7 @@
 
     function move() {
       if (!ghost) return
-      let hit = document.elementFromPoint(last.x, last.y)?.closest<HTMLElement>('[data-drop-bin], [data-drop-folder], article[data-book]') ?? null
+      let hit = document.elementFromPoint(last.x, last.y)?.closest<HTMLElement>('[data-drop-bin], [data-drop-read], [data-drop-folder], article[data-book]') ?? null
       if (hit === card) hit = null
       if (hit !== over) {
         over?.classList.remove('drop-over')
@@ -75,15 +85,16 @@
         over = hit
       }
       overBin = !!hit?.hasAttribute('data-drop-bin')
-      // Small over a folder or the bin, so that it does not hide what it is about to land in.
-      const small = overBin || hit?.dataset.dropFolder !== undefined
+      overRead = !!hit?.hasAttribute('data-drop-read')
+      // Small over a folder or a corner, so that it does not hide what it is about to land in.
+      const small = overBin || overRead || hit?.dataset.dropFolder !== undefined
       ghost.style.transform = `translate(${last.x - ghost.offsetWidth / 2}px, ${last.y - ghost.offsetHeight / 2}px) rotate(-7deg) scale(${small ? 0.4 : 1})`
     }
 
     /** Scroll the library when the book is held near its top or bottom. */
     function scroll() {
       if (scroller) {
-        const step = last.y < 100 ? -10 : last.y > innerHeight - 60 && !overBin ? 10 : 0
+        const step = last.y < 100 ? -10 : last.y > innerHeight - 60 && !overBin && !overRead ? 10 : 0
         if (step) {
           scroller.scrollTop += step
           move()
@@ -102,7 +113,7 @@
       ghost?.remove()
       cancelAnimationFrame(frame)
       card = ghost = over = null
-      dragging = overBin = false
+      dragging = overBin = overRead = false
       bookDrag.held = false
       if (!was) return
       // The press that ends a drag is not a click on whatever is under it.
@@ -114,6 +125,7 @@
       setTimeout(() => window.removeEventListener('click', swallow, true), 100)
       if (!drop || !id || !target) return
       if (target.hasAttribute('data-drop-bin')) onRemove(id)
+      else if (target.hasAttribute('data-drop-read')) onRead(id)
       else if (target.dataset.dropFolder !== undefined) onFolder(id, target.dataset.dropFolder || null)
       else if (target.dataset.book) onBook(id, target.dataset.book)
     }
@@ -193,6 +205,9 @@
 </script>
 
 {#if dragging}
+  <div class="read" class:over={overRead} data-drop-read aria-label={t(read ? 'book.markUnread' : 'book.markRead')}>
+    <Icon name={read ? 'undo' : 'check'} size={28} />
+  </div>
   <div class="bin" class:over={overBin} data-drop-bin aria-label={t('drag.bin')}><Icon name="trash" size={28} /></div>
 {/if}
 
@@ -207,6 +222,17 @@
   }
   .bin.over { transform: scale(1.2); background: color-mix(in srgb, #e5484d 34%, var(--bg)); }
   .bin :global(svg) { pointer-events: none; }
+
+  /* The same in the bottom left corner, in a pale green. */
+  .read {
+    position: fixed; z-index: 150; left: 0; bottom: 0; display: grid; place-items: end start;
+    width: 124px; height: calc(124px + env(safe-area-inset-bottom)); border-top-right-radius: 100%;
+    padding: 0 0 calc(28px + env(safe-area-inset-bottom)) 28px;
+    background: color-mix(in srgb, #30a46c 16%, var(--bg)); color: color-mix(in srgb, #30a46c 80%, var(--fg));
+    transform-origin: bottom left; transition: transform 140ms ease, background-color 140ms ease;
+  }
+  .read.over { transform: scale(1.2); background: color-mix(in srgb, #30a46c 34%, var(--bg)); }
+  .read :global(svg) { pointer-events: none; }
 
   :global(article[data-book]) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   :global(article[data-book].held) { opacity: 0.8; }

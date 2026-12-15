@@ -43,7 +43,7 @@
   import { closeExport, exporting } from './exportNotes.svelte'
   import SyncStatus from '../sync/SyncStatus.svelte'
   import NotesPage from './NotesPage.svelte'
-  import { currentBook, visibleBooks, type Sort, type Layout } from './libraryView'
+  import { currentBook, isFinished, visibleBooks, type Sort, type Layout } from './libraryView'
   import { remindAbout } from '../settings/reminder'
   import PullToSync from '../sync/PullToSync.svelte'
   import { sync, autoSync, syncNow, loadSyncStatus } from '../sync/sync.svelte'
@@ -56,6 +56,9 @@
   import FolderNameDialog from './FolderNameDialog.svelte'
   import MoveDialog from './MoveDialog.svelte'
   import TagsDialog from './TagsDialog.svelte'
+  import BookDetailsDialog from './BookDetailsDialog.svelte'
+  import BookEditor from '../editor/BookEditor.svelte'
+  import { bookEdit } from './bookEdit.svelte'
   import MergeTagsDialog from './MergeTagsDialog.svelte'
   import { libraryNav } from './libraryNav.svelte'
   import {
@@ -303,6 +306,11 @@
         for (const id of ids) await setBookFolder(id, folder.id)
       }),
     )
+  }
+
+  function dropOnRead(id: string) {
+    const book = books.find((b) => b.id === id)
+    if (book) void markRead(book, !isFinished(book))
   }
 
   function dropOnBin(id: string) {
@@ -727,7 +735,13 @@
   {/key}
 </div>
 
-{#if page === 'library'}<BookDrag onFolder={dropOnFolder} onBook={dropOnBook} onRemove={dropOnBin} />{/if}
+{#if page === 'library'}<BookDrag
+    onFolder={dropOnFolder}
+    onBook={dropOnBook}
+    onRemove={dropOnBin}
+    isRead={(id) => books.some((b) => b.id === id && isFinished(b))}
+    onRead={dropOnRead}
+  />{/if}
 
 
 {#if page === 'library' && (picked.length || selection.active)}
@@ -835,6 +849,17 @@
     onMerge={(from, to) => organise(retag(from, to))}
     onCancel={() => (dialog = null)}
   />
+{:else if bookEdit.details}
+  {@const book = bookEdit.details}
+  <BookDetailsDialog
+    {book}
+    onClose={() => (bookEdit.details = null)}
+    onSaved={async () => {
+      bookEdit.details = null
+      await refresh()
+      syncNow()
+    }}
+  />
 {:else if dialog?.kind === 'tags'}
   {@const book = dialog.book}
   <TagsDialog
@@ -918,6 +943,10 @@
       onCancel={() => (dialog = null)}
     />
   {/if}
+{/if}
+
+{#if bookEdit.text}
+  <BookEditor book={bookEdit.text} onClose={() => (bookEdit.text = null)} onSaved={async () => { await refresh(); syncNow() }} />
 {/if}
 
 {#if dragging}

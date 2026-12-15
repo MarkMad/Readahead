@@ -95,6 +95,22 @@ pub struct BookState {
     /// When it was last marked; 0 if never.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub read_at: i64,
+    /// Series, publisher, description... as edited (`BookDetails` as JSON); none if never.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub details: Option<String>,
+    /// When the title, author or details were last edited; 0 if never (then the title and author read from the file).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub meta_at: i64,
+    /// When the book's file was last edited in the app (on any device); 0 if never. The edited file is stored as
+    /// `book-<id>.<file_at>.<format>`.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub file_at: i64,
+    /// The cover the reader chose, by its file name ("" when they took it away); none if never chosen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover: Option<String>,
+    /// When the reader last changed the cover; 0 if never.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub cover_at: i64,
 }
 
 fn is_zero(n: &i64) -> bool {
@@ -312,9 +328,22 @@ pub fn merge_book(a: &BookState, b: &BookState, now: i64) -> BookState {
     let (folder_at, folder_id) = (a.folder_at, &a.folder_id).max((b.folder_at, &b.folder_id));
     let (read_at, read) = (a.read_at, a.read).max((b.read_at, b.read));
 
+    // The latest edit of title, author and details wins, all three together; unedited, any title is better than none.
+    let edited = if b.meta_at > a.meta_at { b } else { a };
+    let (title, author) = if edited.meta_at > 0 {
+        (edited.title.clone(), edited.author.clone())
+    } else {
+        (prefer(&a.title, &b.title), prefer(&a.author, &b.author))
+    };
+
     BookState {
-        title: prefer(&a.title, &b.title),
-        author: prefer(&a.author, &b.author),
+        title,
+        author,
+        details: edited.details.clone(),
+        meta_at: edited.meta_at,
+        file_at: a.file_at.max(b.file_at),
+        cover: if b.cover_at > a.cover_at { b.cover.clone() } else { a.cover.clone() },
+        cover_at: a.cover_at.max(b.cover_at),
         format: prefer(&a.format, &b.format),
         added_at: a.added_at.max(b.added_at),
         removed_at: a.removed_at.max(b.removed_at),

@@ -30,6 +30,7 @@
     type CustomColors,
     type LayoutName,
     type ThemeName,
+    DETAILS_TO_FILE,
   } from './settings.svelte'
   import Icon, { type IconName } from '../ui/Icon.svelte'
   import StopSlider from './StopSlider.svelte'
@@ -591,6 +592,15 @@
         </label>
         <p class="note">{t('set.ownWindowNote')}</p>
       {/if}
+      <p class="choice-label">{t('set.detailsToFile')}</p>
+      <div class="aligns" role="group" aria-label={t('set.detailsToFile')}>
+        {#each DETAILS_TO_FILE as choice (choice)}
+          <button class="align" class:active={settings.detailsToFile === choice} aria-pressed={settings.detailsToFile === choice} onclick={() => updateSettings({ detailsToFile: choice })}>
+            {t(`set.detailsToFile.${choice}`)}
+          </button>
+        {/each}
+      </div>
+      <p class="note">{t('set.detailsToFileNote')}</p>
     </section>
   {/if}
   {#if show('reminder') && reminders}<ReminderSection />{/if}
@@ -860,6 +870,9 @@
   .pick { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.6rem; }
   .pick select { max-width: 60%; }
   .aligns + .switch { margin-top: 0.7rem; }
+  .choice-label { margin: 0.9rem 0 0.45rem; font-size: 0.9rem; }
+  :global(html.mobile) .choice-label { font-size: 1rem; }
+  .aligns + .note { margin-top: 0.4rem; }
   .switch + .switch { margin-top: 0.7rem; }
   .switch + .note { margin-top: 0.3rem; }
   :global(html.mobile) .address, :global(html.mobile) .pick select { height: 46px; font-size: 1rem; }
