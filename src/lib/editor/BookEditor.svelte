@@ -8,7 +8,24 @@
   import { isMobile } from '../platform/platform'
   import type { Book } from '../library/library'
   import CodeEditor from './CodeEditor.svelte'
-  import { chapterName, listed, openBook, resolvePath, saveBook, type BookFile, type EditableBook, type FileKind } from './bookFiles'
+  import {
+    addFile,
+    chapterName,
+    folderFor,
+    freePath,
+    isEssential,
+    listed,
+    newChapter,
+    openBook,
+    removeFile,
+    resolvePath,
+    saveBook,
+    tocOf,
+    type BookFile,
+    type EditableBook,
+    type FileKind,
+    type TocEntry,
+  } from './bookFiles'
   import { buildPreview, paragraphAt, putBack, Resources, type Preview } from './preview'
   import type { Lang } from './codemirror'
 
@@ -35,6 +52,11 @@
   let note = $state('')
   let wasEdited = $state(false)
   let confirm = $state<'leave' | 'restore' | null>(null)
+  /** The left side: the book's files, or its table of contents. */
+  let side = $state<'files' | 'toc'>('files')
+  let deleting = $state.raw<BookFile | null>(null)
+  let naming = $state<string | null>(null)
+  let adder: HTMLInputElement
   let originals = new Map<string, string>()
   let res = $state.raw<Resources | null>(null)
   let code = $state<CodeEditor>()
@@ -49,7 +71,8 @@
       const opened = openBook(bytes, book.format)
       res?.dispose()
       res = new Resources(opened)
-      originals = new Map(opened.files.filter((f) => f.text != null).map((f) => [f.path, f.text!]))
+      originals = new Map(opened.files.map((f) => [f.path, f.text ?? '']))
+      deletedSome = false
       ebook = opened
       const first = listed(opened).find((f) => f.kind === 'text') ?? opened.files[0] ?? null
       open(first)
@@ -68,8 +91,84 @@
   })
   const changed = $derived.by(() => {
     void rev
-    return new Set(ebook?.files.filter((f) => f.text != null && f.text !== originals.get(f.path)).map((f) => f.path) ?? [])
+    return new Set(ebook?.files.filter((f) => !originals.has(f.path) || (f.text != null && f.text !== originals.get(f.path))).map((f) => f.path) ?? [])
   })
+
+  const toc = $derived.by(() => {
+    void rev
+    try {
+      return ebook ? tocOf(ebook) : []
+    } catch {
+      return []
+    }
+  })
+
+  /** Where the preview goes once the chapter is in it. */
+  let pendingTarget: string | null = null
+  function openAt(entry: TocEntry) {
+    const file = ebook?.files.find((f) => f.path === entry.path)
+    if (!file) return
+    if (file === shown && frame?.contentDocument && !editing) {
+      if (isMobile) tab = 'preview'
+      scrollTo(entry.target)
+      return
+    }
+    pendingTarget = entry.target ?? ''
+    open(file)
+  }
+  function scrollTo(target: string | null) {
+    const doc = frame?.contentDocument
+    if (!doc) return
+    const el = target ? doc.querySelector(target) : null
+    if (el) el.scrollIntoView({ block: 'start' })
+    else frame!.contentWindow?.scrollTo(0, 0)
+  }
+
+  // ---- adding and taking away files ---------------------------------------------------------------------------------
+
+  function addChapter() {
+    const title = naming?.trim() || t('editor.untitled')
+    naming = null
+    if (!ebook) return
+    const slug = title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 40) || 'chapter'
+    const path = freePath(ebook, folderFor(ebook, 'text'), `${slug}.xhtml`)
+    const file = addFile(ebook, path, newChapter(ebook, path, title), chapter?.path)
+    rev++
+    open(file)
+  }
+
+  async function addFromDisk(e: Event) {
+    const input = e.target as HTMLInputElement
+    const picked = Array.from(input.files ?? [])
+    input.value = ''
+    if (!ebook || !picked.length) return
+    let last: BookFile | null = null
+    for (const f of picked) {
+      const asText = /\.(x?html?|css)$/i.test(f.name)
+      const kind: FileKind = /\.(x?html?)$/i.test(f.name) ? 'text' : /\.css$/i.test(f.name) ? 'style' : /\.(ttf|otf|woff2?)$/i.test(f.name) ? 'font' : 'image'
+      const path = freePath(ebook, folderFor(ebook, kind), f.name)
+      last = addFile(ebook, path, asText ? await f.text() : new Uint8Array(await f.arrayBuffer()), chapter?.path)
+    }
+    rev++
+    say(t('editor.added', { n: picked.length }))
+    open(last)
+  }
+
+  function deleteFile() {
+    const f = deleting
+    deleting = null
+    if (!ebook || !f) return
+    removeFile(ebook, f.path)
+    originals.delete(f.path)
+    deletedSome = true
+    rev++
+    if (current === f || chapter === f) {
+      if (chapter === f) chapter = null
+      open(listed(ebook).find((x) => x.kind === 'text') ?? null)
+    }
+  }
+  /** A file taken away is a change to save, though no text changed. */
+  let deletedSome = $state(false)
 
   function open(file: BookFile | null) {
     stopEditing(false)
@@ -125,7 +224,10 @@
   function wire() {
     const doc = frame?.contentDocument
     if (!doc || !preview) return
-    if (keepScroll && keepScroll.path === lastBuilt) frame!.contentWindow?.scrollTo(0, keepScroll.y)
+    if (pendingTarget != null) {
+      scrollTo(pendingTarget || null)
+      pendingTarget = null
+    } else if (keepScroll && keepScroll.path === lastBuilt) frame!.contentWindow?.scrollTo(0, keepScroll.y)
     if (preview.edit) doc.documentElement.classList.add('ra-can-edit')
     doc.addEventListener('click', (e) => clicked(e, false))
     doc.addEventListener('dblclick', (e) => clicked(e, true))
@@ -249,7 +351,8 @@
     try {
       const bytes = saveBook(ebook)
       await invoke('replace_book_file', bytes, { headers: { 'x-book-id': book.id } })
-      originals = new Map(ebook.files.filter((f) => f.text != null).map((f) => [f.path, f.text!]))
+      originals = new Map(ebook.files.map((f) => [f.path, f.text ?? '']))
+      deletedSome = false
       rev++
       wasEdited = true
       say(t('editor.saved'))
@@ -271,7 +374,7 @@
 
   function close() {
     if (editing) return stopEditing(false)
-    if (changed.size) confirm = 'leave'
+    if (changed.size || deletedSome) confirm = 'leave'
     else onClose()
   }
 
@@ -347,7 +450,7 @@
     {#if wasEdited}
       <button class="icon" title={t('editor.restore')} aria-label={t('editor.restore')} onclick={() => (confirm = 'restore')}><Icon name="refresh" size={18} /></button>
     {/if}
-    <button class="save" disabled={!changed.size || saving} onclick={save} title="{t('ui.save')} (Ctrl+S)">
+    <button class="save" disabled={(!changed.size && !deletedSome) || saving} onclick={save} title="{t('ui.save')} (Ctrl+S)">
       {t('ui.save')}{#if changed.size}<span class="count">{changed.size}</span>{/if}
     </button>
   </header>
@@ -359,6 +462,29 @@
   {:else}
     <div class="panes" class:no-preview={!showPreview} data-tab={tab}>
       <nav class="files" aria-label={t('editor.files')}>
+        <div class="switch" role="tablist">
+          <button role="tab" aria-selected={side === 'files'} class:on={side === 'files'} onclick={() => (side = 'files')}>{t('editor.files')}</button>
+          <button role="tab" aria-selected={side === 'toc'} class:on={side === 'toc'} onclick={() => (side = 'toc')}>{t('editor.contents')}</button>
+        </div>
+        {#if side === 'toc'}
+          {#if toc.length}
+            <ul class="toc">
+              {#each toc as entry, i (i)}
+                <li style:--depth={entry.depth}>
+                  <button class:current={entry.path === shown?.path} onclick={() => openAt(entry)}>{entry.label || entry.path}</button>
+                </li>
+              {/each}
+            </ul>
+          {:else}
+            <p class="none">{t('editor.noContents')}</p>
+          {/if}
+        {:else}
+        {#if ebook.format === 'epub'}
+          <div class="adds">
+            <button onclick={() => (naming = '')}><Icon name="plus" size={15} /> {t('editor.newChapter')}</button>
+            <button onclick={() => adder.click()}><Icon name="upload" size={15} /> {t('editor.addFiles')}</button>
+          </div>
+        {/if}
         {#each groups as g (g.kind)}
           <h3>{label[g.kind]} <span>{g.files.length}</span></h3>
           <ul>
@@ -369,10 +495,14 @@
                   <span class="file-name">{nameOf(f)}</span>
                   {#if changed.has(f.path)}<span class="dot" title={t('editor.changed')}></span>{/if}
                 </button>
+                {#if ebook.format === 'epub' && !isEssential(ebook, f)}
+                  <button class="remove" title={t('editor.delete')} aria-label={t('editor.delete')} onclick={() => (deleting = f)}><Icon name="trash" size={14} /></button>
+                {/if}
               </li>
             {/each}
           </ul>
         {/each}
+        {/if}
       </nav>
 
       <section class="code-pane">
@@ -430,6 +560,36 @@
   </Dialog>
 {/if}
 
+<input
+  bind:this={adder}
+  type="file"
+  multiple
+  hidden
+  accept=".xhtml,.html,.htm,.css,.jpg,.jpeg,.png,.gif,.svg,.webp,.ttf,.otf,.woff,.woff2"
+  onchange={addFromDisk}
+/>
+
+{#if naming != null}
+  <Dialog title={t('editor.newChapter')} compact onClose={() => (naming = null)} action={{ label: t('editor.add'), run: addChapter }}>
+    <label class="named">
+      <span class="field-label">{t('editor.chapterTitle')}</span>
+      <!-- svelte-ignore a11y_autofocus -->
+      <input class="filled" bind:value={naming} placeholder={t('editor.untitled')} autofocus onkeydown={(e) => e.key === 'Enter' && addChapter()} />
+    </label>
+  </Dialog>
+{/if}
+
+{#if deleting}
+  <ConfirmDialog
+    title={t('editor.deleteTitle', { name: deleting.path.split('/').pop() ?? deleting.path })}
+    message={t('editor.deleteMessage')}
+    confirmLabel={t('editor.delete')}
+    danger
+    onConfirm={deleteFile}
+    onCancel={() => (deleting = null)}
+  />
+{/if}
+
 {#if confirm === 'leave'}
   <ConfirmDialog
     title={t('editor.leaveTitle')}
@@ -440,7 +600,7 @@
     onAlt={async () => {
       confirm = null
       await save()
-      if (!changed.size) onClose()
+      if (!changed.size && !deletedSome) onClose()
     }}
     onConfirm={onClose}
     onCancel={() => (confirm = null)}
@@ -492,6 +652,29 @@
   }
   .files h3:first-child { margin-top: 0.2rem; }
   .files ul { list-style: none; margin: 0; padding: 0; }
+  .files li { position: relative; display: flex; align-items: center; }
+  .switch { display: flex; gap: 0.2rem; margin: 0 0.2rem 0.6rem; padding: 0.2rem; border-radius: 12px; background: var(--fill); }
+  .switch button { flex: 1; padding: 0.4rem 0; border: none; border-radius: 9px; font-size: 0.84rem; color: var(--muted); background: none; }
+  .switch button.on { color: var(--fg); font-weight: 600; background: var(--bg); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
+  .adds { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0 0.2rem 0.3rem; }
+  .adds button {
+    display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.7rem; border: none; border-radius: 999px; font-size: 0.8rem;
+    color: var(--fg); background: var(--fill);
+  }
+  .adds button:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); }
+  .remove {
+    position: absolute; right: 0.3rem; display: grid; place-items: center; width: 28px; height: 28px; min-height: 0; padding: 0; border: none;
+    border-radius: 50%; color: #e5484d; background: var(--bg); opacity: 0;
+  }
+  .files li:hover .remove, .files li:focus-within .remove, .phone .files li .remove { opacity: 1; }
+  .phone .remove { position: static; width: 40px; height: 40px; background: none; }
+  .toc li button { padding-left: calc(0.6rem + var(--depth) * 0.9rem); white-space: normal; }
+  .toc li button { display: block; width: 100%; min-height: 32px; padding-top: 0.35rem; padding-bottom: 0.35rem; border: none; border-radius: 10px; text-align: left; font-size: 0.86rem; color: var(--fg); background: none; }
+  .toc li button:hover { background: var(--fill); }
+  .toc li button.current { color: color-mix(in srgb, var(--accent) 85%, var(--fg)); }
+  .phone .toc li button { min-height: 44px; font-size: 0.98rem; }
+  .none { margin: 1rem 0.6rem; font-size: 0.86rem; color: var(--muted); }
+  .named { display: flex; flex-direction: column; gap: 0.35rem; }
   .files li button {
     display: flex; align-items: center; gap: 0.55rem; width: 100%; min-height: 34px; padding: 0.35rem 0.6rem; border: none; border-radius: 10px;
     text-align: left; font-size: 0.86rem; color: var(--fg); background: none;
