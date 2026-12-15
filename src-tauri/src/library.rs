@@ -301,11 +301,52 @@ impl Library {
         // (`BookDetails`), and when the title, author or these were last edited (0: never).
         add_column(&db, "books", "details", "TEXT");
         add_column(&db, "books", "meta_at", "INTEGER NOT NULL DEFAULT 0");
+        // When the book's file was last edited in the app (0: never), and which edit this device last stored for sync.
+        add_column(&db, "books", "file_at", "INTEGER NOT NULL DEFAULT 0");
+        add_column(&db, "books", "file_stored_at", "INTEGER NOT NULL DEFAULT 0");
         Ok(Self { db: Mutex::new(db), root })
     }
 
     pub(crate) fn book_file(&self, id: &str, format: &str) -> PathBuf {
         self.root.join("books").join(format!("{id}.{format}"))
+    }
+
+    /// The book's file as it was before it was first edited in the app.
+    pub(crate) fn original_file(&self, id: &str, format: &str) -> PathBuf {
+        self.root.join("books").join(format!("{id}.original.{format}"))
+    }
+
+    /// Put the edited `bytes` in place of the book's file, keeping the file as it came the first time.
+    pub fn replace_file(&self, id: &str, bytes: &[u8]) -> Result<i64, String> {
+        if bytes.is_empty() {
+            return Err("The edited book is empty".into());
+        }
+        let format = self.format_of(id)?;
+        let file = self.book_file(id, &format);
+        let original = self.original_file(id, &format);
+        if !original.exists() {
+            fs::copy(&file, &original).map_err(err)?;
+        }
+        // Written beside it and then moved over it, so a crash never leaves half a book.
+        let part = file.with_extension(format!("{format}.part"));
+        fs::write(&part, bytes).map_err(err)?;
+        fs::rename(&part, &file).map_err(err)?;
+        let at = now();
+        let db = self.db.lock().map_err(err)?;
+        db.execute("UPDATE books SET file_at = ?2 WHERE id = ?1", params![id, at]).map_err(err)?;
+        Ok(at)
+    }
+
+    /// Back to the file as it came, before any edit.
+    pub fn restore_file(&self, id: &str) -> Result<(), String> {
+        let format = self.format_of(id)?;
+        let original = self.original_file(id, &format);
+        if !original.exists() {
+            return Ok(());
+        }
+        let bytes = fs::read(&original).map_err(err)?;
+        self.replace_file(id, &bytes)?;
+        fs::remove_file(&original).map_err(err)
     }
 
     /** A copy of a book's file in `dir`, named after the book rather than its id. */
@@ -666,6 +707,26 @@ pub async fn save_cover(lib: State<'_, Library>, request: Request<'_>) -> Result
     }
 }
 
+/// Save an edited book file (BookEditor). Raw body = the file's bytes; header `x-book-id`. Returns when it was saved.
+#[tauri::command]
+pub async fn replace_book_file(lib: State<'_, Library>, request: Request<'_>) -> Result<i64, String> {
+    let bytes = body_bytes(request.body())?;
+    let id = request.headers().get("x-book-id").and_then(|v| v.to_str().ok()).ok_or("Missing x-book-id header")?;
+    lib.replace_file(id, &bytes)
+}
+
+/// Whether the book was edited in the app, so it can go back to how it came.
+#[tauri::command]
+pub async fn book_was_edited(lib: State<'_, Library>, id: String) -> Result<bool, String> {
+    let format = lib.format_of(&id)?;
+    Ok(lib.original_file(&id, &format).exists())
+}
+
+#[tauri::command]
+pub async fn restore_book_file(lib: State<'_, Library>, id: String) -> Result<(), String> {
+    lib.restore_file(&id)
+}
+
 /// Take a book's cover away (the library then draws one from its title).
 #[tauri::command]
 pub async fn remove_cover(lib: State<'_, Library>, id: String) -> Result<(), String> {
@@ -967,6 +1028,7 @@ impl Library {
         };
         // Files are best-effort: the catalogue row is what matters.
         let _ = fs::remove_file(self.book_file(id, &format));
+        let _ = fs::remove_file(self.original_file(id, &format));
         if let Some(c) = cover {
             let _ = fs::remove_file(self.root.join("covers").join(c));
         }
@@ -1027,6 +1089,22 @@ mod tests {
         assert_eq!(again.book.title, "Solaris");
         // A name it has already is kept.
         assert_eq!(lib.add_book(b"%PDF-1.7 same bytes", "pdf", "Other").unwrap().book.title, "Solaris");
+    }
+
+        #[test]
+    fn an_edited_file_keeps_the_original_and_can_go_back() {
+        let root = std::env::temp_dir().join(format!("readahead-edit-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let lib = Library::open(root.clone()).unwrap();
+        let book = lib.add_book(b"first", "txt", "A book").unwrap().book;
+        lib.replace_file(&book.id, b"second").unwrap();
+        lib.replace_file(&book.id, b"third").unwrap();
+        assert_eq!(fs::read(lib.book_file(&book.id, "txt")).unwrap(), b"third");
+        assert_eq!(fs::read(lib.original_file(&book.id, "txt")).unwrap(), b"first");
+        lib.restore_file(&book.id).unwrap();
+        assert_eq!(fs::read(lib.book_file(&book.id, "txt")).unwrap(), b"first");
+        assert!(!lib.original_file(&book.id, "txt").exists());
+        let _ = fs::remove_dir_all(root);
     }
 
     #[test]
