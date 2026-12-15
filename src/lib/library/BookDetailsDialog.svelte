@@ -2,7 +2,9 @@
   import { t } from '../i18n'
   import { onDestroy, onMount, tick, untrack } from 'svelte'
   import Dialog from '../ui/Dialog.svelte'
+  import ConfirmDialog from '../ui/ConfirmDialog.svelte'
   import Icon from '../ui/Icon.svelte'
+  import { fade } from 'svelte/transition'
   import { isMobile } from '../platform/platform'
   import {
     changeCover,
@@ -31,6 +33,9 @@
   let details = $state<BookDetails>({ ...NO_DETAILS, ...start.details })
   let cover = $state<Cover>({ kind: 'keep' })
   let busy = $state(false)
+  /** The cover's buttons, shown on it. */
+  let coverMenu = $state(false)
+  let confirmRemove = $state(false)
   let problem = $state('')
   /** On a phone: the field open on a page of its own. */
   let page = $state<Field | null>(null)
@@ -148,7 +153,22 @@
     }
   }
 
+  /** How far down the list of fields was scrolled, to come back to it from a field's page. */
+  let listScroll = 0
+  /** An element at the top of the list of fields: the dialog's scrolling body is around it (the field's page may still
+   *  be on its way out, so it is not found by looking it up). */
+  let listTop = $state<HTMLElement>()
+  const body = () => listTop?.closest<HTMLElement>('.body')
+
+  async function closePage() {
+    page = null
+    await tick()
+    const el = body()
+    if (el) el.scrollTop = listScroll
+  }
+
   async function openPage(f: Field) {
+    listScroll = body()?.scrollTop ?? 0
     page = f
     await tick()
     const el = document.querySelector<HTMLInputElement | HTMLTextAreaElement>('.page-field')
@@ -159,20 +179,33 @@
 <input bind:this={picker} type="file" accept="image/*" hidden onchange={choosePicture} />
 
 {#snippet coverBlock()}
-  <div class="cover-col">
-    <button type="button" class="cover" title={t('edit.choosePicture')} onclick={() => picker.click()}>
-      {#if shownCover}
-        <img src={shownCover} alt="" />
-      {:else}
-        <span class="blank"><Icon name="book" size={34} /><span>{title}</span></span>
-      {/if}
-      <span class="change"><Icon name="pencil" size={16} /></span>
-    </button>
-    <div class="cover-actions">
-      <button type="button" class="soft" onclick={() => picker.click()}><Icon name="image" size={15} /> {t('edit.choosePicture')}</button>
-      <button type="button" class="soft" disabled={busy} onclick={coverFromBook}><Icon name="book" size={15} /> {t('edit.coverFromBook')}</button>
-      {#if shownCover}
-        <button type="button" class="soft danger" onclick={() => setCover({ kind: 'remove' })}><Icon name="trash" size={15} /> {t('edit.removeCover')}</button>
+  <!-- The cover's own buttons are on it: a tap on it (or a pointer over it) shows them over its lower part. -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="cover-col" onmouseleave={() => !isMobile && (coverMenu = false)}>
+    <div class="cover-box">
+      <button
+        type="button"
+        class="cover"
+        aria-label={t('edit.coverActions')}
+        aria-expanded={coverMenu}
+        onmouseenter={() => !isMobile && (coverMenu = true)}
+        onclick={() => (coverMenu = !coverMenu)}
+      >
+        {#if shownCover}
+          <img src={shownCover} alt="" />
+        {:else}
+          <span class="blank"><Icon name="book" size={34} /><span>{title}</span></span>
+        {/if}
+        {#if !coverMenu}<span class="change"><Icon name="pencil" size={16} /></span>{/if}
+      </button>
+      {#if coverMenu}
+        <div class="cover-menu" role="menu" transition:fade={{ duration: 120 }}>
+          <button type="button" role="menuitem" onclick={() => ((coverMenu = false), picker.click())}><Icon name="image" size={16} /> {t('edit.choosePicture')}</button>
+          <button type="button" role="menuitem" disabled={busy} onclick={() => ((coverMenu = false), coverFromBook())}><Icon name="book" size={16} /> {t('edit.coverFromBook')}</button>
+          {#if shownCover}
+            <button type="button" role="menuitem" class="danger" onclick={() => ((coverMenu = false), (confirmRemove = true))}><Icon name="trash" size={16} /> {t('edit.removeCover')}</button>
+          {/if}
+        </div>
       {/if}
     </div>
   </div>
@@ -192,7 +225,7 @@
       inputmode={f === 'seriesIndex' ? 'decimal' : undefined}
       maxlength={f === 'title' ? 500 : 300}
       enterkeyhint="done"
-      onkeydown={(e) => e.key === 'Enter' && page && (e.preventDefault(), (page = null))}
+      onkeydown={(e) => e.key === 'Enter' && page && (e.preventDefault(), closePage())}
     />
   {/if}
 {/snippet}
@@ -201,31 +234,53 @@
   {#each LANGUAGES as code (code)}<option value={code}>{languageLabel(code)}</option>{/each}
 </datalist>
 
-{#if isMobile && page}
-  <!-- A phone: one field on a page of its own. -->
-  <Dialog title={labels[page]} onClose={() => (page = null)} onBack={() => (page = null)} action={{ label: t('edit.done'), run: () => (page = null) }}>
-    {@render input(page, 'filled page-field')}
+{#snippet tools()}
+  <button type="button" class="tool" title={t('edit.fromFile')} aria-label={t('edit.fromFile')} disabled={busy} onclick={fromFile}>
+    <Icon name="undo" size={19} />
+  </button>
+{/snippet}
+
+<!-- A phone's field opens on a page of its own inside the same dialog: the dialog stays, its bar and content change. -->
+<Dialog
+  title={isMobile && page ? labels[page] : t('edit.heading')}
+  onClose={isMobile && page ? closePage : onClose}
+  onBack={isMobile && page ? closePage : undefined}
+  width={780}
+  tools={isMobile && page ? undefined : tools}
+  action={isMobile && page ? { label: t('edit.done'), run: closePage } : { label: t('ui.save'), run: save, disabled: busy }}
+>
+  {#if isMobile && page}
+    {#if page === 'series'}
+      <label class="field stack"><span class="field-label">{labels.series}</span>{@render input('series', 'filled page-field')}</label>
+      <label class="field stack"><span class="field-label">{labels.seriesIndex}</span>{@render input('seriesIndex')}</label>
+    {:else}
+      {@render input(page, 'filled page-field')}
+    {/if}
     {#if page === 'language' && details.language}<p class="note">{languageLabel(details.language)}</p>{/if}
     {#if page === 'title' || page === 'author'}
       <button type="button" class="soft" onclick={swap}><Icon name="swap" size={15} /> {t('edit.swap')}</button>
     {/if}
-  </Dialog>
-{:else}
-  <Dialog title={t('edit.heading')} {onClose} width={780} action={{ label: t('ui.save'), run: save, disabled: busy }}>
+  {:else}
+    <span bind:this={listTop} hidden></span>
     {#if isMobile}
       {@render coverBlock()}
-      <ul class="rows">
-        {#each ['title', 'author', 'series', 'seriesIndex', 'publisher', 'language', 'published', 'isbn', 'description'] as const as f (f)}
-          <li>
-            <button type="button" class="row" class:main={f === 'title'} onclick={() => openPage(f)}>
-              <span class="row-label">{labels[f]}</span>
-              <span class="row-value" class:empty={!valueOf(f)}>
-                {#if !valueOf(f)}{t('edit.add')}{:else if f === 'language'}{languageLabel(details.language)}{:else}{valueOf(f)}{/if}
-              </span>
-            </button>
-          </li>
-        {/each}
-      </ul>
+      <!-- A phone: the fields as rows in groups, as a phone's settings are; a tap opens one on its own page. -->
+      {#each [['title', 'author'], ['series', 'publisher', 'published', 'language', 'isbn'], ['description']] as const as group, g (g)}
+        <ul class="rows">
+          {#each group as f (f)}
+            {@const value = f === 'series' && details.series && details.seriesIndex ? t('details.seriesBook', { series: details.series, n: details.seriesIndex }) : f === 'language' ? languageLabel(details.language) : valueOf(f)}
+            <li>
+              <button type="button" class="row" class:main={f === 'title'} onclick={() => openPage(f)}>
+                <span class="row-text">
+                  <span class="row-label">{labels[f]}</span>
+                  <span class="row-value" class:empty={!value} class:long={f === 'description'}>{value || t('edit.add')}</span>
+                </span>
+                <span class="row-go"><Icon name="chevron" size={14} /></span>
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/each}
     {:else}
       <div class="grid">
         {@render coverBlock()}
@@ -256,8 +311,18 @@
     {/if}
 
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-    <button type="button" class="soft from-file" disabled={busy} onclick={fromFile}><Icon name="undo" size={15} /> {t('edit.fromFile')}</button>
-  </Dialog>
+  {/if}
+</Dialog>
+
+{#if confirmRemove}
+  <ConfirmDialog
+    title={t('edit.removeCoverTitle')}
+    message={t('edit.removeCoverMessage')}
+    confirmLabel={t('edit.removeCover')}
+    danger
+    onConfirm={() => ((confirmRemove = false), setCover({ kind: 'remove' }))}
+    onCancel={() => (confirmRemove = false)}
+  />
 {/if}
 
 <style>
@@ -266,6 +331,22 @@
   .field { display: flex; flex-direction: column; gap: 0.35rem; flex: 1; min-width: 0; }
   .pair { display: flex; align-items: flex-end; gap: 0.6rem; }
   .pair.series .index { flex: 0 0 5.5rem; }
+  .field.stack { flex: none; }
+  .cover-box { position: relative; }
+  /* Over the cover's lower part, as wide as its words need: past the cover's edges if they must. */
+  .cover-menu {
+    position: absolute; z-index: 2; left: 50%; bottom: 8px; translate: -50% 0; width: max-content; min-width: 75%;
+    display: flex; flex-direction: column; padding: 4px; border-radius: 10px; white-space: nowrap;
+    background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); box-shadow: 0 6px 22px rgb(0 0 0 / 0.3);
+  }
+  .cover-menu button {
+    display: flex; align-items: center; gap: 0.55rem; min-height: 36px; padding: 0.4rem 0.6rem; border: none; border-radius: 7px;
+    text-align: left; font-size: 0.85rem; color: var(--fg); background: none;
+  }
+  .cover-menu button:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 9%, transparent); }
+  .cover-menu button:disabled { opacity: 0.5; }
+  .cover-menu .danger { color: #e5484d; }
+  .cover-menu :global(svg) { flex-shrink: 0; }
   .description { min-height: 9em; resize: vertical; line-height: 1.5; }
 
   .swap {
@@ -288,8 +369,7 @@
     position: absolute; right: 8px; bottom: 8px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
     color: #fff; background: rgb(0 0 0 / 0.5); opacity: 0; transition: opacity 150ms ease;
   }
-  .cover:hover .change, .cover:focus-visible .change { opacity: 1; }
-  .cover-actions { display: flex; flex-direction: column; gap: 0.35rem; }
+  .change { opacity: 1; }
 
   .soft {
     display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; padding: 0.5rem 0.8rem; border: none; border-radius: 12px;
@@ -298,31 +378,34 @@
   .soft:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 10%, transparent); }
   .soft:disabled { opacity: 0.5; }
   .soft.danger { color: #e5484d; background: color-mix(in srgb, #e5484d 8%, transparent); }
-  .from-file { align-self: flex-start; }
   .problem { margin: 0; padding: 0.6rem 0.8rem; border-radius: 12px; font-size: 0.88rem; color: #e5484d; background: color-mix(in srgb, #e5484d 9%, transparent); }
   .note { margin: -0.4rem 0 0 0.2rem; color: var(--muted); font-size: 0.9rem; }
 
-  /* A phone: the cover in the middle, the fields a list of rows below it. */
-  :global(html.mobile) .cover-col { align-items: center; }
-  :global(html.mobile) .cover { width: 46%; max-width: 200px; }
-  :global(html.mobile) .change { opacity: 1; }
-  :global(html.mobile) .cover-actions { flex-direction: row; flex-wrap: wrap; justify-content: center; }
-  :global(html.mobile) .soft { min-height: 42px; font-size: 0.95rem; }
-  :global(html.mobile) .from-file { align-self: center; }
+  /* A phone: the cover in the middle, small, its buttons a row of chips; the fields rows in groups below it. Nothing in
+     the dialog shrinks to fit: its body scrolls instead. */
+  :global(html.mobile) .cover-col, .rows { flex-shrink: 0; }
+  :global(html.mobile) .cover-col { align-items: center; gap: 0.75rem; }
+  :global(html.mobile) .cover-box { width: 46%; max-width: 190px; }
+  :global(html.mobile) .cover { border-radius: 8px; }
+  :global(html.mobile) .cover-menu button { min-height: 40px; font-size: 0.9rem; }
+  :global(html.mobile) .change { opacity: 1; width: 28px; height: 28px; right: 6px; bottom: 6px; }
 
   .rows { list-style: none; margin: 0; padding: 0; border-radius: 18px; overflow: hidden; background: var(--fill); }
   .rows li + li { border-top: 1px solid color-mix(in srgb, var(--fg) 7%, transparent); }
   .row {
-    display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem; width: 100%; min-height: 60px; padding: 0.65rem 1rem;
+    display: flex; align-items: center; gap: 0.6rem; width: 100%; min-height: 58px; padding: 0.6rem 0.8rem 0.6rem 1rem;
     border: none; border-radius: 0; text-align: left; color: var(--fg); background: none;
   }
   .row:active { background: color-mix(in srgb, var(--fg) 6%, transparent); }
-  .row-label { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+  .row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.12rem; }
+  .row-go { display: grid; flex-shrink: 0; color: color-mix(in srgb, var(--fg) 30%, transparent); }
+  .row-label { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
   .row-value {
-    font-size: 1.02rem; max-width: 100%; overflow-wrap: anywhere;
-    display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+    font-size: 1rem; max-width: 100%; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 1; line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
   }
-  .row.main .row-value { font-size: 1.2rem; font-weight: 600; }
-  .row-value.empty { color: color-mix(in srgb, var(--accent) 80%, var(--fg)); }
+  .row-value.long { -webkit-line-clamp: 4; line-clamp: 4; font-size: 0.92rem; line-height: 1.45; color: color-mix(in srgb, var(--fg) 80%, transparent); }
+  .row.main .row-value { font-size: 1.15rem; font-weight: 600; -webkit-line-clamp: 2; line-clamp: 2; }
+  .row-value.empty { color: color-mix(in srgb, var(--fg) 38%, transparent); }
   :global(html.mobile) textarea.page-field { min-height: 55vh; }
 </style>
