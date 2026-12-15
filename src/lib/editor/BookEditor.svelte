@@ -698,6 +698,10 @@
   .file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dot { flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
   /* After the rules for a file's own button, which it is too: round, its bin in the middle. */
+  /* The name takes what is left, and shortens with an ellipsis: a long chapter title pushed the bin off the row. */
+  .files li > button:first-child { flex: 1 1 0; min-width: 0; }
+  /* A list to tap, not text to select: holding a row on a phone selected its words. */
+  .files { -webkit-user-select: none; user-select: none; }
   .files li .remove {
     flex: none; display: grid; place-items: center; width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%;
     color: #e5484d;
