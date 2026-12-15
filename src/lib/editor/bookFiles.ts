@@ -156,3 +156,212 @@ export function chapterName(f: BookFile): string {
   const clean = heading?.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
   return clean ? clean.slice(0, 80) : name
 }
+
+// ---- the table of contents ----------------------------------------------------------------------------------------
+
+export interface TocEntry {
+  label: string
+  depth: number
+  /** The file it is in. */
+  path: string
+  /** Where in the preview it is, as a CSS selector; none for the file's top. */
+  target: string | null
+}
+
+const xml = (text: string) => new DOMParser().parseFromString(text, 'application/xml')
+const byPath = (book: EditableBook, path: string) => book.files.find((f) => f.path === path)
+
+/** The book's own table of contents: an EPUB's nav page (or, in an older one, its NCX), an FB2's sections, a Markdown book's headings. */
+export function tocOf(book: EditableBook): TocEntry[] {
+  if (book.format === 'epub') return epubToc(book)
+  const file = book.files[0]
+  if (!file?.text) return []
+  if (book.format === 'fb2') return fb2Toc(file)
+  if (book.format === 'md') {
+    const out: TocEntry[] = []
+    const re = /^(#{1,4})[ \t]+(.+)$/gm
+    for (let m = re.exec(file.text); m; m = re.exec(file.text)) {
+      // The preview's paragraphs are named by where they start in the text.
+      out.push({ label: m[2]!.replace(/#+\s*$/, '').trim(), depth: m[1]!.length - 1, path: file.path, target: `[data-i^="${m.index}:"]` })
+    }
+    return out
+  }
+  return []
+}
+
+function epubToc(book: EditableBook): TocEntry[] {
+  const opf = book.opf ? byPath(book, book.opf) : null
+  if (!opf?.text) return []
+  const pkg = xml(opf.text)
+  const items = Array.from(pkg.querySelectorAll('manifest > item'))
+  const nav = items.find((i) => (i.getAttribute('properties') ?? '').split(/\s+/).includes('nav'))
+  const entry = (base: string, href: string, label: string, depth: number): TocEntry => {
+    const [file, id] = href.split('#')
+    return { label: label.replace(/\s+/g, ' ').trim(), depth, path: resolvePath(base, file!), target: id ? `[id="${CSS.escape(decodeURIComponent(id))}"]` : null }
+  }
+  const navPath = nav ? resolvePath(book.opf!, nav.getAttribute('href') ?? '') : ''
+  const navFile = navPath ? byPath(book, navPath) : null
+  if (navFile?.text) {
+    const doc = new DOMParser().parseFromString(navFile.text, 'application/xhtml+xml')
+    const navs = Array.from(doc.getElementsByTagName('nav'))
+    const toc = navs.find((n) => n.getAttributeNS('http://www.idpf.org/2007/ops', 'type') === 'toc' || n.getAttribute('epub:type') === 'toc') ?? navs[0]
+    const out: TocEntry[] = []
+    const walk = (ol: Element, depth: number) => {
+      for (const li of Array.from(ol.children).filter((e) => e.localName === 'li')) {
+        const a = Array.from(li.children).find((e) => e.localName === 'a' || e.localName === 'span')
+        if (a) out.push(entry(navPath, a.getAttribute('href') ?? '', a.textContent ?? '', depth))
+        const inner = Array.from(li.children).find((e) => e.localName === 'ol')
+        if (inner) walk(inner, depth + 1)
+      }
+    }
+    const ol = toc ? Array.from(toc.getElementsByTagName('ol'))[0] : null
+    if (ol) walk(ol, 0)
+    if (out.length) return out.filter((e) => e.path && byPath(book, e.path))
+  }
+  // An EPUB 2: the NCX the spine names.
+  const ncxId = pkg.querySelector('spine')?.getAttribute('toc')
+  const ncxItem = items.find((i) => i.getAttribute('id') === ncxId) ?? items.find((i) => i.getAttribute('media-type') === 'application/x-dtbncx+xml')
+  const ncxPath = ncxItem ? resolvePath(book.opf!, ncxItem.getAttribute('href') ?? '') : ''
+  const ncx = ncxPath ? byPath(book, ncxPath)?.text : null
+  if (!ncx) return []
+  const out: TocEntry[] = []
+  const walk = (parent: Element, depth: number) => {
+    for (const point of Array.from(parent.children).filter((e) => e.localName === 'navPoint')) {
+      const label = Array.from(point.getElementsByTagName('text'))[0]?.textContent ?? ''
+      const src = Array.from(point.children).find((e) => e.localName === 'content')?.getAttribute('src') ?? ''
+      out.push(entry(ncxPath, src, label, depth))
+      walk(point, depth + 1)
+    }
+  }
+  const map = Array.from(xml(ncx).getElementsByTagName('navMap'))[0]
+  if (map) walk(map, 0)
+  return out.filter((e) => e.path && byPath(book, e.path))
+}
+
+function fb2Toc(file: BookFile): TocEntry[] {
+  const root = xml(file.text!).documentElement
+  const out: TocEntry[] = []
+  const walk = (el: Element, path: string, depth: number) => {
+    Array.from(el.children).forEach((child, i) => {
+      if (child.localName !== 'section') return
+      const here = `${path}.${i}`
+      const title = Array.from(child.children).find((e) => e.localName === 'title')
+      const label = (title?.textContent ?? '').replace(/\s+/g, ' ').trim()
+      if (label) out.push({ label, depth, path: file.path, target: `[data-p="${here}"]` })
+      walk(child, here, label ? depth + 1 : depth)
+    })
+  }
+  Array.from(root.children).forEach((el, i) => {
+    if (el.localName === 'body' && !el.getAttribute('name')) walk(el, String(i), 0)
+  })
+  return out
+}
+
+// ---- adding and taking away files (an EPUB) ---------------------------------------------------------------------
+
+/** Files a book cannot do without: never offered for deleting. */
+export const isEssential = (book: EditableBook, f: BookFile) =>
+  f.path === 'mimetype' || f.path === 'META-INF/container.xml' || f.path === book.opf
+
+/** Change the package file (the OPF), keeping its first line as it was. */
+function editOpf(book: EditableBook, change: (pkg: Document) => void) {
+  const opf = book.opf ? byPath(book, book.opf) : null
+  if (!opf?.text) return
+  const pkg = xml(opf.text)
+  change(pkg)
+  const prolog = /^\s*<\?xml[^>]*\?>\s*/.exec(opf.text)?.[0] ?? ''
+  opf.text = prolog + new XMLSerializer().serializeToString(pkg).replace(/^<\?xml[^>]*\?>\s*/, '')
+}
+
+export function removeFile(book: EditableBook, path: string) {
+  book.files = book.files.filter((f) => f.path !== path)
+  editOpf(book, (pkg) => {
+    const item = Array.from(pkg.querySelectorAll('manifest > item')).find((i) => resolvePath(book.opf!, i.getAttribute('href') ?? '') === path)
+    if (!item) return
+    const id = item.getAttribute('id')
+    for (const ref of Array.from(pkg.querySelectorAll('spine > itemref'))) if (ref.getAttribute('idref') === id) ref.remove()
+    item.remove()
+  })
+  renumberSpine(book)
+}
+
+/** Where a new file of this kind goes: beside the book's others of its kind, else beside its package file. */
+export function folderFor(book: EditableBook, kind: FileKind): string {
+  const same = book.files.find((f) => f.kind === kind)
+  const base = same?.path ?? book.opf ?? ''
+  return base.includes('/') ? base.slice(0, base.lastIndexOf('/') + 1) : ''
+}
+
+/** `name` in `folder`, numbered if a file there already has it. */
+export function freePath(book: EditableBook, folder: string, name: string): string {
+  const clean = name.replace(/[\\/:*?"<>|#%]+/g, '-').trim() || 'file'
+  const dot = clean.lastIndexOf('.')
+  const [stem, ext] = dot > 0 ? [clean.slice(0, dot), clean.slice(dot)] : [clean, '']
+  let path = folder + clean
+  for (let n = 2; byPath(book, path); n++) path = `${folder}${stem}-${n}${ext}`
+  return path
+}
+
+/** Add a file to the book; a chapter is read after `after` (or at the end). */
+export function addFile(book: EditableBook, path: string, data: Uint8Array | string, after?: string): BookFile {
+  const mediaType = guessType(path)
+  const kind = kindOf(mediaType, path)
+  const isText = typeof data === 'string'
+  const file: BookFile = { path, kind, mediaType, text: isText ? data : null, bytes: isText ? strToU8(data) : data, order: -1 }
+  book.files = [...book.files, file]
+  editOpf(book, (pkg) => {
+    const manifest = pkg.querySelector('manifest')
+    if (!manifest) return
+    const ns = pkg.documentElement.namespaceURI
+    const taken = new Set(Array.from(pkg.querySelectorAll('[id]')).map((e) => e.getAttribute('id')))
+    let id = path.split('/').pop()!.replace(/[^\w.-]/g, '_').replace(/^(\d)/, 'f$1')
+    for (let n = 2; taken.has(id); n++) id = `${id.replace(/-\d+$/, '')}-${n}`
+    const item = pkg.createElementNS(ns, 'item')
+    item.setAttribute('id', id)
+    item.setAttribute('href', relativePath(book.opf!, path))
+    item.setAttribute('media-type', mediaType)
+    manifest.append(pkg.createTextNode('\n    '), item)
+    if (kind !== 'text') return
+    const spine = pkg.querySelector('spine')
+    if (!spine) return
+    const ref = pkg.createElementNS(ns, 'itemref')
+    ref.setAttribute('idref', id)
+    const afterId = after
+      ? Array.from(pkg.querySelectorAll('manifest > item')).find((i) => resolvePath(book.opf!, i.getAttribute('href') ?? '') === after)?.getAttribute('id')
+      : null
+    const prev = afterId ? Array.from(pkg.querySelectorAll('spine > itemref')).find((r) => r.getAttribute('idref') === afterId) : null
+    if (prev) prev.after(pkg.createTextNode('\n    '), ref)
+    else spine.append(pkg.createTextNode('\n    '), ref)
+  })
+  renumberSpine(book)
+  return file
+}
+
+/** Each chapter's place in the reading order, again from the package file. */
+function renumberSpine(book: EditableBook) {
+  const opf = book.opf ? byPath(book, book.opf) : null
+  if (!opf?.text) return
+  const pkg = xml(opf.text)
+  const ids = new Map(Array.from(pkg.querySelectorAll('manifest > item')).map((i) => [i.getAttribute('id'), resolvePath(book.opf!, i.getAttribute('href') ?? '')]))
+  const spine = Array.from(pkg.querySelectorAll('spine > itemref')).map((r) => ids.get(r.getAttribute('idref')))
+  for (const f of book.files) f.order = spine.indexOf(f.path)
+}
+
+/** A new, empty chapter's code, styled as the book's chapters are. */
+export function newChapter(book: EditableBook, path: string, title: string): string {
+  const styles = book.files.filter((f) => f.kind === 'style').map((f) => `  <link rel="stylesheet" type="text/css" href="${relativePath(path, f.path)}"/>`)
+  const esc = title.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+  return `<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+<head>
+  <title>${esc}</title>
+${styles.join('\n')}
+</head>
+<body>
+  <h2>${esc}</h2>
+  <p></p>
+</body>
+</html>
+`
+}
