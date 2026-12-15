@@ -83,8 +83,24 @@
   .confirm:hover { filter: brightness(1.08); color: #fff; border-color: transparent; }
   .confirm:not(.danger):hover { color: var(--bg); }
 
-  :global(html.mobile) .dialog { max-width: 440px; }
-  :global(html.mobile) button { min-height: 46px; font-size: 1rem; }
+  /* A phone's own dialogs: round, the title large, and the choices plain coloured words at the bottom right, never
+     filled boxes across the width. Too long for one row, they stand one under the other, still at the right. */
+  :global(html.mobile) .backdrop { padding: 1.5rem; background: rgb(0 0 0 / 0.5); backdrop-filter: none; }
+  :global(html.mobile) .dialog {
+    max-width: 400px; padding: 1.5rem 1.5rem 1rem; border-radius: 28px; border: none;
+    background: color-mix(in srgb, var(--fg) 8%, var(--bg)); box-shadow: 0 8px 32px rgb(0 0 0 / 0.3);
+  }
+  :global(html.mobile) h2 { margin-bottom: 0.9rem; font-size: 1.4rem; font-weight: 500; line-height: 1.3; }
+  :global(html.mobile) p { margin-bottom: 1.4rem; font-size: 0.95rem; }
+  :global(html.mobile) .buttons { flex-wrap: wrap; gap: 0.25rem 0.5rem; margin-right: -0.6rem; }
+  :global(html.mobile) .buttons.stacked { align-items: flex-end; }
+  :global(html.mobile) button,
+  :global(html.mobile) .buttons.stacked button {
+    width: auto; min-height: 44px; padding: 0 0.75rem; border: none; border-radius: 22px; background: none;
+    color: var(--accent); font-size: 0.95rem; font-weight: 600; filter: none;
+  }
+  :global(html.mobile) .confirm.danger { color: #e5484d; }
+  :global(html.mobile) button:active { background: color-mix(in srgb, currentColor 14%, transparent); }
 
   @keyframes fade { from { opacity: 0; } }
   @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
