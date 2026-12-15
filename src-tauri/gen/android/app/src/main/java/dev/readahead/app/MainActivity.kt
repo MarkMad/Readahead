@@ -442,10 +442,13 @@ class Share(private val activity: Activity) {
       type = when (file.extension.lowercase()) {
         "epub" -> "application/epub+zip"
         "pdf" -> "application/pdf"
+        "png" -> "image/png"
+        "jpg", "jpeg" -> "image/jpeg"
+        "webp" -> "image/webp"
         else -> "application/octet-stream"
       }
       putExtra(Intent.EXTRA_STREAM, uri)
-      putExtra(Intent.EXTRA_TEXT, text)
+      if (text.isNotEmpty()) putExtra(Intent.EXTRA_TEXT, text)
       clipData = ClipData.newRawUri(file.name, uri)
       addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }

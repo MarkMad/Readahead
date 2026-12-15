@@ -3,6 +3,7 @@
   import { onMount, tick } from 'svelte'
   import Icon from '../ui/Icon.svelte'
   import ImageViewer from '../ui/ImageViewer.svelte'
+  import QuoteCardDialog from '../ui/QuoteCardDialog.svelte'
   import TagMenu from './TagMenu.svelte'
   import BookActions from './BookActions.svelte'
   import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from './bookMenu.svelte'
@@ -57,6 +58,7 @@
   let highlights = $state<Highlight[]>([])
   let characters = $state<Character[]>([])
   let editing = $state<{ character: Character; isNew: boolean } | null>(null)
+  let quoting = $state<string | null>(null)
 
   async function store(c: Character) {
     editing = null
@@ -342,11 +344,14 @@
   {#if highlights.length}
     <ul class="places">
       {#each highlights as h (h.cfi)}
-        <li>
+        <li class="place-row">
           <button onclick={() => onRead(book, h.cfi)}>
             <span class="quote" class:underline={h.style === 'underline'} style="--c: {colorValue(h.color)}">{h.text}</span>
             {#if h.note}<span class="written">{h.note}</span>{/if}
             <span class="when">{[percent(h.progress), day(h.createdAt)].filter(Boolean).join(' · ')}</span>
+          </button>
+          <button class="share-quote" aria-label={t('quote.shareAction')} title={t('quote.shareAction')} onclick={() => (quoting = h.text)}>
+            <Icon name="share" size={15} />
           </button>
         </li>
       {/each}
@@ -369,6 +374,13 @@
 
 {#if viewingCover && cover}
   <ImageViewer picture={{ src: cover, alt: book.title }} name={t('page.coverFile', { title: book.title })} onClose={() => (viewingCover = false)} />
+{/if}
+
+{#if quoting}
+  <QuoteCardDialog
+    quote={{ text: quoting, title: book.title, author: book.author, coverUrl: cover }}
+    onClose={() => (quoting = null)}
+  />
 {/if}
 
 {#if editing}
@@ -446,11 +458,21 @@
   dd { margin: 0; overflow-wrap: anywhere; }
   .move { height: auto; margin-left: 0.8rem; vertical-align: baseline; }
   .places { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.4rem; }
+  .places li.place-row { display: flex; align-items: flex-start; gap: 0.25rem; }
+  .places li.place-row > button:first-child { flex: 1; min-width: 0; }
   .places button {
     display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; width: 100%; padding: 0.7rem 0.8rem;
     border: none; border-radius: 10px; text-align: left; background: color-mix(in srgb, var(--fg) 5%, transparent);
   }
   .places button:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 10%, transparent); }
+  .places button.share-quote {
+    flex-shrink: 0; width: 34px; height: 34px; min-height: 0; padding: 0; margin-top: 0.35rem;
+    display: grid; place-items: center; border-radius: 9px; background: transparent; color: var(--muted);
+    opacity: 0; transition: opacity 100ms ease, background 100ms ease, color 100ms ease;
+  }
+  .places li.place-row:hover .share-quote, .places li.place-row .share-quote:focus-visible { opacity: 1; }
+  .places button.share-quote:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
+  :global(html.mobile) .places button.share-quote { opacity: 1; width: 40px; height: 40px; }
   .what { font-weight: 600; }
   .excerpt { color: var(--muted); font-size: 0.85rem; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .when { color: var(--muted); font-size: 0.75rem; }

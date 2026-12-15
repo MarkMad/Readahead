@@ -57,6 +57,19 @@ pub async fn save_picture(app: AppHandle, request: Request<'_>) -> Result<String
     Ok(path.to_string_lossy().into_owned())
 }
 
+/// Writes an image into the app's share cache for Android's share sheet, keeping only the latest shared file.
+#[tauri::command]
+pub async fn share_picture(app: AppHandle, request: Request<'_>) -> Result<String, String> {
+    let bytes = body_bytes(request.body())?;
+    let name = file_name(&header(&request, "x-name").unwrap_or_else(|| "quote.png".into()));
+    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?.join("share");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).map_err(|e| format!("Couldn't make {}: {e}", dir.display()))?;
+    let path = dir.join(&name);
+    fs::write(&path, &bytes).map_err(|e| format!("Couldn't save {}: {e}", path.display()))?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

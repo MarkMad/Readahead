@@ -117,6 +117,7 @@ pub fn run() {
             library::save_cover,
             library::share_copy,
             pictures::save_picture,
+            pictures::share_picture,
             library::save_progress,
             library::remove_book,
             library::set_book_sync,

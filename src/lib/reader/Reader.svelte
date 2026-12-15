@@ -11,10 +11,11 @@
   import type { FoliateView, FoliateRelocate, PageInfo, TocItem } from '../formats/foliate'
   import { ScreenPages, pageInfoFrom, formatPage, formatPercent } from './pageinfo'
   import { bookCSS, onThemeChange } from './bookStyles'
-  import { readBookFile, saveProgress, type Book } from '../library/library'
+  import { coverUrl, readBookFile, saveProgress, type Book } from '../library/library'
   import { openLink } from '../platform/links'
   import LookupSheet from '../lookup/LookupSheet.svelte'
   import ImageViewer from '../ui/ImageViewer.svelte'
+  import QuoteCardDialog from '../ui/QuoteCardDialog.svelte'
   import { pictureAt } from './pictures'
   import type { Picture } from '../ui/picture'
   import { baseLanguage, searchEngines, searchWith, translate } from '../lookup/lookup'
@@ -629,6 +630,8 @@
   let looking = $state<{ words: string; language: string } | null>(null)
   /** A picture from the book, opened over everything to look at closely (ImageViewer). */
   let viewing = $state<Picture | null>(null)
+  /** A passage being turned into a shareable quote image (QuoteCardDialog). */
+  let quoting = $state<string | null>(null)
   function closePicture() {
     if (viewing?.own) URL.revokeObjectURL(viewing.src)
     viewing = null
@@ -653,6 +656,14 @@
   function translateSelection() {
     const words = takeWords()
     if (words) translate(words, language())
+  }
+  function shareQuoteSelection() {
+    const t = toolbar
+    // Keep paragraph breaks intact (unlike takeWords, which flattens them for search/translate).
+    const text = (t?.text ?? highlights.find((h) => h.cfi === t?.cfi)?.text ?? '').trim()
+    t?.doc.getSelection()?.removeAllRanges()
+    closeToolbar()
+    if (text) quoting = text
   }
 
   // The book's characters (characters.ts). The person button over a selection shows who the words could be
@@ -2045,7 +2056,7 @@
   // The phone's volume buttons, when wanted, turn pages; with a panel or the search open they set the volume again.
   const volumeKeys = (window as unknown as { ReadaheadKeys?: { volumeTurnsPages(on: boolean): void } }).ReadaheadKeys
   $effect(() => {
-    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchOpen && !noting && !looking && !picking && !editingChar && !viewing)
+    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchOpen && !noting && !looking && !picking && !editingChar && !viewing && !quoting)
     return () => volumeKeys?.volumeTurnsPages(false)
   })
   const onVolume = (e: Event) => void ((e as CustomEvent<number>).detail > 0 ? view?.next() : view?.prev())
@@ -2092,6 +2103,7 @@
     if (e.key === ' ' && target?.closest?.('button')) return
     if (e.key === 'Escape') {
       if (viewing) closePicture()
+      else if (quoting) quoting = null
       else if (editingChar) editingChar = null
       else if (picking) picking = null
       else if (looking) looking = null
@@ -2330,6 +2342,7 @@
       onDeleteBookmark={removeBookmark}
       onDeleteHighlight={removeHighlightAt}
       onEditNote={(cfi) => (noting = highlights.find((h) => h.cfi === cfi) ?? null)}
+      onShareHighlight={(h) => (quoting = h.text)}
       characters={sortedCharacters}
       onAddCharacter={(name) => (editingChar = { character: newCharacter(name), isNew: true, quote: '' })}
       onEditCharacter={(c) => (editingChar = { character: c, isNew: false, quote: '' })}
@@ -2449,6 +2462,7 @@
     onRead={readSelection}
     onSearch={searchSelection}
     onTranslate={translateSelection}
+    onQuote={shareQuoteSelection}
     onCharacter={settings.characters ? addCharacter : undefined}
     who={selectedWho}
     onDelete={removeHighlight}
@@ -2482,6 +2496,13 @@
 
 {#if viewing}
   <ImageViewer picture={viewing} name="{book.title} - picture" onClose={closePicture} />
+{/if}
+
+{#if quoting}
+  <QuoteCardDialog
+    quote={{ text: quoting, title: book.title, author: book.author, coverUrl: coverUrl(book) }}
+    onClose={() => (quoting = null)}
+  />
 {/if}
 
 {#if looking}
