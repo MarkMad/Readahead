@@ -237,6 +237,9 @@
   :global(html.mobile) .tick { min-height: 0; width: 28px; height: 28px; }
   :global(html.mobile) .list .tick { width: 22px; height: 22px; }
   .cover { outline: 3px solid transparent; outline-offset: 2px; transition: transform 160ms ease, box-shadow 160ms ease, outline-color 140ms ease, scale 160ms ease; }
+  /* Focused (a long press focuses the cover before its menu opens), the cover keeps its clear ring: the rule that hides
+     a tap's focus ring took it away, and when focus left (a tap on Edit) it came back fading from the text colour. */
+  .cover:focus { outline: 3px solid transparent; }
   .card.picked .cover { outline-color: var(--accent); scale: 0.94; }
   .list .cover { outline-width: 2px; }
   .card.list.picked { background: color-mix(in srgb, var(--accent) 10%, transparent); }
