@@ -20,6 +20,7 @@
     action,
     compact = false,
     width = 440,
+    tools,
     children,
   }: {
     title: string
@@ -28,6 +29,8 @@
     onBack?: () => void
     /** The main button, at the right of the bar. */
     action?: { label: string; run: () => void; disabled?: boolean }
+    /** Icon buttons for less used actions, in the bar before the main button. */
+    tools?: Snippet
     /** Only a field or two: a phone shows it docked at the bottom, not over the whole screen. */
     compact?: boolean
     /** A computer's card is at most this wide, in pixels. */
@@ -133,6 +136,7 @@
         <button type="button" class="icon" aria-label={t('ui.close')} title="{t('ui.close')} (Esc)" onclick={onClose}><Icon name="close" size={20} /></button>
       {/if}
       <h2>{title}</h2>
+      {#if tools}{@render tools()}{/if}
       {#if action}
         <button type="button" class="action" title="{action.label} (Ctrl+Enter)" disabled={action.disabled} onclick={action.run}>
           {action.label}
@@ -162,7 +166,12 @@
     display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; min-height: 0; padding: 0; border: none; border-radius: 50%;
     color: var(--fg); background: none;
   }
-  .icon:hover { color: var(--fg); background: var(--fill); }
+  .icon:hover, header :global(.tool:hover) { color: var(--fg); background: var(--fill); }
+  header :global(.tool) {
+    display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; min-height: 0; padding: 0; border: none; border-radius: 50%;
+    color: var(--muted); background: none;
+  }
+  header :global(.tool:disabled) { opacity: 0.4; }
   .action {
     flex-shrink: 0; padding: 0.5rem 1.1rem; border: none; border-radius: 999px; font-weight: 600; font-size: 0.92rem;
     color: color-mix(in srgb, var(--accent) 85%, var(--fg)); background: color-mix(in srgb, var(--accent) 14%, transparent);
