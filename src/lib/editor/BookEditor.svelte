@@ -477,6 +477,15 @@
     onSaved()
   }
 
+  /** Esc, and a phone's back: a step back at a time. On a phone, from a file's preview or code to the list of files,
+   *  where it was opened from, and only from there out of the editor. (✕ closes it at once.) */
+  function back() {
+    if (editing) return stopEditing(false)
+    if (picking) return stopPicking()
+    if (isMobile && tab !== 'files') return void (tab = 'files')
+    close()
+  }
+
   function close() {
     if (editing) return stopEditing(false)
     if (picking) return stopPicking()
@@ -496,7 +505,7 @@
       e.preventDefault()
       save()
     } else if (e.key === 'Escape' && !confirm && !deleting && !renaming && !paragraph && !document.querySelector('.cm-panel')) {
-      close()
+      back()
     }
   }
 
