@@ -29,6 +29,12 @@
   // Focus starts on Cancel, so a stray Enter never deletes anything.
   onMount(() => cancelButton.focus())
 
+  /** At the page's root, above what asked: a dialog (which moves itself there too) must not cover its own question. */
+  function toBody(node: HTMLElement) {
+    document.body.appendChild(node)
+    return () => node.remove()
+  }
+
   function keydown(e: KeyboardEvent) {
     if (e.key === 'Escape') {
       e.stopPropagation()
@@ -40,7 +46,7 @@
 <svelte:window onkeydown={keydown} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="backdrop" onclick={onCancel}>
+<div class="backdrop" onclick={onCancel} {@attach toBody}>
   <div class="dialog" role="alertdialog" tabindex="-1" aria-modal="true" aria-label={title} onclick={(e) => e.stopPropagation()}>
     <h2>{title}</h2>
     <p>{message}</p>
@@ -54,7 +60,7 @@
 
 <style>
   .backdrop {
-    position: fixed; inset: 0; z-index: 100; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; padding: 1rem;
+    position: fixed; inset: 0; z-index: 110; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; padding: 1rem;
     background: rgb(0 0 0 / 0.45); backdrop-filter: blur(2px); animation: fade 120ms ease-out;
   }
   .dialog {
