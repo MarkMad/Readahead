@@ -11,6 +11,7 @@
   import { isFinished } from './libraryView'
   import { editDetails, editText } from './bookEdit.svelte'
   import { EDITABLE_FORMATS } from '../editor/bookFiles'
+  import { fade } from 'svelte/transition'
 
   // A book's menu: from its card in the library (the ⋯ button or a right click) and from its own page.
   let {
@@ -40,11 +41,31 @@
     onMarkRead: (b: Book, read: boolean) => void
   } = $props()
 
-  // Edit holds two: the book's details, and its text and files (for the books that can be edited). A pointer over it
-  // opens them under it; a tap does the same, as a finger cannot hover.
+  // Edit holds two: the book's details, and its text and files (for the books that can be edited). They are a small
+  // menu of their own beside this one, as a computer's menus do: a pointer over Edit opens it, a tap does too. It is
+  // inside this menu's element (so a tap in it is not a tap outside), but placed on the screen by itself.
   const canEditText = $derived(EDITABLE_FORMATS.includes(book.format))
   let editOpen = $state(false)
+  let editItem = $state<HTMLElement>()
+  let place = $state({ left: 0, top: 0 })
   const hovers = matchMedia('(hover: hover)').matches
+  const SUB_WIDTH = 290
+
+  function openEdit() {
+    const item = editItem?.getBoundingClientRect()
+    const menu = editItem?.closest('.popover')?.getBoundingClientRect()
+    if (!item || !menu) return
+    // Right of the menu; else left of it; on a narrow screen, over it, just under Edit.
+    let left = menu.right - 4
+    let top = item.top - 5
+    if (left + SUB_WIDTH > innerWidth - 8) left = menu.left - SUB_WIDTH + 4
+    if (left < 8) {
+      left = Math.max(8, Math.min(item.left + 24, innerWidth - SUB_WIDTH - 8))
+      top = item.bottom - 2
+    }
+    place = { left, top: Math.max(8, Math.min(top, innerHeight - 150)) }
+    editOpen = true
+  }
 
   const pinned = $derived(isPinned(book.id))
   const read = $derived(isFinished(book))
@@ -81,13 +102,20 @@
   </button>
   {#if canEditText}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="group" onmouseenter={() => hovers && (editOpen = true)} onmouseleave={() => hovers && (editOpen = false)}>
-      <button role="menuitem" aria-haspopup="true" aria-expanded={editOpen} onclick={() => (editOpen = !editOpen)}>
+    <div class="group" onmouseenter={() => hovers && openEdit()} onmouseleave={() => hovers && (editOpen = false)}>
+      <button
+        bind:this={editItem}
+        role="menuitem"
+        class:held={editOpen}
+        aria-haspopup="true"
+        aria-expanded={editOpen}
+        onclick={() => (editOpen ? (editOpen = false) : openEdit())}
+      >
         <Icon name="pencil" size={14} /> <span class="grow">{t('book.editMenu')}</span>
-        <span class="chev" class:open={editOpen}><Icon name="chevron" size={12} /></span>
+        <span class="chev"><Icon name="chevron" size={12} /></span>
       </button>
       {#if editOpen}
-        <div class="sub" role="group">
+        <div class="sub" role="menu" style:left="{place.left}px" style:top="{place.top}px" style:width="{SUB_WIDTH}px" transition:fade={{ duration: 100 }}>
           <button role="menuitem" class="two" onclick={act(() => editDetails(book))}>
             <Icon name="info" size={14} />
             <span class="lines"><span>{t('book.editDetails')}</span><small>{t('book.editDetailsHint')}</small></span>
@@ -137,9 +165,14 @@
   .group { display: flex; flex-direction: column; }
   .group > button { width: 100%; }
   .grow { flex: 1; }
-  .chev { display: grid; transition: rotate 150ms ease; rotate: 90deg; }
-  .chev.open { rotate: -90deg; }
-  .sub { display: flex; flex-direction: column; margin: 2px 0 4px 0.9rem; padding-left: 0.35rem; border-left: 2px solid color-mix(in srgb, var(--muted) 25%, transparent); }
+  .chev { display: grid; }
+  .held { background: color-mix(in srgb, var(--fg) 8%, transparent); }
+  /* A menu of its own, beside the book's: fixed on the screen, so the book's menu does not clip it. */
+  .sub {
+    position: fixed; z-index: 101; display: flex; flex-direction: column; padding: 4px; border-radius: 10px; max-width: calc(100vw - 16px);
+    box-sizing: border-box; background: var(--bg); border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+  }
   .lines small { font-size: 0.75rem; color: var(--muted); }
   :global(html.mobile) .lines small { font-size: 0.85rem; }
 </style>
