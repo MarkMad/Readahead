@@ -34,6 +34,7 @@
     notes: '<path d="M5 7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v8.5L14.5 20H8a3 3 0 0 1-3-3z"/><path d="M14.5 20v-2.5a2 2 0 0 1 2-2H19"/><path d="M9 9h6M9 12.5h3.5"/>',
     fullscreen: '<path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3"/>',
     exitFullscreen: '<path d="M9 4v3a2 2 0 0 1-2 2H4M20 9h-3a2 2 0 0 1-2-2V4M15 20v-3a2 2 0 0 1 2-2h3M4 15h3a2 2 0 0 1 2 2v3"/>',
+    checkAll: '<path d="M3.5 7.5l2.2 2.2L10 5.5"/><path d="M3.5 15.5l2.2 2.2L10 13.5"/><path d="M13.5 8h7M13.5 16h7"/>',
     pencil: '<path d="M4.5 19.5l1-4.5L16 4.5a2.1 2.1 0 0 1 3 3L8.5 18z"/><path d="M14 6.5l3 3"/>',
     toc: '<path d="M9.5 6h10.5M9.5 12h10.5M9.5 18h10.5"/><circle cx="4.7" cy="6" r="0.9"/><circle cx="4.7" cy="12" r="0.9"/><circle cx="4.7" cy="18" r="0.9"/>',
     external: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v3.5a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 4 17.5v-9A2.5 2.5 0 0 1 6.5 6H10"/>',

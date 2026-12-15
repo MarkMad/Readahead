@@ -25,6 +25,7 @@
     type EditableBook,
     type FileKind,
     type TocEntry,
+    renameFile,
   } from './bookFiles'
   import { buildPreview, paragraphAt, putBack, Resources, type Preview } from './preview'
   import type { Lang } from './codemirror'
@@ -54,7 +55,14 @@
   let confirm = $state<'leave' | 'restore' | null>(null)
   /** The left side: the book's files, or its table of contents. */
   let side = $state<'files' | 'toc'>('files')
-  let deleting = $state.raw<BookFile | null>(null)
+  /** The files asked about, to delete them. */
+  let deleting = $state.raw<BookFile[] | null>(null)
+  /** The file being renamed, and the name typed for it. */
+  let renaming = $state.raw<BookFile | null>(null)
+  let newName = $state('')
+  // Picking files (a phone: hold one to start; a computer has a pencil and a bin on each instead). Back or ✕ stops.
+  let picking = $state(false)
+  let picked = $state.raw(new Set<string>())
   let naming = $state<string | null>(null)
   let adder: HTMLInputElement
   let originals = new Map<string, string>()
@@ -166,18 +174,90 @@
     open(last)
   }
 
-  function deleteFile() {
-    const f = deleting
+  function deleteFiles() {
+    const files = deleting ?? []
     deleting = null
-    if (!ebook || !f) return
-    removeFile(ebook, f.path)
-    originals.delete(f.path)
+    stopPicking()
+    if (!ebook || !files.length) return
+    for (const f of files) {
+      removeFile(ebook, f.path)
+      originals.delete(f.path)
+    }
     deletedSome = true
     rev++
-    if (current === f || chapter === f) {
-      if (chapter === f) chapter = null
-      open(listed(ebook).find((x) => x.kind === 'text') ?? null)
-    }
+    if (chapter && files.includes(chapter)) chapter = null
+    if ((current && files.includes(current)) || !chapter) open(listed(ebook).find((x) => x.kind === 'text') ?? null)
+  }
+
+  function startRename(f: BookFile) {
+    renaming = f
+    newName = f.path.split('/').pop() ?? f.path
+  }
+
+  function rename() {
+    const f = renaming
+    if (!ebook || !f) return
+    const name = newName.trim()
+    const old = f.path.split('/').pop() ?? f.path
+    // The ending stays what it was when it is left out: "chapter-2" for "chapter-1.xhtml" is "chapter-2.xhtml".
+    const ext = old.includes('.') ? old.slice(old.lastIndexOf('.')) : ''
+    const wanted = name.includes('.') || !ext ? name : name + ext
+    const to = renameFile(ebook, f.path, wanted)
+    if (!to) return say(t('editor.nameTaken'))
+    renaming = null
+    stopPicking()
+    rev++
+    say(t('editor.renamed'))
+  }
+
+  // ---- picking files ------------------------------------------------------------------------------------------------
+
+  const canPick = (f: BookFile) => ebook?.format === 'epub' && !isEssential(ebook, f)
+  const pickable = $derived.by(() => {
+    void rev
+    return ebook ? listed(ebook).filter(canPick) : []
+  })
+  const pickedFiles = $derived(pickable.filter((f) => picked.has(f.path)))
+
+  function togglePick(f: BookFile) {
+    if (!canPick(f)) return
+    const next = new Set(picked)
+    if (next.has(f.path)) next.delete(f.path)
+    else next.add(f.path)
+    picked = next
+  }
+  function stopPicking() {
+    picking = false
+    picked = new Set()
+  }
+  const pickAll = () => (picked = pickedFiles.length === pickable.length ? new Set() : new Set(pickable.map((f) => f.path)))
+
+  // A hold on a file starts picking, with it picked; the tap that ends the hold does nothing more.
+  let holdTimer = 0
+  let held = false
+  let holdFrom = { x: 0, y: 0 }
+  function holdStart(e: PointerEvent, f: BookFile) {
+    held = false
+    if (!isMobile || picking || !canPick(f)) return
+    holdFrom = { x: e.clientX, y: e.clientY }
+    holdTimer = window.setTimeout(() => {
+      held = true
+      picking = true
+      picked = new Set([f.path])
+      navigator.vibrate?.(15)
+    }, 450)
+  }
+  function holdMove(e: PointerEvent) {
+    if (holdTimer && Math.hypot(e.clientX - holdFrom.x, e.clientY - holdFrom.y) > 10) holdEnd()
+  }
+  function holdEnd() {
+    clearTimeout(holdTimer)
+    holdTimer = 0
+  }
+  function tapFile(f: BookFile) {
+    if (held) return void (held = false)
+    if (picking) togglePick(f)
+    else open(f)
   }
   /** A file taken away is a change to save, though no text changed. */
   let deletedSome = $state(false)
@@ -207,6 +287,19 @@
 
   /** What the preview shows: the open chapter, or for a style the chapter last opened. */
   const shown = $derived(current?.kind === 'style' ? chapter : current?.kind === 'text' ? current : null)
+
+  // The chapters in reading order, to step through them under the preview.
+  const chapters = $derived.by(() => {
+    void rev
+    return ebook ? listed(ebook).filter((f) => f.kind === 'text') : []
+  })
+  const at = $derived(shown ? chapters.indexOf(shown) : -1)
+  function step(by: number) {
+    const next = chapters[at + by]
+    if (!next) return
+    open(next)
+    if (isMobile) tab = 'preview'
+  }
   let preview = $state.raw<Preview | null>(null)
   let frame = $state<HTMLIFrameElement>()
   let keepScroll: { path: string; y: number } | null = null
@@ -386,6 +479,7 @@
 
   function close() {
     if (editing) return stopEditing(false)
+    if (picking) return stopPicking()
     if (changed.size || deletedSome) confirm = 'leave'
     else onClose()
   }
@@ -401,7 +495,7 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
       e.preventDefault()
       save()
-    } else if (e.key === 'Escape' && !confirm && !paragraph && !document.querySelector('.cm-panel')) {
+    } else if (e.key === 'Escape' && !confirm && !deleting && !renaming && !paragraph && !document.querySelector('.cm-panel')) {
       close()
     }
   }
@@ -443,7 +537,17 @@
 
 <svelte:window onkeydown={keydown} />
 
-<div class="editor" class:phone={isMobile} role="application" aria-label={t('editor.heading', { title: book.title })}>
+<!-- A window over the app: a phone's back comes here as Esc (see App), and leaves picking, then the editor. -->
+<div class="editor" class:phone={isMobile} role="dialog" aria-modal="true" aria-label={t('editor.heading', { title: book.title })}>
+  {#if picking}
+  <header class="picking">
+    <button class="icon" title={t('editor.stopPicking')} aria-label={t('editor.stopPicking')} onclick={stopPicking}><Icon name="close" size={20} /></button>
+    <div class="name"><strong>{t('editor.picked', { n: pickedFiles.length })}</strong></div>
+    <button class="icon" class:on={pickedFiles.length === pickable.length} title={t('editor.pickAll')} aria-label={t('editor.pickAll')} onclick={pickAll}><Icon name="checkAll" size={19} /></button>
+    <button class="icon" disabled={pickedFiles.length !== 1} title={t('editor.rename')} aria-label={t('editor.rename')} onclick={() => startRename(pickedFiles[0]!)}><Icon name="pencil" size={18} /></button>
+    <button class="icon danger" disabled={!pickedFiles.length} title={t('editor.delete')} aria-label={t('editor.delete')} onclick={() => (deleting = pickedFiles)}><Icon name="trash" size={19} /></button>
+  </header>
+  {:else}
   <header>
     <button class="icon" title="{t('ui.close')} (Esc)" aria-label={t('ui.close')} onclick={close}><Icon name="close" size={20} /></button>
     <div class="name">
@@ -467,6 +571,7 @@
       {t('ui.save')}{#if changed.size}<span class="count">{changed.size}</span>{/if}
     </button>
   </header>
+  {/if}
 
   {#if problem}
     <p class="problem">{problem}</p>
@@ -502,14 +607,32 @@
           <h3>{label[g.kind]} <span>{g.files.length}</span></h3>
           <ul>
             {#each g.files as f (f.path)}
-              <li>
-                <button class:current={f === current} onclick={() => open(f)} title={f.path}>
-                  <Icon name={icon[f.kind]} size={15} />
+              <li class:picked={picking && picked.has(f.path)}>
+                <button
+                  class:current={!picking && f === current}
+                  class:unpickable={picking && !canPick(f)}
+                  onclick={() => tapFile(f)}
+                  onpointerdown={(e) => holdStart(e, f)}
+                  onpointermove={holdMove}
+                  onpointerup={holdEnd}
+                  onpointercancel={holdEnd}
+                  oncontextmenu={(e) => isMobile && e.preventDefault()}
+                  title={f.path}
+                  aria-pressed={picking ? picked.has(f.path) : undefined}
+                >
+                  {#if picking}
+                    <span class="tick" class:on={picked.has(f.path)}><Icon name="check" size={13} /></span>
+                  {:else}
+                    <Icon name={icon[f.kind]} size={15} />
+                  {/if}
                   <span class="file-name">{nameOf(f)}</span>
                   {#if changed.has(f.path)}<span class="dot" title={t('editor.changed')}></span>{/if}
                 </button>
-                {#if ebook.format === 'epub' && !isEssential(ebook, f)}
-                  <button class="remove" title={t('editor.delete')} aria-label={t('editor.delete')} onclick={() => (deleting = f)}><Icon name="trash" size={14} /></button>
+                {#if !isMobile && canPick(f)}
+                  <span class="row-tools">
+                    <button class="rename" title={t('editor.rename')} aria-label={t('editor.rename')} onclick={() => startRename(f)}><Icon name="pencil" size={13} /></button>
+                    <button class="remove" title={t('editor.delete')} aria-label={t('editor.delete')} onclick={() => (deleting = [f])}><Icon name="trash" size={14} /></button>
+                  </span>
                 {/if}
               </li>
             {/each}
@@ -548,6 +671,16 @@
             <p class="hint">{isMobile ? t('editor.tapHint') : t('editor.dblHint')}</p>
           {/if}
           <iframe bind:this={frame} src={preview.url} title={t('editor.preview')} onload={wire}></iframe>
+          {#if chapters.length > 1 && at >= 0 && !editing}
+            <div class="steps">
+              <button disabled={at <= 0} title={t('editor.previous')} aria-label={t('editor.previous')} onclick={() => step(-1)}><Icon name="back" size={20} /></button>
+              <span class="where">
+                <span class="where-name">{nameOf(chapters[at]!)}</span>
+                <small>{t('editor.chapterOf', { n: at + 1, total: chapters.length })}</small>
+              </span>
+              <button disabled={at >= chapters.length - 1} title={t('editor.next')} aria-label={t('editor.next')} onclick={() => step(1)}><Icon name="chevron" size={20} /></button>
+            </div>
+          {/if}
         {:else}
           <p class="empty">{t('editor.noPreview')}</p>
         {/if}
@@ -594,13 +727,40 @@
 
 {#if deleting}
   <ConfirmDialog
-    title={t('editor.deleteTitle', { name: deleting.path.split('/').pop() ?? deleting.path })}
+    title={deleting.length === 1
+      ? t('editor.deleteTitle', { name: deleting[0]!.path.split('/').pop() ?? deleting[0]!.path })
+      : t('editor.deleteManyTitle', { n: deleting.length })}
     message={t('editor.deleteMessage')}
     confirmLabel={t('editor.delete')}
     danger
-    onConfirm={deleteFile}
+    onConfirm={deleteFiles}
     onCancel={() => (deleting = null)}
   />
+{/if}
+
+{#if renaming}
+  <Dialog title={t('editor.rename')} compact onClose={() => (renaming = null)} action={{ label: t('editor.rename'), run: rename }}>
+    <label class="named">
+      <span class="field-label">{t('editor.fileName')}</span>
+      <!-- The name before its ending is selected, so what is typed replaces it and the ending stays. -->
+      <input
+        class="filled"
+        bind:value={newName}
+        spellcheck="false"
+        autocapitalize="off"
+        onkeydown={(e) => e.key === 'Enter' && rename()}
+        {@attach (el: HTMLInputElement) => {
+          // A frame later: the dialog moves itself to the page's root once it is made, which takes focus away.
+          requestAnimationFrame(() => {
+            el.focus()
+            const dot = el.value.lastIndexOf('.')
+            el.setSelectionRange(0, dot > 0 ? dot : el.value.length)
+          })
+        }}
+      />
+      <span class="rename-note">{t('editor.renameNote')}</span>
+    </label>
+  </Dialog>
 {/if}
 
 {#if confirm === 'leave'}
@@ -675,11 +835,6 @@
     color: var(--fg); background: var(--fill);
   }
   .adds button:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); }
-  .remove {
-    position: absolute; right: 0.3rem; display: grid; place-items: center; width: 28px; height: 28px; min-height: 0; padding: 0; border: none;
-    border-radius: 50%; color: #e5484d; background: var(--bg); opacity: 0;
-  }
-  .files li:hover .remove, .files li:focus-within .remove, .phone .files li .remove { opacity: 1; }
   .toc li button { padding-left: calc(0.6rem + var(--depth) * 0.9rem); white-space: normal; }
   .toc li button { display: block; width: 100%; min-height: 32px; padding-top: 0.35rem; padding-bottom: 0.35rem; border: none; border-radius: 10px; text-align: left; font-size: 0.86rem; color: var(--fg); background: none; }
   .toc li button:hover { background: var(--fill); }
@@ -697,21 +852,47 @@
   .files li button :global(svg) { flex-shrink: 0; opacity: 0.7; }
   .file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dot { flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
-  /* After the rules for a file's own button, which it is too: round, its bin in the middle. */
   /* The name takes what is left, and shortens with an ellipsis: a long chapter title pushed the bin off the row. */
   .files li > button:first-child { flex: 1 1 0; min-width: 0; }
   /* A list to tap, not text to select: holding a row on a phone selected its words. */
   .files { -webkit-user-select: none; user-select: none; }
-  .files li .remove {
-    flex: none; display: grid; place-items: center; width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%;
-    color: #e5484d;
+  /* A computer: a pencil and a bin over the row's end, under the pointer. */
+  .row-tools { position: absolute; right: 0.3rem; display: flex; gap: 0.1rem; opacity: 0; }
+  .files li:hover .row-tools, .files li:focus-within .row-tools { opacity: 1; }
+  /* Under the pointer the name makes room for them, shortening with its ellipsis. */
+  .files li:hover > button:first-child, .files li:focus-within > button:first-child { padding-right: 62px; }
+  .files li .row-tools button {
+    flex: none; display: grid; place-items: center; width: 26px; height: 26px; min-height: 0; padding: 0; border-radius: 50%;
+    color: var(--muted); background: none;
   }
-  /* A phone: beside the row, not over it, the bin under the group's count. */
-  .phone .files li .remove { position: static; width: 44px; height: 44px; margin-right: -0.15rem; color: var(--muted); background: none; }
-  .phone .files li .remove:active { color: #e5484d; background: color-mix(in srgb, #e5484d 10%, transparent); }
-  .phone .files li .remove :global(svg) { width: 18px; height: 18px; opacity: 1; }
+  .files li .row-tools button:hover { color: var(--fg); background: var(--fill); }
+  .files li .row-tools .remove:hover { color: #e5484d; background: color-mix(in srgb, #e5484d 10%, transparent); }
+  /* Picking: a round tick in place of the file's icon. */
+  .tick {
+    flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: transparent;
+    border: 2px solid color-mix(in srgb, var(--fg) 35%, transparent);
+  }
+  .tick.on { color: #fff; border-color: var(--accent); background: var(--accent); }
+  .files li .tick :global(svg) { opacity: 1; }
+  .files li.picked > button:first-child { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .unpickable { opacity: 0.45; }
+  header .icon.danger { color: #e5484d; }
+  header .icon:disabled { opacity: 0.35; }
+  .rename-note { font-size: 0.8rem; color: var(--muted); }
 
   .code-pane { min-width: 0; min-height: 0; overflow: hidden; }
+  /* Under the preview: the chapter before and after, its name and place between them. Light, as the page above it. */
+  .steps { flex-shrink: 0; display: flex; align-items: center; gap: 0.3rem; padding: 0.3rem 0.4rem; color: #2a2722; background: #f1efe9; border-top: 1px solid #e4e0d6; }
+  .steps button {
+    flex: none; display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; border: none; border-radius: 50%;
+    color: #2a2722; background: none;
+  }
+  .steps button:hover:not(:disabled) { background: rgb(0 0 0 / 0.06); }
+  .steps button:disabled { opacity: 0.3; }
+  .where { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .where-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.88rem; font-weight: 600; }
+  .where small { font-size: 0.74rem; color: #6b665e; }
+  .phone .steps button { width: 46px; height: 46px; }
   .preview-pane { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); background: #fbfaf6; }
   iframe { flex: 1; width: 100%; border: none; background: #fbfaf6; }
   .hint, .broken, .edit-bar { flex-shrink: 0; margin: 0; padding: 0.45rem 0.9rem; font-size: 0.82rem; }
