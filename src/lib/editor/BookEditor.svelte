@@ -103,9 +103,20 @@
     }
   })
 
+  /** The open file's text: a file's text changes in place, so this follows `rev`. */
+  const currentText = $derived.by(() => {
+    void rev
+    return current?.text ?? null
+  })
+  /** The entry of the contents last opened. */
+  let atEntry = $state.raw<TocEntry | null>(null)
+  /** A chapter's name in the list of files: its title in the book's contents, when it has one. */
+  const tocNames = $derived(new Map([...toc].reverse().map((e) => [e.path, e.label])))
+
   /** Where the preview goes once the chapter is in it. */
   let pendingTarget: string | null = null
   function openAt(entry: TocEntry) {
+    atEntry = entry
     const file = ebook?.files.find((f) => f.path === entry.path)
     if (!file) return
     if (file === shown && frame?.contentDocument && !editing) {
@@ -402,7 +413,8 @@
     other: t('editor.groupOther'),
   }
   const icon: Record<FileKind, IconName> = { text: 'book', style: 'palette', image: 'image', font: 'font', other: 'code' }
-  const nameOf = (f: BookFile) => (f.kind === 'text' && ebook?.format === 'epub' ? chapterName(f) : (f.path.split('/').pop() ?? f.path))
+  const nameOf = (f: BookFile) =>
+    f.kind === 'text' && ebook?.format === 'epub' ? (tocNames.get(f.path) ?? chapterName(f)) : (f.path.split('/').pop() ?? f.path)
 
   // A font's preview: the font itself, with a line of text in it.
   let fontFamily = $state('')
@@ -471,7 +483,7 @@
             <ul class="toc">
               {#each toc as entry, i (i)}
                 <li style:--depth={entry.depth}>
-                  <button class:current={entry.path === shown?.path} onclick={() => openAt(entry)}>{entry.label || entry.path}</button>
+                  <button class:current={entry === atEntry} class:here={entry.path === shown?.path} onclick={() => openAt(entry)}>{entry.label || entry.path}</button>
                 </li>
               {/each}
             </ul>
@@ -508,7 +520,7 @@
       <section class="code-pane">
         {#if current?.text != null}
           {#key current}
-            <CodeEditor bind:this={code} text={current.text} lang={langOf(current)} onChange={typed} />
+            <CodeEditor bind:this={code} text={currentText ?? ''} lang={langOf(current)} onChange={typed} />
           {/key}
         {:else if current}
           <p class="empty">{t('editor.binary')}</p>
@@ -671,7 +683,8 @@
   .toc li button { padding-left: calc(0.6rem + var(--depth) * 0.9rem); white-space: normal; }
   .toc li button { display: block; width: 100%; min-height: 32px; padding-top: 0.35rem; padding-bottom: 0.35rem; border: none; border-radius: 10px; text-align: left; font-size: 0.86rem; color: var(--fg); background: none; }
   .toc li button:hover { background: var(--fill); }
-  .toc li button.current { color: color-mix(in srgb, var(--accent) 85%, var(--fg)); }
+  .toc li button.here { color: color-mix(in srgb, var(--accent) 70%, var(--fg)); }
+  .toc li button.current { font-weight: 600; background: color-mix(in srgb, var(--accent) 13%, transparent); }
   .phone .toc li button { min-height: 44px; font-size: 0.98rem; }
   .none { margin: 1rem 0.6rem; font-size: 0.86rem; color: var(--muted); }
   .named { display: flex; flex-direction: column; gap: 0.35rem; }
