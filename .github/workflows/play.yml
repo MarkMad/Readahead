@@ -48,12 +48,13 @@ jobs:
         with:
           workspaces: './src-tauri -> target'
 
-      # The cache keeps the voice libraries' build notes (sherpa-onnx, piper-phonemize) but not the libraries they
-      # downloaded into target/, so their builds would skip the download and find nothing: run them again.
+      # The cache keeps the voice libraries' build notes and unpacked folders (sherpa-onnx, piper-phonemize) but not the
+      # library files in them, so their builds would skip the download and find nothing: download them again.
       - name: Fetch the voice libraries again
         shell: bash
         run: |
           [ -d src-tauri/target ] || exit 0
+          rm -rf src-tauri/target/sherpa-onnx-prebuilt src-tauri/target/piper-phonemize-prebuilt
           find src-tauri/target -type d \( -name 'sherpa-onnx-sys-*' -o -name 'piper-phonemize-sys-*' \) -prune -exec rm -rf {} +
 
       - name: Install frontend dependencies
