@@ -56,6 +56,8 @@
   import FolderNameDialog from './FolderNameDialog.svelte'
   import MoveDialog from './MoveDialog.svelte'
   import TagsDialog from './TagsDialog.svelte'
+  import BookDetailsDialog from './BookDetailsDialog.svelte'
+  import { bookEdit } from './bookEdit.svelte'
   import MergeTagsDialog from './MergeTagsDialog.svelte'
   import { libraryNav } from './libraryNav.svelte'
   import {
@@ -845,6 +847,17 @@
     others={tagsOf(books).filter((t) => t.toLowerCase() !== tag.toLowerCase())}
     onMerge={(from, to) => organise(retag(from, to))}
     onCancel={() => (dialog = null)}
+  />
+{:else if bookEdit.details}
+  {@const book = bookEdit.details}
+  <BookDetailsDialog
+    {book}
+    onClose={() => (bookEdit.details = null)}
+    onSaved={async () => {
+      bookEdit.details = null
+      await refresh()
+      syncNow()
+    }}
   />
 {:else if dialog?.kind === 'tags'}
   {@const book = dialog.book}
