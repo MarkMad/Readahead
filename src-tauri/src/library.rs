@@ -304,6 +304,8 @@ impl Library {
         // When the book's file was last edited in the app (0: never), and which edit this device last stored for sync.
         add_column(&db, "books", "file_at", "INTEGER NOT NULL DEFAULT 0");
         add_column(&db, "books", "file_stored_at", "INTEGER NOT NULL DEFAULT 0");
+        // When the reader last chose the cover (0: never), so the latest choice reaches their other devices.
+        add_column(&db, "books", "cover_at", "INTEGER NOT NULL DEFAULT 0");
         Ok(Self { db: Mutex::new(db), root })
     }
 
@@ -654,7 +656,12 @@ impl Library {
 
     /// A cover the reader picked: under a new name, so the page shows it at once rather than the old one it has kept.
     pub fn change_cover(&self, id: &str, ext: &str, bytes: &[u8]) -> Result<String, String> {
-        self.keep_cover(format!("{id}-{}.{ext}", now()), id, bytes)
+        // "<id>.<time>.<ext>": sync finds a book's covers by their name starting with its id and a dot.
+        let at = now();
+        let path = self.keep_cover(format!("{id}.{at}.{ext}"), id, bytes)?;
+        let db = self.db.lock().map_err(err)?;
+        db.execute("UPDATE books SET cover_at = ?2 WHERE id = ?1", params![id, at]).map_err(err)?;
+        Ok(path)
     }
 
     fn keep_cover(&self, name: String, id: &str, bytes: &[u8]) -> Result<String, String> {
@@ -673,7 +680,7 @@ impl Library {
     pub fn remove_cover(&self, id: &str) -> Result<(), String> {
         let db = self.db.lock().map_err(err)?;
         let old: Option<String> = db.query_row("SELECT cover FROM books WHERE id = ?1", [id], |r| r.get(0)).optional().map_err(err)?.flatten();
-        db.execute("UPDATE books SET cover = NULL WHERE id = ?1", [id]).map_err(err)?;
+        db.execute("UPDATE books SET cover = NULL, cover_at = ?2 WHERE id = ?1", params![id, now()]).map_err(err)?;
         if let Some(old) = old {
             let _ = fs::remove_file(self.root.join("covers").join(old));
         }
