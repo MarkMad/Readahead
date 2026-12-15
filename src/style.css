@@ -32,6 +32,11 @@ button {
   font: inherit; color: inherit; background: transparent;
   border: 1px solid var(--muted); border-radius: 6px; padding: 0.45rem 0.9rem; cursor: pointer;
 }
+/* What is pressed is not text to select or copy: a button's words, a tab's, a menu item's, a switch's. A long press on
+   a phone selected them; a drag across them on a computer did too. */
+button, [role='button'], [role='menuitem'], [role='tab'], [role='switch'], [role='option'], label:has(input[type='checkbox']), summary {
+  -webkit-user-select: none; user-select: none;
+}
 button:hover { border-color: var(--accent); color: var(--accent); }
 button.ghost {
   display: inline-flex; align-items: center; gap: 0.4rem; height: 30px; padding: 0 0.7rem;
