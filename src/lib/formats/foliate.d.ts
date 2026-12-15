@@ -21,6 +21,8 @@ export interface FoliateRelocate {
   cfi: string
   /** The text on screen. */
   range?: Range
+  /** Why foliate relocated ('page', 'snap', 'scroll', 'navigation', 'selection', 'anchor'). */
+  reason?: string
 }
 
 export interface TocItem {
@@ -32,8 +34,18 @@ export interface TocItem {
 export interface FoliateView extends HTMLElement {
   book: {
     metadata?: { title?: string | Record<string, string>; author?: unknown }
-    sections: { size?: number; linear?: string }[]
+    sections: {
+      size?: number
+      linear?: string
+      resolveHref?: (href: string) => string
+      createDocument?: () => Promise<Document> | Document
+    }[]
     toc?: TocItem[] | null
+    resolveHref?: (href: string) =>
+      | { index: number; anchor: (doc: Document) => Element | Range | number | null | undefined }
+      | Promise<{ index: number; anchor: (doc: Document) => Element | Range | number | null | undefined } | null>
+      | null
+    isExternal?: (uri: string) => boolean
   }
   isFixedLayout: boolean
   /** The latest reported location (set when the book relocates). */
