@@ -229,7 +229,7 @@ async function saveCover(book: Book, parsed: ParsedBook): Promise<boolean> {
 }
 
 /** What a book's file says about itself, for the book's page; '' for what it does not say. */
-export interface BookDetails {
+export interface FileDetails {
   /** Plain text. */
   description: string
   subjects: string[]
@@ -247,7 +247,7 @@ export interface BookDetails {
   pages: number
 }
 
-export async function readDetails(book: Book): Promise<BookDetails> {
+export async function readDetails(book: Book): Promise<FileDetails> {
   const bytes = await readBookBytes(book)
   const size = bytes.byteLength
   const file = await fileFrom(book, bytes)

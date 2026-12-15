@@ -7,7 +7,7 @@
   import BookActions from './BookActions.svelte'
   import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from './bookMenu.svelte'
   import type { TagAction } from './folders'
-  import { coverUrl, readDetails, type Book, type BookDetails } from './library'
+  import { coverUrl, readDetails, type Book, type FileDetails } from './library'
   import { isFinished } from './libraryView'
   import { listBookmarks, type Bookmark } from '../reader/bookmarks'
   import { colorValue, listHighlights, type Highlight } from '../reader/highlights'
@@ -51,7 +51,7 @@
     onTag: (action: TagAction, tag: string) => void
   } = $props()
 
-  let details = $state<BookDetails | null>(null)
+  let details = $state<FileDetails | null>(null)
   let unreadable = $state(false)
   let bookmarks = $state<Bookmark[]>([])
   let highlights = $state<Highlight[]>([])
