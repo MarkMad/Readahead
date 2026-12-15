@@ -608,13 +608,35 @@ pub(crate) fn body_bytes(body: &InvokeBody) -> Result<Cow<'_, [u8]>, String> {
 impl Library {
     /// Keep a picture as a book's cover; returns where it is.
     pub fn set_cover(&self, id: &str, ext: &str, bytes: &[u8]) -> Result<String, String> {
-        let name = format!("{id}.{ext}");
+        self.keep_cover(format!("{id}.{ext}"), id, bytes)
+    }
+
+    /// A cover the reader picked: under a new name, so the page shows it at once rather than the old one it has kept.
+    pub fn change_cover(&self, id: &str, ext: &str, bytes: &[u8]) -> Result<String, String> {
+        self.keep_cover(format!("{id}-{}.{ext}", now()), id, bytes)
+    }
+
+    fn keep_cover(&self, name: String, id: &str, bytes: &[u8]) -> Result<String, String> {
         let path = self.root.join("covers").join(&name);
         fs::write(&path, bytes).map_err(err)?;
         let db = self.db.lock().map_err(err)?;
+        let old: Option<String> = db.query_row("SELECT cover FROM books WHERE id = ?1", [id], |r| r.get(0)).optional().map_err(err)?.flatten();
         db.execute("UPDATE books SET cover = ?2 WHERE id = ?1", params![id, name])
             .map_err(err)?;
+        if let Some(old) = old.filter(|o| *o != name) {
+            let _ = fs::remove_file(self.root.join("covers").join(old));
+        }
         Ok(path.to_string_lossy().into_owned())
+    }
+
+    pub fn remove_cover(&self, id: &str) -> Result<(), String> {
+        let db = self.db.lock().map_err(err)?;
+        let old: Option<String> = db.query_row("SELECT cover FROM books WHERE id = ?1", [id], |r| r.get(0)).optional().map_err(err)?.flatten();
+        db.execute("UPDATE books SET cover = NULL WHERE id = ?1", [id]).map_err(err)?;
+        if let Some(old) = old {
+            let _ = fs::remove_file(self.root.join("covers").join(old));
+        }
+        Ok(())
     }
 }
 
@@ -636,7 +658,18 @@ pub async fn save_cover(lib: State<'_, Library>, request: Request<'_>) -> Result
         Some("image/svg+xml") => "svg",
         _ => "jpg",
     };
-    lib.set_cover(&id, ext, &bytes)
+    // "x-cover-edit": the reader picked it, rather than it being read from the book.
+    if header("x-cover-edit").is_some() {
+        lib.change_cover(&id, ext, &bytes)
+    } else {
+        lib.set_cover(&id, ext, &bytes)
+    }
+}
+
+/// Take a book's cover away (the library then draws one from its title).
+#[tauri::command]
+pub async fn remove_cover(lib: State<'_, Library>, id: String) -> Result<(), String> {
+    lib.remove_cover(&id)
 }
 
 #[tauri::command]

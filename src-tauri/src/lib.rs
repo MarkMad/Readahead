@@ -110,6 +110,7 @@ pub fn run() {
             library::read_library_book,
             library::set_book_meta,
             library::set_book_details,
+            library::remove_cover,
             library::save_cover,
             library::share_copy,
             pictures::save_picture,
