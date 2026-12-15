@@ -5,6 +5,8 @@
   import ConfirmDialog from '../ui/ConfirmDialog.svelte'
   import Icon from '../ui/Icon.svelte'
   import { fade } from 'svelte/transition'
+  import { EDITABLE_FORMATS } from '../editor/bookFiles'
+  import { editText } from './bookEdit.svelte'
   import { isMobile } from '../platform/platform'
   import {
     changeCover,
@@ -35,6 +37,30 @@
   let busy = $state(false)
   /** The cover's buttons, shown on it. */
   let coverMenu = $state(false)
+  let coverBox = $state<HTMLElement>()
+  // The cover's menu closes on a tap anywhere else, and on Esc (a phone's back) before the dialog would.
+  $effect(() => {
+    if (!coverMenu) return
+    // A tap elsewhere only closes the menu: the click it makes is swallowed, so the row under it does not open.
+    const away = (e: PointerEvent) => {
+      if (coverBox?.contains(e.target as Node)) return
+      coverMenu = false
+      const swallow = (c: MouseEvent) => (c.stopPropagation(), c.preventDefault())
+      document.addEventListener('click', swallow, { capture: true, once: true })
+      setTimeout(() => document.removeEventListener('click', swallow, { capture: true }), 600)
+    }
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopImmediatePropagation()
+      coverMenu = false
+    }
+    document.addEventListener('pointerdown', away, true)
+    window.addEventListener('keydown', esc, true)
+    return () => {
+      document.removeEventListener('pointerdown', away, true)
+      window.removeEventListener('keydown', esc, true)
+    }
+  })
   let confirmRemove = $state(false)
   let problem = $state('')
   /** On a phone: the field open on a page of its own. */
@@ -71,6 +97,8 @@
       const fromFile = await detailsFromFile(start)
       details = { ...fromFile.details, ...pickFilled(details) }
       if (!author) author = fromFile.author
+      // What the file filled in is where the form starts from, not a change.
+      shown = now()
     } catch (e) {
       console.warn('Could not read the book file', e)
     }
@@ -133,11 +161,12 @@
     ;[title, author] = [author, title]
   }
 
-  async function save() {
+  /** Saves, then closes; says whether it saved. */
+  async function save(): Promise<boolean> {
     if (!title.trim()) {
       page = isMobile ? 'title' : null
       problem = t('edit.needsTitle')
-      return
+      return false
     }
     busy = true
     problem = ''
@@ -147,9 +176,26 @@
       if (cover.kind === 'picture') await changeCover(book, cover.blob)
       else if (cover.kind === 'remove') await removeCover(book.id)
       onSaved()
+      return true
     } catch (e) {
       problem = String(e)
       busy = false
+      return false
+    }
+  }
+
+  // The text editor opens from here, in place of this window. With changes not saved yet, it asks first.
+  const canEditText = EDITABLE_FORMATS.includes(start.format)
+  const now = () => JSON.stringify({ title, author, details })
+  /** The form as it was first shown. */
+  let shown = $state(untrack(now))
+  const changed = $derived(cover.kind !== 'keep' || now() !== shown)
+  let askLeave = $state(false)
+  function openText() {
+    if (changed) askLeave = true
+    else {
+      onClose()
+      editText(start)
     }
   }
 
@@ -182,7 +228,7 @@
   <!-- The cover's own buttons are on it: a tap on it (or a pointer over it) shows them over its lower part. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="cover-col" onmouseleave={() => !isMobile && (coverMenu = false)}>
-    <div class="cover-box">
+    <div class="cover-box" bind:this={coverBox}>
       <button
         type="button"
         class="cover"
@@ -238,6 +284,11 @@
   <button type="button" class="tool" title={t('edit.fromFile')} aria-label={t('edit.fromFile')} disabled={busy} onclick={fromFile}>
     <Icon name="undo" size={19} />
   </button>
+  {#if canEditText && !isMobile}
+    <button type="button" class="to-text" title={t('book.editTextHint')} onclick={openText}>
+      <Icon name="code" size={16} /> {t('book.editText')}
+    </button>
+  {/if}
 {/snippet}
 
 <!-- A phone's field opens on a page of its own inside the same dialog: the dialog stays, its bar and content change. -->
@@ -281,6 +332,20 @@
           {/each}
         </ul>
       {/each}
+      {#if canEditText}
+        <ul class="rows">
+          <li>
+            <button type="button" class="row" onclick={openText}>
+              <span class="row-icon"><Icon name="code" size={18} /></span>
+              <span class="row-text">
+                <span class="row-value">{t('book.editText')}</span>
+                <span class="row-label">{t('book.editTextHint')}</span>
+              </span>
+              <span class="row-go"><Icon name="chevron" size={14} /></span>
+            </button>
+          </li>
+        </ul>
+      {/if}
     {:else}
       <div class="grid">
         {@render coverBlock()}
@@ -314,6 +379,21 @@
   {/if}
 </Dialog>
 
+{#if askLeave}
+  <ConfirmDialog
+    title={t('edit.textLeaveTitle')}
+    message={t('edit.textLeaveMessage')}
+    confirmLabel={t('edit.saveAndOpen')}
+    altLabel={t('edit.openWithoutSaving')}
+    onConfirm={async () => {
+      askLeave = false
+      if (await save()) editText(start)
+    }}
+    onAlt={() => ((askLeave = false), onClose(), editText(start))}
+    onCancel={() => (askLeave = false)}
+  />
+{/if}
+
 {#if confirmRemove}
   <ConfirmDialog
     title={t('edit.removeCoverTitle')}
@@ -332,6 +412,13 @@
   .pair { display: flex; align-items: flex-end; gap: 0.6rem; }
   .pair.series .index { flex: 0 0 5.5rem; }
   .field.stack { flex: none; }
+  .to-text {
+    display: inline-flex; align-items: center; gap: 0.4rem; height: 34px; padding: 0 0.8rem; margin-right: 0.3rem; border: none;
+    border-radius: 999px; font-size: 0.86rem; color: var(--fg); background: var(--fill);
+  }
+  .to-text:hover { background: color-mix(in srgb, var(--fg) 12%, transparent); }
+  .to-text :global(svg) { color: var(--muted); }
+  .row-icon { display: grid; place-items: center; color: var(--muted); margin-right: 0.15rem; }
   .cover-box { position: relative; }
   /* Over the cover's lower part, as wide as its words need: past the cover's edges if they must. */
   .cover-menu {
