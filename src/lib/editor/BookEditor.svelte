@@ -680,7 +680,6 @@
     border-radius: 50%; color: #e5484d; background: var(--bg); opacity: 0;
   }
   .files li:hover .remove, .files li:focus-within .remove, .phone .files li .remove { opacity: 1; }
-  .phone .remove { position: static; width: 40px; height: 40px; background: none; }
   .toc li button { padding-left: calc(0.6rem + var(--depth) * 0.9rem); white-space: normal; }
   .toc li button { display: block; width: 100%; min-height: 32px; padding-top: 0.35rem; padding-bottom: 0.35rem; border: none; border-radius: 10px; text-align: left; font-size: 0.86rem; color: var(--fg); background: none; }
   .toc li button:hover { background: var(--fill); }
@@ -698,6 +697,15 @@
   .files li button :global(svg) { flex-shrink: 0; opacity: 0.7; }
   .file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dot { flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  /* After the rules for a file's own button, which it is too: round, its bin in the middle. */
+  .files li .remove {
+    flex: none; display: grid; place-items: center; width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%;
+    color: #e5484d;
+  }
+  /* A phone: beside the row, not over it, the bin under the group's count. */
+  .phone .files li .remove { position: static; width: 44px; height: 44px; margin-right: -0.15rem; color: var(--muted); background: none; }
+  .phone .files li .remove:active { color: #e5484d; background: color-mix(in srgb, #e5484d 10%, transparent); }
+  .phone .files li .remove :global(svg) { width: 18px; height: 18px; opacity: 1; }
 
   .code-pane { min-width: 0; min-height: 0; overflow: hidden; }
   .preview-pane { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); background: #fbfaf6; }
