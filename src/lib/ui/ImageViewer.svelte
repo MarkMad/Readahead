@@ -60,6 +60,7 @@
 
   function wheel(e: WheelEvent) {
     e.preventDefault()
+    e.stopPropagation()
     const p = point(e)
     // A trackpad pinch arrives as small Ctrl + wheel steps, a mouse wheel as large ones.
     zoomTo(scale * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0025)), p.x, p.y)
@@ -172,9 +173,14 @@
     addEventListener('keydown', key, true)
     stage.focus()
     addEventListener('resize', measure)
+    // Pointer events move and pinch the picture; keep the underlying touch events from reaching the page behind it.
+    const stop = (e: Event) => e.stopPropagation()
+    const touches = ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const
+    for (const type of touches) stage.addEventListener(type, stop, { passive: true })
     return () => {
       removeEventListener('keydown', key, true)
       removeEventListener('resize', measure)
+      for (const type of touches) stage.removeEventListener(type, stop)
       clearTimeout(noteTimer)
     }
   })

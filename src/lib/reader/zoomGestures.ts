@@ -26,7 +26,7 @@ export interface ZoomPoint {
  * the frame's own coordinates to the window's.
  */
 export function attachZoom(
-  target: Window | Document,
+  target: Window | Document | Element,
   onSteps: (steps: number, at: ZoomPoint, pinch?: number) => void,
   toWindow: (x: number, y: number) => ZoomPoint = (x, y) => ({ x, y }),
   /** For a page whose CSS already turns off the browser's pinch (`touch-action`): touch moves never wait on this. */

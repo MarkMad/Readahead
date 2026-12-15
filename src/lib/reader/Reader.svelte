@@ -1789,7 +1789,8 @@
   }
 
   onMount(() => {
-    const offZoom = attachZoom(window, zoomSteps)
+    // On the book's own area (not window), so pinching or wheel-zooming a panel or the picture viewer does not zoom the book behind it.
+    const offZoom = attachZoom(bookArea, zoomSteps)
     const offTheme = onThemeChange(() => view?.renderer.setStyles?.(bookCSS(settings)))
     open().catch((e) => {
       error = String(e)
