@@ -325,7 +325,7 @@
   onBack={isMobile && page ? closePage : undefined}
   width={780}
   tools={isMobile && page ? undefined : tools}
-  action={isMobile && page ? { label: t('edit.done'), run: closePage } : { label: t('ui.save'), run: save, disabled: busy }}
+  action={isMobile && page ? { label: t('edit.done'), run: closePage } : { label: t('ui.save'), run: save, disabled: busy || !changed }}
 >
   {#if isMobile && page}
     {#if page === 'series'}
