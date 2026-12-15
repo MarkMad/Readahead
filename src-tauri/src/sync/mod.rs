@@ -153,7 +153,8 @@ fn read_local(db: &Connection) -> Result<SyncState, String> {
     let mut stmt = db
         .prepare(
             "SELECT id, title, author, format, location, progress, page, total_pages, last_read_at,
-                    COALESCE(sync_since, added_at), folder_id, folder_at, read, read_at, details, meta_at
+                    COALESCE(sync_since, added_at), folder_id, folder_at, read, read_at, details, meta_at,
+                    file_stored_at, cover, cover_at
              FROM books WHERE sync_enabled = 1",
         )
         .map_err(err)?;
@@ -181,6 +182,10 @@ fn read_local(db: &Connection) -> Result<SyncState, String> {
                     read_at: r.get(13)?,
                     details: r.get(14)?,
                     meta_at: r.get(15)?,
+                    // Only an edit that is stored for other devices to fetch: one still to upload is told after.
+                    file_at: r.get(16)?,
+                    cover_at: r.get(18)?,
+                    cover: if r.get::<_, i64>(18)? > 0 { Some(r.get::<_, Option<String>>(17)?.unwrap_or_default()) } else { None },
                     ..Default::default()
                 },
             ))
@@ -458,6 +463,24 @@ fn book_blob(id: &str, format: &str) -> String {
     format!("book-{id}.{format}")
 }
 
+/// The stored copy of a book's file as edited at `at`; the file as it first came when never edited.
+fn edited_blob(id: &str, format: &str, at: i64) -> String {
+    if at > 0 { format!("book-{id}.{at}.{format}") } else { book_blob(id, format) }
+}
+
+/// Put a file another device edited in place of this one's, keeping the file as it came the first time.
+fn take_edited_file(lib: &Library, id: &str, format: &str, bytes: &[u8], at: i64) -> Result<(), String> {
+    let file = lib.book_file(id, format);
+    let original = lib.original_file(id, format);
+    if !original.exists() && file.exists() {
+        std::fs::copy(&file, &original).map_err(err)?;
+    }
+    std::fs::write(&file, bytes).map_err(err)?;
+    let db = lib.db.lock().map_err(err)?;
+    db.execute("UPDATE books SET file_at = ?2, file_stored_at = ?2 WHERE id = ?1", params![id, at]).map_err(err)?;
+    Ok(())
+}
+
 /// A book this device has, as it is on disk.
 struct LocalBook {
     format: String,
@@ -484,7 +507,10 @@ async fn download_book(
     book: &BookState,
     blobs: &[String],
 ) -> Result<(), String> {
-    let bytes = provider.read_blob(&book_blob(id, &book.format)).await?;
+    // The book as last edited, if it was and that is stored; else as it came.
+    let edited = edited_blob(id, &book.format, book.file_at);
+    let (name, at) = if book.file_at > 0 && blobs.contains(&edited) { (edited, book.file_at) } else { (book_blob(id, &book.format), 0) };
+    let bytes = provider.read_blob(&name).await?;
     std::fs::write(lib.book_file(id, &book.format), bytes).map_err(err)?;
     let cover_prefix = format!("cover-{id}.");
     let mut cover = None;
@@ -505,6 +531,9 @@ async fn download_book(
     )
     .map_err(err)?;
     db.execute("DELETE FROM tombstones WHERE book_id = ?1 AND kind = 'book'", [id]).map_err(err)?;
+    if at > 0 {
+        db.execute("UPDATE books SET file_at = ?2, file_stored_at = ?2 WHERE id = ?1", params![id, at]).map_err(err)?;
+    }
     Ok(())
 }
 
@@ -552,6 +581,77 @@ async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncReport, Strin
         if book.is_removed() && have.get(id).is_some_and(|b| b.enabled) {
             match lib.remove(id, Removal::Follow) {
                 Ok(()) => report.books_removed += 1,
+                Err(e) => problems.push(e),
+            }
+        }
+    }
+
+    // Book files edited here: stored before the sync document tells other devices about them.
+    let edits: Vec<(String, String, i64)> = {
+        let db = lib.db.lock().map_err(err)?;
+        let mut q = db
+            .prepare("SELECT id, format, file_at FROM books WHERE sync_enabled = 1 AND file_at > file_stored_at")
+            .map_err(err)?;
+        let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(err)?.collect::<Result<_, _>>().map_err(err)?;
+        rows
+    };
+    let mut merged = merged;
+    for (id, format, at) in edits {
+        if merged.books.get(&id).is_none_or(|b| b.is_removed() || b.file_at > at) {
+            continue; // removed, or edited later elsewhere: that edit wins below
+        }
+        match std::fs::read(lib.book_file(&id, &format)) {
+            Ok(bytes) => match provider.write_blob(&edited_blob(&id, &format, at), bytes).await {
+                Ok(()) => {
+                    let db = lib.db.lock().map_err(err)?;
+                    db.execute("UPDATE books SET file_stored_at = ?2 WHERE id = ?1", params![id, at]).map_err(err)?;
+                    if let Some(b) = merged.books.get_mut(&id) {
+                        b.file_at = b.file_at.max(at);
+                    }
+                    report.books_uploaded += 1;
+                }
+                Err(e) => problems.push(e),
+            },
+            Err(e) => problems.push(format!("Could not read the edited book: {e}")),
+        }
+    }
+    let blobs = provider.list_blobs().await?;
+
+    // Book files and covers another device changed later than this one did.
+    for (id, book) in &merged.books {
+        if book.is_removed() || !have.get(id).is_some_and(|b| b.enabled) || (book.file_at == 0 && book.cover_at == 0) {
+            continue;
+        }
+        let (local_at, cover_at) = {
+            let db = lib.db.lock().map_err(err)?;
+            db.query_row("SELECT file_at, cover_at FROM books WHERE id = ?1", [id], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))
+                .map_err(err)?
+        };
+        let name = edited_blob(id, &book.format, book.file_at);
+        if book.file_at > local_at && blobs.contains(&name) {
+            match provider.read_blob(&name).await {
+                Ok(bytes) => match take_edited_file(lib, id, &book.format, &bytes, book.file_at) {
+                    Ok(()) => report.books_updated += 1,
+                    Err(e) => problems.push(e),
+                },
+                Err(e) => problems.push(e),
+            }
+        }
+        if book.cover_at > cover_at {
+            let cover = book.cover.clone().filter(|c| !c.is_empty());
+            let fetched = match &cover {
+                Some(c) => match provider.read_blob(&format!("cover-{c}")).await {
+                    Ok(bytes) => std::fs::write(lib.root.join("covers").join(c), bytes).map_err(err),
+                    Err(e) => Err(e),
+                },
+                None => Ok(()),
+            };
+            match fetched {
+                Ok(()) => {
+                    let db = lib.db.lock().map_err(err)?;
+                    db.execute("UPDATE books SET cover = ?2, cover_at = ?3 WHERE id = ?1", params![id, cover, book.cover_at]).map_err(err)?;
+                }
+                // Not stored yet by the device that chose it: the next sync tries again.
                 Err(e) => problems.push(e),
             }
         }
@@ -606,6 +706,17 @@ async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncReport, Strin
     }
     for name in &blobs {
         let id = name.split_once('-').and_then(|(_, rest)| rest.split('.').next()).unwrap_or("");
+        // An edited file older than the latest edit, once that is stored.
+        let parts: Vec<&str> = name.split('.').collect();
+        if let (Some(book), true) = (merged.books.get(id), name.starts_with("book-") && parts.len() == 3) {
+            let at: i64 = parts[1].parse().unwrap_or(i64::MAX);
+            if at < book.file_at && blobs.contains(&edited_blob(id, &book.format, book.file_at)) {
+                if let Err(e) = provider.delete_blob(name).await {
+                    problems.push(e);
+                }
+                continue;
+            }
+        }
         if merged.books.get(id).is_some_and(BookState::is_removed) {
             if let Err(e) = provider.delete_blob(name).await {
                 problems.push(e);
@@ -896,6 +1007,43 @@ mod tests {
         });
         assert_eq!(read(&a), ("War and Peace".into(), "Tolstoy".into()));
         assert_eq!(read(&b), ("War and Peace".into(), "Tolstoy".into()));
+    }
+
+    #[test]
+    fn an_edited_book_and_a_chosen_cover_reach_the_other_device() {
+        let (a, b, cloud) = (device("file-a"), device("file-b"), Memory::default());
+        add_book(&a, "book");
+        block_on(async {
+            run(&a, &cloud).await.unwrap();
+            run(&b, &cloud).await.unwrap();
+        });
+        assert_eq!(std::fs::read(b.book_file("book", "epub")).unwrap(), b"contents of book");
+
+        a.replace_file("book", b"edited once").unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        a.replace_file("book", b"edited twice").unwrap();
+        a.change_cover("book", "png", b"a picture").unwrap();
+        block_on(async {
+            run(&a, &cloud).await.unwrap();
+            run(&b, &cloud).await.unwrap();
+            run(&a, &cloud).await.unwrap();
+        });
+        assert_eq!(std::fs::read(b.book_file("book", "epub")).unwrap(), b"edited twice");
+        // The other device can go back to the file as it came, too.
+        assert_eq!(std::fs::read(b.original_file("book", "epub")).unwrap(), b"contents of book");
+        let cover: String = b.db.lock().unwrap().query_row("SELECT cover FROM books WHERE id = 'book'", [], |r| r.get(0)).unwrap();
+        assert_eq!(std::fs::read(b.root.join("covers").join(&cover)).unwrap(), b"a picture");
+        // Only the latest edit is kept in the cloud, beside the file as it came.
+        let books: Vec<String> = cloud.1.lock().unwrap().keys().filter(|k| k.starts_with("book-")).cloned().collect();
+        assert_eq!(books.len(), 2, "{books:?}");
+
+        // Edited back on the other device: the first gets that.
+        b.replace_file("book", b"edited on b").unwrap();
+        block_on(async {
+            run(&b, &cloud).await.unwrap();
+            run(&a, &cloud).await.unwrap();
+        });
+        assert_eq!(std::fs::read(a.book_file("book", "epub")).unwrap(), b"edited on b");
     }
 
     fn characters(lib: &Library) -> Vec<(String, String, String)> {
