@@ -91,7 +91,13 @@ export interface ReaderSettings {
   translateTo: string
   /** Keeping track of a book's characters: their button over a selection and their tab. Of no use outside fiction. */
   characters: boolean
+  /** Edited details and a chosen cover of an EPUB or FB2 written into the book's file too, for other apps: ask each
+   *  time, always, or never (only in the library). */
+  detailsToFile: DetailsToFile
 }
+
+export type DetailsToFile = 'ask' | 'always' | 'never'
+export const DETAILS_TO_FILE: DetailsToFile[] = ['ask', 'always', 'never']
 
 /** How fast reading aloud may go, and the speeds offered with one tap. */
 export const SPEECH_RATE = { min: 0.5, max: 3, step: 0.05 }
@@ -306,6 +312,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   translateCustom: '',
   translateTo: '',
   characters: true,
+  detailsToFile: 'ask',
   // A system set to reduce motion starts with them off.
   animations: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
 }
@@ -351,6 +358,7 @@ function load(): ReaderSettings {
       if (typeof saved[key] === 'string') s[key] = saved[key].slice(0, 500)
     if (typeof saved.searchPreview === 'boolean') s.searchPreview = saved.searchPreview
     if (typeof saved.characters === 'boolean') s.characters = saved.characters
+    if (DETAILS_TO_FILE.includes(saved.detailsToFile!)) s.detailsToFile = saved.detailsToFile!
     s.lineHeight = clampOrNull(saved.lineHeight, LINE_HEIGHT)
     s.paragraphSpacing = clampOrNull(saved.paragraphSpacing, PARAGRAPH_SPACING)
     s.indent = clampOrNull(saved.indent, INDENT)

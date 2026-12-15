@@ -5,7 +5,9 @@
   import ConfirmDialog from '../ui/ConfirmDialog.svelte'
   import Icon from '../ui/Icon.svelte'
   import { fade } from 'svelte/transition'
-  import { EDITABLE_FORMATS } from '../editor/bookFiles'
+  import { DETAILS_FORMATS, EDITABLE_FORMATS, openBook, saveBook, writeDetails } from '../editor/bookFiles'
+  import { invoke } from '@tauri-apps/api/core'
+  import { settings } from '../settings/settings.svelte'
   import { editText } from './bookEdit.svelte'
   import { isMobile } from '../platform/platform'
   import {
@@ -161,13 +163,37 @@
     ;[title, author] = [author, title]
   }
 
-  /** Saves, then closes; says whether it saved. */
-  async function save(): Promise<boolean> {
+  // Into the book's file too (an EPUB, an FB2), for other apps: as the settings say, or asked.
+  const canWriteFile = DETAILS_FORMATS.includes(start.format)
+  let askFile = $state(false)
+  let afterSave: (() => void) | undefined
+
+  /** Saves (asking first whether into the file too, when the settings say to ask), closes, then `then`. */
+  async function save(then?: () => void) {
     if (!title.trim()) {
       page = isMobile ? 'title' : null
       problem = t('edit.needsTitle')
-      return false
+      return
     }
+    const intoFile = canWriteFile && changed && settings.detailsToFile !== 'never'
+    if (intoFile && settings.detailsToFile === 'ask') {
+      afterSave = then
+      askFile = true
+      return
+    }
+    if (await commit(intoFile)) then?.()
+  }
+
+  /** The book's file with these details (and a chosen cover) in it, kept as it came the first time. */
+  async function writeIntoFile(trimmed: BookDetails) {
+    const ebook = openBook(new Uint8Array(await invoke<ArrayBuffer>('read_library_book', { id: book.id })), start.format)
+    const picture = cover.kind === 'picture' ? { bytes: new Uint8Array(await cover.blob.arrayBuffer()), mediaType: cover.blob.type || 'image/jpeg' } : undefined
+    writeDetails(ebook, { title: title.trim(), author: author.trim(), ...trimmed }, picture)
+    await invoke('replace_book_file', saveBook(ebook), { headers: { 'x-book-id': book.id } })
+  }
+
+  /** Saves, then closes; says whether it saved. */
+  async function commit(intoFile: boolean): Promise<boolean> {
     busy = true
     problem = ''
     try {
@@ -175,6 +201,7 @@
       await setBookDetails(book.id, title, author, trimmed)
       if (cover.kind === 'picture') await changeCover(book, cover.blob)
       else if (cover.kind === 'remove') await removeCover(book.id)
+      if (intoFile) await writeIntoFile(trimmed)
       onSaved()
       return true
     } catch (e) {
@@ -379,15 +406,33 @@
   {/if}
 </Dialog>
 
+{#if askFile}
+  <ConfirmDialog
+    title={t('edit.fileAskTitle')}
+    message={t('edit.fileAskMessage')}
+    confirmLabel={t('edit.fileAskYes')}
+    altLabel={t('edit.fileAskNo')}
+    onConfirm={async () => {
+      askFile = false
+      if (await commit(true)) afterSave?.()
+    }}
+    onAlt={async () => {
+      askFile = false
+      if (await commit(false)) afterSave?.()
+    }}
+    onCancel={() => (askFile = false)}
+  />
+{/if}
+
 {#if askLeave}
   <ConfirmDialog
     title={t('edit.textLeaveTitle')}
     message={t('edit.textLeaveMessage')}
     confirmLabel={t('edit.saveAndOpen')}
     altLabel={t('edit.openWithoutSaving')}
-    onConfirm={async () => {
+    onConfirm={() => {
       askLeave = false
-      if (await save()) editText(start)
+      save(() => editText(start))
     }}
     onAlt={() => ((askLeave = false), onClose(), editText(start))}
     onCancel={() => (askLeave = false)}

@@ -30,6 +30,8 @@
     type CustomColors,
     type LayoutName,
     type ThemeName,
+    DETAILS_TO_FILE,
+    type DetailsToFile,
   } from './settings.svelte'
   import Icon, { type IconName } from '../ui/Icon.svelte'
   import StopSlider from './StopSlider.svelte'
@@ -591,6 +593,13 @@
         </label>
         <p class="note">{t('set.ownWindowNote')}</p>
       {/if}
+      <label class="pick">
+        <span>{t('set.detailsToFile')}</span>
+        <select value={settings.detailsToFile} onchange={(e) => updateSettings({ detailsToFile: e.currentTarget.value as DetailsToFile })}>
+          {#each DETAILS_TO_FILE as choice (choice)}<option value={choice}>{t(`set.detailsToFile.${choice}`)}</option>{/each}
+        </select>
+      </label>
+      <p class="note">{t('set.detailsToFileNote')}</p>
     </section>
   {/if}
   {#if show('reminder') && reminders}<ReminderSection />{/if}
