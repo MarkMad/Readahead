@@ -15,6 +15,7 @@
   } from './sync.svelte'
   import { onMount } from 'svelte'
   import Icon from '../ui/Icon.svelte'
+  import { isWeb } from '../platform/platform'
 
   let choosing = $state<'own' | null>(null)
   let clientId = $state('')
@@ -124,7 +125,7 @@
     </button>
     {#if signingIn}
       <div class="actions"><button onclick={cancelSignIn}>{t('ui.cancel')}</button></div>
-    {:else}
+    {:else if !isWeb}
       <button class="choice" onclick={pickFolder} disabled={sync.busy}>
         <span class="badge"><Icon name="folder" size={22} /></span>
         <span class="who">
@@ -139,7 +140,7 @@
         {t('sync.finishInBrowser', { left: timeLeft })}
       </p>
     {/if}
-    {#if st?.gdriveBuiltin && !signingIn}
+    {#if st?.gdriveBuiltin && !signingIn && !isWeb}
       <button class="link" onclick={() => (choosing = 'own')} disabled={sync.busy}>{t('sync.ownClient')}</button>
     {/if}
   {/if}

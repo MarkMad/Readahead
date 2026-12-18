@@ -866,6 +866,8 @@ const en = {
   "web.notSaved": "Your library is not being saved: this browser does not let Readahead keep files. What you add now is gone when you close the page.",
   "web.anotherTab": "Readahead is open in another tab, and a library can be open in only one. Close that tab and reload this page. Until then nothing you add here is saved.",
   "web.dismiss": "Dismiss",
+  "web.signInDenied": "Google Drive was not connected: access was not allowed.",
+  "web.signInFailed": "Google Drive could not be connected. Try again in a moment.",
 } as const satisfies Record<string, string | Plural>
 
 export default en

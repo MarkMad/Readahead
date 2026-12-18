@@ -4,7 +4,8 @@
 import { t } from '../../../i18n'
 import type { StorageInfo } from './commands'
 
-function banner(text: string) {
+/** Tell the person something, in a box they can close. */
+export function notify(text: string) {
   const box = document.createElement('div')
   box.setAttribute('role', 'alert')
   box.style.cssText =
@@ -23,7 +24,7 @@ function banner(text: string) {
 
 export function checkStorage(info: StorageInfo) {
   if (info.problem) {
-    banner(t(info.problem === 'another-tab' ? 'web.anotherTab' : 'web.notSaved'))
+    notify(t(info.problem === 'another-tab' ? 'web.anotherTab' : 'web.notSaved'))
     return
   }
   // Without this the browser may clear the library when it is short of space.

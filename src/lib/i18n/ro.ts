@@ -861,6 +861,8 @@ const ro: Messages = {
   "web.notSaved": "Biblioteca nu se salvează: acest browser nu lasă Readahead să păstreze fișiere. Ce adaugi acum dispare când închizi pagina.",
   "web.anotherTab": "Readahead este deschis în altă filă, iar o bibliotecă poate fi deschisă doar într-una. Închide acea filă și reîncarcă pagina aceasta. Până atunci, nimic din ce adaugi aici nu se salvează.",
   "web.dismiss": "Închide",
+  "web.signInDenied": "Google Drive nu a fost conectat: accesul nu a fost permis.",
+  "web.signInFailed": "Google Drive nu a putut fi conectat. Încearcă din nou peste puțin timp.",
 }
 
 export default ro

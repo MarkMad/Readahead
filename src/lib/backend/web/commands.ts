@@ -7,6 +7,7 @@
 
 import { fileAt, forget } from './files'
 import { call } from './store/client'
+import { connectGoogleDrive, disconnect, syncStatus } from './sync'
 
 declare const __APP_VERSION__: string
 
@@ -26,8 +27,11 @@ export const commands: Record<string, Command> = {
     return result
   },
 
-  // Sync: not set up.
-  sync_status: () => ({ provider: null, folder: null, gdriveClientId: null, gdriveBuiltin: true, excluded: 0, lastSync: null, paused: false }),
+  // Sync: the library's side is in the worker; signing in and out is the page's (sync.ts).
+  sync_status: syncStatus,
+  sync_connect_gdrive: (args) => connectGoogleDrive(args as { clientId?: string | null; clientSecret?: string | null }),
+  sync_cancel_sign_in: () => null,
+  sync_disconnect: disconnect,
 
   // The desktop app's own business: opened files, taskbar, screen, updates, reading aloud with downloaded voices.
   take_opened_files: empty,
