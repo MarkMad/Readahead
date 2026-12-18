@@ -118,6 +118,22 @@ READAHEAD_GOOGLE_CLIENT_ID=... READAHEAD_GOOGLE_CLIENT_SECRET=... npm run tauri 
 
 Or put them in a `.env` at the project root (git-ignored): the client ID on the first line and the secret on the second, or as `KEY=value` lines. (For a desktop app Google does not treat the secret as confidential.) Builds without them still work: the app asks for your own client under "Advanced".
 
+### The web version
+
+A version that runs in a browser is under way. It is the same app without Tauri: `vite --mode web` swaps the modules that
+reach the Rust backend for ones that run in the page (`src/lib/backend/web`), so the desktop and Android builds are not
+touched.
+
+```
+npm run dev:web     # http://127.0.0.1:1421
+npm run build:web   # into dist-web/
+```
+
+So far it opens, with an empty library and the settings. Importing and reading books, and the library's storage in the browser
+(`src/lib/backend/web/commands.ts` is where each backend command is added as it is made to work), come next, then syncing
+through Google Drive, for which the browser signs in through [ReadaheadServer](https://github.com/TimurCravtov/ReadaheadServer):
+a small server that holds the Google client secret and also serves the web app.
+
 ## Website
 
 The [website](https://timurcravtov.github.io/Readahead/) is the static pages in [`website`](website/en/index.html) (HTML, CSS
