@@ -7,6 +7,7 @@
 
 import { fileAt, forget } from './files'
 import { call } from './store/client'
+import { commands as catalogs } from './opds'
 import { connectGoogleDrive, disconnect, syncStatus } from './sync'
 
 declare const __APP_VERSION__: string
@@ -18,6 +19,8 @@ const empty = () => []
 const nothing = () => null
 
 export const commands: Record<string, Command> = {
+  ...catalogs,
+
   // A file the person picked or dropped, by the stand-in path it was given (files.ts): its bytes go to the library.
   async import_book({ path }) {
     const file = fileAt(String(path))

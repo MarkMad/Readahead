@@ -68,3 +68,23 @@ export async function bookId(bytes: Uint8Array): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as BufferSource))
   return [...digest.subarray(0, 16)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
+
+/** What a catalog's download is, or why it is not a book: a sign-in or "please wait" page comes in place of one. */
+export function downloadFormat(bytes: Uint8Array, said: string): string {
+  const start = new TextDecoder().decode(bytes.subarray(0, 256)).trimStart().toLowerCase()
+  if (!bytes.length || start.startsWith('<!doctype html') || start.startsWith('<html')) throw 'The catalog sent a web page instead of the book'
+  if (SUPPORTED.includes(said)) return said
+  const found = sniffFormat(bytes)
+  if (!found) throw 'That is not a book this app can read'
+  return found
+}
+
+/** The type of a picture from its first bytes, or null if it is not one. */
+export function pictureType(b: Uint8Array): { ext: string; mime: string } | null {
+  const at = (i: number, s: string) => [...s].every((c, k) => b[i + k] === c.charCodeAt(0))
+  if (b[0] === 0x89 && at(1, 'PNG')) return { ext: 'png', mime: 'image/png' }
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return { ext: 'jpg', mime: 'image/jpeg' }
+  if (at(0, 'GIF8')) return { ext: 'gif', mime: 'image/gif' }
+  if (at(0, 'RIFF') && at(8, 'WEBP')) return { ext: 'webp', mime: 'image/webp' }
+  return null
+}

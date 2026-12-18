@@ -2,7 +2,7 @@
 // bookmarks. The SQL is the desktop app's.
 
 import type { Ctx, Handler, Raw } from './context'
-import { SUPPORTED, UNTITLED, bookId, nameParts, sniffFormat } from './format'
+import { SUPPORTED, UNTITLED, bookId, downloadFormat, nameParts, sniffFormat } from './format'
 import { Tree, allTags } from './organize'
 
 export interface BookDetails {
@@ -186,6 +186,13 @@ const commands: Record<string, Handler> = {
     const kind = SUPPORTED.includes(format ?? '') ? format! : SUPPORTED.includes(ext) ? ext : sniffFormat(raw.body)
     if (!kind) throw new Error('That does not look like a supported book')
     return addBook(c, raw.body, kind, title)
+  },
+
+  /** What a catalog offered: the bytes are the download, `format` what the catalog says it is. */
+  async import_download(c, { format, title }: { format: string; title: string }, raw) {
+    if (!raw.body) throw new Error('No file')
+    const kind = downloadFormat(raw.body, format)
+    return addBook(c, raw.body, kind, title.trim() || UNTITLED)
   },
 
   async list_books(c) {
