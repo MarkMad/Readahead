@@ -862,6 +862,10 @@ const en = {
   // About: the license
   "about.license": "Free software under the GNU GPL, version 3 or later. It comes with no warranty.",
   "about.licenseLink": "License",
+  // The web version: where the library is kept
+  "web.notSaved": "Your library is not being saved: this browser does not let Readahead keep files. What you add now is gone when you close the page.",
+  "web.anotherTab": "Readahead is open in another tab, and a library can be open in only one. Close that tab and reload this page. Until then nothing you add here is saved.",
+  "web.dismiss": "Dismiss",
 } as const satisfies Record<string, string | Plural>
 
 export default en

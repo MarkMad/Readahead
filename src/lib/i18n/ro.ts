@@ -857,6 +857,10 @@ const ro: Messages = {
   // About: the license
   "about.license": "Software liber, sub licența GNU GPL, versiunea 3 sau mai nouă. Vine fără nicio garanție.",
   "about.licenseLink": "Licența",
+  // Versiunea web: unde se păstrează biblioteca
+  "web.notSaved": "Biblioteca nu se salvează: acest browser nu lasă Readahead să păstreze fișiere. Ce adaugi acum dispare când închizi pagina.",
+  "web.anotherTab": "Readahead este deschis în altă filă, iar o bibliotecă poate fi deschisă doar într-una. Închide acea filă și reîncarcă pagina aceasta. Până atunci, nimic din ce adaugi aici nu se salvează.",
+  "web.dismiss": "Închide",
 }
 
 export default ro

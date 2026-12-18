@@ -1,5 +1,7 @@
 // The page's side of the worker: send a command, get its answer.
 
+import { checkStorage } from './notice'
+import type { StorageInfo } from './commands'
 import type { Request, Response } from './worker'
 
 let worker: Worker | undefined
@@ -29,7 +31,11 @@ function start(): Worker {
 
 /** Run a command in the worker. `body` is bytes it is to work on (a file); they are handed over, not copied. */
 export function call<T>(command: string, args: Record<string, unknown> = {}, body?: Uint8Array, headers?: Record<string, string>): Promise<T> {
-  worker ??= start()
+  if (!worker) {
+    worker = start()
+    // Once it is open: say so if the library cannot be kept.
+    void call<StorageInfo>('storage_info').then(checkStorage, () => {})
+  }
   const id = ++counter
   const request: Request = { id, command, args, body, headers }
   return new Promise<T>((resolve, reject) => {

@@ -857,6 +857,10 @@ const fr: Messages = {
   // About: the license
   "about.license": "Logiciel libre sous licence GNU GPL, version 3 ou ultérieure. Fourni sans aucune garantie.",
   "about.licenseLink": "Licence",
+  // Version web : où la bibliothèque est conservée
+  "web.notSaved": "Votre bibliothèque n’est pas enregistrée : ce navigateur ne permet pas à Readahead de conserver des fichiers. Ce que vous ajoutez maintenant disparaît à la fermeture de la page.",
+  "web.anotherTab": "Readahead est ouvert dans un autre onglet, et une bibliothèque ne peut être ouverte que dans un seul. Fermez cet onglet et rechargez cette page. D’ici là, rien de ce que vous ajoutez ici n’est enregistré.",
+  "web.dismiss": "Fermer",
 }
 
 export default fr
