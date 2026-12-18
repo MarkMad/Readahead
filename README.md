@@ -5,7 +5,7 @@
   <img src="docs/assets/logo-lockup-light.png" alt="Readahead: an open book with two watching eyes" height="72">
 </picture>
 
-**Readahead :: A light, fast ebook reader for Windows and Android.**
+**Readahead :: Your way to read anything**
 
 [![release](https://img.shields.io/github/v/release/TimurCravtov/Readahead?style=flat-square&color=a4202a)](https://github.com/TimurCravtov/Readahead/releases/latest)
 [![platforms](https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Android-2d2d2d?style=flat-square)](#download)
