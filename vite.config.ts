@@ -108,6 +108,10 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       watch: { ignored: ['**/src-tauri/**'] },
     },
+    // The web library runs in a worker (src/lib/backend/web/store), which loads SQLite's WebAssembly: as a module so it
+    // can import, and left out of pre-bundling, which would lose where the .wasm file is.
+    worker: { format: 'es' },
+    optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
     // The web build goes to its own folder: `dist` is what Tauri packs.
     build: { target: 'es2022', outDir: web ? 'dist-web' : 'dist' },
   }
