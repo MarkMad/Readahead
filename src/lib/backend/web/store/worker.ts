@@ -18,16 +18,38 @@ export interface Request {
 
 export type Response = { id: number; ok: true; result: unknown } | { id: number; ok: false; error: string }
 
+/** How long to wait for the library to come free: a page that is reloaded or closed lets go of it a moment late. */
+const WAIT_MS = 6000
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
+
 /** Only one tab can have the library open: the file system lets one holder of its files in at a time. */
 function holdLibrary(): Promise<boolean> {
   return new Promise((resolve) => {
     if (!navigator.locks) return resolve(true)
-    navigator.locks.request('readahead-library', { ifAvailable: true }, (lock) => {
-      resolve(!!lock)
-      // Held until the page closes.
-      return lock ? new Promise<void>(() => {}) : undefined
-    })
+    const giveUp = new AbortController()
+    const timer = setTimeout(() => giveUp.abort(), WAIT_MS)
+    navigator.locks
+      .request('readahead-library', { signal: giveUp.signal }, () => {
+        clearTimeout(timer)
+        resolve(true)
+        // Held until the page closes.
+        return new Promise<void>(() => {})
+      })
+      .catch(() => resolve(false))
   })
+}
+
+/** The files can still be held for a moment by the page that was there before, even once its lock is let go. */
+async function openPool(sqlite3: Awaited<ReturnType<typeof sqlite3InitModule>>) {
+  for (let left = 10; ; left--) {
+    try {
+      // `preserveOnInitFailure`: a failure to open must never clear a library that is there.
+      return await sqlite3.installOpfsSAHPoolVfs({ name: 'readahead', directory: '/readahead-db', preserveOnInitFailure: true })
+    } catch (e) {
+      if (left === 0) throw e
+      await sleep(300)
+    }
+  }
 }
 
 async function open(): Promise<{ ctx: Ctx; info: StorageInfo }> {
@@ -40,8 +62,7 @@ async function open(): Promise<{ ctx: Ctx; info: StorageInfo }> {
     info = { persistent: false, problem: 'another-tab', detail: null }
   } else {
     try {
-      // `preserveOnInitFailure`: a failure to open must never clear a library that is there.
-      const pool = await sqlite3.installOpfsSAHPoolVfs({ name: 'readahead', directory: '/readahead-db', preserveOnInitFailure: true })
+      const pool = await openPool(sqlite3)
       raw = new pool.OpfsSAHPoolDb('/library.db')
       blobs = await OpfsBlobs.open()
     } catch (e) {
