@@ -1,30 +1,25 @@
-<h1 align="center">
-  <img src="icon-bw.svg" alt="Readahead logo: an open book with two watching eyes" width="64" align="absmiddle" />
-  Readahead
-</h1>
+<div align="center">
 
-<p align="center">
-  A light, fast ebook reader for Windows and Android.
-</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-lockup-dark.png">
+  <img src="docs/assets/logo-lockup-light.png" alt="Readahead: an open book with two watching eyes" height="72">
+</picture>
 
-<p align="center">
-  <a href="https://github.com/TimurCravtov/Readahead/releases/latest"><img src="https://img.shields.io/github/v/release/TimurCravtov/Readahead?label=release&color=a4202a" alt="Latest release" /></a>
-  <a href="https://github.com/TimurCravtov/Readahead/actions/workflows/ci.yml"><img src="https://github.com/TimurCravtov/Readahead/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Android-555" alt="Platforms: Windows and Android" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-555" alt="License: GPL 3.0" /></a>
-  <a href="https://timurcravtov.github.io/Readahead/"><img src="https://img.shields.io/badge/website-readahead-a4202a" alt="Website" /></a>
-  <a href="https://github.com/sponsors/TimurCravtov"><img src="https://img.shields.io/badge/sponsor-%E2%9D%A4-a4202a" alt="Sponsor on GitHub" /></a>
-</p>
+**Readahead :: A light, fast ebook reader for Windows and Android.**
 
-<p align="center">
-  <a href="https://timurcravtov.github.io/Readahead/"><b>Website</b></a> ·
-  <a href="https://github.com/TimurCravtov/Readahead/releases/latest"><b>Download</b></a> ·
-  <a href="https://github.com/sponsors/TimurCravtov"><b>Sponsor</b></a>
-</p>
+[![release](https://img.shields.io/github/v/release/TimurCravtov/Readahead?style=flat-square&color=a4202a)](https://github.com/TimurCravtov/Readahead/releases/latest)
+[![platforms](https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Android-2d2d2d?style=flat-square)](#download)
+[![formats](https://img.shields.io/badge/formats-EPUB%20%C2%B7%20PDF%20%C2%B7%20MOBI%20%C2%B7%20FB2%20%C2%B7%20CBZ-a4202a?style=flat-square)](#about)
+[![built with](https://img.shields.io/badge/built%20with-Rust%20%C2%B7%20Tauri%20%C2%B7%20Svelte-2d2d2d?style=flat-square)](#built-with)
+[![license](https://img.shields.io/badge/license-GPL--3.0-2d2d2d?style=flat-square)](LICENSE)
+[![sponsor](https://img.shields.io/badge/sponsor-%E2%9D%A4-a4202a?style=flat-square)](https://github.com/sponsors/TimurCravtov)
 
-<p align="center">
-  <a href="https://apps.microsoft.com/detail/9P5XVC570V1F"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get it from Microsoft" width="180" /></a>
-</p>
+Opens the books you have · keeps your place and notes · syncs through Google Drive or a folder
+<br>[Website](https://timurcravtov.github.io/Readahead/) · [Download](https://github.com/TimurCravtov/Readahead/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9P5XVC570V1F) · [Sponsor](https://github.com/sponsors/TimurCravtov)
+
+<a href="https://apps.microsoft.com/detail/9P5XVC570V1F"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get it from Microsoft" width="180" /></a>
+
+</div>
 
 <p align="center">
   <img src="docs/screenshots/desktop-library.webp" alt="The library on Windows: classic novels with their covers and reading progress" width="100%" />
