@@ -1,0 +1,52 @@
+name: Deploy the web app
+
+# The web version is built into the ReadaheadServer image (its Dockerfile clones this repository), so a change to the
+# app only reaches the site once the server is deployed again. This asks Coolify to do that.
+#
+# Set up once, under Settings → Secrets and variables → Actions:
+#   COOLIFY_DEPLOY_URL    the deploy webhook of the ReadaheadServer application (Coolify: the application →
+#                         Webhooks → Deploy Webhook), e.g. https://coolify.example.com/api/v1/deploy?uuid=…&force=false
+#   COOLIFY_TOKEN         a Coolify API token that may deploy (Keys & Tokens → API tokens)
+# Until both are set, this does nothing.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'vendor/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.ts'
+      - 'tsconfig.json'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build the web version, so a broken one is never deployed
+        uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:web
+
+      - name: Ask Coolify to deploy
+        env:
+          URL: ${{ secrets.COOLIFY_DEPLOY_URL }}
+          TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$TOKEN" ]; then
+            echo "COOLIFY_DEPLOY_URL and COOLIFY_TOKEN are not set: nothing to deploy."
+            exit 0
+          fi
+          curl --fail --silent --show-error --retry 3 --max-time 60 -H "Authorization: Bearer $TOKEN" "$URL"
