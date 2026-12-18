@@ -5,7 +5,7 @@
   import Icon from './Icon.svelte'
   import logo from '../../assets/logo.png'
   import { fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
-  import { isMobile } from '../platform/platform'
+  import { isMobile, isWeb } from '../platform/platform'
 
   let {
     title = '',
@@ -41,7 +41,7 @@
 
   // Only Windows runs undecorated (src-tauri/tauri.windows.conf.json);
   // macOS and Linux keep their native title bars.
-  const custom = navigator.userAgent.includes('Windows')
+  const custom = !isWeb && navigator.userAgent.includes('Windows')
   const win = getCurrentWindow()
   let maximized = $state(false)
 

@@ -44,7 +44,7 @@
   import { bridge as reminders } from './reminder'
   import AboutDialog from '../updates/AboutDialog.svelte'
   import { fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
-  import { isMobile } from '../platform/platform'
+  import { isMobile, isWeb } from '../platform/platform'
   import { canOpenWindows } from '../platform/bookWindows'
   import { LANGUAGES, SEARCH_ENGINES, TRANSLATORS, phoneTranslator, textApps, usableAddress } from '../lookup/lookup'
 
@@ -79,7 +79,8 @@
     { id: 'sync', label: t('set.tabSync'), icon: 'cloud', about: t('set.aboutSync'), sections: ['sync'] },
     { id: 'screen', label: t('set.tabScreen'), icon: 'screen', about: t('set.aboutScreen'), sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
     { id: 'advanced', label: t('set.tabAdvanced'), icon: 'code', about: t('set.aboutAdvanced'), sections: ['css'] },
-    { id: 'about', label: t('set.tabAbout'), icon: 'info', sections: ['update', 'about'] },
+    // A web page is always the latest version: nothing to update.
+    { id: 'about', label: t('set.tabAbout'), icon: 'info', sections: isWeb ? ['about'] : ['update', 'about'] },
   ]
   const page = $derived(placement === 'page')
   /** Fixed-layout books (PDFs, comics) have no text to reflow: no Text tab, and Pages only for a PDF's own choices. */

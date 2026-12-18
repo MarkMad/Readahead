@@ -1,6 +1,9 @@
 /** A phone or tablet (the Android build; iOS is listed for when it gets one). */
 export const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
 
+/** The web version (`vite --mode web`): the app in a browser, with no Tauri behind it (see src/lib/backend/web). */
+export const isWeb = import.meta.env.MODE === 'web'
+
 /** A store build, Google Play's or the Microsoft Store's: the store updates it, and allows no other way. */
 export const fromStore = !!import.meta.env.VITE_READAHEAD_STORE
 /** Google Play's build: Play allows no payments but its own, so it links to no sponsoring. */

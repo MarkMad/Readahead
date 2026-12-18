@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
-import { fromStore } from '../platform/platform'
+import { fromStore, isWeb } from '../platform/platform'
 
 export interface UpdateInfo {
   currentVersion: string
@@ -52,7 +52,7 @@ export async function loadCurrentVersion() {
  * Pass `{ silent: true }` for automatic startup checks so network errors stay quiet.
  */
 export async function checkForUpdates(opts: { silent?: boolean } = {}): Promise<UpdateInfo | null> {
-  if (fromStore || updater.checking || updater.installing) return updater.available
+  if (fromStore || isWeb || updater.checking || updater.installing) return updater.available
   updater.checking = true
   if (!opts.silent) {
     updater.error = ''
