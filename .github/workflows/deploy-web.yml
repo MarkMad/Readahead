@@ -49,7 +49,16 @@ jobs:
             echo "COOLIFY_DEPLOY_URL and COOLIFY_TOKEN are not set: nothing to deploy."
             exit 0
           fi
-          body=$(curl --fail --silent --show-error --retry 3 --max-time 60 -H "Authorization: Bearer $TOKEN" -H "Accept: application/json" "$URL")
+          # Coolify's deploy endpoint takes a GET; some versions want a POST. Try the one, then the other.
+          call() { curl --silent --show-error --max-time 60 -o /tmp/answer -D /tmp/headers -w '%{http_code}' -X "$1" -H "Authorization: Bearer $TOKEN" -H "Accept: application/json" "$URL"; }
+          status=$(call GET)
+          if [ "$status" = 405 ]; then status=$(call POST); fi
+          body=$(cat /tmp/answer)
+          if [ "$status" -ge 300 ]; then
+            echo "Coolify answered $status. Allowed: $(grep -i '^allow:' /tmp/headers | tr -d '\r')"
+            echo "Its answer began: $(printf '%s' "$body" | head -c 200)"
+            exit 1
+          fi
           # A real answer names the deployment it queued. A web page (a redirect to the login, say) means the address is
           # not the deploy webhook, which curl alone would call a success.
           if ! printf '%s' "$body" | grep -q '"deployments"'; then
