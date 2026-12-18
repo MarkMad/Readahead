@@ -73,8 +73,12 @@ async function run(req: Request): Promise<Response> {
   }
 }
 
+// A sync takes as long as the network does, and must not hold the rest up: each of its steps on the library is one
+// statement or one transaction, so it can run between the others.
+const APART = new Set(['sync_now'])
+
 self.onmessage = (event: MessageEvent<Request>) => {
-  queue = queue.then(async () => {
+  const job = async () => {
     const response = await run(event.data)
     // Bytes go across without being copied; the app takes them as an ArrayBuffer.
     if (response.ok && response.result instanceof Uint8Array) {
@@ -84,5 +88,7 @@ self.onmessage = (event: MessageEvent<Request>) => {
     } else {
       ;(self as unknown as Worker).postMessage(response)
     }
-  })
+  }
+  if (APART.has(event.data.command)) void job()
+  else queue = queue.then(job)
 }
