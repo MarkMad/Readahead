@@ -47,6 +47,21 @@ jobs:
         working-directory: src-tauri
         run: cargo test
 
+  # The web version (`vite --mode web`) builds on its own: it replaces the modules that talk to the Rust backend.
+  web:
+    name: Web build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build:web
+
   # The release script (scripts/release.mjs) merges the pull request after this. Approving needs Settings → Actions →
   # General → "Allow GitHub Actions to create and approve pull requests"; without it this only warns, and the release
   # goes on (main has no rule that needs an approval).
