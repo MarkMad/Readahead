@@ -1,6 +1,6 @@
 import { cpSync, createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, resolve } from 'node:path'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 
 // pdf.js loads its worker, fonts and CMaps by URL, so they are served as plain
@@ -55,12 +55,54 @@ const TAURI_IN_THE_BROWSER = [
 
 const version = JSON.parse(readFileSync(resolve('package.json'), 'utf8')).version as string
 
+// What a link to the web version shows when it is pasted into a chat or a post: a title, a line and a picture. Only the
+// web build has it; the address is where the site lives (READAHEAD_WEB_URL says otherwise), as the picture has to be
+// given by its full address.
+function webPreview(): Plugin {
+  const site = (process.env.READAHEAD_WEB_URL ?? 'https://readahead.someshelf.com').replace(/\/$/, '')
+  const title = 'Readahead: your way to read anything'
+  const text = 'An ebook reader in your browser: EPUB, PDF, MOBI, FB2, comics and Word files. Your books, place and notes stay with you and sync through your own Google Drive.'
+  const alt = 'Readahead: your way to read anything, with the library open beside it'
+  const meta = (attrs: Record<string, string>) => ({ tag: 'meta', attrs, injectTo: 'head' as const })
+  return {
+    name: 'readahead-web-preview',
+    transformIndexHtml: () => [
+      meta({ name: 'description', content: text }),
+      meta({ property: 'og:type', content: 'website' }),
+      meta({ property: 'og:site_name', content: 'Readahead' }),
+      meta({ property: 'og:title', content: title }),
+      meta({ property: 'og:description', content: text }),
+      meta({ property: 'og:url', content: `${site}/` }),
+      meta({ property: 'og:image', content: `${site}/og-image.jpg` }),
+      meta({ property: 'og:image:type', content: 'image/jpeg' }),
+      meta({ property: 'og:image:width', content: '1200' }),
+      meta({ property: 'og:image:height', content: '630' }),
+      meta({ property: 'og:image:alt', content: alt }),
+      meta({ name: 'twitter:card', content: 'summary_large_image' }),
+      meta({ name: 'twitter:title', content: title }),
+      meta({ name: 'twitter:description', content: text }),
+      meta({ name: 'twitter:image', content: `${site}/og-image.jpg` }),
+      meta({ name: 'twitter:image:alt', content: alt }),
+    ],
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'og-image.jpg', source: readFileSync(resolve('docs/assets/og-image.jpg')) })
+    },
+    configureServer(server) {
+      server.middlewares.use('/og-image.jpg', (_req, res) => {
+        res.setHeader('Content-Type', 'image/jpeg')
+        res.end(readFileSync(resolve('docs/assets/og-image.jpg')))
+      })
+    },
+  }
+}
+
 // Tauri expects a fixed dev port and must not clear the terminal.
 export default defineConfig(({ mode }) => {
   const web = mode === 'web'
   return {
     plugins: [
       svelte(),
+      ...(web ? [webPreview()] : []),
       {
         name: 'pdfjs-static',
         configureServer(server) {
