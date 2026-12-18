@@ -2,7 +2,11 @@
 // command the desktop app has is added here as it is made to work. A command that is not here fails with a plain
 // message, and the screens show it like any other error.
 //
-// For now they answer like an empty library, so the app opens and can be looked around.
+// What is here is what the page itself does. The library (books, notes, folders, tags, characters, catalogs) is in a
+// worker, in store/, and `invoke` asks it for any command that is not here.
+
+import { fileAt, forget } from './files'
+import { call } from './store/client'
 
 declare const __APP_VERSION__: string
 
@@ -13,14 +17,14 @@ const empty = () => []
 const nothing = () => null
 
 export const commands: Record<string, Command> = {
-  // The library.
-  list_books: empty,
-  list_folders: empty,
-  list_catalogs: empty,
-  list_all_highlights: empty,
-  list_highlights: empty,
-  list_bookmarks: empty,
-  list_characters: empty,
+  // A file the person picked or dropped, by the stand-in path it was given (files.ts): its bytes go to the library.
+  async import_book({ path }) {
+    const file = fileAt(String(path))
+    if (!file) throw `Could not read ${path}`
+    const result = await call('import_file', { name: file.name }, new Uint8Array(await file.arrayBuffer()))
+    forget(String(path))
+    return result
+  },
 
   // Sync: not set up.
   sync_status: () => ({ provider: null, folder: null, gdriveClientId: null, gdriveBuiltin: true, excluded: 0, lastSync: null, paused: false }),

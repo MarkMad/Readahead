@@ -1,0 +1,113 @@
+// The library's tables: the same as the desktop app's (src-tauri/src/library.rs), with every column it has added over
+// time already in place. Keeping them the same lets the sync code work on either.
+
+export const SCHEMA_VERSION = 1
+
+export const SCHEMA = `
+CREATE TABLE IF NOT EXISTS books (
+    id             TEXT PRIMARY KEY,
+    title          TEXT NOT NULL,
+    author         TEXT NOT NULL DEFAULT '',
+    format         TEXT NOT NULL,
+    cover          TEXT,
+    added_at       INTEGER NOT NULL,
+    last_read_at   INTEGER,
+    location       TEXT,
+    progress       REAL NOT NULL DEFAULT 0,
+    page           INTEGER,
+    total_pages    INTEGER,
+    sync_enabled   INTEGER NOT NULL DEFAULT 1,
+    synced_at      INTEGER,
+    sync_since     INTEGER,
+    folder_id      TEXT,
+    folder_at      INTEGER NOT NULL DEFAULT 0,
+    read           INTEGER,
+    read_at        INTEGER NOT NULL DEFAULT 0,
+    details        TEXT,
+    meta_at        INTEGER NOT NULL DEFAULT 0,
+    file_at        INTEGER NOT NULL DEFAULT 0,
+    file_stored_at INTEGER NOT NULL DEFAULT 0,
+    cover_at       INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS highlights (
+    book_id    TEXT NOT NULL,
+    cfi        TEXT NOT NULL,
+    section    INTEGER NOT NULL,
+    color      TEXT NOT NULL,
+    style      TEXT NOT NULL,
+    text       TEXT NOT NULL DEFAULT '',
+    progress   REAL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL DEFAULT 0,
+    note       TEXT,
+    PRIMARY KEY (book_id, cfi)
+);
+CREATE TABLE IF NOT EXISTS bookmarks (
+    book_id    TEXT NOT NULL,
+    cfi        TEXT NOT NULL,
+    name       TEXT NOT NULL DEFAULT '',
+    section    INTEGER NOT NULL,
+    label      TEXT NOT NULL DEFAULT '',
+    excerpt    TEXT NOT NULL DEFAULT '',
+    progress   REAL NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (book_id, cfi)
+);
+CREATE TABLE IF NOT EXISTS characters (
+    book_id    TEXT NOT NULL,
+    id         TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    aliases    TEXT NOT NULL DEFAULT '',
+    about      TEXT NOT NULL DEFAULT '',
+    quotes     TEXT NOT NULL DEFAULT '',
+    cfi        TEXT,
+    progress   REAL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (book_id, id)
+);
+CREATE TABLE IF NOT EXISTS tombstones (
+    book_id    TEXT NOT NULL,
+    kind       TEXT NOT NULL,
+    cfi        TEXT NOT NULL,
+    deleted_at INTEGER NOT NULL,
+    PRIMARY KEY (book_id, kind, cfi)
+);
+CREATE TABLE IF NOT EXISTS excluded (
+    book_id TEXT PRIMARY KEY
+);
+CREATE TABLE IF NOT EXISTS meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS folders (
+    id         TEXT PRIMARY KEY,
+    name       TEXT NOT NULL,
+    parent_id  TEXT,
+    deleted    INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS catalogs (
+    url        TEXT PRIMARY KEY,
+    name       TEXT NOT NULL,
+    removed    INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS book_tags (
+    book_id    TEXT NOT NULL,
+    key        TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    removed    INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (book_id, key)
+);
+`
+
+/** Create the tables, or bring an older set up to date (none yet: this is the first). */
+export function migrate(db: { exec(sql: string): void; one<T>(sql: string): T | undefined }) {
+  const have = db.one<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0
+  if (have >= SCHEMA_VERSION) return
+  db.exec(SCHEMA)
+  db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
+}
