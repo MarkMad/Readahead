@@ -130,9 +130,11 @@ their places, notes, bookmarks, folders and tags, and they are still there after
 tab only; a second tab is told so. `src/lib/backend/web/commands.ts` is where the commands that do not touch the library
 are added as they are made to work.
 
-Online catalogs and syncing through Google Drive come next. The browser signs in to Google through
-[ReadaheadServer](https://github.com/TimurCravtov/ReadaheadServer): a small server that holds the Google client secret,
-and also serves the web app.
+Online catalogs (OPDS) are read through [ReadaheadServer](https://github.com/TimurCravtov/ReadaheadServer), which only
+goes to the public internet. Syncing is the desktop app's engine in TypeScript (`src/lib/backend/web/store/sync`): the same
+document, the same merge rules, a "Readahead" folder in the person's own Google Drive. The server holds the Google sign-in
+and hands the page short-lived access tokens; the page calls the Drive API itself. A book and its notes can start on the
+desktop app and go on in the browser, and back.
 
 ## Website
 
