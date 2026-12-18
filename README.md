@@ -129,10 +129,15 @@ npm run dev:web     # http://127.0.0.1:1421
 npm run build:web   # into dist-web/
 ```
 
-So far it opens, with an empty library and the settings. Importing and reading books, and the library's storage in the browser
-(`src/lib/backend/web/commands.ts` is where each backend command is added as it is made to work), come next, then syncing
-through Google Drive, for which the browser signs in through [ReadaheadServer](https://github.com/TimurCravtov/ReadaheadServer):
-a small server that holds the Google client secret and also serves the web app.
+The library is kept in the browser: SQLite (WebAssembly) and the browser's private file system, in a worker
+(`src/lib/backend/web/store`). The tables and the SQL are the desktop app's. Books can be imported, read and edited, with
+their places, notes, bookmarks, folders and tags, and they are still there after a reload. A library can be open in one
+tab only; a second tab is told so. `src/lib/backend/web/commands.ts` is where the commands that do not touch the library
+are added as they are made to work.
+
+Online catalogs and syncing through Google Drive come next. The browser signs in to Google through
+[ReadaheadServer](https://github.com/TimurCravtov/ReadaheadServer): a small server that holds the Google client secret,
+and also serves the web app.
 
 ## Website
 
