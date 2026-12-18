@@ -49,4 +49,11 @@ jobs:
             echo "COOLIFY_DEPLOY_URL and COOLIFY_TOKEN are not set: nothing to deploy."
             exit 0
           fi
-          curl --fail --silent --show-error --retry 3 --max-time 60 -H "Authorization: Bearer $TOKEN" "$URL"
+          body=$(curl --fail --silent --show-error --retry 3 --max-time 60 -H "Authorization: Bearer $TOKEN" -H "Accept: application/json" "$URL")
+          # A real answer names the deployment it queued. A web page (a redirect to the login, say) means the address is
+          # not the deploy webhook, which curl alone would call a success.
+          if ! printf '%s' "$body" | grep -q '"deployments"'; then
+            echo "Coolify did not queue a deployment. Its answer began: $(printf '%s' "$body" | head -c 200)"
+            exit 1
+          fi
+          echo "Queued: $body"
