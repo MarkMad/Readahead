@@ -142,7 +142,7 @@ The [website](https://timurcravtov.github.io/Readahead/) is an [Astro](https://a
 built and published to GitHub Pages when it or `CHANGELOG.md` changes on `main`. Each language (`en`, `ru`, `ro`, `fr`)
 has its strings in `website/src/i18n/` and its page text in `website/src/fragments/`; "What's new" and the version are
 read from `CHANGELOG.md` at build time. The addresses at the top send visitors on to their language.
-Preview it with `npm install && npm run dev` in `website` (http://localhost:4321/Readahead/en/).
+Preview it with `npm install && npm run dev` in `website` (http://localhost:4321/en/).
 
 ## Built with
 
