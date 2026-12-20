@@ -1,11 +1,10 @@
 <script lang="ts">
   import { t } from '../i18n'
   import { isLetter } from '../platform/keys'
-  import { onMount, tick, untrack } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { MediaQuery } from 'svelte/reactivity'
   import { isMobile } from '../platform/platform'
   import '../../../vendor/foliate-js/view.js'
-  import { FootnoteHandler } from '../../../vendor/foliate-js/footnotes.js'
   import { Overlayer } from '../../../vendor/foliate-js/overlayer.js'
   import type { FoliateView, FoliateRelocate, PageInfo, TocItem } from '../formats/foliate'
   import { ScreenPages, pageInfoFrom, formatPage, formatPercent } from './pageinfo'
@@ -19,10 +18,12 @@
   import { createHighlightController, hasTextLayer, withDot } from './highlightController.svelte'
   import { createZoomController } from './zoomController.svelte'
   import { createSelectionController } from './selectionController.svelte'
+  import { createFootnoteLayout } from './footnoteLayout.svelte'
   import SelectionHandles from './SelectionHandles.svelte'
+  import FootnotePopup from './FootnotePopup.svelte'
+  import PageFootnotesOverlay from './PageFootnotesOverlay.svelte'
+  import ReaderControls from './ReaderControls.svelte'
   import { bookCSS, onThemeChange } from './bookStyles'
-  import { findFootnotesIn, findVisibleFootnotes, type FootnoteDocCache, type PageFootnote } from './pageFootnotes'
-  import { NOTES_ATTR, clearAll, clearFrom, columnArea, columnMade, hasInjected, layoutKey, pageGeometry, setColumn, type NotesText, type PageGeometry } from './footnoteSpace'
   import { coverUrl, readBookFile, saveProgress, type Book } from '../library/library'
   import { openLink } from '../platform/links'
   import LookupSheet from '../lookup/LookupSheet.svelte'
@@ -37,8 +38,6 @@
   import { bookShown } from './openBook'
   import TitleBar from '../ui/TitleBar.svelte'
   import Icon from '../ui/Icon.svelte'
-  import ProgressBar from './ProgressBar.svelte'
-  import SettingsPanel from '../settings/SettingsPanel.svelte'
   import HighlightToolbar from './HighlightToolbar.svelte'
   import StatusClock from './StatusClock.svelte'
   import { attachZoom } from './zoomGestures'
@@ -54,32 +53,34 @@
   import { newCharacter, withAlias } from '../characters/characters'
   import { colorValue, type HighlightStyle } from './highlights'
   import { exitFullscreen, fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
-  import { settings, toggleTheme, marginValues, FONTS, PAGE_TURNS, KEEP_AWAKE, type ReaderSettings } from '../settings/settings.svelte'
+  import { settings, toggleTheme, marginValues, PAGE_TURNS, KEEP_AWAKE, type ReaderSettings } from '../settings/settings.svelte'
 
   let { book, startAt = null, onBack }: { book: Book; startAt?: string | null; onBack: () => void } = $props()
 
   let host: HTMLDivElement
-  let view: FoliateView | null = null
-  /** The open book has fixed pages (a PDF, a comic): the Book theme's sheet of paper is for reflowable text only. */
-  let fixedBook = $state(false)
-  /** The Book theme sets the pages like a printed book: a sheet of paper on a gray desk (see .host.sheet). */
-  const sheetOn = () => settings.theme === 'book' && settings.layout !== 'scroll' && !fixedBook
+  let view = $state.raw<FoliateView | null>(null)
+  /** Fixed-layout books (PDFs, comics) can't change font/layout and don't use the Book theme's sheet. */
+  let fixedLayout = $state(false)
+  /** The Book theme sets reflowable pages like a printed book: a sheet of paper on a gray desk (see .host.sheet). */
+  const onSheet = $derived(settings.theme === 'book' && settings.layout !== 'scroll' && !fixedLayout)
+  const margins = $derived(marginValues(settings.margins))
   let screens: ScreenPages | null = null
   let chapter = $state('')
   let page = $state<PageInfo | null>(null)
   let error = $state('')
   let settingsOpen = $state(false)
-  /** Comics and other fixed-layout books can't change font or layout. */
-  let fixedLayout = $state(false)
   /** Where the pointer last was, in window coordinates. */
   let pointer = { x: 0, y: 0 }
+
+  let notePopup = $state<{ handleLink(book: unknown, e: Event, fallbackHref: string): void; close(): void } | null>(null)
+  let noteOpen = $state(false)
 
   const hlCtrl = createHighlightController({
     bookId: () => book.id,
     getView: () => view,
     getLastDetail: () => lastDetail,
     getPointer: () => pointer,
-    onBeforeOpen: () => void (note && closeNote()),
+    onBeforeOpen: () => void (noteOpen && notePopup?.close()),
   })
 
   const zoomCtrl = createZoomController({
@@ -140,7 +141,6 @@
   let player = $state<{ readFrom(range: Range): void } | null>(null)
   /** The same, for the recorded narration of a narrated book (Narration.svelte). */
   let narrator = $state<{ readFrom(range: Range): void } | null>(null)
-  const openView = () => view
 
   // Search the whole book. The line stays up, and the matches marked in the text, until it is closed.
   const searchCtrl = createBookSearch({
@@ -223,185 +223,17 @@
   let canGoBack = $state(false)
   let canGoForward = $state(false)
 
-  // Footnotes: clicking a note marker (^1, [16], a superscript link, an epub noteref)
-  // opens the note in a panel at the bottom instead of jumping to the notes page.
-  // Notes referenced on the current page are also shown automatically in the page footer.
-  let note = $state<{ label: string; href: string } | null>(null)
-  let noteHost: HTMLDivElement
-  let noteView: FoliateView | null = null
-  let pageNotes = $state<PageFootnote[]>([])
-  let pageNotesCollapsed = $state(false)
-  /** The page's notes are set in the page itself (footnoteSpace.ts), not in the panel over it. */
-  let notesInPage = $state(false)
-  const footnoteDocs: FootnoteDocCache = new Map()
-  const footnoteMargins = $derived(marginValues(settings.margins))
-  const notesFont = $derived(Math.max(12, Math.min(15, Math.round(settings.fontSize * 0.8))))
-  const onSheet = $derived(settings.theme === 'book' && settings.layout !== 'scroll' && !fixedBook)
+  const fnLayout = createFootnoteLayout({
+    getView: () => view,
+    getHost: () => host,
+    getStage: () => stage,
+    isPopupOpen: () => noteOpen,
+  })
 
-  // The notes of a page are set in the page, as in a printed book (footnoteSpace.ts): at the foot of each column, the text
-  // that would be under them moved on to the next page. Being part of the page, they turn with it; the next page is set
-  // while this one is read, so turning to it changes nothing on screen. Scrolled books, and text set right to left or
-  // downwards, keep the panel over the page.
-  let arrangeToken = 0
-  const spacerLayout = new WeakMap<Document, string>()
-  const sameNotes = (a: PageFootnote[], b: PageFootnote[]) => a.length === b.length && a.every((n, i) => n.key === b[i]?.key)
-  const notesText: NotesText = {
-    get label() {
-      return t('reader.footnote')
-    },
-    get goTo() {
-      return t('reader.goToNote')
-    },
-    open: (href) => view?.goTo(href), // recorded in the history, so Back returns here
-  }
-
-  /** Sets the columns of page `g` for their notes, in order, since setting one moves text into the next. Its notes. */
-  async function setPage(v: FoliateView, g: PageGeometry, stale: () => boolean): Promise<PageFootnote[] | null> {
-    const shown: PageFootnote[] = []
-    for (const col of g.columns) {
-      const find = () => findFootnotesIn(v, columnArea(g, col), footnoteDocs)
-      let found = await find()
-      if (stale()) return null
-      if (!columnMade(g, col, found)) {
-        if (clearFrom(g.doc, col.left)) {
-          found = await find() // what the column holds with nothing set in it
-          if (stale()) return null
-        }
-        found = setColumn(g, col, found, notesText)
-      }
-      shown.push(...found)
-    }
-    return shown
-  }
-
-  function showNotes(found: PageFootnote[]) {
-    if (sameNotes(found, pageNotes)) return
-    pageNotes = found
-    pageNotesCollapsed = false
-  }
-
-  async function arrangePage() {
-    const v = view
-    if (!v || !host || v.isFixedLayout) {
-      pageNotes = []
-      return
-    }
-    const token = ++arrangeToken
-    const stale = () => token !== arrangeToken || view !== v
-    const doc = v.renderer.getContents?.()[0]?.doc
-    if (doc) await doc.fonts?.ready // text measured before its font is in would be cut in the wrong place
-    if (stale()) return
-    const g = doc && !v.renderer.scrolled ? pageGeometry(doc, host) : null
-    if (!doc || !g) {
-      notesInPage = false
-      if (doc && hasInjected(doc)) {
-        // Set for pages, they would leave gaps in scrolled text: take them out, and come back to the text on screen.
-        const frame = doc.defaultView?.frameElement?.getBoundingClientRect()
-        const area = host.getBoundingClientRect()
-        const start = frame && doc.caretRangeFromPoint?.(area.left - frame.left + 8, area.top - frame.top + 8)
-        clearAll(doc)
-        spacerLayout.delete(doc)
-        if (start) {
-          await v.renderer.scrollToAnchor?.(start)
-          return
-        }
-      }
-      const found = await findVisibleFootnotes(v, host, footnoteDocs)
-      if (!stale()) showNotes(found)
-      return
-    }
-    const key = layoutKey(g)
-    if (spacerLayout.get(doc) !== key) {
-      spacerLayout.set(doc, key)
-      if (hasInjected(doc)) {
-        // Set for another page size or text size: take them out, and come back to the text that is on screen.
-        const start = doc.caretRangeFromPoint?.(g.columns[0]!.left + 2, 2)
-        clearAll(doc)
-        if (start) {
-          await v.renderer.scrollToAnchor?.(start) // its relocate arranges the page again
-          return
-        }
-      }
-    }
-    const shown = await setPage(v, g, stale)
-    if (!shown) return
-    notesInPage = true
-    showNotes(shown)
-    // The next page, out of sight.
-    const next = pageGeometry(doc, host, 1)
-    if (next) await setPage(v, next, stale)
-  }
-
-  /** Where the page's notes are on screen (app coordinates), to keep the bottom bar off them. */
-  function notesBand(): { top: number; bottom: number } | null {
-    if (!pageNotes.length || note) return null
-    if (!notesInPage) return stage.querySelector('.page-notes')?.getBoundingClientRect() ?? null
-    const doc = view?.renderer.getContents?.()[0]?.doc
-    const frame = doc?.defaultView?.frameElement?.getBoundingClientRect()
-    if (!doc || !frame || !host) return null
-    const area = host.getBoundingClientRect()
-    let top = Infinity
-    let bottom = -Infinity
-    for (const box of doc.querySelectorAll(`[${NOTES_ATTR}]`)) {
-      const r = box.getBoundingClientRect()
-      const left = frame.left + r.left
-      if (!r.height || left + r.width < area.left || left > area.right) continue
-      top = Math.min(top, frame.top + r.top)
-      bottom = Math.max(bottom, frame.top + r.bottom)
-    }
-    return top < bottom ? { top, bottom } : null
-  }
   /** A link that leaves the book: left to the page engine, it would open over the app. */
   function openOutside(e: Event) {
     e.preventDefault()
     openLink((e as CustomEvent<{ href_: string }>).detail.href_)
-  }
-
-  const footnotes = new FootnoteHandler()
-  const NOTE_LABELS: Record<string, string> = {
-    footnote: t('reader.footnote'),
-    endnote: t('reader.endnote'),
-    note: t('reader.note'),
-    biblioentry: t('reader.reference'),
-    definition: t('reader.definition'),
-  }
-
-  function closeNote() {
-    note = null
-    noteView?.close()
-    noteView?.remove()
-    noteView = null
-  }
-
-  // The note is rendered by a second, small foliate view. It must be attached
-  // to the page before it can load, so that happens in "before-render".
-  footnotes.addEventListener('before-render', (e: Event) => {
-    const { view: nv } = (e as CustomEvent<{ view: FoliateView }>).detail
-    closeNote()
-    noteView = nv
-    nv.addEventListener('external-link', openOutside)
-    nv.style.cssText = 'display:block;width:100%;height:100%'
-    noteHost.replaceChildren(nv)
-    const r = nv.renderer
-    r.setAttribute('flow', 'scrolled')
-    r.setAttribute('gap', '3%')
-    r.setAttribute('max-inline-size', '760px')
-    r.setStyles?.(bookCSS({ font: settings.font, fontSize: Math.max(12, Math.round(settings.fontSize * 0.85)) }, { note: true }))
-    // Links inside a note do nothing, so a back-link can't carry the panel off to another chapter.
-    nv.addEventListener('link', (ev) => ev.preventDefault())
-    nv.addEventListener('load', (ev) => {
-      const { doc } = (ev as CustomEvent<{ doc: Document }>).detail
-      doc.addEventListener('keydown', (k) => k.key === 'Escape' && closeNote())
-    })
-  })
-  footnotes.addEventListener('render', (e: Event) => {
-    const { view: nv, type, href } = (e as CustomEvent<{ view: FoliateView; type: string | null; href: string }>).detail
-    if (nv !== noteView) return
-    note = { label: NOTE_LABELS[type ?? ''] ?? t('reader.note'), href }
-  })
-  function goToNote() {
-    const href = note?.href
-    if (href) view?.goTo(href) // the relocation closes the panel
   }
 
   // Progress is saved at most once a second, and once more on the way out.
@@ -476,7 +308,7 @@
       if (controlsVisible && hoverShown) armHide()
       return
     }
-    const fnBox = notesBand()
+    const fnBox = fnLayout.notesBand()
     if (fnBox && y >= fnBox.top - 8 && y <= fnBox.bottom) {
       if (controlsVisible && hoverShown) armHide()
       return
@@ -527,9 +359,9 @@
       return
     }
     // A click on the page just closes an open note, toolbar or the settings panel.
-    if (note || settingsOpen || hlCtrl.toolbar || drawer || tocOpen) {
+    if (noteOpen || settingsOpen || hlCtrl.toolbar || drawer || tocOpen) {
       tocOpen = false
-      closeNote()
+      notePopup?.close()
       closeSettings()
       hlCtrl.closeToolbar()
       drawer = null
@@ -551,7 +383,7 @@
   function onPageClick(x: number, onWord: boolean) {
     const r = stage.getBoundingClientRect()
     const side = Math.abs((x - r.left) / r.width - 0.5) > 0.25
-    if (!isMobile && onWord && side && !(searchCtrl.listOpen || note || settingsOpen || hlCtrl.toolbar || drawer || tocOpen))
+    if (!isMobile && onWord && side && !(searchCtrl.listOpen || noteOpen || settingsOpen || hlCtrl.toolbar || drawer || tocOpen))
       pendingClick = setTimeout(() => onZoneClick(x), DOUBLE_CLICK_MS)
     else onZoneClick(x)
   }
@@ -679,11 +511,16 @@
     if (lastDetail) settle(lastDetail)
   }
 
+  type LayoutSettings = Pick<
+    ReaderSettings,
+    'theme' | 'font' | 'fontSize' | 'layout' | 'margins' | 'lineHeight' | 'paragraphSpacing' | 'indent' | 'align' | 'pageTurn' | 'animations' | 'bookCss'
+  >
+
   /** Push the theme, font and layout settings into the open book. */
-  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'bookWindows' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys' | 'pdfInvert' | 'pdfLayout' | 'keepAwake' | 'speechRate' | 'speechPitch' | 'speechVoices' | 'aloudColor' | 'speechEngine' | 'brightness' | 'searchEngine' | 'searchCustom' | 'searchPreview' | 'translator' | 'translateApp' | 'translateCustom' | 'translateTo' | 'characters' | 'detailsToFile'>) {
+  function applySettings(s: LayoutSettings) {
     const r = view?.renderer
     if (!view || !r) return
-    r.setStyles?.(bookCSS(s, { sheet: sheetOn() }))
+    r.setStyles?.(bookCSS(s, { sheet: onSheet }))
     const ms = s.animations ? (PAGE_TURNS.find((p) => p.id === s.pageTurn)?.ms ?? 0) : 0
     if (ms) {
       r.setAttribute('animated', '')
@@ -702,7 +539,7 @@
       gap: m.gap,
       // On the Book theme's sheet (.host.sheet, 22px in from the top and the bottom, 6px on a phone) the text keeps
       // clear of the paper's edge, as on a printed page.
-      margin: sheetOn() ? `${Math.max(parseFloat(m.margin), isMobile ? 16 : 38)}px` : m.margin,
+      margin: onSheet ? `${Math.max(parseFloat(m.margin), isMobile ? 16 : 38)}px` : m.margin,
       'max-inline-size': m.maxInlineSize,
     }
     // Most of these only set a CSS variable, so the layout must be re-run by hand.
@@ -763,14 +600,14 @@
   $effect(() => {
     const colors = settings.customTheme && `${settings.customTheme.bg}${settings.customTheme.fg}${settings.customTheme.accent}`
     void colors
-    void fixedBook
-    untrack(() => view?.renderer.setStyles?.(bookCSS(settings, { sheet: sheetOn() })))
+    void fixedLayout
+    untrack(() => view?.renderer.setStyles?.(bookCSS(settings, { sheet: onSheet })))
   })
 
   onMount(() => {
     // On the book's own area (not window), so pinching or wheel-zooming a panel or the picture viewer does not zoom the book behind it.
     const offZoom = attachZoom(bookArea, zoomCtrl.zoomSteps)
-    const offTheme = onThemeChange(() => view?.renderer.setStyles?.(bookCSS(settings, { sheet: sheetOn() })))
+    const offTheme = onThemeChange(() => view?.renderer.setStyles?.(bookCSS(settings, { sheet: onSheet })))
     open().catch((e) => {
       error = String(e)
       bookShown()
@@ -784,11 +621,8 @@
       clearTimeout(pendingClick)
       offTheme()
       settleToken++
-      arrangeToken++
-      pageNotes = []
-      pageNotesCollapsed = false
-      footnoteDocs.clear()
-      closeNote()
+      fnLayout.destroy()
+      notePopup?.close()
       hlCtrl.closeToolbar()
       clearTimeout(hideTimer)
       flush()
@@ -816,13 +650,13 @@
       if (!detail.location && !v.isFixedLayout) return
       // A tap on a phone reports the same page again (it snaps into place): only a real move closes things.
       if (detail.cfi !== relocatedAt) {
-        if (note) closeNote() // the page moved on
+        if (noteOpen) notePopup?.close() // the page moved on
         hlCtrl.closeToolbar()
       }
       relocatedAt = detail.cfi
       userActive() // the book's own frame does not pass touches up to the page
       settle(detail)
-      arrangePage()
+      fnLayout.arrangePage()
       if (selCtrl.handles) selCtrl.placeHandles()
     })
     // Foliate asks us to draw each stored highlight once its chapter is on screen.
@@ -852,16 +686,8 @@
     v.addEventListener('link', (e) => {
       const { href } = (e as CustomEvent<{ href: string }>).detail
       // Already shown in the page footer: clicking the marker jumps straight to the note at the end of the book.
-      if (pageNotes.some((n) => n.href === href)) return
-      // handle() returns nothing for ordinary links, which then navigate as usual.
-      footnotes.handle(v.book, e)?.catch((err: unknown) => {
-        // Couldn't pull the note out of its chapter: follow the link instead.
-        console.warn('Could not show footnote', err)
-        // Keep the half-built note view until the next note: tearing it down now
-        // would break its pending work. The panel stays hidden meanwhile.
-        note = null
-        v.goTo(href)
-      })
+      if (fnLayout.pageNotes.some((n) => n.href === href)) return
+      notePopup?.handleLink(v.book, e, href)
     })
     // Keys pressed while the book itself has focus (after a click or a text
     // selection) go to the iframe, not the window, so forward them.
@@ -947,14 +773,13 @@
       })
     })
     await v.open(file)
-    fixedBook = !!v.isFixedLayout
+    fixedLayout = !!v.isFixedLayout
     if (book.format === 'pdf') {
       await pdfLayout(settings.pdfLayout) // before the first page shows
       fitScrollArea()
     }
     // The selection handles follow the page while it moves (a swipe, a turn).
     v.renderer.addEventListener('scroll', () => selCtrl.handles && selCtrl.placeHandles())
-    fixedLayout = v.isFixedLayout
     toc = v.book.toc ?? null
     applySettings(settings)
     screens = new ScreenPages(v.book.sections)
@@ -975,7 +800,7 @@
   // A PDF scrolling on a computer: its scrollbar is never under the title bar or the controls. The scrolling area always
   // leaves their room (making way only while they were up moved the scrollbar under the pointer, which hid them again),
   // and scrolls by as much as it moves, so the page itself does not.
-  let controlsEl: HTMLDivElement
+  let controlsEl = $state<HTMLDivElement | undefined>()
   let insetTop = 0
   function fitScrollArea() {
     const v = view
@@ -1065,8 +890,8 @@
       else if (searchCtrl.listOpen) searchCtrl.listOpen = false
       else if (searchCtrl.open) searchCtrl.close()
       else if (fullscreen.on) exitFullscreen()
-      else if (note) closeNote()
-      else if (pageNotes.length && !pageNotesCollapsed && !notesInPage) pageNotesCollapsed = true
+      else if (noteOpen) notePopup?.close()
+      else if (fnLayout.pageNotes.length && !fnLayout.collapsed && !fnLayout.notesInPage) fnLayout.collapsed = true
       else if (settingsOpen) closeSettings()
       else onBack()
       return
@@ -1260,46 +1085,23 @@
   >
     <div
       class="host"
-      class:sheet={settings.theme === 'book' && settings.layout !== 'scroll' && !fixedBook}
+      class:sheet={onSheet}
       class:two={settings.layout === 'double'}
       style:--cols={settings.layout === 'double' ? 2 : 1}
-      style:--max-inline={marginValues(settings.margins).maxInlineSize}
-      style:--page-gap={marginValues(settings.margins).gap}
+      style:--max-inline={margins.maxInlineSize}
+      style:--page-gap={margins.gap}
       bind:this={host}
     ></div>
   </div>
-  {#if pageNotes.length && !pageNotesCollapsed && !note && !notesInPage}
-    <aside
-      class="page-notes"
-      class:aloud
-      class:sheet={onSheet}
-      style:--cols-set={settings.layout === 'double' ? 2 : 1}
-      style:--max-inline={marginValues(settings.margins).maxInlineSize}
-      style:--page-gap={marginValues(settings.margins).gap}
-      style:--fn-gap={footnoteMargins.gap}
-      style:--fn-max={settings.layout === 'double'
-        ? `calc(${footnoteMargins.maxInlineSize} * 2 - ${footnoteMargins.gap})`
-        : `calc(${footnoteMargins.maxInlineSize} - ${footnoteMargins.gap})`}
-      style:font-family={FONTS.find((f) => f.id === settings.font)?.stack ?? 'Georgia, serif'}
-      style:font-size="{notesFont}px"
-      aria-label={t('reader.footnote')}
-    >
-      <div class="page-notes-inner">
-        <ol>
-          {#each pageNotes as fn (fn.key)}
-            <li>
-              <button type="button" class="fn-item" title={t('reader.goToNote')} onclick={() => view?.goTo(fn.href)}>
-                <span class="fn-ref">{fn.marker}</span>
-                <span class="fn-text">{fn.text}</span>
-              </button>
-            </li>
-          {/each}
-        </ol>
-        <button type="button" class="fn-hide" aria-label={t('reader.closeNote')} title="{t('reader.closeNote')} (Esc)" onclick={() => (pageNotesCollapsed = true)}>
-          <Icon name="close" size={14} />
-        </button>
-      </div>
-    </aside>
+  {#if fnLayout.pageNotes.length && !fnLayout.collapsed && !noteOpen && !fnLayout.notesInPage}
+    <PageFootnotesOverlay
+      notes={fnLayout.pageNotes}
+      {aloud}
+      {onSheet}
+      {margins}
+      onGo={(href) => view?.goTo(href)}
+      onCollapse={() => (fnLayout.collapsed = true)}
+    />
   {/if}
   {#if error}<p class="error">{error}</p>{/if}
   {#if fullscreen.on && settings.fullscreenInfo}<StatusClock />{/if}
@@ -1338,12 +1140,12 @@
       onEditCharacter={(c) => (charCtrl.editing = { character: c, isNew: false, quote: '' })}
     />
   {/if}
-  {#if aloud && openView()}
+  {#if aloud && view}
     <div class="aloud-slot" class:hidden={controlsVisible}>
-      {#if openView()!.mediaOverlay && !synthetic}
+      {#if view.mediaOverlay && !synthetic}
         <Narration
           bind:this={narrator}
-          view={openView()!}
+          {view}
           startAt={aloudFrom}
           onClose={() => ((aloud = false), (aloudFrom = null))}
           onSwitch={(from) => ((aloudFrom = from), (synthetic = true))}
@@ -1351,95 +1153,62 @@
       {:else}
         <ReadAloud
           bind:this={player}
-          view={openView()!}
+          {view}
           startAt={aloudFrom}
           onClose={() => ((aloud = false), (aloudFrom = null))}
-          onSwitch={openView()!.mediaOverlay ? (from) => ((aloudFrom = from), (synthetic = false)) : undefined}
+          onSwitch={view.mediaOverlay ? (from) => ((aloudFrom = from), (synthetic = false)) : undefined}
         />
       {/if}
     </div>
   {/if}
-  <div class="note" class:open={!!note} class:raised={controlsVisible} aria-hidden={!note} role="region" aria-label={t('reader.note')}>
-    <div class="note-head">
-      <span class="note-label">{note?.label ?? ''}</span>
-      <button class="ghost" onclick={goToNote}>{t('reader.goToNote')}</button>
-      <button class="close" aria-label={t('reader.closeNote')} onclick={closeNote}><Icon name="close" size={16} /></button>
-    </div>
-    <div class="note-body" bind:this={noteHost}></div>
-  </div>
+  <FootnotePopup
+    bind:this={notePopup}
+    bind:open={noteOpen}
+    raised={controlsVisible}
+    onGoTo={(href) => view?.goTo(href)}
+    onExternalLink={openOutside}
+  />
   <footer class:faded={controlsVisible}>
-    {#if pageNotes.length && pageNotesCollapsed && !note && !notesInPage}
-      <button type="button" class="fn-pill" onclick={() => (pageNotesCollapsed = false)}>
-        {pageNotes.map((n) => `[${n.marker}]`).join(' ')}
+    {#if fnLayout.pageNotes.length && fnLayout.collapsed && !noteOpen && !fnLayout.notesInPage}
+      <button type="button" class="fn-pill" onclick={() => (fnLayout.collapsed = false)}>
+        {fnLayout.pageNotes.map((n) => `[${n.marker}]`).join(' ')}
       </button>
     {/if}
     <span class="num">{formatPage(page)}</span>
     <span class="num pct">{formatPercent(page)}</span>
   </footer>
 
-  <div
-    class="controls"
-    bind:this={controlsEl}
-    class:visible={controlsVisible}
-    class:settings={settingsOpen}
-    role="toolbar"
-    tabindex="-1"
-    aria-label={t('reader.controls')}
-    aria-hidden={!controlsVisible}
-    onpointerenter={() => {
+  <ReaderControls
+    {book}
+    visible={controlsVisible}
+    {settingsOpen}
+    {canGoBack}
+    {canGoForward}
+    {position}
+    {ticks}
+    {hoverShown}
+    {scrub}
+    {page}
+    {previewPage}
+    {fixedLayout}
+    bind:el={controlsEl}
+    onBackHistory={() => view?.history.back()}
+    onForwardHistory={() => view?.history.forward()}
+    onScrub={(v) => (scrub = v)}
+    onSeek={seek}
+    onToggleSettings={() => {
+      settingsOpen = !settingsOpen
+      armHide()
+    }}
+    onPointerEnter={() => {
       hovering = true
       clearTimeout(hideTimer)
     }}
-    onpointerleave={() => {
+    onPointerLeave={() => {
       hovering = false
       armHide()
     }}
-  >
-    <div class="labels">
-      <div class="side left">
-      <div class="hist">
-        <button disabled={!canGoBack} onclick={() => view?.history.back()} title="{t('reader.goBackTitle')} (Alt+Left)" aria-label={t('reader.goBack')}>
-          <Icon name="undo" size={16} />
-        </button>
-        <button disabled={!canGoForward} onclick={() => view?.history.forward()} title="{t('reader.goForwardTitle')} (Alt+Right)" aria-label={t('reader.goForward')}>
-          <Icon name="redo" size={16} />
-        </button>
-      </div>
-      <div class="about" title={book.author ? `${book.author} - ${book.title}` : book.title}>
-        <span class="book-title">{book.title}</span>
-        {#if book.author}<span class="book-author">{book.author}</span>{/if}
-      </div>
-      </div>
-      <div class="track-slot">
-        <ProgressBar
-          value={position}
-          {ticks}
-          onScrub={(v) => (scrub = v)}
-          onSeek={seek}
-        />
-      </div>
-      <div class="side right">
-      {#if hoverShown || scrub !== null}
-        <span class="num">{formatPage(previewPage ?? page)}</span>
-        <span class="num pct">{formatPercent(previewPage ?? page)}</span>
-      {/if}
-      <button
-        class="aa"
-        class:active={settingsOpen}
-        aria-label={t('reader.settings')}
-        aria-expanded={settingsOpen}
-        title={t('reader.settingsTitle')}
-        onclick={() => {
-          settingsOpen = !settingsOpen
-          armHide()
-        }}
-      >
-        <Icon name="gear" size={18} />
-      </button>
-      </div>
-    </div>
-    {#if settingsOpen}<SettingsPanel {fixedLayout} pdf={book.format === 'pdf'} />{/if}
-  </div>
+  />
 </div>
 
 {#if selCtrl.handles}
@@ -1588,67 +1357,12 @@
   /* The read aloud player gets a strip of its own under the page, so it never covers the line being read. */
   .reader.aloud { margin-bottom: 52px; }
   .reader.settling { transition: transform 0.2s ease-out; }
-  /* Footnotes referenced on the current page: floated over the foot of the stage so .reader never resizes or shifts pagination. */
-  .page-notes {
-    position: absolute; left: 0; right: 0; bottom: var(--footer-h); z-index: 6;
-    box-sizing: border-box; max-height: min(22vh, 148px); overflow-y: auto; overscroll-behavior: contain;
-    padding: 0.45rem calc(var(--fn-gap, 7%) / 2) 0.4rem;
-    background: color-mix(in srgb, var(--bg) 96%, transparent);
-    backdrop-filter: blur(8px);
-    border-top: 1px solid color-mix(in srgb, var(--muted) 22%, transparent);
-    box-shadow: 0 -8px 24px rgb(0 0 0 / 0.14);
-    color: var(--fg);
-  }
-  .page-notes.aloud { bottom: calc(var(--footer-h) + 52px); }
-  /* The Book theme: the notes are the foot of the paper, as in a printed book: on the sheet (same width as in .host.sheet),
-     in the paper's own colour and grain, under a thin rule the width of the text. */
-  .page-notes.sheet {
-    --cols: var(--cols-set); --inset: min(24px, calc(var(--page-gap) * 0.4));
-    left: 50%; right: auto; translate: -50% 0; bottom: calc(var(--footer-h) + 22px);
-    width: min(calc(100% - 2 * var(--inset)), calc(var(--cols) * var(--max-inline) + var(--page-gap)));
-    background-color: var(--bg); background-image: var(--paper-grain);
-    backdrop-filter: none; border-top: none; box-shadow: none; border-radius: 0 0 3px 3px;
-  }
-  .page-notes.sheet.aloud { bottom: calc(var(--footer-h) + 52px + 22px); }
-  .page-notes.sheet .page-notes-inner { border-top: 1px solid color-mix(in srgb, var(--fg) 32%, transparent); padding-top: 0.35rem; }
-  @media (orientation: portrait) { .page-notes.sheet { --cols: 1; } }
-  :global(html.mobile) .page-notes.sheet { --inset: min(6px, calc(var(--page-gap) * 0.4)); bottom: calc(var(--footer-h) + 6px); }
-  .page-notes-inner {
-    display: flex; align-items: flex-start; gap: 0.4rem; max-width: var(--fn-max, 720px); margin: 0 auto;
-  }
-  .page-notes ol {
-    flex: 1; min-width: 0; list-style: none; margin: 0; padding: 0;
-    display: flex; flex-direction: column; gap: 0.25rem;
-  }
-  .page-notes li { margin: 0; }
-  .page-notes .fn-item {
-    display: flex; align-items: baseline; gap: 0.45rem; width: 100%; min-height: 0;
-    padding: 0.12rem 0.25rem; margin: 0 -0.25rem; border: none; border-radius: 6px;
-    background: none; font: inherit; line-height: 1.42; text-align: left; cursor: pointer;
-  }
-  .page-notes .fn-item:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }
-  .page-notes .fn-ref {
-    flex-shrink: 0; font-size: 0.85em; font-weight: 600; font-variant-numeric: tabular-nums;
-    color: var(--accent);
-  }
-  .page-notes .fn-item:hover .fn-ref { text-decoration: underline; text-underline-offset: 2px; }
-  .page-notes .fn-text {
-    min-width: 0; white-space: pre-line; overflow-wrap: anywhere;
-    color: color-mix(in srgb, var(--fg) 84%, var(--bg));
-  }
-  .page-notes .fn-hide {
-    flex-shrink: 0; display: grid; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0;
-    border: none; border-radius: 6px; background: none; color: var(--muted); cursor: pointer;
-  }
-  .page-notes .fn-hide:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
   footer .fn-pill {
     margin-right: auto; min-height: 0; padding: 0.05rem 0.45rem; border: none; border-radius: 999px;
     background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);
     font: inherit; font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer;
   }
   footer .fn-pill:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
-  :global(html.mobile) .page-notes { padding: 0.4rem calc(var(--fn-gap, 4%) / 2) 0.35rem; max-height: min(24vh, 150px); }
-  :global(html.mobile) .page-notes .fn-hide { width: 32px; height: 32px; }
   /* What a pull down on the page will do, in the space it opens above the page. */
   .pull {
     position: absolute; top: var(--footer-h); left: 0; right: 0; z-index: 2; overflow: hidden;
@@ -1659,101 +1373,18 @@
   .pull.ready { color: var(--accent); }
   .pull-tag { display: flex; transition: transform 0.15s; }
   .pull.ready .pull-tag { transform: scale(1.2); }
-  footer { display: flex; align-items: center; justify-content: flex-end; gap: 1rem; height: var(--footer-h); flex-shrink: 0; padding: 0 1rem; font-size: 0.8rem; color: var(--muted); }
+  footer { display: flex; align-items: center; justify-content: flex-end; gap: 1rem; height: var(--footer-h); flex-shrink: 0; padding: 0 1rem; font-size: 0.8rem; color: var(--muted); transition: opacity 150ms ease; }
+  footer.faded { opacity: 0; }
   .num { font-variant-numeric: tabular-nums; }
   .pct { min-width: 3.5em; text-align: right; }
   .error { position: absolute; top: 0.5rem; left: 1rem; right: 1rem; z-index: 5; margin: 0; color: var(--danger); }
-  /* The note panel covers the footer. It is always laid out (just invisible)
-     so its view has a real size to load into. */
-  .note {
-    position: absolute; left: 0; right: 0; bottom: 0; z-index: 8; height: 200px;
-    display: flex; flex-direction: column;
-    background: var(--bg); border-top: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
-    box-shadow: 0 -10px 28px rgb(0 0 0 / 0.1);
-    visibility: hidden; opacity: 0; transform: translateY(12px);
-    transition: opacity 150ms ease, transform 150ms ease, bottom 150ms ease, visibility 0s 150ms;
-  }
-  .note.open { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
-  .note.raised { bottom: 72px; } /* stay clear of the controls bar */
-  /* The read aloud player floats above the page numbers, and above the controls bar when that is up. */
-  /* It stays where it is: the bottom bar, when it comes up, takes its place for a moment rather than pushing it. */
+  /* The read aloud player floats above the page numbers, and hides while the bottom bar is up. */
   .aloud-slot { position: absolute; left: 0; right: 0; bottom: calc(var(--footer-h) - 4px); z-index: 30; pointer-events: none; transition: opacity 160ms ease; }
   .aloud-slot.hidden { opacity: 0; }
   .aloud-slot.hidden :global(.aloud) { pointer-events: none; }
   .aloud-slot :global(.aloud) { pointer-events: auto; }
-  .note-head { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.75rem 0.1rem 1rem; }
-  .note-label { flex: 1; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-  .note-head .close {
-    display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: 7px;
-  }
-  .note-head .close:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
-  .note-body { flex: 1; min-height: 0; position: relative; }
-  footer { transition: opacity 150ms ease; }
-  footer.faded { opacity: 0; }
-
-  .controls {
-    position: absolute; left: 0; right: 0; bottom: 0; z-index: 10;
-    padding: 0 0.9rem; /* one slim row, so the last line of text stays free to select */
-    background: color-mix(in srgb, var(--bg) 92%, transparent);
-    backdrop-filter: blur(10px);
-    border-top: 1px solid color-mix(in srgb, var(--muted) 22%, transparent);
-    box-shadow: 0 -10px 28px rgb(0 0 0 / 0.08);
-    opacity: 0; transform: translateY(10px); pointer-events: none;
-    transition: opacity 150ms ease, transform 150ms ease;
-  }
-  .controls.visible { opacity: 1; transform: none; pointer-events: auto; }
-  /* Three parts: history at the left, the progress line exactly in the middle, the page and settings at the right. */
-  .labels {
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 520px) minmax(0, 1fr);
-    align-items: center; gap: 0.75rem; height: 38px; font-size: 0.85rem; color: var(--muted);
-  }
-  .side { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
-  .side.right { justify-content: flex-end; }
-  .hist { display: flex; gap: 2px; margin-right: -0.25rem; }
-  .hist button {
-    display: grid; place-items: center; width: 34px; height: 30px; padding: 0;
-    border: none; border-radius: 8px; color: var(--fg);
-  }
-  .hist button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
-  .hist button:disabled { opacity: 0.3; cursor: default; }
-  .track-slot { min-width: 0; }
-  .about { flex: 1; display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-  .about span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .book-title { color: var(--fg); font-size: 0.82rem; }
-  .book-author { font-size: 0.72rem; }
-  .labels .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .aa {
-    display: grid; place-items: center; width: 36px; height: 30px; padding: 0; margin-right: -6px;
-    border: none; border-radius: 8px; color: var(--fg);
-  }
-  .hist :global(svg) { width: 20px; height: 20px; }
-  .aa :global(svg) { width: 22px; height: 22px; }
-  .aa:hover, .aa.active { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
-
-  /* Phones: full-width bar in two rows (the progress line on its own row, then history, page, text settings) with big buttons. */
-  :global(html.mobile) .controls { padding: 0 0.6rem; }
-  /* A phone's settings take the room: the progress bar steps aside. */
-  :global(html.mobile) .controls.settings .track-slot { display: none; }
-  :global(html.mobile) .labels { display: flex; flex-wrap: wrap; height: auto; gap: 0 0.6rem; padding: 0.1rem 0 0.3rem; font-size: 0.95rem; }
-  :global(html.mobile) .side { display: contents; }
-  :global(html.mobile) .track-slot { order: -1; flex: 1 1 100%; }
-  :global(html.mobile) .hist { gap: 0.25rem; margin-right: 0; }
-  /* Between the history buttons and the settings one. */
-  :global(html.mobile) .about { align-items: center; }
-  :global(html.mobile) .about span { max-width: 100%; }
-  :global(html.mobile) .book-title { font-size: 0.95rem; }
-  :global(html.mobile) .book-author { font-size: 0.8rem; }
-  :global(html.mobile) .hist button, :global(html.mobile) .aa { width: 46px; height: 46px; margin: 0; }
-  :global(html.mobile) .note.raised { bottom: 120px; }
   /* A narrow window: the arrow alone. */
   @media (max-width: 800px) {
     :global(html:not(.mobile)) .to-library span { display: none; }
-  }
-  /* A narrow window has no room for three parts side by side: the progress line gets a row of its own, as on a phone. */
-  @media (max-width: 640px) {
-    :global(html:not(.mobile)) .labels { display: flex; flex-wrap: wrap; height: auto; gap: 0 0.6rem; padding: 0.15rem 0 0.25rem; }
-    :global(html:not(.mobile)) .side { display: contents; }
-    :global(html:not(.mobile)) .track-slot { order: -1; flex: 1 1 100%; }
-    :global(html:not(.mobile)) .hist { margin-right: 0; }
   }
 </style>

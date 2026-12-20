@@ -1,0 +1,166 @@
+<script lang="ts">
+  import { t } from '../i18n'
+  import Icon from '../ui/Icon.svelte'
+  import ProgressBar from './ProgressBar.svelte'
+  import SettingsPanel from '../settings/SettingsPanel.svelte'
+  import { formatPage, formatPercent } from './pageinfo'
+  import type { PageInfo } from '../formats/foliate'
+  import type { Book } from '../library/library'
+
+  let {
+    book,
+    visible,
+    settingsOpen,
+    canGoBack,
+    canGoForward,
+    position,
+    ticks,
+    hoverShown,
+    scrub,
+    page,
+    previewPage,
+    fixedLayout,
+    el = $bindable(),
+    onBackHistory,
+    onForwardHistory,
+    onScrub,
+    onSeek,
+    onToggleSettings,
+    onPointerEnter,
+    onPointerLeave,
+  }: {
+    book: Book
+    visible: boolean
+    settingsOpen: boolean
+    canGoBack: boolean
+    canGoForward: boolean
+    position: number
+    ticks: number[]
+    hoverShown: boolean
+    scrub: number | null
+    page: PageInfo | null
+    previewPage: PageInfo | null
+    fixedLayout: boolean
+    el?: HTMLDivElement
+    onBackHistory: () => void
+    onForwardHistory: () => void
+    onScrub: (v: number | null) => void
+    onSeek: (f: number) => void
+    onToggleSettings: () => void
+    onPointerEnter: () => void
+    onPointerLeave: () => void
+  } = $props()
+</script>
+
+<div
+  class="controls"
+  bind:this={el}
+  class:visible
+  class:settings={settingsOpen}
+  role="toolbar"
+  tabindex="-1"
+  aria-label={t('reader.controls')}
+  aria-hidden={!visible}
+  onpointerenter={onPointerEnter}
+  onpointerleave={onPointerLeave}
+>
+  <div class="labels">
+    <div class="side left">
+      <div class="hist">
+        <button disabled={!canGoBack} onclick={onBackHistory} title="{t('reader.goBackTitle')} (Alt+Left)" aria-label={t('reader.goBack')}>
+          <Icon name="undo" size={16} />
+        </button>
+        <button disabled={!canGoForward} onclick={onForwardHistory} title="{t('reader.goForwardTitle')} (Alt+Right)" aria-label={t('reader.goForward')}>
+          <Icon name="redo" size={16} />
+        </button>
+      </div>
+      <div class="about" title={book.author ? `${book.author} - ${book.title}` : book.title}>
+        <span class="book-title">{book.title}</span>
+        {#if book.author}<span class="book-author">{book.author}</span>{/if}
+      </div>
+    </div>
+    <div class="track-slot">
+      <ProgressBar value={position} {ticks} {onScrub} {onSeek} />
+    </div>
+    <div class="side right">
+      {#if hoverShown || scrub !== null}
+        <span class="num">{formatPage(previewPage ?? page)}</span>
+        <span class="num pct">{formatPercent(previewPage ?? page)}</span>
+      {/if}
+      <button
+        class="aa"
+        class:active={settingsOpen}
+        aria-label={t('reader.settings')}
+        aria-expanded={settingsOpen}
+        title={t('reader.settingsTitle')}
+        onclick={onToggleSettings}
+      >
+        <Icon name="gear" size={18} />
+      </button>
+    </div>
+  </div>
+  {#if settingsOpen}<SettingsPanel {fixedLayout} pdf={book.format === 'pdf'} />{/if}
+</div>
+
+<style>
+  .controls {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 10;
+    padding: 0 0.9rem; /* one slim row, so the last line of text stays free to select */
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid color-mix(in srgb, var(--muted) 22%, transparent);
+    box-shadow: 0 -10px 28px rgb(0 0 0 / 0.08);
+    opacity: 0; transform: translateY(10px); pointer-events: none;
+    transition: opacity 150ms ease, transform 150ms ease;
+  }
+  .controls.visible { opacity: 1; transform: none; pointer-events: auto; }
+  /* Three parts: history at the left, the progress line exactly in the middle, the page and settings at the right. */
+  .labels {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 520px) minmax(0, 1fr);
+    align-items: center; gap: 0.75rem; height: 38px; font-size: 0.85rem; color: var(--muted);
+  }
+  .side { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+  .side.right { justify-content: flex-end; }
+  .hist { display: flex; gap: 2px; margin-right: -0.25rem; }
+  .hist button {
+    display: grid; place-items: center; width: 34px; height: 30px; padding: 0;
+    border: none; border-radius: 8px; color: var(--fg);
+  }
+  .hist button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  .hist button:disabled { opacity: 0.3; cursor: default; }
+  .track-slot { min-width: 0; }
+  .about { flex: 1; display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+  .about span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .book-title { color: var(--fg); font-size: 0.82rem; }
+  .book-author { font-size: 0.72rem; }
+  .labels .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .pct { min-width: 3.5em; text-align: right; }
+  .aa {
+    display: grid; place-items: center; width: 36px; height: 30px; padding: 0; margin-right: -6px;
+    border: none; border-radius: 8px; color: var(--fg);
+  }
+  .hist :global(svg) { width: 20px; height: 20px; }
+  .aa :global(svg) { width: 22px; height: 22px; }
+  .aa:hover, .aa.active { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+
+  /* Phones: full-width bar in two rows (the progress line on its own row, then history, page, text settings) with big buttons. */
+  :global(html.mobile) .controls { padding: 0 0.6rem; }
+  /* A phone's settings take the room: the progress bar steps aside. */
+  :global(html.mobile) .controls.settings .track-slot { display: none; }
+  :global(html.mobile) .labels { display: flex; flex-wrap: wrap; height: auto; gap: 0 0.6rem; padding: 0.1rem 0 0.3rem; font-size: 0.95rem; }
+  :global(html.mobile) .side { display: contents; }
+  :global(html.mobile) .track-slot { order: -1; flex: 1 1 100%; }
+  :global(html.mobile) .hist { gap: 0.25rem; margin-right: 0; }
+  :global(html.mobile) .about { align-items: center; }
+  :global(html.mobile) .about span { max-width: 100%; }
+  :global(html.mobile) .book-title { font-size: 0.95rem; }
+  :global(html.mobile) .book-author { font-size: 0.8rem; }
+  :global(html.mobile) .hist button, :global(html.mobile) .aa { width: 46px; height: 46px; margin: 0; }
+  /* A narrow window has no room for three parts side by side: the progress line gets a row of its own, as on a phone. */
+  @media (max-width: 640px) {
+    :global(html:not(.mobile)) .labels { display: flex; flex-wrap: wrap; height: auto; gap: 0 0.6rem; padding: 0.15rem 0 0.25rem; }
+    :global(html:not(.mobile)) .side { display: contents; }
+    :global(html:not(.mobile)) .track-slot { order: -1; flex: 1 1 100%; }
+    :global(html:not(.mobile)) .hist { margin-right: 0; }
+  }
+</style>
