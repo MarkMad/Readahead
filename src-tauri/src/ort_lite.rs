@@ -19,7 +19,6 @@ const ORT_ENABLE_ALL: c_int = 99;
 const ORT_ARENA_ALLOCATOR: c_int = 0;
 const ORT_MEM_TYPE_DEFAULT: c_int = 0;
 
-const ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT: c_int = 1;
 const ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64: c_int = 7;
 
 #[repr(C)]
@@ -47,15 +46,12 @@ const IDX_SESSION_GET_INPUT_NAME: usize = 36;
 const IDX_SESSION_GET_OUTPUT_NAME: usize = 37;
 const IDX_CREATE_TENSOR_WITH_DATA: usize = 49;
 const IDX_GET_TENSOR_MUTABLE_DATA: usize = 51;
-const IDX_GET_DIMS_COUNT: usize = 61;
-const IDX_GET_DIMS: usize = 62;
 const IDX_GET_ELEMENT_COUNT: usize = 64;
 const IDX_GET_TENSOR_TYPE_AND_SHAPE: usize = 65;
 const IDX_CREATE_CPU_MEMORY_INFO: usize = 69;
 const IDX_ALLOCATOR_FREE: usize = 76;
 const IDX_GET_DEFAULT_ALLOCATOR: usize = 78;
 const IDX_RELEASE_STATUS: usize = 93;
-const IDX_RELEASE_MEMORY_INFO: usize = 94;
 const IDX_RELEASE_SESSION: usize = 95;
 const IDX_RELEASE_VALUE: usize = 96;
 const IDX_RELEASE_TENSOR_INFO: usize = 99;
@@ -150,12 +146,10 @@ fn global_env(api: Api) -> Result<&'static GlobalEnv, String> {
 
 pub enum TensorInput<'a> {
     I64 { data: &'a [i64], shape: &'a [i64] },
-    F32 { data: &'a [f32], shape: &'a [i64] },
 }
 
 pub struct TensorOutput<T> {
     pub data: Vec<T>,
-    pub shape: Vec<i64>,
 }
 
 pub struct OrtSession {
@@ -300,10 +294,6 @@ impl OrtSession {
         self.input_names.iter().any(|n| n == name)
     }
 
-    pub fn output_names(&self) -> &[String] {
-        &self.output_names
-    }
-
     /// Run inference and return raw `OrtValue` handles for the requested output names.
     unsafe fn run_raw(
         &self,
@@ -349,17 +339,6 @@ impl OrtSession {
                             shape.as_ptr(),
                             shape.len(),
                             ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64,
-                            &mut val,
-                        ))?;
-                    }
-                    TensorInput::F32 { data, shape } => {
-                        self.api.check(create_tensor(
-                            g.mem_info,
-                            data.as_ptr() as *mut c_void,
-                            std::mem::size_of_val(data),
-                            shape.as_ptr(),
-                            shape.len(),
-                            ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT,
                             &mut val,
                         ))?;
                     }
@@ -420,10 +399,6 @@ impl OrtSession {
             std::mem::transmute(self.api.slot(IDX_GET_TENSOR_TYPE_AND_SHAPE));
         let release_info: unsafe extern "system" fn(OrtTensorInfoPtr) =
             std::mem::transmute(self.api.slot(IDX_RELEASE_TENSOR_INFO));
-        let get_dims_count: unsafe extern "system" fn(OrtTensorInfoPtr, *mut usize) -> OrtStatusPtr =
-            std::mem::transmute(self.api.slot(IDX_GET_DIMS_COUNT));
-        let get_dims: unsafe extern "system" fn(OrtTensorInfoPtr, *mut i64, usize) -> OrtStatusPtr =
-            std::mem::transmute(self.api.slot(IDX_GET_DIMS));
         let get_elem_count: unsafe extern "system" fn(OrtTensorInfoPtr, *mut usize) -> OrtStatusPtr =
             std::mem::transmute(self.api.slot(IDX_GET_ELEMENT_COUNT));
         let get_data: unsafe extern "system" fn(OrtValuePtr, *mut *mut c_void) -> OrtStatusPtr =
@@ -433,12 +408,6 @@ impl OrtSession {
         self.api.check(get_info(val, &mut info))?;
 
         let res = (|| -> Result<TensorOutput<T>, String> {
-            let mut ndim = 0usize;
-            self.api.check(get_dims_count(info, &mut ndim))?;
-            let mut shape = vec![0i64; ndim];
-            if ndim > 0 {
-                self.api.check(get_dims(info, shape.as_mut_ptr(), ndim))?;
-            }
             let mut elem_count = 0usize;
             self.api.check(get_elem_count(info, &mut elem_count))?;
             let mut raw_ptr: *mut c_void = ptr::null_mut();
@@ -448,7 +417,7 @@ impl OrtSession {
             } else {
                 std::slice::from_raw_parts(raw_ptr as *const T, elem_count)
             };
-            Ok(TensorOutput { data: slice.to_vec(), shape })
+            Ok(TensorOutput { data: slice.to_vec() })
         })();
 
         release_info(info);
@@ -465,29 +434,6 @@ impl OrtSession {
             let res = self.extract_tensor::<f32>(vals[0]);
             release_val(vals[0]);
             res
-        }
-    }
-
-    /// Run a Kitten / StyleTTS2 session returning `(waveform_f32, optional_durations_i64)`.
-    pub fn run_waveform_and_durations(
-        &self,
-        inputs: &[(&str, TensorInput<'_>)],
-    ) -> Result<(Vec<f32>, Option<Vec<i64>>), String> {
-        if self.output_names.len() >= 2 {
-            let o0 = self.output_names[0].as_str();
-            let o1 = self.output_names[1].as_str();
-            unsafe {
-                let vals = self.run_raw(inputs, &[o0, o1])?;
-                let release_val: unsafe extern "system" fn(OrtValuePtr) =
-                    std::mem::transmute(self.api.slot(IDX_RELEASE_VALUE));
-                let wav = self.extract_tensor::<f32>(vals[0]);
-                let dur = self.extract_tensor::<i64>(vals[1]).ok().map(|t| t.data);
-                release_val(vals[0]);
-                release_val(vals[1]);
-                Ok((wav?.data, dur))
-            }
-        } else {
-            Ok((self.run_f32(inputs)?.data, None))
         }
     }
 }

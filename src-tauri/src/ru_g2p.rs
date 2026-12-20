@@ -27,7 +27,6 @@ use crate::ort_lite::{OrtSession, TensorInput};
 
 const ACUTE: char = '\u{0301}';
 const ACCENTS_MAGIC: &[u8; 4] = b"RUAC";
-pub const READY_V2: &str = ".ready-v2";
 
 static ACUTE_ESPEAK_READY: AtomicBool = AtomicBool::new(false);
 
@@ -1559,32 +1558,6 @@ pub fn postprocess_kokoro_ru_ipa(raw_ipa: &str) -> String {
     out
 }
 
-/// Normalize `piper-phonemize` IPA output into Kitten TTS 2 Nano's exact `phonemize_v1` alphabet
-/// (ported from `kittenml/kittentts2_tiny/frontend/espeak.py` + `phonemize_v1.py`).
-pub fn postprocess_kitten_ipa(raw_ipa: &str) -> String {
-    raw_ipa
-        .replace("u\"", "u")
-        .replace("aɪ", "I")
-        .replace("aʊ", "W")
-        .replace("dz", "ʣ")
-        .replace("dʒ", "ʤ")
-        .replace("eɪ", "A")
-        .replace("oʊ", "O")
-        .replace("əʊ", "Q")
-        .replace("ts", "ʦ")
-        .replace("tʃ", "ʧ")
-        .replace("ɔɪ", "Y")
-        .replace('\u{032a}', "")
-        .replace('\u{0329}', "")
-        .replace('\u{030d}', "")
-        .replace('\u{032f}', "")
-        .replace('\u{026d}', "l") // retroflex ɭ -> l
-        .replace('\u{026b}', "l") // dark ɫ -> l
-        .replace('\u{0275}', "\u{00f8}")
-        .replace('\u{03b5}', "\u{025b}")
-        .replace('\u{202f}', " ")
-}
-
 /// Ensure piper-phonemize's espeak-ng uses the acute-aware `ru_dict` from `zaakirio/kokoro-ru`.
 pub fn ensure_acute_espeak(g2p_dir: &Path) -> Result<(), String> {
     if ACUTE_ESPEAK_READY.load(Ordering::Relaxed) {
@@ -1636,46 +1609,6 @@ pub fn phonemize_kokoro_ru(cache: &RuG2pCache, g2p_dir: &Path, text: &str) -> Re
     Ok(out)
 }
 
-/// Accentuate + respell (for Russian) and phonemize into Kitten TTS 2 Nano IPA clause strings.
-pub fn phonemize_kitten(
-    cache: &RuG2pCache,
-    g2p_dir: &Path,
-    text: &str,
-    espeak_voice: &str,
-) -> Result<Vec<String>, String> {
-    let is_ru = espeak_voice == "ru";
-    let dict = if is_ru && g2p_dir.join("accents.bin").exists() {
-        let _ = ensure_acute_espeak(g2p_dir);
-        get_or_load_dict(cache, g2p_dir).ok()
-    } else {
-        None
-    };
-
-    let mut clauses_ipa = Vec::new();
-    for clause in split_prosodic_clauses(text) {
-        let prepped = if let Some(d) = &dict {
-            respell(&d.accentuate(&clause))
-        } else {
-            clause
-        };
-        // Match misaki EspeakG2P quote/paren handling so punctuation cadence survives espeak-ng.
-        let formatted = prepped
-            .replace('«', "\u{201c}")
-            .replace('»', "\u{201d}")
-            .replace('(', "«")
-            .replace(')', "»");
-        let sentences = piper_phonemize::phonemize_to_string(&formatted, espeak_voice)
-            .ok_or("The voice could not read that")?;
-        for raw in sentences {
-            let ipa = postprocess_kitten_ipa(raw.trim());
-            if !ipa.is_empty() {
-                clauses_ipa.push(ipa);
-            }
-        }
-    }
-    Ok(clauses_ipa)
-}
-
 /// Accentuate + respell Russian text for Piper voices too when the RUAccent dictionary is installed.
 pub fn preprocess_piper_ru(cache: &RuG2pCache, g2p_dir: &Path, text: &str) -> Option<String> {
     if !g2p_dir.join("accents.bin").exists() {
@@ -1684,74 +1617,6 @@ pub fn preprocess_piper_ru(cache: &RuG2pCache, g2p_dir: &Path, text: &str) -> Op
     let dict = get_or_load_dict(cache, g2p_dir).ok()?;
     ensure_acute_espeak(g2p_dir).ok()?;
     Some(respell(&dict.accentuate(text)))
-}
-
-// --- NPZ reader for Kitten TTS 2 Nano `voices_<lang>.npz` (zero extra crate dependencies) ---
-
-/// Extract named `[510, 256]` float32 style matrices (e.g. `["olga", "tatiana", "sergei", "alexei"]`)
-/// from a NumPy `.npz` archive and write concatenated raw `f32` LE `voices.bin`.
-pub fn extract_npz_voices(npz_bytes: &[u8], voice_keys: &[&str], out_path: &Path) -> Result<(), String> {
-    let mut npy_map: HashMap<String, Vec<u8>> = HashMap::new();
-    let mut pos = 0usize;
-    while pos + 30 <= npz_bytes.len() {
-        let sig = u32::from_le_bytes([npz_bytes[pos], npz_bytes[pos + 1], npz_bytes[pos + 2], npz_bytes[pos + 3]]);
-        if sig != 0x04034b50 {
-            break; // reached central directory
-        }
-        let method = u16::from_le_bytes([npz_bytes[pos + 8], npz_bytes[pos + 9]]);
-        let comp_size = u32::from_le_bytes([
-            npz_bytes[pos + 18],
-            npz_bytes[pos + 19],
-            npz_bytes[pos + 20],
-            npz_bytes[pos + 21],
-        ]) as usize;
-        let name_len = u16::from_le_bytes([npz_bytes[pos + 26], npz_bytes[pos + 27]]) as usize;
-        let extra_len = u16::from_le_bytes([npz_bytes[pos + 28], npz_bytes[pos + 29]]) as usize;
-        let data_start = pos + 30 + name_len + extra_len;
-        let data_end = data_start.checked_add(comp_size).ok_or("Corrupt voices.npz")?;
-        if data_end > npz_bytes.len() {
-            return Err("Truncated voices.npz".into());
-        }
-        let name = std::str::from_utf8(&npz_bytes[pos + 30..pos + 30 + name_len])
-            .unwrap_or("")
-            .trim_end_matches(".npy")
-            .to_lowercase();
-        let payload = &npz_bytes[data_start..data_end];
-        let raw_npy = match method {
-            0 => payload.to_vec(),
-            8 => {
-                use std::io::Read;
-                let mut dec = flate2::read::DeflateDecoder::new(payload);
-                let mut buf = Vec::new();
-                dec.read_to_end(&mut buf).map_err(|e| e.to_string())?;
-                buf
-            }
-            _ => return Err(format!("Unsupported compression method {method} in voices.npz")),
-        };
-        npy_map.insert(name, raw_npy);
-        pos = data_end;
-    }
-
-    let mut out = File::create(out_path).map_err(|e| e.to_string())?;
-    const EXPECTED_BYTES: usize = 510 * 256 * 4;
-    for &key in voice_keys {
-        let npy = npy_map.get(&key.to_lowercase()).ok_or_else(|| format!("Voice {key} missing from voices.npz"))?;
-        if npy.len() < 10 || &npy[..6] != b"\x93NUMPY" {
-            return Err(format!("Invalid .npy header for voice {key}"));
-        }
-        let major = npy[6];
-        let (hdr_off, hdr_len) = if major <= 1 {
-            (10usize, u16::from_le_bytes([npy[8], npy[9]]) as usize)
-        } else {
-            (12usize, u32::from_le_bytes([npy[8], npy[9], npy[10], npy[11]]) as usize)
-        };
-        let body = npy.get(hdr_off + hdr_len..).ok_or("Truncated .npy voice array")?;
-        if body.len() != EXPECTED_BYTES {
-            return Err(format!("Unexpected voice style size for {key}: {}", body.len()));
-        }
-        out.write_all(body).map_err(|e| e.to_string())?;
-    }
-    out.flush().map_err(|e| e.to_string())
 }
 
 // --- Minimal protobuf writer for ONNX ModelProto.metadata_props (field 14) ---
