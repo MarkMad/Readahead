@@ -9,9 +9,20 @@ each with a list.
 
 ## Unreleased
 
+### New
+
+- A Book theme: warm, grained paper and a serif font across the app, and in the reader the page lies on a desk.
+- A Book style for quote cards, like a printed page.
+
 ### Improved
 
+- Footnotes at the bottom of the page are part of it now: they turn with the page, and on two pages each has its own.
 - Books with thousands of chapters, like long web novels, open in about a second; they used to freeze for up to 20 seconds.
+
+### Fixed
+
+- Footnotes at the bottom of the page no longer cover the text: the lines under them move on to the next page.
+- With two pages chosen, a wide window at small margins shows two pages again, not one wide column.
 
 ## 0.13.2 — 2026-12-20
 
