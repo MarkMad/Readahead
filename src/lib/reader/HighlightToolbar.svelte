@@ -17,6 +17,7 @@
     onRead,
     onSearch,
     onTranslate,
+    onQuote,
     onCharacter,
     who = null,
     onDelete,
@@ -38,6 +39,8 @@
     onRead?: () => void
     onSearch?: () => void
     onTranslate?: () => void
+    /** Turn the passage into a shareable quote image. */
+    onQuote?: () => void
     /** The selected words name a character. */
     onCharacter?: () => void
     /** The character the selected words name, if they are one. */
@@ -117,6 +120,9 @@
 
   </div>
   {#snippet lookUp()}
+    {#if onQuote}
+      <button class="tool" title={t('quote.shareAction')} aria-label={t('quote.shareAction')} onclick={onQuote}><Icon name="share" size={16} /></button>
+    {/if}
     {#if onCharacter}
       <button class="tool" title={t('hl.characters')} aria-label={t('hl.characters')} onclick={onCharacter}><Icon name="person" size={16} /></button>
     {/if}
@@ -165,7 +171,7 @@
   /* A bubble for each thing to do with the words, sharing the width of the colours above. */
   .actions { display: flex; gap: 4px; }
   .tool {
-    display: grid; flex: 1; place-items: center; min-width: 40px; height: 28px; border-radius: 999px;
+    display: grid; flex: 1; place-items: center; min-width: 34px; height: 28px; border-radius: 999px;
     background: color-mix(in srgb, var(--fg) 7%, transparent);
   }
   /* The note is no wider than the buttons above it. */

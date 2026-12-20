@@ -21,6 +21,8 @@ export interface FoliateRelocate {
   cfi: string
   /** The text on screen. */
   range?: Range
+  /** Why foliate relocated ('page', 'snap', 'scroll', 'navigation', 'selection', 'anchor'). */
+  reason?: string
 }
 
 export interface TocItem {
@@ -29,12 +31,37 @@ export interface TocItem {
   subitems?: TocItem[] | null
 }
 
+/** The player of an EPUB 3 book's narration (vendor/foliate-js/epub.js). */
+export interface MediaOverlay extends EventTarget {
+  /** Play from the first passage of section `index` that passes `filter`. */
+  start(index: number, filter?: (item: { text: string }, i: number, items: { text: string }[]) => boolean): Promise<void>
+  pause(): void
+  resume(): void
+  stop(): void
+  prev(): void
+  next(): void
+  setVolume(volume: number): void
+  setRate(rate: number): void
+}
+
 export interface FoliateView extends HTMLElement {
   book: {
     metadata?: { title?: string | Record<string, string>; author?: unknown }
-    sections: { size?: number; linear?: string }[]
+    sections: {
+      size?: number
+      linear?: string
+      resolveHref?: (href: string) => string
+      createDocument?: () => Promise<Document> | Document
+    }[]
     toc?: TocItem[] | null
+    resolveHref?: (href: string) =>
+      | { index: number; anchor: (doc: Document) => Element | Range | number | null | undefined }
+      | Promise<{ index: number; anchor: (doc: Document) => Element | Range | number | null | undefined } | null>
+      | null
+    isExternal?: (uri: string) => boolean
   }
+  /** EPUB 3 narration (media overlays): set when the book has audio synced to its text. */
+  mediaOverlay?: MediaOverlay | null
   isFixedLayout: boolean
   /** The latest reported location (set when the book relocates). */
   lastLocation?: { cfi?: string; range?: Range } | null

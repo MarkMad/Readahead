@@ -30,6 +30,7 @@
     onRenameShown,
     onDeleteHighlight,
     onEditNote,
+    onShareHighlight,
     onAddCharacter,
     onEditCharacter,
   }: {
@@ -52,6 +53,7 @@
     onRenameShown: () => void
     onDeleteHighlight: (cfi: string) => void
     onEditNote: (cfi: string) => void
+    onShareHighlight?: (h: Highlight) => void
     onAddCharacter: (name: string) => void
     onEditCharacter: (c: Character) => void
   } = $props()
@@ -226,6 +228,11 @@
                 {#if pos(h.progress)}<span class="pct where">{pos(h.progress)}</span>{/if}
               </button>
               <span class="row-actions">
+                {#if onShareHighlight}
+                  <button class="del" aria-label={t('quote.shareAction')} title={t('quote.shareAction')} onclick={() => onShareHighlight(h)}>
+                    <Icon name="share" size={15} />
+                  </button>
+                {/if}
                 <button class="del" aria-label={h.note ? t('note.edit') : t('note.add')} title={h.note ? t('note.edit') : t('note.add')} onclick={() => onEditNote(h.cfi)}>
                   <Icon name="pencil" size={15} />
                 </button>

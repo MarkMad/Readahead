@@ -11,10 +11,12 @@
   import type { FoliateView, FoliateRelocate, PageInfo, TocItem } from '../formats/foliate'
   import { ScreenPages, pageInfoFrom, formatPage, formatPercent } from './pageinfo'
   import { bookCSS, onThemeChange } from './bookStyles'
-  import { readBookFile, saveProgress, type Book } from '../library/library'
+  import { findVisibleFootnotes, type FootnoteDocCache, type PageFootnote } from './pageFootnotes'
+  import { coverUrl, readBookFile, saveProgress, type Book } from '../library/library'
   import { openLink } from '../platform/links'
   import LookupSheet from '../lookup/LookupSheet.svelte'
   import ImageViewer from '../ui/ImageViewer.svelte'
+  import QuoteCardDialog from '../ui/QuoteCardDialog.svelte'
   import { pictureAt } from './pictures'
   import type { Picture } from '../ui/picture'
   import { baseLanguage, searchEngines, searchWith, translate } from '../lookup/lookup'
@@ -33,6 +35,7 @@
   import AnnotationsPanel, { type PanelTab } from './AnnotationsPanel.svelte'
   import SearchBar, { type SearchGroup } from './SearchBar.svelte'
   import ReadAloud from './ReadAloud.svelte'
+  import Narration from './Narration.svelte'
   import NoteDialog from './NoteDialog.svelte'
   import { deleteBookmark, listBookmarks, renameBookmark, saveBookmark, type Bookmark } from './bookmarks'
   import BookmarkCorner from './BookmarkCorner.svelte'
@@ -51,7 +54,7 @@
     type HighlightStyle,
   } from './highlights'
   import { exitFullscreen, fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
-  import { settings, updateSettings, toggleTheme, marginValues, DEFAULT_FONT_SIZE, PAGE_TURNS, KEEP_AWAKE, type ReaderSettings } from '../settings/settings.svelte'
+  import { settings, updateSettings, toggleTheme, marginValues, FONTS, DEFAULT_FONT_SIZE, PAGE_TURNS, KEEP_AWAKE, type ReaderSettings } from '../settings/settings.svelte'
 
   let { book, startAt = null, onBack }: { book: Book; startAt?: string | null; onBack: () => void } = $props()
 
@@ -453,6 +456,8 @@
   let searchOpen = $state(false)
   /** The read aloud player is up (ReadAloud.svelte). */
   let aloud = $state(false)
+  /** A narrated book (EPUB 3 media overlays): read it with the synthetic voice instead of its recording. */
+  let synthetic = $state(false)
   /** Where the player starts when it opens from selected text; else at the page. */
   let aloudFrom = $state.raw<Range | null>(null)
   let player = $state<{ readFrom(range: Range): void } | null>(null)
@@ -629,6 +634,8 @@
   let looking = $state<{ words: string; language: string } | null>(null)
   /** A picture from the book, opened over everything to look at closely (ImageViewer). */
   let viewing = $state<Picture | null>(null)
+  /** A passage being turned into a shareable quote image (QuoteCardDialog). */
+  let quoting = $state<string | null>(null)
   function closePicture() {
     if (viewing?.own) URL.revokeObjectURL(viewing.src)
     viewing = null
@@ -653,6 +660,14 @@
   function translateSelection() {
     const words = takeWords()
     if (words) translate(words, language())
+  }
+  function shareQuoteSelection() {
+    const t = toolbar
+    // Keep paragraph breaks intact (unlike takeWords, which flattens them for search/translate).
+    const text = (t?.text ?? highlights.find((h) => h.cfi === t?.cfi)?.text ?? '').trim()
+    t?.doc.getSelection()?.removeAllRanges()
+    closeToolbar()
+    if (text) quoting = text
   }
 
   // The book's characters (characters.ts). The person button over a selection shows who the words could be
@@ -746,11 +761,32 @@
   let canGoBack = $state(false)
   let canGoForward = $state(false)
 
-  // Footnotes: clicking a note marker (^1, a superscript link, an epub noteref)
+  // Footnotes: clicking a note marker (^1, [16], a superscript link, an epub noteref)
   // opens the note in a panel at the bottom instead of jumping to the notes page.
+  // Notes referenced on the current page are also shown automatically in the page footer.
   let note = $state<{ label: string; href: string } | null>(null)
   let noteHost: HTMLDivElement
   let noteView: FoliateView | null = null
+  let pageNotes = $state<PageFootnote[]>([])
+  let pageNotesCollapsed = $state(false)
+  const footnoteDocs: FootnoteDocCache = new Map()
+  let pageNotesToken = 0
+  const footnoteMargins = $derived(marginValues(settings.margins))
+
+  async function refreshPageFootnotes() {
+    const v = view
+    if (!v || !host || v.isFixedLayout) {
+      pageNotes = []
+      return
+    }
+    const token = ++pageNotesToken
+    const found = await findVisibleFootnotes(v, host, footnoteDocs)
+    if (token !== pageNotesToken || view !== v) return
+    const same = found.length === pageNotes.length && found.every((n, i) => n.key === pageNotes[i]?.key)
+    if (same) return
+    pageNotes = found
+    pageNotesCollapsed = false
+  }
   /** A link that leaves the book: left to the page engine, it would open over the app. */
   function openOutside(e: Event) {
     e.preventDefault()
@@ -1205,9 +1241,14 @@
   /** Pointer position in window coordinates, whether it came from the page or its iframe. */
   function onPoint(x: number, y: number) {
     if (tocOpen || drawer) return // a side panel is open: the bottom bar would cover its foot, and the title bar is up
-    // Near the read aloud player the bottom bar would take its place just as the pointer reaches it.
+    // Near the read aloud player or page footnotes, the bottom bar would cover them as the pointer reaches them.
     const player = aloud ? stage.querySelector('.aloud')?.getBoundingClientRect() : null
     if (player && x > player.left - 48 && x < player.right + 48 && y > player.top - 64) {
+      if (controlsVisible && hoverShown) armHide()
+      return
+    }
+    const fnBox = pageNotes.length && !note ? stage.querySelector('.page-notes')?.getBoundingClientRect() : null
+    if (fnBox && y >= fnBox.top - 8 && y <= fnBox.bottom) {
       if (controlsVisible && hoverShown) armHide()
       return
     }
@@ -1227,8 +1268,8 @@
     // A finger resting or wobbling there is not a mouse at the edge: touching shows the bars on a tap only.
     if (e.pointerType === 'touch') return
     // The ribbon's corner has a menu of its own, which the bars would get in the way of.
-    // So has the read aloud player, which the bottom bar would cover as the pointer reaches it.
-    if (cornerOpen || (e.target as Element).closest('.corner, .aloud')) {
+    // So have the read aloud player and page footnotes, which the bottom bar would cover as the pointer reaches them.
+    if (cornerOpen || (e.target as Element).closest('.corner, .aloud, .page-notes')) {
       if (controlsVisible && hoverShown) armHide()
       return
     }
@@ -1789,7 +1830,8 @@
   }
 
   onMount(() => {
-    const offZoom = attachZoom(window, zoomSteps)
+    // On the book's own area (not window), so pinching or wheel-zooming a panel or the picture viewer does not zoom the book behind it.
+    const offZoom = attachZoom(bookArea, zoomSteps)
     const offTheme = onThemeChange(() => view?.renderer.setStyles?.(bookCSS(settings)))
     open().catch((e) => {
       error = String(e)
@@ -1800,6 +1842,10 @@
       cancelAnimationFrame(gliding)
       offTheme()
       settleToken++
+      pageNotesToken++
+      pageNotes = []
+      pageNotesCollapsed = false
+      footnoteDocs.clear()
       closeNote()
       closeToolbar()
       clearTimeout(hideTimer)
@@ -1834,6 +1880,7 @@
       relocatedAt = detail.cfi
       userActive() // the book's own frame does not pass touches up to the page
       settle(detail)
+      refreshPageFootnotes()
       if (handles) placeHandles()
     })
     // Foliate asks us to draw each stored highlight once its chapter is on screen.
@@ -1870,6 +1917,8 @@
     v.addEventListener('external-link', openOutside)
     v.addEventListener('link', (e) => {
       const { href } = (e as CustomEvent<{ href: string }>).detail
+      // Already shown in the page footer: clicking the marker jumps straight to the note at the end of the book.
+      if (pageNotes.some((n) => n.href === href)) return
       // handle() returns nothing for ordinary links, which then navigate as usual.
       footnotes.handle(v.book, e)?.catch((err: unknown) => {
         // Couldn't pull the note out of its chapter: follow the link instead.
@@ -2044,7 +2093,7 @@
   // The phone's volume buttons, when wanted, turn pages; with a panel or the search open they set the volume again.
   const volumeKeys = (window as unknown as { ReadaheadKeys?: { volumeTurnsPages(on: boolean): void } }).ReadaheadKeys
   $effect(() => {
-    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchOpen && !noting && !looking && !picking && !editingChar && !viewing)
+    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchOpen && !noting && !looking && !picking && !editingChar && !viewing && !quoting)
     return () => volumeKeys?.volumeTurnsPages(false)
   })
   const onVolume = (e: Event) => void ((e as CustomEvent<number>).detail > 0 ? view?.next() : view?.prev())
@@ -2091,6 +2140,7 @@
     if (e.key === ' ' && target?.closest?.('button')) return
     if (e.key === 'Escape') {
       if (viewing) closePicture()
+      else if (quoting) quoting = null
       else if (editingChar) editingChar = null
       else if (picking) picking = null
       else if (looking) looking = null
@@ -2103,6 +2153,7 @@
       else if (searchOpen) closeSearch()
       else if (fullscreen.on) exitFullscreen()
       else if (note) closeNote()
+      else if (pageNotes.length && !pageNotesCollapsed) pageNotesCollapsed = true
       else if (settingsOpen) closeSettings()
       else onBack()
       return
@@ -2298,6 +2349,35 @@
   >
     <div class="host" bind:this={host}></div>
   </div>
+  {#if pageNotes.length && !pageNotesCollapsed && !note}
+    <aside
+      class="page-notes"
+      class:aloud
+      style:--fn-gap={footnoteMargins.gap}
+      style:--fn-max={settings.layout === 'double'
+        ? `calc(${footnoteMargins.maxInlineSize} * 2 - ${footnoteMargins.gap})`
+        : `calc(${footnoteMargins.maxInlineSize} - ${footnoteMargins.gap})`}
+      style:font-family={FONTS.find((f) => f.id === settings.font)?.stack ?? 'Georgia, serif'}
+      style:font-size="{Math.max(12, Math.min(15, Math.round(settings.fontSize * 0.8)))}px"
+      aria-label={t('reader.footnote')}
+    >
+      <div class="page-notes-inner">
+        <ol>
+          {#each pageNotes as fn (fn.key)}
+            <li>
+              <button type="button" class="fn-item" title={t('reader.goToNote')} onclick={() => view?.goTo(fn.href)}>
+                <span class="fn-ref">{fn.marker}</span>
+                <span class="fn-text">{fn.text}</span>
+              </button>
+            </li>
+          {/each}
+        </ol>
+        <button type="button" class="fn-hide" aria-label={t('reader.closeNote')} title="{t('reader.closeNote')} (Esc)" onclick={() => (pageNotesCollapsed = true)}>
+          <Icon name="close" size={14} />
+        </button>
+      </div>
+    </aside>
+  {/if}
   {#if error}<p class="error">{error}</p>{/if}
   {#if fullscreen.on && settings.fullscreenInfo}<StatusClock />{/if}
 
@@ -2329,13 +2409,26 @@
       onDeleteBookmark={removeBookmark}
       onDeleteHighlight={removeHighlightAt}
       onEditNote={(cfi) => (noting = highlights.find((h) => h.cfi === cfi) ?? null)}
+      onShareHighlight={(h) => (quoting = h.text)}
       characters={sortedCharacters}
       onAddCharacter={(name) => (editingChar = { character: newCharacter(name), isNew: true, quote: '' })}
       onEditCharacter={(c) => (editingChar = { character: c, isNew: false, quote: '' })}
     />
   {/if}
   {#if aloud && openView()}
-    <div class="aloud-slot" class:hidden={controlsVisible}><ReadAloud bind:this={player} view={openView()!} startAt={aloudFrom} onClose={() => ((aloud = false), (aloudFrom = null))} /></div>
+    <div class="aloud-slot" class:hidden={controlsVisible}>
+      {#if openView()!.mediaOverlay && !synthetic}
+        <Narration view={openView()!} onClose={() => ((aloud = false), (aloudFrom = null))} onSwitch={() => (synthetic = true)} />
+      {:else}
+        <ReadAloud
+          bind:this={player}
+          view={openView()!}
+          startAt={aloudFrom}
+          onClose={() => ((aloud = false), (aloudFrom = null))}
+          onSwitch={openView()!.mediaOverlay ? () => ((synthetic = false), (aloudFrom = null)) : undefined}
+        />
+      {/if}
+    </div>
   {/if}
   <div class="note" class:open={!!note} class:raised={controlsVisible} aria-hidden={!note} role="region" aria-label={t('reader.note')}>
     <div class="note-head">
@@ -2346,6 +2439,11 @@
     <div class="note-body" bind:this={noteHost}></div>
   </div>
   <footer class:faded={controlsVisible}>
+    {#if pageNotes.length && pageNotesCollapsed && !note}
+      <button type="button" class="fn-pill" onclick={() => (pageNotesCollapsed = false)}>
+        {pageNotes.map((n) => `[${n.marker}]`).join(' ')}
+      </button>
+    {/if}
     <span class="num">{formatPage(page)}</span>
     <span class="num pct">{formatPercent(page)}</span>
   </footer>
@@ -2448,6 +2546,7 @@
     onRead={readSelection}
     onSearch={searchSelection}
     onTranslate={translateSelection}
+    onQuote={shareQuoteSelection}
     onCharacter={settings.characters ? addCharacter : undefined}
     who={selectedWho}
     onDelete={removeHighlight}
@@ -2481,6 +2580,13 @@
 
 {#if viewing}
   <ImageViewer picture={viewing} name="{book.title} - picture" onClose={closePicture} />
+{/if}
+
+{#if quoting}
+  <QuoteCardDialog
+    quote={{ text: quoting, title: book.title, author: book.author, coverUrl: coverUrl(book) }}
+    onClose={() => (quoting = null)}
+  />
 {/if}
 
 {#if looking}
@@ -2534,6 +2640,54 @@
   /* The read aloud player gets a strip of its own under the page, so it never covers the line being read. */
   .reader.aloud { margin-bottom: 52px; }
   .reader.settling { transition: transform 0.2s ease-out; }
+  /* Footnotes referenced on the current page: floated over the foot of the stage so .reader never resizes or shifts pagination. */
+  .page-notes {
+    position: absolute; left: 0; right: 0; bottom: var(--footer-h); z-index: 6;
+    box-sizing: border-box; max-height: min(22vh, 148px); overflow-y: auto; overscroll-behavior: contain;
+    padding: 0.45rem calc(var(--fn-gap, 7%) / 2) 0.4rem;
+    background: color-mix(in srgb, var(--bg) 96%, transparent);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid color-mix(in srgb, var(--muted) 22%, transparent);
+    box-shadow: 0 -8px 24px rgb(0 0 0 / 0.14);
+    color: var(--fg);
+  }
+  .page-notes.aloud { bottom: calc(var(--footer-h) + 52px); }
+  .page-notes-inner {
+    display: flex; align-items: flex-start; gap: 0.4rem; max-width: var(--fn-max, 720px); margin: 0 auto;
+  }
+  .page-notes ol {
+    flex: 1; min-width: 0; list-style: none; margin: 0; padding: 0;
+    display: flex; flex-direction: column; gap: 0.25rem;
+  }
+  .page-notes li { margin: 0; }
+  .page-notes .fn-item {
+    display: flex; align-items: baseline; gap: 0.45rem; width: 100%; min-height: 0;
+    padding: 0.12rem 0.25rem; margin: 0 -0.25rem; border: none; border-radius: 6px;
+    background: none; font: inherit; line-height: 1.42; text-align: left; cursor: pointer;
+  }
+  .page-notes .fn-item:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }
+  .page-notes .fn-ref {
+    flex-shrink: 0; font-size: 0.85em; font-weight: 600; font-variant-numeric: tabular-nums;
+    color: var(--accent);
+  }
+  .page-notes .fn-item:hover .fn-ref { text-decoration: underline; text-underline-offset: 2px; }
+  .page-notes .fn-text {
+    min-width: 0; white-space: pre-line; overflow-wrap: anywhere;
+    color: color-mix(in srgb, var(--fg) 84%, var(--bg));
+  }
+  .page-notes .fn-hide {
+    flex-shrink: 0; display: grid; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0;
+    border: none; border-radius: 6px; background: none; color: var(--muted); cursor: pointer;
+  }
+  .page-notes .fn-hide:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
+  footer .fn-pill {
+    margin-right: auto; min-height: 0; padding: 0.05rem 0.45rem; border: none; border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);
+    font: inherit; font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer;
+  }
+  footer .fn-pill:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+  :global(html.mobile) .page-notes { padding: 0.4rem calc(var(--fn-gap, 4%) / 2) 0.35rem; max-height: min(24vh, 150px); }
+  :global(html.mobile) .page-notes .fn-hide { width: 32px; height: 32px; }
   /* What a pull down on the page will do, in the space it opens above the page. */
   .pull {
     position: absolute; top: var(--footer-h); left: 0; right: 0; z-index: 2; overflow: hidden;

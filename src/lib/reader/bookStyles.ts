@@ -84,6 +84,11 @@ export function bookCSS(
     ::selection {
       background: color-mix(in srgb, ${accent} 35%, transparent);
     }
+    /* The sentence a narrated (EPUB 3 media overlay) book is saying. */
+    .-epub-media-overlay-active, .-epub-media-overlay-active * {
+      background-color: color-mix(in srgb, ${accent} 30%, transparent) !important;
+      border-radius: 3px;
+    }
     /* The reader's own CSS comes last, so it wins over everything above (add !important to beat the theme). */
     ${opts.note ? '' : (s.bookCss ?? '')}
   `

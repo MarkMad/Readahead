@@ -10,6 +10,8 @@
   import { slide } from 'svelte/transition'
   import { settings } from '../settings/settings.svelte'
   import ConfirmDialog from '../ui/ConfirmDialog.svelte'
+  import QuoteCardDialog from '../ui/QuoteCardDialog.svelte'
+  import type { QuoteCardData } from '../ui/quoteCard'
   import { listAllHighlights, deleteHighlight, colorValue, type NoteEntry } from '../reader/highlights'
   import { coverUrl, type Book } from './library'
   import Icon from '../ui/Icon.svelte'
@@ -69,6 +71,7 @@
 
   /** What the confirmation is asking about, or null when it is closed. */
   let pending = $state<{ kind: 'note'; note: NoteEntry } | { kind: 'book'; book: Book; count: number } | null>(null)
+  let quoting = $state<QuoteCardData | null>(null)
 
   async function confirmDelete() {
     const p = pending
@@ -130,6 +133,12 @@
       </span>
     </button>
     <span class="del">
+      <IconButton
+        icon="share"
+        size={16}
+        label={t('quote.shareAction')}
+        onclick={() => (quoting = { text: n.text, title: b.title, author: b.author, coverUrl: coverUrl(b) })}
+      />
       <IconButton icon="trash" size={16} danger label={t('notesPage.deleteNote')} onclick={() => (pending = { kind: 'note', note: n })} />
     </span>
   </li>
@@ -211,6 +220,10 @@
   />
 {/if}
 
+{#if quoting}
+  <QuoteCardDialog quote={quoting} onClose={() => (quoting = null)} />
+{/if}
+
 <style>
   .notes { max-width: 820px; margin: 0 auto; }
   .count { color: var(--muted); font-size: 0.85rem; font-family: system-ui, sans-serif; font-variant-numeric: tabular-nums; }
@@ -238,8 +251,8 @@
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.2rem; }
   li { position: relative; display: flex; align-items: flex-start; gap: 0.15rem; }
   li .note { flex: 1; min-width: 0; }
-  /* With a mouse the delete button waits for the pointer; on a touch screen it is always there. */
-  li .del { margin-top: 0.4rem; opacity: 0; transition: opacity 100ms ease; }
+  /* With a mouse the note actions wait for the pointer; on a touch screen they are always there. */
+  li .del { display: flex; align-items: center; gap: 0.1rem; margin-top: 0.4rem; opacity: 0; transition: opacity 100ms ease; }
   li:hover .del, li .del:focus-within { opacity: 1; }
   .note {
     display: flex; flex-direction: column; gap: 0.35rem; width: 100%; padding: 0.6rem 0.75rem; border: none; border-radius: 10px;

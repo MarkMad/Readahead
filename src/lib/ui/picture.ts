@@ -25,14 +25,21 @@ const EXTENSIONS: Record<string, string> = {
 /** Text as base64 of its UTF-8 bytes: request headers carry ASCII only. */
 const ascii = (text: string) => btoa(Array.from(new TextEncoder().encode(text), (b) => String.fromCharCode(b)).join(''))
 
+const sharer = (window as unknown as { ReadaheadShare?: { file(path: string, text: string): boolean } }).ReadaheadShare
+export const canSharePicture = !!sharer
+
+function fileName(name: string, type: string): { file: string; ext: string } {
+  const ext = EXTENSIONS[type] ?? 'png'
+  const file = `${name.replace(/[<>:"/\\|?*]+/g, ' ').trim() || 'Picture'}.${ext}`
+  return { file, ext }
+}
+
 /**
- * Save a picture as `name` (its extension is added). A computer asks where, with a save dialog; a phone puts it in
+ * Save a picture blob as `name` (its extension is added). A computer asks where, with a save dialog; a phone puts it in
  * Downloads/Readahead. Returns where it went, or null when the dialog was cancelled.
  */
-export async function savePicture(src: string, name: string): Promise<string | null> {
-  const blob = await (await fetch(src)).blob()
-  const ext = EXTENSIONS[blob.type] ?? 'png'
-  const file = `${name.replace(/[<>:"/\\|?*]+/g, ' ').trim() || 'Picture'}.${ext}`
+export async function savePictureBlob(blob: Blob, name: string): Promise<string | null> {
+  const { file, ext } = fileName(name, blob.type)
   let headers: Record<string, string> = { 'x-name': ascii(file) }
   if (!isMobile) {
     const path = await save({ defaultPath: file, filters: [{ name: 'Picture', extensions: [ext] }] })
@@ -40,4 +47,19 @@ export async function savePicture(src: string, name: string): Promise<string | n
     headers = { 'x-path': ascii(path) }
   }
   return invoke<string>('save_picture', await blob.arrayBuffer(), { headers })
+}
+
+/**
+ * Save a picture from a URL as `name` (its extension is added).
+ */
+export async function savePicture(src: string, name: string): Promise<string | null> {
+  const blob = await (await fetch(src)).blob()
+  return savePictureBlob(blob, name)
+}
+
+/** Share a picture blob through Android's native share sheet. */
+export async function sharePictureBlob(blob: Blob, name: string, text = ''): Promise<void> {
+  const { file } = fileName(name, blob.type)
+  const path = await invoke<string>('share_picture', await blob.arrayBuffer(), { headers: { 'x-name': ascii(file) } })
+  if (!sharer?.file(path, text)) throw new Error('Could not open share sheet')
 }
