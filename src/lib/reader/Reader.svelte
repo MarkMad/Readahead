@@ -10,6 +10,10 @@
   import * as CFI from '../../../vendor/foliate-js/epubcfi.js'
   import type { FoliateView, FoliateRelocate, PageInfo, TocItem } from '../formats/foliate'
   import { ScreenPages, pageInfoFrom, formatPage, formatPercent } from './pageinfo'
+  import { caretBox, charBoxAt, frameRect, onText, sleep, toWindowPoint } from './domGeom'
+  import { computeTicks, computeTocPages, placeToc, type TocPlace } from './tocMetrics'
+  import { createPanGesture } from './panGesture'
+  import { createPullBookmark } from './pullBookmark.svelte'
   import { bookCSS, onThemeChange } from './bookStyles'
   import { findFootnotesIn, findVisibleFootnotes, type FootnoteDocCache, type PageFootnote } from './pageFootnotes'
   import { NOTES_ATTR, clearAll, clearFrom, columnArea, columnMade, hasInjected, layoutKey, pageGeometry, setColumn, type NotesText, type PageGeometry } from './footnoteSpace'
@@ -364,83 +368,17 @@
     await saveBookmark(book.id, b)
   }
 
-  // Pull the page down with one finger to bookmark it, or to remove its bookmark (phones; as in Readest). The page
-  // follows the finger at half speed; let go past PULL_AT to do it.
-  const PULL_AT = 64
-  const PULL_MAX = 110
-  let pull = $state(0)
-  /** The finger is on the page: no easing while the page follows it. */
-  let pulling = $state(false)
-  const pullReady = $derived(pull >= PULL_AT)
-
-  /** Whether a downward swipe may bookmark: paginated, nothing selected or zoomed, no panel open, pages side by side. */
-  function canPull(doc: Document): boolean {
-    const r = view?.renderer
-    if (!r || r.scrolled || handles || drawer || tocOpen || pageZoom != null) return false
-    if (doc.getSelection()?.isCollapsed === false || (globalThis.visualViewport?.scale ?? 1) > 1) return false
-    // In vertical writing, pages turn with a vertical swipe.
-    return !doc.body || !getComputedStyle(doc.body).writingMode.startsWith('vertical')
-  }
-
-  /**
-   * Watch a book page for a pull. It listens before the paginator, and keeps the moves of a pull from it. A fixed page
-   * (PDF) has no paginator and nothing to scroll while it fits, so there it only listens, which keeps scrolling smooth.
-   */
-  function attachPull(doc: Document, fixed: boolean) {
-    let from: { x: number; y: number } | null = null
-    let engaged = false
-    const reset = () => {
-      from = null
-      engaged = false
-      pulling = false
-    }
-    doc.addEventListener(
-      'touchstart',
-      (e) => {
-        reset()
-        const t = e.touches[0]
-        if (e.touches.length === 1 && t) from = { x: t.screenX, y: t.screenY }
-      },
-      { capture: true, passive: true },
-    )
-    doc.addEventListener(
-      'touchmove',
-      (e) => {
-        if (!from) return
-        const t = e.touches[0]
-        if (e.touches.length !== 1 || !t) {
-          pull = 0
-          return reset()
-        }
-        const dx = t.screenX - from.x
-        const dy = t.screenY - from.y
-        if (!engaged) {
-          if (Math.hypot(dx, dy) < 12) return
-          // Only a clear downward swipe; anything else (a page turn, a pinch) is left to the book.
-          if (dy < Math.abs(dx) * 1.5 || !canPull(doc)) return void (from = null)
-          engaged = true
-          pulling = true
-        }
-        if (!fixed) {
-          e.preventDefault()
-          e.stopPropagation()
-        }
-        pull = Math.min(PULL_MAX, Math.max(0, dy) / 2)
-      },
-      { capture: true, passive: fixed },
-    )
-    const release = () => {
-      const done = engaged && pullReady
-      reset()
-      pull = 0
-      if (done) bookmarkPage(false)
-    }
-    doc.addEventListener('touchend', release, { capture: true })
-    doc.addEventListener('touchcancel', () => {
-      reset()
-      pull = 0
-    }, { capture: true })
-  }
+  // Pull the page down with one finger to bookmark it, or to remove its bookmark (phones).
+  const pullMark = createPullBookmark({
+    canPull(doc: Document): boolean {
+      const r = view?.renderer
+      if (!r || r.scrolled || handles || drawer || tocOpen || pageZoom != null) return false
+      if (doc.getSelection()?.isCollapsed === false || (globalThis.visualViewport?.scale ?? 1) > 1) return false
+      // In vertical writing, pages turn with a vertical swipe.
+      return !doc.body || !getComputedStyle(doc.body).writingMode.startsWith('vertical')
+    },
+    onTrigger: () => void bookmarkPage(false),
+  })
 
   /** A bookmark just made, which the panel opens for naming. */
   let renameCfi = $state<string | null>(null)
@@ -1054,68 +992,13 @@
     startDrag(doc, { node: at.startContainer, offset: at.startOffset })
   }
 
-  // On a computer, holding the right button and moving drags a fixed page (PDF) about, like a hand. Screen coordinates,
-  // as the page moves under the pointer and the pointer goes from one page's frame to another's.
-  let pan: { x: number; y: number; moved: boolean } | null = null
-  let panned = false // the right button's menu, which comes as it is let go, is not wanted after a drag
-  function panStart(ev: MouseEvent) {
-    if (isMobile || ev.button !== 2 || !view?.isFixedLayout) return
-    pan = { x: ev.screenX, y: ev.screenY, moved: false }
-  }
-  function panMove(ev: MouseEvent) {
-    if (!pan || !view) return
-    if (!(ev.buttons & 2)) return panEnd()
-    const dx = ev.screenX - pan.x
-    const dy = ev.screenY - pan.y
-    if (!pan.moved) {
-      if (Math.hypot(dx, dy) < 4) return // a right-click that wobbled
-      pan.moved = true
-      panCursor(true)
-    }
-    view.renderer.scrollLeft -= dx
-    view.renderer.scrollTop -= dy
-    pan.x = ev.screenX
-    pan.y = ev.screenY
-  }
-  function panEnd() {
-    if (!pan) return
-    if (pan.moved) {
-      panned = true
-      setTimeout(() => (panned = false), 300)
-      panCursor(false)
-    }
-    pan = null
-  }
-  function panMenu(ev: MouseEvent) {
-    if (pan?.moved || panned) ev.preventDefault()
-  }
-  function panCursor(on: boolean) {
-    const docs = [document, ...(view?.renderer.getContents?.() ?? []).map((c) => c.doc)]
-    for (const d of docs) d.documentElement.style.cursor = on ? 'grabbing' : ''
-  }
+  const panGesture = createPanGesture(() => view)
 
   function endDrag() {
     if (!drag) return
     clearInterval(drag.timer)
     drag = null
     view?.renderer.pinScroll?.(false)
-  }
-
-  /** The box of the character at a caret position, or null if it isn't on a text line. */
-  function caretBox(doc: Document, at: Range): DOMRect | null {
-    const n = at.startContainer
-    if (n.nodeType !== Node.TEXT_NODE) return null
-    const len = n.nodeValue?.length ?? 0
-    const o = at.startOffset
-    const r = doc.createRange()
-    if (o < len) {
-      r.setStart(n, o)
-      r.setEnd(n, o + 1)
-    } else if (len) {
-      r.setStart(n, o - 1)
-      r.setEnd(n, o)
-    } else return null
-    return r.getClientRects()[0] ?? null
   }
 
   /**
@@ -1238,16 +1121,6 @@
     return !!o && sel.anchorNode === o.a && sel.anchorOffset === o.ao && sel.focusNode === o.f && sel.focusOffset === o.fo
   }
 
-  /** The box of one character of a text node, or null. */
-  function charBox(doc: Document, node: Node, offset: number): DOMRect | null {
-    if (node.nodeType !== Node.TEXT_NODE || offset < 0 || offset >= (node.nodeValue?.length ?? 0)) return null
-    const r = doc.createRange()
-    r.setStart(node, offset)
-    r.setEnd(node, offset + 1)
-    const rects = r.getClientRects()
-    return rects[rects.length - 1] ?? null
-  }
-
   /**
    * Put the handles at the ends of the selection. Done once for any number of calls in a row, after the code that
    * moved the selection or the page has run but before the screen is drawn, so the handles move with the text.
@@ -1268,8 +1141,8 @@
       const range = sel.getRangeAt(0)
       const boxes = [...range.getClientRects()].filter((b) => b.width > 0 && b.height > 0)
       // The first and last selected characters; the range's own boxes if an end is not inside text.
-      const first = charBox(h.doc, range.startContainer, range.startOffset) ?? boxes[0]
-      const last = charBox(h.doc, range.endContainer, range.endOffset - 1) ?? boxes[boxes.length - 1]
+      const first = charBoxAt(h.doc, range.startContainer, range.startOffset) ?? boxes[0]
+      const last = charBoxAt(h.doc, range.endContainer, range.endOffset - 1) ?? boxes[boxes.length - 1]
       const spot = (x: number | undefined, box: DOMRect | undefined): Spot | null => {
         if (x === undefined || !box) return null
         const at = x + f.left
@@ -1436,132 +1309,22 @@
     else onZoneClick(x)
   }
 
-  /** Whether a point (in the frame's own coordinates) is on a line of text. */
-  function onText(doc: Document, x: number, y: number) {
-    const node = doc.caretRangeFromPoint(x, y)?.startContainer
-    if (node?.nodeType !== Node.TEXT_NODE) return false
-    const r = doc.createRange()
-    r.selectNodeContents(node)
-    return [...r.getClientRects()].some((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom)
-  }
-
-  // Foliate uses null (not undefined) for "no sub-chapters", so guard both.
-  const flattenToc = (items: TocItem[] | null | undefined): string[] =>
-    (items ?? []).flatMap((i) => [...(i.href ? [i.href] : []), ...flattenToc(i.subitems)])
-
   /** Where the progress line sits: first page at the left end, last page at the right end. */
   const position = $derived(page && page.total > 1 ? page.current / (page.total - 1) : 0)
 
-  /** Chapter marks on the progress line closer than this (a share of its length) to the one before are left out. */
-  const MIN_TICK_GAP = 0.002
-
-  /** The section each contents entry leads to, worked out once per book: a book can have thousands of them. */
-  const tocSections = new WeakMap<FoliateView, number[]>()
-  function sectionsOfToc(v: FoliateView): number[] {
-    let indices = tocSections.get(v)
-    if (!indices) {
-      indices = []
-      for (const href of flattenToc(v.book.toc)) {
-        const index = v.resolveNavigation(href)?.index
-        if (typeof index === 'number') indices.push(index)
-      }
-      tocSections.set(v, indices)
-    }
-    return indices
-  }
-
   /** Chapter starts along the progress line. */
-  const ticks = $derived.by(() => {
-    const p = page // re-measure whenever the page info (and so the chapter sizes) changes
-    const v = view
-    if (!p || !v || !screens || v.isFixedLayout || p.total < 3) return []
-    const scrolled = v.renderer.scrolled
-    const fractions = scrolled ? v.getSectionFractions() : []
-    const found = new Set<number>()
-    for (const index of sectionsOfToc(v)) {
-      // Scrolling has no screens: a chapter's place is its share of the book's text.
-      const at = scrolled
-        ? fractions[index]
-        : (screens.startOf(index) ?? NaN) / (p.total - 1)
-      if (at !== undefined && at > 0 && at < 1) found.add(at)
-    }
-    // A mark is 2px wide, so marks nearer each other than this would be drawn over one another anyway. Leaving those
-    // out keeps a book of thousands of chapters from putting thousands of marks on the line.
-    const ticks: number[] = []
-    for (const at of [...found].sort((a, b) => a - b)) {
-      if (!ticks.length || at - ticks[ticks.length - 1]! >= MIN_TICK_GAP) ticks.push(at)
-    }
-    return ticks
-  })
+  const ticks = $derived(computeTicks(view, page, screens))
 
   // The page each chapter in the contents starts on. Where a chapter begins (which section, and how far into its text) is
   // worked out once, when the contents are first opened; the page number follows from the current page count.
-  let tocPlaces = $state.raw<Map<string, { index: number; within: number }> | null>(null)
+  let tocPlaces = $state.raw<Map<string, TocPlace> | null>(null)
 
   $effect(() => {
     const v = view
     if (tocOpen && toc && v && !untrack(() => tocPlaces)) placeToc(v).then((places) => (tocPlaces = places))
   })
 
-  async function placeToc(v: FoliateView) {
-    const places = new Map<string, { index: number; within: number }>()
-    /** Per section: the share of its text before each element. */
-    const sections = new Map<number, { doc: Document; before: Map<Node, number> }>()
-    for (const href of flattenToc(v.book.toc)) {
-      try {
-        const to = (await v.resolveNavigation(href)) as { index?: number; anchor?: unknown } | undefined
-        if (typeof to?.index !== 'number') continue
-        let within = 0
-        const section = v.book.sections[to.index] as { createDocument?: () => Document | Promise<Document> }
-        if (!v.isFixedLayout && typeof to.anchor === 'function' && section.createDocument) {
-          let read = sections.get(to.index)
-          if (!read) {
-            const doc = await section.createDocument()
-            const before = new Map<Node, number>()
-            const walker = doc.createTreeWalker(doc.body ?? doc.documentElement, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT)
-            let length = 0
-            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-              if (node.nodeType === Node.TEXT_NODE) length += node.textContent!.length
-              else before.set(node, length)
-            }
-            for (const [node, at] of before) before.set(node, length ? at / length : 0)
-            sections.set(to.index, (read = { doc, before }))
-          }
-          const target = to.anchor(read.doc) as Node | Range | number | null
-          if (target && typeof target === 'object') {
-            const node = 'startContainer' in target ? target.startContainer : target
-            within = read.before.get(node) ?? read.before.get(node.parentNode!) ?? 0
-          }
-        }
-        places.set(href, { index: to.index, within })
-      } catch {
-        // an entry that leads nowhere gets no number
-      }
-    }
-    return places
-  }
-
-  const tocPages = $derived.by(() => {
-    const pages = new Map<string, number>()
-    const p = page
-    const v = view
-    if (!tocPlaces || !p || !v || p.total <= 0) return pages
-    const fractions = !v.isFixedLayout && v.renderer.scrolled ? v.getSectionFractions() : null
-    for (const [href, { index, within }] of tocPlaces) {
-      let at: number | null
-      if (v.isFixedLayout) at = index
-      else if (fractions) {
-        const from = fractions[index] ?? 0
-        at = Math.floor((from + within * ((fractions[index + 1] ?? 1) - from)) * p.total)
-      } else {
-        const start = screens?.startOf(index) ?? null
-        const count = screens?.countOf(index) ?? 0
-        at = start === null ? null : start + Math.min(count - 1, Math.floor(within * count))
-      }
-      if (at !== null) pages.set(href, Math.min(p.total, Math.max(1, at + 1)))
-    }
-    return pages
-  })
+  const tocPages = $derived(computeTocPages(tocPlaces, view, page, screens))
 
   // On a phone, or in a narrow window, there is no room for anything beside the search.
   const narrow = new MediaQuery('max-width: 720px')
@@ -1774,7 +1537,6 @@
     })
   }
   const ZOOM_STEP = 1.06 // per step of a fixed page; a wheel notch is about three steps
-  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
   // One zoom at a time: each waits for the previous layout to settle. Steps that
   // arrive meanwhile are added up and applied together.
   let zoomChain: Promise<unknown> = Promise.resolve()
@@ -1975,6 +1737,9 @@
     })
     return () => {
       offZoom()
+      panGesture.destroy()
+      endDrag()
+      clearTimeout(pendingClick)
       cancelAnimationFrame(gliding)
       offTheme()
       settleToken++
@@ -2076,23 +1841,17 @@
       attachZoom(
         doc,
         zoomSteps,
-        (x, y) => {
-          const f = doc.defaultView?.frameElement?.getBoundingClientRect()
-          return { x: x + (f?.left ?? 0), y: y + (f?.top ?? 0) }
-        },
+        (x, y) => toWindowPoint(doc, x, y),
         { passive: v.isFixedLayout },
       )
       doc.addEventListener('keydown', (ev) => ev.key === 'F11' && toggleFullscreen())
-      attachPull(doc, v.isFixedLayout)
+      pullMark.attachDoc(doc, v.isFixedLayout)
       // Selecting across pages: see startDrag.
       doc.addEventListener('mousedown', (ev) => {
         clearTimeout(pendingClick) // pressed again: not a page turn after all
         if (ev.button === 0) onSelectStart(doc, ev)
       })
-      doc.addEventListener('mousedown', panStart)
-      doc.addEventListener('mousemove', panMove)
-      doc.addEventListener('mouseup', (ev) => ev.button === 2 && panEnd())
-      doc.addEventListener('contextmenu', panMenu)
+      panGesture.attachDoc(doc)
       doc.addEventListener('dragend', endDrag)
       doc.addEventListener('blur', endDrag)
       // A phone: no Copy/Share menu from Android over a selection, as the highlight bar (which has Copy) stands in for it.
@@ -2107,7 +1866,7 @@
       // Offer to highlight when a selection is finished with the mouse or the keyboard.
       doc.addEventListener('mouseup', (ev) => {
         endDrag()
-        const at = { x: toWindow(ev)[0], y: toWindow(ev)[1] }
+        const at = toWindowPoint(doc, ev.clientX, ev.clientY)
         pointer = at
         setTimeout(() => offerHighlight(doc, index, at), 0)
       })
@@ -2126,21 +1885,15 @@
       // A tap (or click) that clears a selection only clears it: by the time of its click the selection is gone already.
       let selectedAtPress = false
       doc.addEventListener('pointerdown', () => (selectedAtPress = doc.getSelection()?.isCollapsed === false), true)
-      // Pointer events inside the iframe have iframe-relative coordinates;
-      // add the frame's own offset to get window coordinates.
-      const toWindow = (ev: MouseEvent): [number, number] => {
-        const r = doc.defaultView?.frameElement?.getBoundingClientRect()
-        return [ev.clientX + (r?.left ?? 0), ev.clientY + (r?.top ?? 0)]
-      }
       doc.addEventListener('mousemove', (ev) => {
-        const [x, y] = toWindow(ev)
-        pointer = { x, y }
-        onPoint(x, y)
+        const at = toWindowPoint(doc, ev.clientX, ev.clientY)
+        pointer = at
+        onPoint(at.x, at.y)
         if (ev.buttons === 1) updateSelection()
       })
       doc.addEventListener('click', (ev) => {
-        const [px, py] = toWindow(ev)
-        pointer = { x: px, y: py } // where a clicked highlight's toolbar goes
+        const at = toWindowPoint(doc, ev.clientX, ev.clientY)
+        pointer = at // where a clicked highlight's toolbar goes
         // Leave links, double-clicks and text selections alone.
         if (ev.defaultPrevented || ev.detail > 1) return
         if ((ev.target as Element | null)?.closest?.('a, button, input, select, textarea, summary')) return
@@ -2152,12 +1905,11 @@
           viewing = picture
           return
         }
-        const x = toWindow(ev)[0]
         const onWord = onText(doc, ev.clientX, ev.clientY)
         // Foliate reports a click on a highlight in its own listener, which runs
         // just after this one: wait for it, and leave highlight clicks to the toolbar.
         setTimeout(() => {
-          if (Date.now() - highlightHitAt > 100) onPageClick(x, onWord)
+          if (Date.now() - highlightHitAt > 100) onPageClick(at.x, onWord)
         }, 0)
       })
     })
@@ -2312,17 +2064,17 @@
   onfocusin={holdPage}
   onfocusout={() => setTimeout(releasePage, 300)}
   onresize={onResize}
-  onmousedown={(e) => host?.contains(e.target as Node) && panStart(e)}
-  oncontextmenu={panMenu}
+  onmousedown={(e) => host?.contains(e.target as Node) && panGesture.start(e)}
+  oncontextmenu={panGesture.menu}
   onmousemove={(e) => {
-    panMove(e)
+    panGesture.move(e)
     if (drag) {
       pointer = { x: e.clientX, y: e.clientY } // the drag has left the book's frame
       if (e.buttons === 1) updateSelection()
     }
   }}
   onmouseup={(e) => {
-    if (e.button === 2) panEnd()
+    if (e.button === 2) panGesture.end()
     endDrag() // a selection drag that ended outside the book
     if (e.button === 3 || e.button === 4) {
       e.preventDefault()
@@ -2455,9 +2207,9 @@
   <header class="chapter" class:beside-clock={fullscreen.on && settings.fullscreenInfo} onpointerdown={() => (headPressedAt = performance.now())} onclick={onHeadTap}>{chapter}</header>
   <!-- "corner": as at the bookmark's, the mouse resting here does not bring the title bar over it. -->
   <button class="corner theme-corner" aria-label={t('reader.lightDark')} title={t('reader.lightOrDark')} onclick={toggleTheme}></button>
-  <div class="pull" class:ready={pullReady} class:settling={!pulling} style:height="{pull}px" aria-hidden="true">
-    <span class="pull-tag"><Icon name="bookmark" filled={bookmarked !== pullReady} size={18} /></span>
-    <span>{pullReady ? (bookmarked ? t('reader.releaseRemove') : t('reader.releaseAdd')) : bookmarked ? t('reader.pullRemove') : t('reader.pullAdd')}</span>
+  <div class="pull" class:ready={pullMark.ready} class:settling={!pullMark.pulling} style:height="{pullMark.pull}px" aria-hidden="true">
+    <span class="pull-tag"><Icon name="bookmark" filled={bookmarked !== pullMark.ready} size={18} /></span>
+    <span>{pullMark.ready ? (bookmarked ? t('reader.releaseRemove') : t('reader.releaseAdd')) : bookmarked ? t('reader.pullRemove') : t('reader.pullAdd')}</span>
   </div>
   {#if here}
     <BookmarkCorner
@@ -2474,11 +2226,11 @@
   <div
     class="reader"
     bind:this={bookArea}
-    class:settling={!pulling}
+    class:settling={!pullMark.pulling}
     class:aloud
     style:flex={held ? 'none' : undefined}
     style:height={held ? `${held.height}px` : undefined}
-    style:transform={pull ? `translateY(${pull}px)` : undefined}
+    style:transform={pullMark.pull ? `translateY(${pullMark.pull}px)` : undefined}
     role="presentation"
     onclick={(e) => {
       if (e.target === e.currentTarget || (e.target as Element).tagName === 'FOLIATE-VIEW') onZoneClick(e.clientX)
