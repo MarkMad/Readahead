@@ -8,7 +8,7 @@
   import { t, locale } from '../i18n'
   import { onMount } from 'svelte'
   import { slide } from 'svelte/transition'
-  import { settings } from '../settings/settings.svelte'
+  import { animDuration } from '../ui/motion'
   import ConfirmDialog from '../ui/ConfirmDialog.svelte'
   import QuoteCardDialog from '../ui/QuoteCardDialog.svelte'
   import type { QuoteCardData } from '../ui/quoteCard'
@@ -18,7 +18,7 @@
   import { ControlsRow, IconButton, PillSelect, SearchBox } from '../ui'
   import { exportNotes } from './exportNotes.svelte'
   import BookActions from './BookActions.svelte'
-  import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from './bookMenu.svelte'
+  import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from '../ui/menuState.svelte'
 
   let {
     books,
@@ -195,7 +195,7 @@
             {/if}
           </div>
           {#if open}
-            <ul transition:slide={{ duration: settings.animations ? 220 : 0 }}>
+            <ul transition:slide={{ duration: animDuration(220) }}>
               {#each g.notes as n (n.cfi)}{@render note(n, false)}{/each}
             </ul>
           {/if}

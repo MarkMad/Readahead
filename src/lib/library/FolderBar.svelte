@@ -2,7 +2,7 @@
   import { t } from '../i18n'
   import Icon from '../ui/Icon.svelte'
   import Menu from '../ui/Menu.svelte'
-  import { bookMenu, menuAction, openMenuAtPointer, toggleMenuAtButton } from './bookMenu.svelte'
+  import { bookMenu, menuAction, openMenuAtPointer, toggleMenuAtButton } from '../ui/menuState.svelte'
   import { booksWithin, childFolders, folderPath, MAX_DEPTH, type Folder } from './folders'
   import { coverUrl, titleHue, type Book } from './library'
   import { visibleBooks, type Layout, type Sort } from './libraryView'

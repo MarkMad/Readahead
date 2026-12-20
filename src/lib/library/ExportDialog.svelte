@@ -138,5 +138,5 @@
   .switch.none { opacity: 0.5; cursor: default; }
   .count { margin-left: 0.3rem; color: var(--muted); font-size: 0.85rem; }
   .quiet { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.85rem; }
-  .error { margin: 0.2rem 0 0; color: #e5484d; font-size: 0.85rem; }
+  .error { margin: 0.2rem 0 0; color: var(--danger); font-size: 0.85rem; }
 </style>

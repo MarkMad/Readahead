@@ -1,8 +1,7 @@
 <script lang="ts" generics="T extends string">
   import { tick } from 'svelte'
-  import { cubicOut } from 'svelte/easing'
   import Icon from './Icon.svelte'
-  import { settings } from '../settings/settings.svelte'
+  import { pop } from './motion'
 
   // A choice that reads as a line of text (the sort order, how notes are grouped), with a list of our own that opens
   // under it: the system's looks different on every device.
@@ -69,11 +68,7 @@
     }
   }
 
-  const pop = (_: Element) => ({
-    duration: settings.animations ? 150 : 0,
-    easing: cubicOut,
-    css: (t: number) => `opacity: ${t}; transform: scale(${0.9 + 0.1 * t})`,
-  })
+  const popIn = pop(0.9, 150)
 </script>
 
 <svelte:window
@@ -98,7 +93,7 @@
     <Icon name="chevron" size={14} />
   </button>
   {#if open}
-    <div class="list" class:from-right={fromRight} class:up role="listbox" aria-label={label} bind:this={list} transition:pop>
+    <div class="list" class:from-right={fromRight} class:up role="listbox" aria-label={label} bind:this={list} transition:popIn>
       {#each options as o, i (o.id)}
         {#if o.group && o.group !== options[i - 1]?.group}<span class="group" role="presentation">{o.group}</span>{/if}
         <button role="option" aria-selected={o.id === value} onclick={() => pick(o.id)}>

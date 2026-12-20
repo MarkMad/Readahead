@@ -1,8 +1,7 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte'
-  import { cubicOut } from 'svelte/easing'
-  import { bookMenu, closeBookMenu } from '../library/bookMenu.svelte'
-  import { settings } from '../settings/settings.svelte'
+  import { bookMenu, closeBookMenu } from './menuState.svelte'
+  import { pop } from './motion'
 
   let { children }: { children: Snippet } = $props()
 
@@ -28,11 +27,7 @@
   // It grows from the corner nearest to what opened it (a "more" button is at its right end).
   const origin = $derived(`${spot.fromButton || left < spot.x ? 'right' : 'left'} ${top < spot.y ? 'bottom' : 'top'}`)
 
-  const pop = (_: Element) => ({
-    duration: settings.animations ? 150 : 0,
-    easing: cubicOut,
-    css: (t: number) => `opacity: ${t}; transform: scale(${0.85 + 0.15 * t})`,
-  })
+  const popIn = pop(0.85, 150)
 
   const outside = (e: Event) => !menuEl?.contains(e.target as Node)
 
@@ -59,7 +54,7 @@
   tabindex="-1"
   bind:this={menuEl}
   style="left: {left}px; top: {top}px; transform-origin: {origin}; outline: none"
-  transition:pop|global
+  transition:popIn|global
   onclick={(e) => e.stopPropagation()}
   oncontextmenu={(e) => e.preventDefault()}
 >
@@ -85,12 +80,12 @@
   @media (hover: hover) {
     .popover :global(button:hover) { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
     .popover :global(button:hover svg) { color: var(--fg); }
-    .popover :global(.danger:hover), .popover :global(.danger:hover svg) { color: #e5484d; }
-    .popover :global(.danger:hover) { background: color-mix(in srgb, #e5484d 10%, transparent); }
+    .popover :global(.danger:hover), .popover :global(.danger:hover svg) { color: var(--danger); }
+    .popover :global(.danger:hover) { background: color-mix(in srgb, var(--danger) 10%, transparent); }
   }
   @media (hover: none) {
     .popover :global(button:active) { background: color-mix(in srgb, var(--fg) 8%, transparent); }
-    .popover :global(.danger:active) { color: #e5484d; background: color-mix(in srgb, #e5484d 10%, transparent); }
+    .popover :global(.danger:active) { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
   }
   :global(html.mobile) .popover :global(button) { gap: 0.8rem; font-size: 1rem; }
   :global(html.mobile) .popover :global(svg) { width: 20px; height: 20px; }

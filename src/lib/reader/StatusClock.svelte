@@ -59,5 +59,5 @@
     pointer-events: none; user-select: none; opacity: 0.85;
   }
   .battery { display: inline-flex; align-items: center; gap: 0.3rem; }
-  .battery.low { color: #e5484d; }
+  .battery.low { color: var(--danger); }
 </style>

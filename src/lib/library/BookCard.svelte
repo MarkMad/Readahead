@@ -4,7 +4,7 @@
   import { isFinished } from './libraryView'
   import Icon, { type IconName } from '../ui/Icon.svelte'
   import { ago } from '../sync/sync.svelte'
-  import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from './bookMenu.svelte'
+  import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from '../ui/menuState.svelte'
   import BookActions from './BookActions.svelte'
   import { isPinned } from './pins.svelte'
   import { isSelected, picking as isPicking } from './selection.svelte'

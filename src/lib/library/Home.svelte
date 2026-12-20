@@ -21,7 +21,7 @@
   import TitleBar from '../ui/TitleBar.svelte'
   import BookDrag from './BookDrag.svelte'
   import BookPage from './BookPage.svelte'
-  import { bookMenu, menuAction, toggleMenuAtButton } from './bookMenu.svelte'
+  import { bookMenu, menuAction, toggleMenuAtButton } from '../ui/menuState.svelte'
   import AddSheet from './AddSheet.svelte'
   import Menu from '../ui/Menu.svelte'
   import CatalogPage from '../catalogs/CatalogPage.svelte'

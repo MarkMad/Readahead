@@ -66,6 +66,6 @@
 
 <style>
   .field { display: flex; flex-direction: column; gap: 0.45rem; }
-  .field .filled.bad { box-shadow: inset 0 -2px 0 #e5484d; }
-  p { margin: 0; padding-left: 0.2rem; font-size: 0.82rem; color: #e5484d; }
+  .field .filled.bad { box-shadow: inset 0 -2px 0 var(--danger); }
+  p { margin: 0; padding-left: 0.2rem; font-size: 0.82rem; color: var(--danger); }
 </style>

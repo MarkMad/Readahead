@@ -477,7 +477,7 @@
   }
   .cover-menu button:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 9%, transparent); }
   .cover-menu button:disabled { opacity: 0.5; }
-  .cover-menu .danger { color: #e5484d; }
+  .cover-menu .danger { color: var(--danger); }
   .cover-menu :global(svg) { flex-shrink: 0; }
   .description { min-height: 9em; resize: vertical; line-height: 1.5; }
 
@@ -509,8 +509,8 @@
   }
   .soft:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 10%, transparent); }
   .soft:disabled { opacity: 0.5; }
-  .soft.danger { color: #e5484d; background: color-mix(in srgb, #e5484d 8%, transparent); }
-  .problem { margin: 0; padding: 0.6rem 0.8rem; border-radius: 12px; font-size: 0.88rem; color: #e5484d; background: color-mix(in srgb, #e5484d 9%, transparent); }
+  .soft.danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, transparent); }
+  .problem { margin: 0; padding: 0.6rem 0.8rem; border-radius: 12px; font-size: 0.88rem; color: var(--danger); background: color-mix(in srgb, var(--danger) 9%, transparent); }
   .note { margin: -0.4rem 0 0 0.2rem; color: var(--muted); font-size: 0.9rem; }
 
   /* A phone: the cover in the middle, small, its buttons a row of chips; the fields rows in groups below it. Nothing in

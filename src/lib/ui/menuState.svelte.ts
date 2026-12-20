@@ -1,4 +1,4 @@
-/** Which book's or folder's menu is open, and where. Only one is open at a time. */
+/** Which context/popover menu is open, and where. Only one is open at a time. */
 export const bookMenu = $state({ id: '', x: 0, y: 0, fromButton: false, above: 0, up: false })
 
 export const closeBookMenu = () => (bookMenu.id = '')

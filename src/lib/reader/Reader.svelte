@@ -2902,7 +2902,7 @@
   footer { display: flex; align-items: center; justify-content: flex-end; gap: 1rem; height: var(--footer-h); flex-shrink: 0; padding: 0 1rem; font-size: 0.8rem; color: var(--muted); }
   .num { font-variant-numeric: tabular-nums; }
   .pct { min-width: 3.5em; text-align: right; }
-  .error { position: absolute; top: 0.5rem; left: 1rem; right: 1rem; z-index: 5; margin: 0; color: #c0392b; }
+  .error { position: absolute; top: 0.5rem; left: 1rem; right: 1rem; z-index: 5; margin: 0; color: var(--danger); }
   /* The note panel covers the footer. It is always laid out (just invisible)
      so its view has a real size to load into. */
   .note {

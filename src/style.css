@@ -5,6 +5,7 @@
   --fg: #1d1d1b;
   --muted: #77756e;
   --accent: #a4202a;
+  --danger: #e5484d;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 /* Every other theme is applied by lib/settings.svelte.ts (palettes in THEMES, set as these variables on <html>).

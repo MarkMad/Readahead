@@ -2,7 +2,7 @@
   import { t } from '../i18n'
   import Icon from '../ui/Icon.svelte'
   import TagMenu from './TagMenu.svelte'
-  import { bookMenu, openMenuAtPointer } from './bookMenu.svelte'
+  import { bookMenu, openMenuAtPointer } from '../ui/menuState.svelte'
   import { hasTag, type TagAction } from './folders'
 
   let {

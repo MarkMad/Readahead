@@ -181,9 +181,9 @@
 
   .delete {
     display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-top: 0.3rem; padding: 0.75rem; border: none;
-    border-radius: 14px; font-size: 0.92rem; color: #e5484d; background: color-mix(in srgb, #e5484d 9%, transparent);
+    border-radius: 14px; font-size: 0.92rem; color: var(--danger); background: color-mix(in srgb, var(--danger) 9%, transparent);
   }
-  .delete:hover { color: #e5484d; background: color-mix(in srgb, #e5484d 15%, transparent); }
+  .delete:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 15%, transparent); }
 
   :global(html.mobile) .badge { width: 88px; height: 88px; font-size: 2rem; }
   :global(html.mobile) .name { font-size: 1.6rem; }

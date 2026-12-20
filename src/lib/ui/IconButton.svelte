@@ -33,6 +33,6 @@
   }
   button:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
   button.on, button.on:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
-  button.danger:hover { color: #e5484d; background: color-mix(in srgb, #e5484d 14%, transparent); }
+  button.danger:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
   :global(html.mobile) button { width: 44px; height: 44px; }
 </style>

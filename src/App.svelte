@@ -13,7 +13,7 @@
   import type { Book } from './lib/library/library'
   import { libraryNav } from './lib/library/libraryNav.svelte'
   import { openWithCover } from './lib/reader/openBook'
-  import { bookMenu } from './lib/library/bookMenu.svelte'
+  import { bookMenu } from './lib/ui/menuState.svelte'
   import { onOpenedFiles } from './lib/platform/openFiles'
   import { onJumpList } from './lib/platform/jumpList'
   import { message } from '@tauri-apps/plugin-dialog'

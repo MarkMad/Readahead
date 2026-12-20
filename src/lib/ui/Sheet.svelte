@@ -2,7 +2,7 @@
   import type { Snippet } from 'svelte'
   import { cubicOut } from 'svelte/easing'
   import { fade } from 'svelte/transition'
-  import { settings } from '../settings/settings.svelte'
+  import { animDuration } from './motion'
 
   // A panel that comes up from the bottom of the screen, as Android's own do, with a grab bar on top. A tap outside
   // it, a swipe down (or a quick flick) or Escape puts it away. The swipe works anywhere on it, except where something
@@ -27,7 +27,7 @@
     children: Snippet
   } = $props()
 
-  const time = (ms: number) => (settings.animations ? ms : 0)
+  const time = animDuration
 
   // Pulled down by this many pixels. `from` is where the finger went down; null when it is not pulling the sheet.
   let pulled = $state(0)

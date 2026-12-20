@@ -2,7 +2,7 @@
   import { t } from '../i18n'
   import Icon from '../ui/Icon.svelte'
   import Menu from '../ui/Menu.svelte'
-  import { menuAction } from './bookMenu.svelte'
+  import { menuAction } from '../ui/menuState.svelte'
   import type { TagAction } from './folders'
 
   // The menu a tag shows when held (or right clicked). It changes the tag on every book.

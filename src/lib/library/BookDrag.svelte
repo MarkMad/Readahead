@@ -3,7 +3,7 @@
   import { onMount } from 'svelte'
   import Icon from '../ui/Icon.svelte'
   import { bookDrag } from './bookDrag'
-  import { closeBookMenu } from './bookMenu.svelte'
+  import { closeBookMenu } from '../ui/menuState.svelte'
   import { settings } from '../settings/settings.svelte'
 
   // Dragging a book in the library: onto a folder, onto another book, into the bin's corner, bottom right, or into the
@@ -268,10 +268,10 @@
     position: fixed; z-index: 150; right: 0; bottom: 0; display: grid; place-items: end;
     width: 124px; height: calc(124px + env(safe-area-inset-bottom)); border-top-left-radius: 100%;
     padding: 0 28px calc(28px + env(safe-area-inset-bottom)) 0;
-    background: color-mix(in srgb, #e5484d 16%, var(--bg)); color: color-mix(in srgb, #e5484d 80%, var(--fg));
+    background: color-mix(in srgb, var(--danger) 16%, var(--bg)); color: color-mix(in srgb, var(--danger) 80%, var(--fg));
     transform-origin: bottom right; transition: transform 140ms ease, background-color 140ms ease;
   }
-  .bin.over { transform: scale(1.2); background: color-mix(in srgb, #e5484d 34%, var(--bg)); }
+  .bin.over { transform: scale(1.2); background: color-mix(in srgb, var(--danger) 34%, var(--bg)); }
   .bin :global(svg) { pointer-events: none; }
 
   /* The same in the bottom left corner, in a pale green. */

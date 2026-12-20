@@ -4,7 +4,7 @@
   import { pick } from './selection.svelte'
   import Icon, { type IconName } from '../ui/Icon.svelte'
   import { ago } from '../sync/sync.svelte'
-  import { menuAction as act } from './bookMenu.svelte'
+  import { menuAction as act } from '../ui/menuState.svelte'
   import Menu from '../ui/Menu.svelte'
   import { isPinned, togglePin } from './pins.svelte'
   import { canOpenWindows, openInWindow, opensInWindows } from '../platform/bookWindows'

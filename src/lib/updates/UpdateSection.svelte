@@ -81,5 +81,5 @@
   }
   button.primary { background: var(--accent, currentColor); color: #fff; }
   button:disabled { opacity: 0.55; cursor: default; }
-  .error { color: #c44; font-size: 0.78rem; }
+  .error { color: var(--danger); font-size: 0.78rem; }
 </style>

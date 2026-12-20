@@ -56,5 +56,5 @@
   }
   .chips button.on, .chips button.on:hover { background: var(--fg); color: var(--bg); }
   label { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.82rem; color: var(--muted); }
-  p { margin: 0.5rem 0 0; font-size: 0.82rem; color: #e5484d; }
+  p { margin: 0.5rem 0 0; font-size: 0.82rem; color: var(--danger); }
 </style>

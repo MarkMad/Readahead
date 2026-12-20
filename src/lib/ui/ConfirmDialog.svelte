@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '../i18n'
   import { onMount } from 'svelte'
+  import { toBody } from './motion'
 
   let {
     title,
@@ -28,12 +29,6 @@
 
   // Focus starts on Cancel, so a stray Enter never deletes anything.
   onMount(() => cancelButton.focus())
-
-  /** At the page's root, above what asked: a dialog (which moves itself there too) must not cover its own question. */
-  function toBody(node: HTMLElement) {
-    document.body.appendChild(node)
-    return () => node.remove()
-  }
 
   function keydown(e: KeyboardEvent) {
     if (e.key === 'Escape') {
@@ -75,11 +70,11 @@
   /* Stacked: the strongest choice on top, Cancel last. */
   .buttons.stacked { flex-direction: column-reverse; }
   .buttons.stacked button { width: 100%; }
-  .alt { color: #e5484d; border-color: color-mix(in srgb, #e5484d 55%, transparent); }
-  .alt:hover { background: color-mix(in srgb, #e5484d 12%, transparent); color: #e5484d; }
+  .alt { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
+  .alt:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
   button { padding: 0.5rem 1rem; border-radius: 9px; font-size: 0.9rem; border-color: color-mix(in srgb, var(--muted) 40%, transparent); }
   .confirm { background: var(--accent); border-color: transparent; color: var(--bg); font-weight: 600; }
-  .confirm.danger { background: #e5484d; color: #fff; }
+  .confirm.danger { background: var(--danger); color: #fff; }
   .confirm:hover { filter: brightness(1.08); color: #fff; border-color: transparent; }
   .confirm:not(.danger):hover { color: var(--bg); }
 
@@ -99,7 +94,7 @@
     width: auto; min-height: 44px; padding: 0 0.75rem; border: none; border-radius: 22px; background: none;
     color: var(--accent); font-size: 0.95rem; font-weight: 600; filter: none;
   }
-  :global(html.mobile) .confirm.danger { color: #e5484d; }
+  :global(html.mobile) .confirm.danger { color: var(--danger); }
   :global(html.mobile) button:active { background: color-mix(in srgb, currentColor 14%, transparent); }
 
   @keyframes fade { from { opacity: 0; } }

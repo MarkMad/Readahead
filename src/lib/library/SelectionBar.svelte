@@ -2,9 +2,9 @@
   import { t } from '../i18n'
   import { cubicOut } from 'svelte/easing'
   import Icon from '../ui/Icon.svelte'
-  import { settings } from '../settings/settings.svelte'
+  import { animDuration } from '../ui/motion'
   import { isLetter } from '../platform/keys'
-  import { bookMenu } from './bookMenu.svelte'
+  import { bookMenu } from '../ui/menuState.svelte'
 
   // What to do with the books picked in the library, all at once. It rises from the bottom while any are picked.
   let {
@@ -55,7 +55,7 @@
   }
 
   const rise = (_node: Element) => ({
-    duration: settings.animations ? 200 : 0,
+    duration: animDuration(200),
     easing: cubicOut,
     css: (t: number, u: number) => `opacity: ${t}; translate: 0 ${u * 24}px`,
   })
@@ -107,8 +107,8 @@
   button:hover :global(svg) { color: var(--fg); }
   .icon { padding: 0.45rem; }
   .text { color: var(--accent); }
-  .danger:hover { color: #e5484d; background: color-mix(in srgb, #e5484d 10%, transparent); }
-  .danger:hover :global(svg) { color: #e5484d; }
+  .danger:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+  .danger:hover :global(svg) { color: var(--danger); }
   /* Narrow (a phone): the actions get a row of their own under the count, each with its name under its icon, so all
      of them fit whatever the width. */
   @media (max-width: 640px) {

@@ -5,7 +5,7 @@
   import Dialog from './Dialog.svelte'
   import Icon from './Icon.svelte'
   import { isMobile } from '../platform/platform'
-  import { settings } from '../settings/settings.svelte'
+  import { animDuration } from './motion'
   import { canSharePicture, savePictureBlob, sharePictureBlob } from './picture'
   import {
     QUOTE_RATIOS,
@@ -122,7 +122,7 @@
   }
 
   const canCopy = typeof ClipboardItem !== 'undefined' && !!navigator.clipboard?.write
-  const time = (ms: number) => (settings.animations ? ms : 0)
+  const time = animDuration
 </script>
 
 <Dialog

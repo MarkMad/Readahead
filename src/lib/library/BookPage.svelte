@@ -6,7 +6,7 @@
   import QuoteCardDialog from '../ui/QuoteCardDialog.svelte'
   import TagMenu from './TagMenu.svelte'
   import BookActions from './BookActions.svelte'
-  import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from './bookMenu.svelte'
+  import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from '../ui/menuState.svelte'
   import type { TagAction } from './folders'
   import { coverUrl, languageLabel, readDetails, type Book, type FileDetails } from './library'
   import { isFinished } from './libraryView'

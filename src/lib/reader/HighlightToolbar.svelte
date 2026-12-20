@@ -196,7 +196,7 @@
   .styles button:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
   .styles button.active { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
   .tool:hover { background: color-mix(in srgb, var(--fg) 14%, transparent); color: var(--fg); }
-  .tool.danger:hover { background: color-mix(in srgb, #e5484d 16%, transparent); color: #e5484d; }
+  .tool.danger:hover { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
 
   .colors { display: flex; gap: 5px; padding: 0 2px; }
   .color {

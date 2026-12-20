@@ -199,10 +199,10 @@
   button:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 13%, transparent); }
   button.primary, button.primary:hover { color: #fff; background: var(--accent); }
   button.quiet { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; background: none; color: var(--muted); }
-  button.quiet:hover { color: #e5484d; background: color-mix(in srgb, #e5484d 14%, transparent); }
+  button.quiet:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
   .voices { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem; }
   .voice { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.7rem; font-size: 0.8rem; font-weight: 500; }
   .voice.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
   .lang { color: var(--muted); font-weight: 400; }
-  .error { margin: 0.4rem 0 0; color: #e5484d; font-size: 0.8rem; }
+  .error { margin: 0.4rem 0 0; color: var(--danger); font-size: 0.8rem; }
 </style>

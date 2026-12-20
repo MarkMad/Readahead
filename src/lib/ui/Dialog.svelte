@@ -4,6 +4,7 @@
   import { cubicOut } from 'svelte/easing'
   import { fade } from 'svelte/transition'
   import Icon from './Icon.svelte'
+  import { animDuration, toBody } from './motion'
   import { settings } from '../settings/settings.svelte'
   import { isMobile } from '../platform/platform'
 
@@ -38,7 +39,7 @@
     children: Snippet
   } = $props()
 
-  const time = (ms: number) => (settings.animations ? ms : 0)
+  const time = animDuration
 
   // A phone's keyboard covers the bottom of the screen without the page being told by its size: the browser reports
   // the part left in sight (visualViewport). The dialog keeps to that part, so a docked one rides up over the keyboard
@@ -85,12 +86,6 @@
       e.preventDefault()
       action.run()
     }
-  }
-
-  /** At the page's root, so no panel around it (the reader's, the settings') can clip it or stack above it. */
-  function toBody(node: HTMLElement) {
-    document.body.appendChild(node)
-    return () => node.remove()
   }
 
   // A phone's: up from the bottom; a computer's card: grows a little into place.

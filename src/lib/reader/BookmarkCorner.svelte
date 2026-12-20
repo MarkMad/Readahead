@@ -146,7 +146,7 @@
     border: none; border-radius: 7px; text-align: left; font-size: 0.85rem; color: var(--fg); background: transparent;
   }
   .menu button:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
-  .menu .danger, .menu .danger:hover { color: #e5484d; }
+  .menu .danger, .menu .danger:hover { color: var(--danger); }
   .menu.row { flex-direction: row; align-items: stretch; gap: 2px; }
   .menu.row button + button { border-left: 1px solid color-mix(in srgb, var(--muted) 30%, transparent); border-radius: 0 7px 7px 0; }
   .menu .grow, .menu .grow:hover, .menu .grow:focus { flex: 1; white-space: nowrap; color: var(--muted); border-color: transparent; outline: none; }

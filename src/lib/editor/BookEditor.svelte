@@ -872,7 +872,7 @@
     color: var(--muted); background: none;
   }
   .files li .row-tools button:hover { color: var(--fg); background: var(--fill); }
-  .files li .row-tools .remove:hover { color: #e5484d; background: color-mix(in srgb, #e5484d 10%, transparent); }
+  .files li .row-tools .remove:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
   /* Picking: a round tick in place of the file's icon. */
   .tick {
     flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: transparent;
@@ -882,7 +882,7 @@
   .files li .tick :global(svg) { opacity: 1; }
   .files li.picked > button:first-child { background: color-mix(in srgb, var(--accent) 12%, transparent); }
   .unpickable { opacity: 0.45; }
-  header .icon.danger { color: #e5484d; }
+  header .icon.danger { color: var(--danger); }
   header .icon:disabled { opacity: 0.35; }
   .rename-note { font-size: 0.8rem; color: var(--muted); }
 
@@ -914,7 +914,7 @@
   .font-sample .big { font-size: 3.2rem; margin: 0 0 1rem; }
   .font-sample p { font-size: 1.25rem; line-height: 1.5; }
   .empty, .loading, .problem { margin: 2rem auto; padding: 0 1.5rem; max-width: 32rem; text-align: center; color: var(--muted); }
-  .problem { color: #e5484d; }
+  .problem { color: var(--danger); }
   .paragraph { min-height: 40vh; resize: vertical; line-height: 1.55; }
 
   .note {

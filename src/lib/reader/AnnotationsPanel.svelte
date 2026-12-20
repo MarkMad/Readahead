@@ -299,7 +299,7 @@
     display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: 7px;
   }
   .del:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
-  .del.remove:hover { background: color-mix(in srgb, #e5484d 16%, transparent); color: #e5484d; }
+  .del.remove:hover { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
 
   .field {
     display: flex; align-items: center; gap: 0.5rem; padding: 0 0.65rem; margin-bottom: 0.6rem; height: 34px; border-radius: 10px;

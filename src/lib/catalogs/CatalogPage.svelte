@@ -4,7 +4,7 @@
   import Icon from '../ui/Icon.svelte'
   import CatalogDialog from './CatalogDialog.svelte'
   import Menu from '../ui/Menu.svelte'
-  import { bookMenu, menuAction, openMenuAtPointer } from '../library/bookMenu.svelte'
+  import { bookMenu, menuAction, openMenuAtPointer } from '../ui/menuState.svelte'
   import { BUILTIN, catalogs, loadCatalogs, removeCatalog, type Catalog } from './catalogs.svelte'
   import { downloadBook, loadFeed, prepareSearch, saveCatalogCover, type CatalogBook, type Feed, type Field, type Searcher } from './opds'
   import { readMetadata, type Book } from '../library/library'

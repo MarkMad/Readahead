@@ -32,5 +32,5 @@
 
 <style>
   .fields { display: flex; flex-direction: column; gap: 0.5rem; }
-  p { margin: 0.5rem 0 0; font-size: 0.82rem; color: #e5484d; }
+  p { margin: 0.5rem 0 0; font-size: 0.82rem; color: var(--danger); }
 </style>

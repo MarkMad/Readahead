@@ -3,7 +3,7 @@
   import { onMount } from 'svelte'
   import { fade } from 'svelte/transition'
   import Icon from './Icon.svelte'
-  import { settings } from '../settings/settings.svelte'
+  import { animDuration } from './motion'
   import { isMobile } from '../platform/platform'
   import { savePicture, type Picture } from './picture'
 
@@ -185,7 +185,7 @@
     }
   })
 
-  const time = (ms: number) => (settings.animations ? ms : 0)
+  const time = animDuration
   const percent = $derived(Math.round(scale * 100))
 </script>
 

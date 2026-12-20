@@ -156,7 +156,7 @@
   }
   .controls button:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
   .controls button:active { background: color-mix(in srgb, var(--fg) 16%, transparent); }
-  .controls .close:hover { background: #e5484d; color: #fff; }
+  .controls .close:hover { background: var(--danger); color: #fff; }
   .controls .close:active { background: #c93c41; color: #fff; }
 
   :global(html.mobile) .toolbar :global(.ghost) { height: 44px; font-size: 1rem; }
