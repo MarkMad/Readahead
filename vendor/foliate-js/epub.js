@@ -402,6 +402,9 @@ class MediaOverlay extends EventTarget {
     #volume = 1
     #rate = 1
     #state
+    // Readahead patch: loading a clip is asynchronous, so two starts in quick succession (a double tap, a chapter
+    // change) both finished and played together. Every start and play takes a number; a stale one gives up.
+    #run = 0
     constructor(book, loadXML) {
         super()
         this.book = book
@@ -446,12 +449,15 @@ class MediaOverlay extends EventTarget {
     }
     async #play(audioIndex, itemIndex) {
         this.#stop()
+        const run = ++this.#run
         this.#audioIndex = audioIndex
         this.#itemIndex = itemIndex
         const src = this.#activeAudio?.src
         if (!src || !this.#activeItem) return this.start(this.#sectionIndex + 1)
 
-        const url = URL.createObjectURL(await this.book.loadBlob(src))
+        const blob = await this.book.loadBlob(src)
+        if (run !== this.#run) return
+        const url = URL.createObjectURL(blob)
         const audio = new Audio(url)
         this.#audio = audio
         audio.volume = this.#volume
@@ -492,16 +498,18 @@ class MediaOverlay extends EventTarget {
             audio.play().catch(e => this.#error(e))
         }, { once: true })
     }
-    async start(sectionIndex, filter = () => true) {
-        this.#audio?.pause()
+    async start(sectionIndex, filter = () => true, run = ++this.#run) {
+        this.#stop()
         const section = this.book.sections[sectionIndex]
         const href = section?.id
-        if (!href) return
+        // Readahead patch: tell the player there is nothing (more) to say, so it can show that.
+        if (!href) return void this.dispatchEvent(new CustomEvent('end'))
 
         const { mediaOverlay } = section
-        if (!mediaOverlay) return this.start(sectionIndex + 1)
+        if (!mediaOverlay) return this.start(sectionIndex + 1, undefined, run)
         this.#sectionIndex = sectionIndex
         await this.#loadSMIL(mediaOverlay)
+        if (run !== this.#run) return
 
         for (let i = 0; i < this.#entries.length; i++) {
             const { items } = this.#entries[i]
@@ -510,6 +518,8 @@ class MediaOverlay extends EventTarget {
                     return this.#play(i, j).catch(e => this.#error(e))
             }
         }
+        // Nothing in this chapter at or after the filter: on to the next one, from its start.
+        return this.start(sectionIndex + 1, undefined, run)
     }
     pause() {
         this.#state = 'paused'
@@ -529,6 +539,7 @@ class MediaOverlay extends EventTarget {
     }
     stop() {
         this.#state = 'stopped'
+        this.#run++
         this.#stop()
     }
     prev() {
