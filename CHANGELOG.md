@@ -9,6 +9,8 @@ each with a list.
 
 ## Unreleased
 
+## 0.14.0 — 2026-12-20
+
 ### New
 
 - A Book theme: warm, grained paper and a serif font across the app, and in the reader the page lies on a desk.
