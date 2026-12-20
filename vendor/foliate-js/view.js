@@ -274,17 +274,21 @@ export class View extends HTMLElement {
             let lastActive
             this.mediaOverlay.addEventListener('highlight', e => {
                 const resolved = this.resolveNavigation(e.detail.text)
-                this.renderer.goTo(resolved)
-                    .then(() => {
-                        const { doc } = this.renderer.getContents()
-                            .find(x => x.index === resolved.index)
-                        const el = resolved.anchor(doc)
-                        if (!el?.classList) return
-                        el.classList.add(activeClass)
-                        if (playbackActiveClass) el.ownerDocument
-                            .documentElement.classList.add(playbackActiveClass)
-                        lastActive = new WeakRef(el)
-                    })
+                const mark = () => {
+                    const content = this.renderer.getContents()
+                        .find(x => x.index === resolved.index)
+                    if (!content) return
+                    const el = resolved.anchor(content.doc)
+                    if (!el?.classList) return
+                    el.classList.add(activeClass)
+                    if (playbackActiveClass) el.ownerDocument
+                        .documentElement.classList.add(playbackActiveClass)
+                    lastActive = new WeakRef(el)
+                }
+                // Readahead patch: `followMediaOverlay = false` means the reader went somewhere else on purpose: the
+                // page stays where it is, and the sentence is only marked if it happens to be on it.
+                if (this.followMediaOverlay === false) mark()
+                else this.renderer.goTo(resolved).then(mark)
             })
             this.mediaOverlay.addEventListener('unhighlight', () => {
                 const el = lastActive?.deref()
