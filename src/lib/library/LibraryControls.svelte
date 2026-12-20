@@ -4,6 +4,7 @@
   import { ControlsRow, IconButton, PillSelect, SearchBox } from '../ui'
   import { settings } from '../settings/settings.svelte'
   import { isMobile } from '../platform/platform'
+  import { viewTransition } from '../ui/viewTransition'
   import { SORTS, type Sort, type Layout } from './libraryView'
 
   let {
@@ -35,8 +36,7 @@
   // same shape in both), and the rest fades across.
   function switchLayout() {
     const next: Layout = layout === 'grid' ? 'list' : 'grid'
-    const doc = document as Document & { startViewTransition?: (update: () => void) => { finished: Promise<void> } }
-    if (!settings.animations || !doc.startViewTransition) {
+    if (!settings.animations) {
       layout = next
       return
     }
@@ -46,9 +46,13 @@
       return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth
     })
     covers.forEach((c, i) => (c.style.viewTransitionName = `cover-${i}`))
-    doc
-      .startViewTransition(() => flushSync(() => (layout = next)))
-      .finished.finally(() => covers.forEach((c) => (c.style.viewTransitionName = '')))
+    const clear = () => covers.forEach((c) => (c.style.viewTransitionName = ''))
+    const playing = viewTransition(() => flushSync(() => (layout = next)))
+    if (playing) playing.finally(clear)
+    else {
+      clear()
+      layout = next
+    }
   }
 </script>
 
