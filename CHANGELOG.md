@@ -25,6 +25,7 @@ each with a list.
 
 - Footnotes at the bottom of the page no longer cover the text: the lines under them move on to the next page.
 - With two pages chosen, a wide window at small margins shows two pages again, not one wide column.
+- A quick second click while the library switches between grid and list, or opens a folder, no longer selects text.
 
 ## 0.13.2 — 2026-12-20
 
