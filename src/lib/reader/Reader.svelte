@@ -1452,6 +1452,24 @@
   /** Where the progress line sits: first page at the left end, last page at the right end. */
   const position = $derived(page && page.total > 1 ? page.current / (page.total - 1) : 0)
 
+  /** Chapter marks on the progress line closer than this (a share of its length) to the one before are left out. */
+  const MIN_TICK_GAP = 0.002
+
+  /** The section each contents entry leads to, worked out once per book: a book can have thousands of them. */
+  const tocSections = new WeakMap<FoliateView, number[]>()
+  function sectionsOfToc(v: FoliateView): number[] {
+    let indices = tocSections.get(v)
+    if (!indices) {
+      indices = []
+      for (const href of flattenToc(v.book.toc)) {
+        const index = v.resolveNavigation(href)?.index
+        if (typeof index === 'number') indices.push(index)
+      }
+      tocSections.set(v, indices)
+    }
+    return indices
+  }
+
   /** Chapter starts along the progress line. */
   const ticks = $derived.by(() => {
     const p = page // re-measure whenever the page info (and so the chapter sizes) changes
@@ -1460,16 +1478,20 @@
     const scrolled = v.renderer.scrolled
     const fractions = scrolled ? v.getSectionFractions() : []
     const found = new Set<number>()
-    for (const href of flattenToc(v.book.toc)) {
-      const index = v.resolveNavigation(href)?.index
-      if (typeof index !== 'number') continue
+    for (const index of sectionsOfToc(v)) {
       // Scrolling has no screens: a chapter's place is its share of the book's text.
       const at = scrolled
         ? fractions[index]
         : (screens.startOf(index) ?? NaN) / (p.total - 1)
       if (at !== undefined && at > 0 && at < 1) found.add(at)
     }
-    return [...found].sort((a, b) => a - b)
+    // A mark is 2px wide, so marks nearer each other than this would be drawn over one another anyway. Leaving those
+    // out keeps a book of thousands of chapters from putting thousands of marks on the line.
+    const ticks: number[] = []
+    for (const at of [...found].sort((a, b) => a - b)) {
+      if (!ticks.length || at - ticks[ticks.length - 1]! >= MIN_TICK_GAP) ticks.push(at)
+    }
+    return ticks
   })
 
   // The page each chapter in the contents starts on. Where a chapter begins (which section, and how far into its text) is

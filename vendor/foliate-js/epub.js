@@ -693,7 +693,25 @@ class Resources {
         return this.manifestById.get(id)
     }
     getItemByHref(href) {
-        return this.manifest.find(item => item.href === href)
+        // Readahead patch: looked up in a map, not by going through the whole manifest. A book with thousands of
+        // chapters resolves every contents entry on opening, which made that quadratic. The first item with an href
+        // wins, as with find().
+        if (!this.manifestByHref) {
+            this.manifestByHref = new Map()
+            for (const item of this.manifest)
+                if (!this.manifestByHref.has(item.href)) this.manifestByHref.set(item.href, item)
+        }
+        return this.manifestByHref.get(href)
+    }
+    // Readahead patch: the spine position of a manifest item, by its id, also from a map (see getItemByHref).
+    getSpineIndexByID(id) {
+        if (!this.spineIndexById) {
+            this.spineIndexById = new Map()
+            this.spine.forEach(({ idref }, index) => {
+                if (!this.spineIndexById.has(idref)) this.spineIndexById.set(idref, index)
+            })
+        }
+        return this.spineIndexById.get(id) ?? -1
     }
     getItemByProperty(prop) {
         return this.manifest.find(item => item.properties?.includes(prop))
@@ -1062,7 +1080,7 @@ ${doc.querySelector('parsererror').innerText}`)
         const [path, hash] = href.split('#')
         const item = this.resources.getItemByHref(decodeURI(path))
         if (!item) return null
-        const index = this.resources.spine.findIndex(({ idref }) => idref === item.id)
+        const index = this.resources.getSpineIndexByID(item.id) // Readahead patch: was spine.findIndex()
         const anchor = hash ? doc => getHTMLFragment(doc, hash) : () => 0
         return { index, anchor }
     }

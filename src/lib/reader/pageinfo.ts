@@ -35,6 +35,8 @@ const MIN_SCREENS_TO_CALIBRATE = 3
 export class ScreenPages {
   #measured = new Map<number, number>()
   #sections: Section[]
+  /** The page map, kept until a measurement changes: a book can have thousands of chapters, and it is read often. */
+  #cached: { counts: number[]; starts: number[]; total: number } | null = null
 
   constructor(sections: Section[]) {
     this.#sections = sections
@@ -42,11 +44,15 @@ export class ScreenPages {
 
   reset() {
     this.#measured.clear()
+    this.#cached = null
   }
 
   /** Record how many screens chapter `spine` takes in the current layout. */
   record(spine: number, screens: number) {
-    if (screens > 0) this.#measured.set(spine, screens)
+    if (screens > 0 && this.#measured.get(spine) !== screens) {
+      this.#measured.set(spine, screens)
+      this.#cached = null
+    }
   }
 
   /** True once the bytes-per-screen ratio comes from real chapters, not a guess. */
@@ -58,6 +64,10 @@ export class ScreenPages {
   }
 
   #map() {
+    return (this.#cached ??= this.#build())
+  }
+
+  #build() {
     let measuredBytes = 0
     let measuredScreens = 0
     for (const [spine, screens] of this.#measured) {
