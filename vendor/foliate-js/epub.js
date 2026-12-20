@@ -477,8 +477,10 @@ class MediaOverlay extends EventTarget {
             while (items[this.#itemIndex + 1]?.begin <= t) this.#itemIndex++
             if (this.#itemIndex !== oldIndex) this.#highlight()
         })
-        audio.addEventListener('error', () =>
-            this.#error(new Error(`Failed to load ${src}`)))
+        // Readahead patch: a clip that was stopped reports an error once its URL is freed; that is not this one's.
+        audio.addEventListener('error', () => {
+            if (this.#audio === audio) this.#error(new Error(`Failed to load ${src}`))
+        })
         audio.addEventListener('playing', () => this.#highlight())
         audio.addEventListener('ended', () => {
             this.#unhighlight()
