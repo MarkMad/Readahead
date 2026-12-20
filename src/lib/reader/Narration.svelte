@@ -4,6 +4,7 @@
   import Icon from '../ui/Icon.svelte'
   import { settings, updateSettings, SPEECH_RATE, SPEECH_RATE_PRESETS } from '../settings/settings.svelte'
   import { userActive } from '../platform/keepAwake'
+  import { paintAloud } from './aloudMark'
   import type { FoliateView } from '../formats/foliate'
 
   // The narration of an EPUB 3 book that has a recording synced to its text (media overlays): a person's voice, not a
@@ -72,6 +73,8 @@
     follow(true)
     started = true
     heard = false
+    // A player that was paused starts the next passage paused too; this one is to be played.
+    overlay.stop()
     overlay.setRate(rate())
     // This chapter has nothing narrated on or after the page: the player goes on to the next that has.
     await overlay.start(here.index ?? 0, filter)
@@ -141,7 +144,15 @@
     setRate(SPEECH_RATE_PRESETS.find((r) => r > settings.speechRate + 0.001) ?? SPEECH_RATE_PRESETS[0]!)
   }
 
+  /** The colour of the mark on every page of the book that is open (a new page has none until the next sentence). */
+  const paint = () => view.renderer.getContents?.().forEach((c) => paintAloud(c.doc, settings.aloudColor))
+  $effect(() => {
+    settings.aloudColor
+    paint()
+  })
+
   const onHighlight = (e: Event) => {
+    paint()
     heard = true
     current = (e as CustomEvent<{ text: string }>).detail?.text ?? current
     movedAt = performance.now()
