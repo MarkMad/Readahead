@@ -41,6 +41,7 @@ const fr: Messages = {
   "quote.theme.midnight": "Minuit",
   "quote.theme.forest": "Forêt",
   "quote.theme.slate": "Ardoise",
+  "quote.theme.book": "Page de livre",
   "quote.theme.cover": "Couverture du livre",
   // A book's menu, and the bar for picked books
   "book.notSynced": "Seulement sur cet appareil (non synchronisé)",

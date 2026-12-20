@@ -12,7 +12,6 @@
     QUOTE_THEMES,
     canvasToPng,
     loadCoverImage,
-    loadLogoImage,
     loadQuoteOptions,
     readyCardFonts,
     renderQuoteCard,
@@ -28,7 +27,6 @@
   let opts = $state<QuoteCardOptions>(loadQuoteOptions())
   let canvas = $state<HTMLCanvasElement>()
   let cover = $state<HTMLImageElement | null>(null)
-  let logo = $state<HTMLImageElement | null>(null)
   let fontsReady = $state(false)
   let busy = $state(false)
   let note = $state('')
@@ -64,9 +62,6 @@
       cover = img
       if (!img && opts.theme === 'cover') opts = { ...opts, theme: 'midnight' }
     })
-    loadLogoImage().then((img) => {
-      if (alive) logo = img
-    })
     return () => {
       alive = false
       clearTimeout(noteTimer)
@@ -74,10 +69,10 @@
   })
 
   $effect(() => {
-    // Re-draw whenever options, fonts, cover, logo, or quote change.
+    // Re-draw whenever options, fonts, cover, or quote change.
     void fontsReady
     if (!canvas) return
-    renderQuoteCard(canvas, quote, opts, cover, logo)
+    renderQuoteCard(canvas, quote, opts, cover)
   })
 
   const fileBase = $derived(`${quote.title || 'Readahead'} - quote`)

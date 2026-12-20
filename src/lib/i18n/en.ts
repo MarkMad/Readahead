@@ -46,6 +46,7 @@ const en = {
   "quote.theme.midnight": "Midnight",
   "quote.theme.forest": "Forest",
   "quote.theme.slate": "Slate",
+  "quote.theme.book": "Book page",
   "quote.theme.cover": "Book cover",
   // A book's menu, and the bar for picked books
   "book.notSynced": "Only on this device (not synced)",

@@ -41,6 +41,7 @@ const ru: Messages = {
   "quote.theme.midnight": "Полночь",
   "quote.theme.forest": "Лес",
   "quote.theme.slate": "Сланец",
+  "quote.theme.book": "Страница книги",
   "quote.theme.cover": "Обложка книги",
   // A book's menu, and the bar for picked books
   "book.notSynced": "Только на этом устройстве (не синхронизируется)",

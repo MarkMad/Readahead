@@ -41,6 +41,7 @@ const ro: Messages = {
   "quote.theme.midnight": "Miezul nopții",
   "quote.theme.forest": "Pădure",
   "quote.theme.slate": "Ardezie",
+  "quote.theme.book": "Pagină de carte",
   "quote.theme.cover": "Coperta cărții",
   // A book's menu, and the bar for picked books
   "book.notSynced": "Doar pe acest dispozitiv (nesincronizată)",

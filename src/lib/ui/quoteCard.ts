@@ -1,8 +1,6 @@
 // Shareable quote cards: draws a book passage with its title, author, optional cover and subtle Readahead mark onto a
 // crisp high-resolution canvas, ready to save, copy or hand to Android's share sheet.
-import logoUrl from '../../assets/logo.png'
-
-export type QuoteThemeId = 'paper' | 'sepia' | 'crimson' | 'midnight' | 'forest' | 'slate' | 'cover'
+export type QuoteThemeId = 'paper' | 'sepia' | 'crimson' | 'midnight' | 'forest' | 'slate' | 'book' | 'cover'
 export type QuoteRatioId = 'square' | 'portrait' | 'story' | 'wide'
 
 export interface QuoteCardData {
@@ -25,6 +23,8 @@ export interface QuoteTheme {
   accent: string
   border: string
   dark: boolean
+  /** Printed-page look: paper grain, aged edges, a ruled frame and a fleuron. */
+  page?: boolean
 }
 
 export const QUOTE_THEMES: QuoteTheme[] = [
@@ -81,6 +81,16 @@ export const QUOTE_THEMES: QuoteTheme[] = [
     accent: '#7cc4fa',
     border: 'rgba(255, 255, 255, 0.09)',
     dark: true,
+  },
+  {
+    id: 'book',
+    bg: ['#f3ead6', '#e6d9bb'],
+    fg: '#2b2118',
+    muted: '#76654f',
+    accent: '#8a3324',
+    border: 'rgba(60, 40, 20, 0.34)',
+    dark: false,
+    page: true,
   },
   {
     id: 'cover',
@@ -165,21 +175,6 @@ export async function readyCardFonts(): Promise<void> {
   } catch {
     // System fallbacks are fine.
   }
-}
-
-let logoPromise: Promise<HTMLImageElement | null> | null = null
-
-/** Load the bundled Readahead logo once for drawing on quote cards. */
-export function loadLogoImage(): Promise<HTMLImageElement | null> {
-  if (!logoPromise) {
-    logoPromise = new Promise((resolve) => {
-      const img = new Image()
-      img.onload = () => resolve(img.naturalWidth > 0 ? img : null)
-      img.onerror = () => resolve(null)
-      img.src = logoUrl
-    })
-  }
-  return logoPromise
 }
 
 function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
@@ -339,28 +334,112 @@ function clampLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: numbe
   return kept
 }
 
-/** Draw a crisp tiny open-book glyph matching Readahead's icon. */
-function drawBookMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string) {
+// The Readahead notification icon (icon-notification.svg, viewBox 56 79 400 400) without its background square:
+// the open book and its two eyes, drawn in one colour so it follows the card's text colour.
+const LOGO_PAGES = [
+  new Path2D('M134 148L256 194L378 148L394 308L256 366L118 308Z'),
+  new Path2D('M96 190L82 342L256 410L430 342L416 190'),
+]
+const LOGO_SEAM = new Path2D('M256 308V366')
+const LOGO_EYES = new Path2D(
+  'M152 252C163 224 186 204 206 204C231 204 249 226 250 252C249 279 231 297 206 297C184 297 163 280 152 252Z' +
+    'M205 211C213 218 216 234 215 252C215 270 212 285 205 292C197 285 194 270 194 252C194 234 197 218 205 211Z' +
+    'M360 252C349 224 326 204 306 204C281 204 263 226 262 252C263 279 281 297 306 297C328 297 349 280 360 252Z' +
+    'M307 211C299 218 296 234 297 252C297 270 300 285 307 292C315 285 318 270 318 252C318 234 315 218 307 211Z',
+)
+
+/** Draw the Readahead mark in `color`, filling the `size` square at x, y. */
+function drawLogo(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string) {
   ctx.save()
   ctx.translate(x, y)
-  const s = size / 24
-  ctx.scale(s, s)
+  ctx.scale(size / 400, size / 400)
+  ctx.translate(-56, -79)
   ctx.strokeStyle = color
-  ctx.lineWidth = 1.9
+  ctx.fillStyle = color
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
-  // Left & right pages of an open book
+  ctx.lineWidth = 18
+  for (const page of LOGO_PAGES) ctx.stroke(page)
+  ctx.lineWidth = 12
+  ctx.stroke(LOGO_SEAM)
+  ctx.fill(LOGO_EYES, 'evenodd')
+  ctx.restore()
+}
+
+/** A small seeded random generator, so the paper grain is the same every time the card is drawn. */
+function seededRandom(seed: number) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** Paper grain, a few fibres and aged, darker edges, drawn over the page colour. */
+function drawPaper(ctx: CanvasRenderingContext2D, W: number, H: number) {
+  const rand = seededRandom(1847)
+  ctx.save()
+  // Speckle: tiny warm and dark flecks.
+  const flecks = Math.round((W * H) / 420)
+  for (let i = 0; i < flecks; i++) {
+    const x = rand() * W
+    const y = rand() * H
+    const r = 0.6 + rand() * 1.5
+    ctx.fillStyle = rand() < 0.7 ? `rgba(92, 64, 30, ${0.025 + rand() * 0.05})` : `rgba(255, 252, 240, ${0.05 + rand() * 0.1})`
+    ctx.fillRect(x, y, r, r)
+  }
+  // Fibres: short, faint, curved strokes.
+  ctx.lineWidth = 1
+  ctx.lineCap = 'round'
+  for (let i = 0; i < Math.round((W * H) / 9000); i++) {
+    const x = rand() * W
+    const y = rand() * H
+    const len = 10 + rand() * 26
+    const ang = rand() * Math.PI * 2
+    ctx.strokeStyle = `rgba(110, 80, 40, ${0.04 + rand() * 0.05})`
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.quadraticCurveTo(x + Math.cos(ang) * len * 0.5 + rand() * 6, y + Math.sin(ang) * len * 0.5 + rand() * 6, x + Math.cos(ang) * len, y + Math.sin(ang) * len)
+    ctx.stroke()
+  }
+  // Aged edges: the page darkens and yellows towards its borders.
+  const edge = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.38, W / 2, H / 2, Math.hypot(W, H) * 0.56)
+  edge.addColorStop(0, 'rgba(120, 80, 30, 0)')
+  edge.addColorStop(1, 'rgba(120, 80, 30, 0.26)')
+  ctx.fillStyle = edge
+  ctx.fillRect(0, 0, W, H)
+  ctx.restore()
+}
+
+/** A printer's flower between two short rules, centred at cx. */
+function drawFleuron(ctx: CanvasRenderingContext2D, cx: number, y: number, width: number, color: string) {
+  ctx.save()
+  ctx.strokeStyle = color
+  ctx.fillStyle = color
+  ctx.lineWidth = 1.5
+  const gap = 26
   ctx.beginPath()
-  ctx.moveTo(12, 6.5)
-  ctx.bezierCurveTo(9.5, 4.8, 6.2, 4.5, 3.5, 5.5)
-  ctx.lineTo(3.5, 18.5)
-  ctx.bezierCurveTo(6.2, 17.5, 9.5, 17.8, 12, 19.5)
-  ctx.bezierCurveTo(14.5, 17.8, 17.8, 17.5, 20.5, 18.5)
-  ctx.lineTo(20.5, 5.5)
-  ctx.bezierCurveTo(17.8, 4.5, 14.5, 4.8, 12, 6.5)
-  ctx.moveTo(12, 6.5)
-  ctx.lineTo(12, 19.5)
+  ctx.moveTo(cx - width / 2, y)
+  ctx.lineTo(cx - gap, y)
+  ctx.moveTo(cx + gap, y)
+  ctx.lineTo(cx + width / 2, y)
   ctx.stroke()
+  // Diamond with a dot on each side.
+  ctx.beginPath()
+  ctx.moveTo(cx, y - 8)
+  ctx.lineTo(cx + 8, y)
+  ctx.lineTo(cx, y + 8)
+  ctx.lineTo(cx - 8, y)
+  ctx.closePath()
+  ctx.fill()
+  for (const dx of [-17, 17]) {
+    ctx.beginPath()
+    ctx.arc(cx + dx, y, 2.2, 0, Math.PI * 2)
+    ctx.fill()
+  }
   ctx.restore()
 }
 
@@ -370,7 +449,6 @@ export function renderQuoteCard(
   data: QuoteCardData,
   opts: QuoteCardOptions,
   cover: HTMLImageElement | null,
-  logo: HTMLImageElement | null = null,
 ): void {
   const ratio = QUOTE_RATIOS.find((r) => r.id === opts.ratio) ?? QUOTE_RATIOS[0]!
   const useCoverBackdrop = opts.theme === 'cover' && !!cover
@@ -418,6 +496,8 @@ export function renderQuoteCard(
     glow.addColorStop(1, 'rgba(0, 0, 0, 0)')
     ctx.fillStyle = glow
     ctx.fillRect(0, 0, W, H)
+
+    if (theme.page) drawPaper(ctx, W, H)
   }
 
   const isWide = ratio.id === 'wide'
@@ -427,16 +507,25 @@ export function renderQuoteCard(
   const frameInset = Math.round(Math.min(W, H) * (isWide ? 0.055 : 0.048))
   const frameRadius = Math.round(Math.min(W, H) * 0.032)
 
-  // Subtle card surface / hairline frame
+  // Subtle card surface / hairline frame (a printed page gets a square double rule instead)
   ctx.save()
-  roundedRect(ctx, frameInset, frameInset, W - frameInset * 2, H - frameInset * 2, frameRadius)
-  if (useCoverBackdrop) {
-    ctx.fillStyle = 'rgba(14, 16, 22, 0.42)'
-    ctx.fill()
+  if (theme.page && !useCoverBackdrop) {
+    ctx.strokeStyle = theme.border
+    ctx.lineWidth = 3
+    ctx.strokeRect(frameInset, frameInset, W - frameInset * 2, H - frameInset * 2)
+    ctx.lineWidth = 1.25
+    const inner = frameInset + 12
+    ctx.strokeRect(inner, inner, W - inner * 2, H - inner * 2)
+  } else {
+    roundedRect(ctx, frameInset, frameInset, W - frameInset * 2, H - frameInset * 2, frameRadius)
+    if (useCoverBackdrop) {
+      ctx.fillStyle = 'rgba(14, 16, 22, 0.42)'
+      ctx.fill()
+    }
+    ctx.strokeStyle = theme.border
+    ctx.lineWidth = 2
+    ctx.stroke()
   }
-  ctx.strokeStyle = theme.border
-  ctx.lineWidth = 2
-  ctx.stroke()
   ctx.restore()
 
   const padX = Math.round(W * (isWide ? 0.095 : 0.11))
@@ -516,15 +605,19 @@ export function renderQuoteCard(
     if (pi < fitted.paragraphs.length - 1) y += fitted.paraGap
   }
 
-  // 6. Subtle bottom hairline divider with accent bar
-  ctx.save()
-  ctx.fillStyle = theme.border
-  ctx.fillRect(padX, dividerY, contentW, 1.5)
-  ctx.fillStyle = theme.accent
-  ctx.globalAlpha = 0.85
-  roundedRect(ctx, padX, dividerY - 0.75, 56, 3, 1.5)
-  ctx.fill()
-  ctx.restore()
+  // 6. Subtle bottom hairline divider with accent bar (a fleuron on a printed page)
+  if (theme.page) {
+    drawFleuron(ctx, W / 2, dividerY, Math.min(contentW, 360), theme.accent)
+  } else {
+    ctx.save()
+    ctx.fillStyle = theme.border
+    ctx.fillRect(padX, dividerY, contentW, 1.5)
+    ctx.fillStyle = theme.accent
+    ctx.globalAlpha = 0.85
+    roundedRect(ctx, padX, dividerY - 0.75, 56, 3, 1.5)
+    ctx.fill()
+    ctx.restore()
+  }
 
   // 7. Attribution block pinned to the bottom (optional mini cover + title + author)
   if (hasThumb && cover) {
@@ -580,11 +673,7 @@ export function renderQuoteCard(
   const cx = padX + contentW - creditW
   ctx.save()
   ctx.globalAlpha = theme.dark ? 0.88 : 0.85
-  if (logo) {
-    ctx.drawImage(logo, cx, midY - creditLogoSize / 2, creditLogoSize, creditLogoSize)
-  } else {
-    drawBookMark(ctx, cx, midY - creditLogoSize / 2, creditLogoSize, theme.fg)
-  }
+  drawLogo(ctx, cx, midY - creditLogoSize / 2, creditLogoSize, theme.fg)
   ctx.font = `600 ${creditFontSize}px ${SANS}`
   ctx.textBaseline = 'middle'
   ctx.fillStyle = theme.fg
