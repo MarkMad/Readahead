@@ -237,17 +237,25 @@ async function getSectionDoc(view: FoliateView, index: number, cache: FootnoteDo
  * Find all footnote references currently visible inside `host` and resolve their text.
  * Works across single-page, two-column spread, and scrolled layouts.
  */
-export async function findVisibleFootnotes(
+export function findVisibleFootnotes(view: FoliateView, host: HTMLElement, cache: FootnoteDocCache): Promise<PageFootnote[]> {
+  return findFootnotesIn(view, host.getBoundingClientRect(), cache)
+}
+
+/**
+ * The footnotes referenced inside `area` (app coordinates): one page exactly, so a reference in the next page's first
+ * column, which lies in the side margin of a wide window, does not count for this one. `columns` (app coordinates) puts
+ * them in reading order on a two-page spread: down the left page, then down the right one.
+ */
+export async function findFootnotesIn(
   view: FoliateView,
-  host: HTMLElement,
+  area: { left: number; right: number; top: number; bottom: number },
   cache: FootnoteDocCache,
+  columns: { left: number; right: number }[] = [],
 ): Promise<PageFootnote[]> {
   if (view.isFixedLayout) return []
   const contents = view.renderer.getContents?.() ?? []
   if (!contents.length) return []
-
-  const area = host.getBoundingClientRect()
-  if (area.width <= 0 || area.height <= 0) return []
+  if (area.right - area.left <= 0 || area.bottom - area.top <= 0) return []
 
   const candidates: {
     a: HTMLAnchorElement
@@ -288,14 +296,9 @@ export async function findVisibleFootnotes(
 
   if (!candidates.length) return []
 
-  // Reading order across two-column spreads: left column top-to-bottom, then right column top-to-bottom.
-  const midX = (area.left + area.right) / 2
-  const twoCol = !view.renderer.scrolled && candidates.some((c) => c.sortX < midX) && candidates.some((c) => c.sortX >= midX)
-  if (twoCol) {
-    candidates.sort((a, b) => (a.sortX < midX ? 0 : 1) - (b.sortX < midX ? 0 : 1) || a.sortY - b.sortY)
-  } else {
-    candidates.sort((a, b) => a.sortY - b.sortY || a.sortX - b.sortX)
-  }
+  // Reading order: column by column, each top to bottom, and along the line.
+  const columnOf = (x: number) => Math.max(0, columns.findIndex((c) => x < c.right + 2))
+  candidates.sort((a, b) => columnOf(a.sortX) - columnOf(b.sortX) || a.sortY - b.sortY || a.sortX - b.sortX)
 
   const seen = new Set<string>()
   const notes: PageFootnote[] = []
