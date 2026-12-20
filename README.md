@@ -7,6 +7,7 @@
 
 **Readahead :: Your way to read anything**
 
+[![try it live](https://img.shields.io/badge/try%20it%20live-readahead.someshelf.com-a4202a?style=flat-square)](https://readahead.someshelf.com)
 [![release](https://img.shields.io/github/v/release/TimurCravtov/Readahead?style=flat-square&color=a4202a)](https://github.com/TimurCravtov/Readahead/releases/latest)
 [![platforms](https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Android-2d2d2d?style=flat-square)](#download)
 [![formats](https://img.shields.io/badge/formats-EPUB%20%C2%B7%20PDF%20%C2%B7%20MOBI%20%C2%B7%20FB2%20%C2%B7%20CBZ-a4202a?style=flat-square)](#about)
@@ -15,7 +16,7 @@
 [![sponsor](https://img.shields.io/badge/sponsor-%E2%9D%A4-a4202a?style=flat-square)](https://github.com/sponsors/TimurCravtov)
 
 Opens the books you have · keeps your place and notes · syncs through Google Drive or a folder
-<br>[Website](https://timurcravtov.github.io/Readahead/) · [Download](https://github.com/TimurCravtov/Readahead/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9P5XVC570V1F) · [Sponsor](https://github.com/sponsors/TimurCravtov)
+<br>**[Try it live in your browser](https://readahead.someshelf.com)** · [Website](https://timurcravtov.github.io/Readahead/) · [Download](https://github.com/TimurCravtov/Readahead/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9P5XVC570V1F) · [Sponsor](https://github.com/sponsors/TimurCravtov)
 
 <a href="https://apps.microsoft.com/detail/9P5XVC570V1F"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get it from Microsoft" width="180" /></a>
 
