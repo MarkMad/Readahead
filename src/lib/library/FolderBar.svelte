@@ -9,6 +9,7 @@
   import { pins } from './pins.svelte'
   import { flushSync } from 'svelte'
   import { settings } from '../settings/settings.svelte'
+  import { viewTransition } from '../ui/viewTransition'
 
   let {
     folders,
@@ -59,8 +60,7 @@
    * that book's cover there (a view transition, as the grid and list switch in LibraryControls).
    */
   function openTile(folder: Folder, box: HTMLElement) {
-    const doc = document as Document & { startViewTransition?: (update: () => void) => { finished: Promise<void> } }
-    if (!settings.animations || !doc.startViewTransition) return onGo(folder.id)
+    if (!settings.animations) return onGo(folder.id)
     const minis = [...box.querySelectorAll<HTMLElement>('.mini[data-id]')]
     const named: HTMLElement[] = []
     const name = (el: HTMLElement | null, as: string) => {
@@ -70,14 +70,18 @@
     }
     name(box, 'folder-open')
     minis.forEach((m, i) => name(m, `folder-book-${i}`))
-    doc
-      .startViewTransition(() => {
-        flushSync(() => onGo(folder.id))
-        for (const el of named.splice(0)) el.style.viewTransitionName = ''
-        name(document.querySelector<HTMLElement>('.books'), 'folder-open')
-        minis.forEach((m, i) => name(document.querySelector(`article[data-book="${CSS.escape(m.dataset.id!)}"] .cover`), `folder-book-${i}`))
-      })
-      .finished.finally(() => named.forEach((el) => (el.style.viewTransitionName = '')))
+    const clear = () => named.splice(0).forEach((el) => (el.style.viewTransitionName = ''))
+    const playing = viewTransition(() => {
+      flushSync(() => onGo(folder.id))
+      clear()
+      name(document.querySelector<HTMLElement>('.books'), 'folder-open')
+      minis.forEach((m, i) => name(document.querySelector(`article[data-book="${CSS.escape(m.dataset.id!)}"] .cover`), `folder-book-${i}`))
+    })
+    if (!playing) {
+      clear()
+      return onGo(folder.id)
+    }
+    playing.finally(clear)
   }
 </script>
 
