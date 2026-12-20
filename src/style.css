@@ -28,6 +28,19 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible) { outline: no
 html.mobile select:focus, html.mobile button:focus { outline: none; }
 html, body, #app { height: 100%; margin: 0; overflow: hidden; }
 body { background: var(--bg); color: var(--fg); }
+/* The Book theme: warm paper with a fine grain, set in a serif. The grain is a tiling noise picture; the book's own pages
+   take it too (reader/bookStyles.ts reads --paper-grain), so the whole app looks like paper. */
+html[data-theme='book'] {
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36  0 0 0 0 .25  0 0 0 0 .11  0 0 0 .5 -.14'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23n%29'/%3E%3C/svg%3E");
+  font-family: 'Literata', Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
+}
+html[data-theme='book'] body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse at 50% 40%, transparent 55%, rgb(120 80 30 / 0.16) 100%),
+    var(--paper-grain);
+  background-attachment: fixed;
+}
 button {
   font: inherit; color: inherit; background: transparent;
   border: 1px solid var(--muted); border-radius: 6px; padding: 0.45rem 0.9rem; cursor: pointer;

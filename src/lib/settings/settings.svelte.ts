@@ -5,7 +5,7 @@ import { isMobile } from '../platform/platform'
 import { ALOUD_COLOR } from '../reader/aloudMark'
 
 export type ThemeName =
-  | 'system' | 'light' | 'dark' | 'sepia' | 'paper' | 'mint' | 'solarized-light'
+  | 'system' | 'light' | 'dark' | 'sepia' | 'book' | 'paper' | 'mint' | 'solarized-light'
   | 'solarized-dark' | 'nord' | 'gruvbox' | 'dracula' | 'midnight' | 'black' | 'forest' | 'amber'
   | 'custom'
 /** The three colors a custom theme is made of; the muted gray is mixed from them. */
@@ -199,6 +199,7 @@ export const THEMES: { id: ThemeName; label: string; palette: Palette | null }[]
   { id: 'light', label: t('theme.light'), palette: LIGHT },
   { id: 'dark', label: t('theme.dark'), palette: DARK },
   { id: 'sepia', label: t('theme.sepia'), palette: palette('#f4ecd8', '#433422', '#8a7a63', '#9c2a1f', false) },
+  { id: 'book', label: t('theme.book'), palette: palette('#f1e7d0', '#2b2118', '#7a6a53', '#8a3324', false) },
   { id: 'paper', label: t('theme.paper'), palette: palette('#ffffff', '#202124', '#6b6f76', '#1a73e8', false) },
   { id: 'mint', label: t('theme.mint'), palette: palette('#e6efe6', '#1f2d22', '#5e7a63', '#2e7d4f', false) },
   { id: 'solarized-light', label: 'Solarized', palette: palette('#fdf6e3', '#586e75', '#93a1a1', '#268bd2', false) },

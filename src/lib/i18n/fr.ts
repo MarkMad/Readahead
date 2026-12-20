@@ -416,6 +416,7 @@ const fr: Messages = {
   "theme.dark": "Sombre",
   "theme.sepia": "Sépia",
   "theme.paper": "Papier",
+  "theme.book": "Livre",
   "theme.mint": "Menthe",
   "theme.solarDark": "Solarized sombre",
   "theme.midnight": "Minuit",

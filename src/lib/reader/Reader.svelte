@@ -60,6 +60,10 @@
 
   let host: HTMLDivElement
   let view: FoliateView | null = null
+  /** The open book has fixed pages (a PDF, a comic): the Book theme's sheet of paper is for reflowable text only. */
+  let fixedBook = $state(false)
+  /** The Book theme sets the pages like a printed book: a sheet of paper on a gray desk (see .host.sheet). */
+  const sheetOn = () => settings.theme === 'book' && settings.layout !== 'scroll' && !fixedBook
   let screens: ScreenPages | null = null
   let chapter = $state('')
   let page = $state<PageInfo | null>(null)
@@ -1544,7 +1548,7 @@
   function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'bookWindows' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys' | 'pdfInvert' | 'pdfLayout' | 'keepAwake' | 'speechRate' | 'speechPitch' | 'speechVoices' | 'aloudColor' | 'speechEngine' | 'brightness' | 'searchEngine' | 'searchCustom' | 'searchPreview' | 'translator' | 'translateApp' | 'translateCustom' | 'translateTo' | 'characters' | 'detailsToFile'>) {
     const r = view?.renderer
     if (!view || !r) return
-    r.setStyles?.(bookCSS(s))
+    r.setStyles?.(bookCSS(s, { sheet: sheetOn() }))
     const ms = s.animations ? (PAGE_TURNS.find((p) => p.id === s.pageTurn)?.ms ?? 0) : 0
     if (ms) {
       r.setAttribute('animated', '')
@@ -1622,7 +1626,8 @@
   $effect(() => {
     const colors = settings.customTheme && `${settings.customTheme.bg}${settings.customTheme.fg}${settings.customTheme.accent}`
     void colors
-    untrack(() => view?.renderer.setStyles?.(bookCSS(settings)))
+    void fixedBook
+    untrack(() => view?.renderer.setStyles?.(bookCSS(settings, { sheet: sheetOn() })))
   })
 
   // Zoom: Ctrl + wheel, trackpad pinch, touch pinch and Ctrl + / - / 0. Text
@@ -1836,7 +1841,7 @@
   onMount(() => {
     // On the book's own area (not window), so pinching or wheel-zooming a panel or the picture viewer does not zoom the book behind it.
     const offZoom = attachZoom(bookArea, zoomSteps)
-    const offTheme = onThemeChange(() => view?.renderer.setStyles?.(bookCSS(settings)))
+    const offTheme = onThemeChange(() => view?.renderer.setStyles?.(bookCSS(settings, { sheet: sheetOn() })))
     open().catch((e) => {
       error = String(e)
       bookShown()
@@ -2030,6 +2035,7 @@
       })
     })
     await v.open(file)
+    fixedBook = !!v.isFixedLayout
     if (book.format === 'pdf') {
       await pdfLayout(settings.pdfLayout) // before the first page shows
       fitScrollArea()
@@ -2351,12 +2357,24 @@
       if (e.target === e.currentTarget || (e.target as Element).tagName === 'FOLIATE-VIEW') onZoneClick(e.clientX)
     }}
   >
-    <div class="host" bind:this={host}></div>
+    <div
+      class="host"
+      class:sheet={settings.theme === 'book' && settings.layout !== 'scroll' && !fixedBook}
+      class:two={settings.layout === 'double'}
+      style:--cols={settings.layout === 'double' ? 2 : 1}
+      style:--max-inline={marginValues(settings.margins).maxInlineSize}
+      style:--page-gap={marginValues(settings.margins).gap}
+      bind:this={host}
+    ></div>
   </div>
   {#if pageNotes.length && !pageNotesCollapsed && !note}
     <aside
       class="page-notes"
       class:aloud
+      class:sheet={settings.theme === 'book' && settings.layout !== 'scroll' && !fixedBook}
+      style:--cols-set={settings.layout === 'double' ? 2 : 1}
+      style:--max-inline={marginValues(settings.margins).maxInlineSize}
+      style:--page-gap={marginValues(settings.margins).gap}
       style:--fn-gap={footnoteMargins.gap}
       style:--fn-max={settings.layout === 'double'
         ? `calc(${footnoteMargins.maxInlineSize} * 2 - ${footnoteMargins.gap})`
@@ -2647,6 +2665,39 @@
     background: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
   .host { position: absolute; inset: 0; }
+  /* The Book theme: the page is a sheet of grained paper lying on a gray desk, with the edges of the leaves showing, and
+     in two-page layout a shadow down the spine. The book's own frames are see-through then (reader/bookStyles.ts), so the
+     sheet is drawn here, sized like the paginator sizes its text column. */
+  .host.sheet {
+    container-type: size;
+    background-color: #b4afa5;
+    background-image: radial-gradient(ellipse at 50% 45%, transparent 50%, rgb(40 30 20 / 0.28) 100%), var(--paper-grain);
+  }
+  .host.sheet::before {
+    content: ''; position: absolute; z-index: 0; top: 22px; bottom: 22px; left: 50%; translate: -50% 0;
+    /* The desk shows less as the margins shrink, so the text never runs past the edge of the paper. */
+    --inset: min(24px, calc(var(--page-gap) * 0.4));
+    width: min(calc(100% - 2 * var(--inset)), calc(var(--cols) * var(--max-inline) + var(--page-gap)));
+    border-radius: 3px;
+    background-color: var(--bg);
+    background-image:
+      linear-gradient(90deg, rgb(120 80 30 / 0.1), transparent 6%, transparent 94%, rgb(120 80 30 / 0.1)),
+      var(--paper-grain);
+    box-shadow:
+      1px 1px 0 #e4dac2, 2px 2px 0 #d3c8aa, 3px 3px 0 #e1d7bd, 4px 4px 0 #cfc3a4, 5px 5px 0 #ddd2b6,
+      0 14px 30px rgb(30 20 10 / 0.38), 0 2px 5px rgb(30 20 10 / 0.3);
+  }
+  @container (orientation: portrait) { .host.sheet::before { --cols: 1; } }
+  /* A phone has no room to spare for a desk. */
+  :global(html.mobile) .host.sheet::before { --inset: min(6px, calc(var(--page-gap) * 0.4)); top: 6px; bottom: 6px; width: min(calc(100% - 2 * var(--inset)), calc(var(--cols) * var(--max-inline) + var(--page-gap))); }
+  :global(html.mobile) .host.sheet.two::after { top: 6px; bottom: 6px; }
+  .host.sheet.two::after {
+    content: ''; display: none; position: absolute; z-index: 2; top: 22px; bottom: 22px; left: 50%; translate: -50% 0;
+    width: 70px; pointer-events: none; mix-blend-mode: multiply;
+    background: linear-gradient(90deg, transparent, rgb(90 60 25 / 0.16) 46%, rgb(60 38 15 / 0.34) 50%, rgb(90 60 25 / 0.16) 54%, transparent);
+  }
+  @container (orientation: landscape) { .host.sheet.two::after { display: block; } }
+  .host.sheet > :global(foliate-view) { position: relative; z-index: 1; }
   /* The read aloud player gets a strip of its own under the page, so it never covers the line being read. */
   .reader.aloud { margin-bottom: 52px; }
   .reader.settling { transition: transform 0.2s ease-out; }
@@ -2662,6 +2713,19 @@
     color: var(--fg);
   }
   .page-notes.aloud { bottom: calc(var(--footer-h) + 52px); }
+  /* The Book theme: the notes are the foot of the paper, as in a printed book: on the sheet (same width as in .host.sheet),
+     in the paper's own colour and grain, under a thin rule the width of the text. */
+  .page-notes.sheet {
+    --cols: var(--cols-set); --inset: min(24px, calc(var(--page-gap) * 0.4));
+    left: 50%; right: auto; translate: -50% 0; bottom: calc(var(--footer-h) + 22px);
+    width: min(calc(100% - 2 * var(--inset)), calc(var(--cols) * var(--max-inline) + var(--page-gap)));
+    background-color: var(--bg); background-image: var(--paper-grain);
+    backdrop-filter: none; border-top: none; box-shadow: none; border-radius: 0 0 3px 3px;
+  }
+  .page-notes.sheet.aloud { bottom: calc(var(--footer-h) + 52px + 22px); }
+  .page-notes.sheet .page-notes-inner { border-top: 1px solid color-mix(in srgb, var(--fg) 32%, transparent); padding-top: 0.35rem; }
+  @media (orientation: portrait) { .page-notes.sheet { --cols: 1; } }
+  :global(html.mobile) .page-notes.sheet { --inset: min(6px, calc(var(--page-gap) * 0.4)); bottom: calc(var(--footer-h) + 6px); }
   .page-notes-inner {
     display: flex; align-items: flex-start; gap: 0.4rem; max-width: var(--fn-max, 720px); margin: 0 auto;
   }

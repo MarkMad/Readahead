@@ -416,6 +416,7 @@ const ro: Messages = {
   "theme.dark": "Întunecată",
   "theme.sepia": "Sepia",
   "theme.paper": "Hârtie",
+  "theme.book": "Carte",
   "theme.mint": "Mentă",
   "theme.solarDark": "Solarized închisă",
   "theme.midnight": "Miezul nopții",

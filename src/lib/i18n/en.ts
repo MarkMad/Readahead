@@ -421,6 +421,7 @@ const en = {
   "theme.dark": "Dark",
   "theme.sepia": "Sepia",
   "theme.paper": "Paper",
+  "theme.book": "Book",
   "theme.mint": "Mint",
   "theme.solarDark": "Solar dark",
   "theme.midnight": "Midnight",

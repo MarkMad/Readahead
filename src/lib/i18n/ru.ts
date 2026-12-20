@@ -416,6 +416,7 @@ const ru: Messages = {
   "theme.dark": "Тёмная",
   "theme.sepia": "Сепия",
   "theme.paper": "Бумага",
+  "theme.book": "Книга",
   "theme.mint": "Мята",
   "theme.solarDark": "Solarized тёмная",
   "theme.midnight": "Полночь",

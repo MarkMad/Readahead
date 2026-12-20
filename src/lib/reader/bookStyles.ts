@@ -14,13 +14,15 @@ type TextSettings = Partial<Pick<ReaderSettings, 'lineHeight' | 'paragraphSpacin
  */
 export function bookCSS(
   s: Pick<ReaderSettings, 'font' | 'fontSize'> & TextSettings,
-  /** `note`: styling for the footnote panel's own view. */
-  opts: { note?: boolean } = {},
+  /** `note`: styling for the footnote panel's own view. `sheet`: the Book theme draws the paper itself (Reader.svelte, .host.sheet), so the page is see-through. */
+  opts: { note?: boolean; sheet?: boolean } = {},
 ): string {
   const root = getComputedStyle(document.documentElement)
   const bg = root.getPropertyValue('--bg').trim()
   const fg = root.getPropertyValue('--fg').trim()
   const accent = root.getPropertyValue('--accent').trim()
+  // The Book theme's paper grain (src/style.css), laid over the page colour (foliate copies the body's background to its own page layer, so the body needs it too); empty for every other theme.
+  const grain = root.getPropertyValue('--paper-grain').trim()
   const font = FONTS.find((f) => f.id === s.font)
   const stack = font?.stack
   // A bundled font is defined inside the page itself, since a book's pages are documents of their own.
@@ -59,9 +61,10 @@ export function bookCSS(
       font-size: ${s.fontSize}px !important;
     }
     html, body {
-      background: ${bg} !important;
+      background: ${opts.sheet ? 'transparent' : bg} !important;
       color: ${fg} !important;
     }
+    ${grain && !opts.sheet ? `html, body { background-image: ${grain} !important; }` : ''}
     body { font-size: 1rem !important; }
     ${text}
     ${
