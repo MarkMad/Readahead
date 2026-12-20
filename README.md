@@ -141,7 +141,8 @@ desktop app and go on in the browser, and back.
 The [website](https://timurcravtov.github.io/Readahead/) is an [Astro](https://astro.build) site in [`website`](website/),
 built and published to GitHub Pages when it or `CHANGELOG.md` changes on `main`. Each language (`en`, `ru`, `ro`, `fr`)
 has its strings in `website/src/i18n/` and its page text in `website/src/fragments/`; "What's new" and the version are
-read from `CHANGELOG.md` at build time. The addresses at the top send visitors on to their language.
+read from `CHANGELOG.md` at build time. Its address, repository and links are in `website/site.config.mjs` (the text
+uses `{{site}}`, `{{repo}}` and the like), so moving it to another domain is a change there. The addresses at the top send visitors on to their language.
 Preview it with `npm install && npm run dev` in `website` (http://localhost:4321/en/).
 
 ## Built with

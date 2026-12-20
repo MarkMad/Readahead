@@ -1,3 +1,4 @@
+import config from '../../site.config.mjs'
 import en from '../i18n/en.json'
 import ru from '../i18n/ru.json'
 import ro from '../i18n/ro.json'
@@ -7,16 +8,36 @@ export const LANGS = ['en', 'ru', 'ro', 'fr'] as const
 export type Lang = (typeof LANGS)[number]
 export const LANG_NAMES: Record<Lang, string> = { en: 'English', ru: 'Русский', ro: 'Română', fr: 'Français' }
 
-const STRINGS = { en, ru, ro, fr }
+// The addresses, all from site.config.mjs.
+/** The site's address, ending in a slash. */
+export const ORIGIN = config.url.replace(/\/?$/, '/')
+export const REPO = `https://github.com/${config.repo}`
+export const RELEASES_API = `https://api.github.com/repos/${config.repo}/releases/latest`
+export const WEB_APP = config.webApp
+export const GOOGLE_SITE_VERIFICATION = config.googleSiteVerification
+
+const PLACEHOLDERS: Record<string, string> = {
+  site: ORIGIN.replace(/\/$/, ''),
+  repo: REPO,
+  issues: `${REPO}/issues`,
+  sponsor: config.sponsor,
+  webApp: config.webApp,
+}
+/** Fills in {{site}}, {{repo}} and the rest in text from src/i18n and src/fragments. */
+export const fill = (text: string) =>
+  text.replace(/\{\{(\w+)\}\}/g, (all, name) => {
+    if (!(name in PLACEHOLDERS)) throw new Error(`Unknown placeholder ${all}`)
+    return PLACEHOLDERS[name]
+  })
+const fillAll = <T>(value: T): T => JSON.parse(fill(JSON.stringify(value)))
+
+const STRINGS = { en: fillAll(en), ru: fillAll(ru), ro: fillAll(ro), fr: fillAll(fr) }
 export type Strings = typeof en
 export const strings = (lang: Lang): Strings => STRINGS[lang] as Strings
 
-export const ORIGIN = 'https://timurcravtov.github.io/Readahead/'
-export const REPO = 'https://github.com/TimurCravtov/Readahead'
-export const WEB_APP = 'https://readahead.someshelf.com'
-
 /** The pages each language has, and the file each is served as. */
 export type Page = 'index' | 'privacy' | 'terms' | 'whats-new'
+export const PAGES: Page[] = ['index', 'whats-new', 'privacy', 'terms']
 export const file = (page: Page) => (page === 'index' ? '' : `${page}.html`)
 
 /** For pages built once per language: src/pages/[lang]/... */

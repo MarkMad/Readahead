@@ -13,18 +13,18 @@
         "name": "Readahead",
         "inLanguage": "fr",
         "description": "Une liseuse d'ebooks gratuite et open source pour Windows et Android qui ouvre EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT et Markdown, avec surlignages, signets, thèmes et synchronisation entre appareils.",
-        "url": "https://timurcravtov.github.io/Readahead/",
-        "image": "https://timurcravtov.github.io/Readahead/og.jpg",
+        "url": "{{site}}/",
+        "image": "{{site}}/og.jpg",
         "applicationCategory": "ReferenceApplication",
         "operatingSystem": "Windows 10, Windows 11, Android",
-        "downloadUrl": "https://github.com/TimurCravtov/Readahead/releases/latest",
+        "downloadUrl": "{{repo}}/releases/latest",
         "offers": {
           "@type": "Offer",
           "price": "0",
           "priceCurrency": "USD"
         },
         "license": "https://www.gnu.org/licenses/gpl-3.0.html",
-        "codeRepository": "https://github.com/TimurCravtov/Readahead"
+        "codeRepository": "{{repo}}"
       },
       {
         "@context": "https://schema.org",
@@ -97,7 +97,7 @@
     "title": "Une liseuse légère et rapide.",
     "lead": "Readahead est une liseuse d'ebooks gratuite pour Windows et Android. Elle ouvre les EPUB, PDF et autres livres que vous avez déjà, retient votre page, garde vos surlignages et vos signets, et vous suit d'un appareil à l'autre. Elle démarre vite, sait se faire oublier et garde votre bibliothèque chez vous.",
     "logoAlt": "Logo de Readahead : un livre ouvert avec deux yeux",
-    "note": "Gratuit et open source. <a href=\"https://github.com/TimurCravtov/Readahead\">Code source sur GitHub</a>"
+    "note": "Gratuit et open source. <a href=\"{{repo}}\">Code source sur GitHub</a>"
   },
   "download": {
     "windows": {
@@ -116,25 +116,25 @@
   "get": {
     "title": "Obtenir Readahead",
     "sub": "La dernière version pour Windows et Android. Sur Android, ouvrez le fichier téléchargé et, si on vous le demande, autorisez votre navigateur à installer des applications.",
-    "links": "<a href=\"https://github.com/TimurCravtov/Readahead/releases\">Toutes les versions</a> · <a href=\"https://github.com/TimurCravtov/Readahead#readme\">La compiler vous-même</a> · <a href=\"https://github.com/sponsors/TimurCravtov\">Soutenir Readahead</a>"
+    "links": "<a href=\"{{repo}}/releases\">Toutes les versions</a> · <a href=\"{{repo}}#readme\">La compiler vous-même</a> · <a href=\"{{sponsor}}\">Soutenir Readahead</a>"
   },
-  "footer": "Readahead, une liseuse d'ebooks. <a href=\"privacy.html\">Politique de confidentialité</a> · <a href=\"terms.html\">Conditions d'utilisation</a> · <a href=\"https://github.com/TimurCravtov/Readahead\">GitHub</a> · <a href=\"https://github.com/sponsors/TimurCravtov\">Soutenir</a>",
+  "footer": "Readahead, une liseuse d'ebooks. <a href=\"privacy.html\">Politique de confidentialité</a> · <a href=\"terms.html\">Conditions d'utilisation</a> · <a href=\"{{repo}}\">GitHub</a> · <a href=\"{{sponsor}}\">Soutenir</a>",
   "privacy": {
     "title": "Politique de confidentialité · Readahead",
     "description": "Ce que la liseuse Readahead fait de vos données.",
-    "footer": "Readahead, une liseuse d'ebooks. <a href=\"privacy.html\">Confidentialité</a> · <a href=\"terms.html\">Conditions</a> · <a href=\"https://github.com/TimurCravtov/Readahead\">GitHub</a> · <a href=\"https://github.com/sponsors/TimurCravtov\">Soutenir</a>"
+    "footer": "Readahead, une liseuse d'ebooks. <a href=\"privacy.html\">Confidentialité</a> · <a href=\"terms.html\">Conditions</a> · <a href=\"{{repo}}\">GitHub</a> · <a href=\"{{sponsor}}\">Soutenir</a>"
   },
   "homeLink": "Accueil",
   "terms": {
     "title": "Conditions d'utilisation · Readahead",
     "description": "Les conditions d'utilisation de la liseuse Readahead.",
-    "footer": "Readahead, une liseuse d'ebooks. <a href=\"privacy.html\">Confidentialité</a> · <a href=\"terms.html\">Conditions</a> · <a href=\"https://github.com/TimurCravtov/Readahead\">GitHub</a> · <a href=\"https://github.com/sponsors/TimurCravtov\">Soutenir</a>"
+    "footer": "Readahead, une liseuse d'ebooks. <a href=\"privacy.html\">Confidentialité</a> · <a href=\"terms.html\">Conditions</a> · <a href=\"{{repo}}\">GitHub</a> · <a href=\"{{sponsor}}\">Soutenir</a>"
   },
   "whatsNew": {
     "title": "Nouveautés · Readahead",
     "description": "Ce qui a changé dans chaque version de la liseuse Readahead.",
     "heading": "Nouveautés",
-    "link": "<a href=\"https://github.com/TimurCravtov/Readahead/releases\">Téléchargements et notes complètes sur GitHub</a>"
+    "link": "<a href=\"{{repo}}/releases\">Téléchargements et notes complètes sur GitHub</a>"
   },
   "web": {
     "label": "Essayer dans le navigateur",

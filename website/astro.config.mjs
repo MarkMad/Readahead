@@ -1,12 +1,14 @@
 import { defineConfig } from 'astro/config'
+import site from './site.config.mjs'
 
-// Served by GitHub Pages at https://timurcravtov.github.io/Readahead/. Pages keep the old addresses: en/, en/privacy.html...
-// The dev server serves it at the root (http://localhost:4321/en/), so the addresses match the old preview.
+// The address comes from site.config.mjs: its origin is `site`, its folder (if any) is `base`. The dev server serves
+// the site at the root (http://localhost:4321/en/) whatever the folder.
+const url = new URL(site.url)
 const dev = process.argv.includes('dev')
 
 export default defineConfig({
-  site: 'https://timurcravtov.github.io',
-  base: dev ? '/' : '/Readahead',
+  site: url.origin,
+  base: dev ? '/' : url.pathname.replace(/\/$/, '') || '/',
   build: { format: 'preserve' },
   trailingSlash: 'ignore',
   devToolbar: { enabled: false },

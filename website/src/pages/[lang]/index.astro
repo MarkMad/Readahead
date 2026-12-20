@@ -1,7 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro'
 import Get from '../../components/Get.astro'
-import Icon from '../../components/Icon.astro'
 import Versions from '../../components/Versions.astro'
 import { day, versions } from '../../lib/changelog'
 import { fragment } from '../../lib/fragments'
@@ -23,38 +22,46 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
 >
   <main id="top">
     <section class="hero">
-      {latest && (
-        <a class="release" href="#changes">
-          <span class="pulse" aria-hidden="true"></span>
-          <strong>{t.changelog.version} {latest.version}</strong>
-          <span class="release-date">{day(latest.date, lang)}</span>
-          <Icon name="arrow-right" />
-        </a>
-      )}
-      <h1 set:html={t.hero.title} />
-      <p class="lead" set:html={t.hero.lead} />
-      <Get lang={lang} />
-      <p class="note" set:html={t.hero.note} />
-
-      <figure class="shots">
-        <img class="shot-desktop" src={`${base}shots/desktop-library.webp`} alt="" width="1600" height="900" fetchpriority="high">
-        <img class="shot-phone" src={`${base}shots/phone-reading.webp`} alt="" width="720" height="1280" loading="lazy">
-      </figure>
+      <div class="hero-text">
+        {latest && (
+          <p class="edition">
+            <a href="#changes">{t.changelog.version} {latest.version}</a>
+            <span>{day(latest.date, lang)}</span>
+          </p>
+        )}
+        <h1 set:html={t.hero.title} />
+        <p class="lead" set:html={t.hero.lead} />
+        <Get lang={lang} />
+        <p class="note" set:html={t.hero.note} />
+      </div>
+      <img class="hero-phone" src={`${base}shots/phone-reading.webp`} alt="" width="720" height="1280" fetchpriority="high">
     </section>
 
+    <figure class="shot">
+      <img src={`${base}shots/desktop-library.webp`} alt="" width="1600" height="900" loading="lazy">
+    </figure>
+
     <section id="changes">
-      <h2>{t.changes.title}</h2>
-      <Versions lang={lang} shown={3} />
-      <p class="small"><a href="whats-new.html">{t.changes.older}</a></p>
+      <div class="sec-head">
+        <h2>{t.changes.title}</h2>
+        <p class="sub"><a href="whats-new.html">{t.changes.older}</a></p>
+      </div>
+      <div class="sec-body">
+        <Versions lang={lang} shown={3} />
+      </div>
     </section>
 
     <Fragment set:html={fragment(lang, 'home')} />
 
     <section id="get" class="get">
-      <h2>{t.get.title}</h2>
-      <p class="sub" set:html={t.get.sub} />
-      <Get lang={lang} />
-      <p class="small" set:html={t.get.links} />
+      <div class="sec-head">
+        <h2>{t.get.title}</h2>
+      </div>
+      <div class="sec-body">
+        <p class="sub" set:html={t.get.sub} />
+        <Get lang={lang} />
+        <p class="small" set:html={t.get.links} />
+      </div>
     </section>
   </main>
 </Base>

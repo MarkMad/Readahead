@@ -1,0 +1,29 @@
+---
+// The addresses at the top (the front page, privacy.html...) send you on to the same page in your language (go.js).
+// Without scripts, a refresh goes to English.
+import { GOOGLE_SITE_VERIFICATION, LANGS, LANG_NAMES, ORIGIN, file, type Page } from '../lib/site'
+
+interface Props {
+  page: Page
+}
+const { page } = Astro.props
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {page === 'index' && GOOGLE_SITE_VERIFICATION && <meta name="google-site-verification" content={GOOGLE_SITE_VERIFICATION}>}
+  <title>Readahead</title>
+  {LANGS.map((l) => <link rel="alternate" hreflang={l} href={`${ORIGIN}${l}/${file(page)}`}>)}
+  <link rel="alternate" hreflang="x-default" href={`${ORIGIN}${file(page)}`}>
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <script is:inline src="go.js"></script>
+  <noscript><meta http-equiv="refresh" content={`0; url=en/${file(page)}`}></noscript>
+</head>
+<body>
+  <p>Readahead:
+    {LANGS.map((l, i) => <>{i > 0 && ' · '}<a href={`${l}/${file(page)}`} hreflang={l} lang={l}>{LANG_NAMES[l]}</a></>)}
+  </p>
+</body>
+</html>

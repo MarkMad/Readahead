@@ -25,7 +25,7 @@ const sections = ['changes', 'formats', 'reading', 'notes', 'sync', 'faq'] as co
       <a class="top-web" href={WEB_APP}>{t.web.short}<Icon name="arrow-up-right" /></a>
       <a class="top-gh" href={REPO} aria-label="GitHub" title="GitHub"><Icon name="github" /><span>GitHub</span></a>
       <details class="langs">
-        <summary aria-label={t.languageLabel}><Icon name="globe" />{lang.toUpperCase()}</summary>
+        <summary aria-label={t.languageLabel}>{LANG_NAMES[lang]}</summary>
         <div>
           {LANGS.map((l) => (
             <a href={`../${l}/${file(page)}`} hreflang={l} lang={l} aria-current={l === lang ? 'page' : undefined}>

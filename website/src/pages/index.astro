@@ -1,22 +1,4 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- Proves to Google Search Console that the site is ours; it has to stay. -->
-  <meta name="google-site-verification" content="J7pGJXapzV8Ceb-qoIA1k3WNkMKdobAF11ZCfAmb6ow" />
-  <!-- The site is in en/, ru/, ro/ and fr/: this address sends you on to your language (go.js). -->
-  <title>Readahead</title>
-  <link rel="alternate" hreflang="en" href="https://timurcravtov.github.io/Readahead/en/">
-  <link rel="alternate" hreflang="ru" href="https://timurcravtov.github.io/Readahead/ru/">
-  <link rel="alternate" hreflang="ro" href="https://timurcravtov.github.io/Readahead/ro/">
-  <link rel="alternate" hreflang="fr" href="https://timurcravtov.github.io/Readahead/fr/">
-  <link rel="alternate" hreflang="x-default" href="https://timurcravtov.github.io/Readahead/">
-  <link rel="icon" type="image/svg+xml" href="logo.svg">
-  <script is:inline src="go.js"></script>
-  <noscript><meta http-equiv="refresh" content="0; url=en/"></noscript>
-</head>
-<body>
-  <p>Readahead: <a href="en/" hreflang="en" lang="en">English</a> · <a href="ru/" hreflang="ru" lang="ru">Русский</a> · <a href="ro/" hreflang="ro" lang="ro">Română</a> · <a href="fr/" hreflang="fr" lang="fr">Français</a></p>
-</body>
-</html>
+---
+import Redirect from '../components/Redirect.astro'
+---
+<Redirect page="index" />
