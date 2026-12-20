@@ -9,6 +9,8 @@ each with a list.
 
 ## Unreleased
 
+## 0.13.0 — 2026-12-20
+
 ### New
 
 - Share a quote as a picture: select text and tap the share button, or use it on a highlight in the book's notes. The
