@@ -7,13 +7,15 @@
   import '../../../vendor/foliate-js/view.js'
   import { FootnoteHandler } from '../../../vendor/foliate-js/footnotes.js'
   import { Overlayer } from '../../../vendor/foliate-js/overlayer.js'
-  import * as CFI from '../../../vendor/foliate-js/epubcfi.js'
   import type { FoliateView, FoliateRelocate, PageInfo, TocItem } from '../formats/foliate'
   import { ScreenPages, pageInfoFrom, formatPage, formatPercent } from './pageinfo'
-  import { caretBox, charBoxAt, frameRect, onText, sleep, toWindowPoint } from './domGeom'
+  import { caretBox, charBoxAt, onText, sleep, toWindowPoint } from './domGeom'
   import { computeTicks, computeTocPages, placeToc, type TocPlace } from './tocMetrics'
   import { createPanGesture } from './panGesture'
   import { createPullBookmark } from './pullBookmark.svelte'
+  import { createBookSearch, MATCH_COLOR } from './bookSearch.svelte'
+  import { createBookmarkController, sortByBook } from './bookmarkController.svelte'
+  import { createCharacterController, type CharacterPassage } from '../characters/characterController.svelte'
   import { bookCSS, onThemeChange } from './bookStyles'
   import { findFootnotesIn, findVisibleFootnotes, type FootnoteDocCache, type PageFootnote } from './pageFootnotes'
   import { NOTES_ATTR, clearAll, clearFrom, columnArea, columnMade, hasInjected, layoutKey, pageGeometry, setColumn, type NotesText, type PageGeometry } from './footnoteSpace'
@@ -38,15 +40,14 @@
   import { attachZoom, type ZoomPoint } from './zoomGestures'
   import TocPanel from './TocPanel.svelte'
   import AnnotationsPanel, { type PanelTab } from './AnnotationsPanel.svelte'
-  import SearchBar, { type SearchGroup } from './SearchBar.svelte'
+  import SearchBar from './SearchBar.svelte'
   import ReadAloud from './ReadAloud.svelte'
   import Narration from './Narration.svelte'
   import NoteDialog from './NoteDialog.svelte'
-  import { deleteBookmark, listBookmarks, renameBookmark, saveBookmark, type Bookmark } from './bookmarks'
   import BookmarkCorner from './BookmarkCorner.svelte'
   import CharacterSheet from '../characters/CharacterSheet.svelte'
   import CharacterDialog from '../characters/CharacterDialog.svelte'
-  import { byAppearance, deleteCharacter, findCharacters, isPassage, listCharacters, newCharacter, saveCharacter, withAlias, withQuote, type Character } from '../characters/characters'
+  import { newCharacter, withAlias } from '../characters/characters'
   import {
     colorValue,
     deleteHighlight,
@@ -280,10 +281,6 @@
     await removeHighlightAt(t.cfi)
   }
 
-  // Bookmarks and notes. The title bar's two buttons open one side panel on
-  // either tab. A bookmark is the address of the first character on a page, and
-  // a page counts as bookmarked when a bookmark falls within the text on screen.
-  let bookmarks = $state<Bookmark[]>([])
   let drawer = $state<PanelTab | null>(null)
   /** What the book is laid out in. */
   let bookArea: HTMLDivElement
@@ -293,80 +290,15 @@
   let toc = $state<TocItem[] | null>(null)
   let here = $state<{ cfi: string } | null>(null)
 
-  const byBook = <T extends { cfi: string }>(xs: T[]) =>
-    [...xs].sort((a, b) => {
-      try {
-        return CFI.compare(a.cfi, b.cfi)
-      } catch {
-        return 0
-      }
-    })
-  const sortedBookmarks = $derived(byBook(bookmarks))
-  const sortedHighlights = $derived(byBook(highlights))
+  const sortedHighlights = $derived(sortByBook(highlights))
 
-  const pageBookmarks = $derived.by(() => {
-    if (!here) return []
-    const start: string = CFI.collapse(here.cfi)
-    const end: string = CFI.collapse(here.cfi, true)
-    return bookmarks.filter((b) => {
-      try {
-        // A page with no extent (comics) matches only its own address.
-        return start === end ? b.cfi === start : CFI.compare(b.cfi, start) >= 0 && CFI.compare(b.cfi, end) < 0
-      } catch {
-        return false
-      }
-    })
+  const bookmarkCtrl = createBookmarkController({
+    bookId: () => book.id,
+    getLastDetail: () => lastDetail,
+    getPage: () => page,
+    getHere: () => here,
+    onOpenDrawer: () => (drawer = 'bookmarks'),
   })
-  const bookmarked = $derived(pageBookmarks.length > 0)
-
-  /** The menu behind the ribbon. It closes when the page it is about changes. */
-  let cornerOpen = $state(false)
-  const hereCfi = $derived(here?.cfi)
-  $effect(() => {
-    void [hereCfi, bookmarked] // run again when either changes
-    cornerOpen = false
-  })
-
-  async function addNamedFromCorner() {
-    bookmarkPage(false)
-    await tick() // for the page to count as bookmarked
-    renameFromCorner()
-  }
-
-  function renameFromCorner() {
-    cornerOpen = false
-    renameCfi = pageBookmarks[0].cfi
-    drawer = 'bookmarks'
-  }
-
-  const toggleBookmark = () => bookmarkPage(true)
-
-  /** Bookmark this page, or remove its bookmarks. With `openList` a new one opens the list, its name ready to type over. */
-  async function bookmarkPage(openList: boolean) {
-    const d = lastDetail
-    if (!d) return
-    if (pageBookmarks.length) {
-      const gone = pageBookmarks.map((b) => b.cfi)
-      bookmarks = bookmarks.filter((b) => !gone.includes(b.cfi))
-      await Promise.all(gone.map((cfi) => deleteBookmark(book.id, cfi)))
-      return
-    }
-    const b: Bookmark = {
-      cfi: CFI.collapse(d.cfi),
-      name: d.tocItem?.label?.trim() || (page ? t('reader.page', { n: page.current + 1 }) : ''),
-      section: d.section?.current ?? 0,
-      label: d.tocItem?.label ?? '',
-      excerpt: (d.range?.toString() ?? '').replace(/\s+/g, ' ').trim().slice(0, 140),
-      progress: d.fraction,
-      createdAt: Date.now(),
-    }
-    bookmarks = [...bookmarks, b]
-    if (openList) {
-      drawer = 'bookmarks'
-      renameCfi = b.cfi
-    }
-    await saveBookmark(book.id, b)
-  }
 
   // Pull the page down with one finger to bookmark it, or to remove its bookmark (phones).
   const pullMark = createPullBookmark({
@@ -377,16 +309,8 @@
       // In vertical writing, pages turn with a vertical swipe.
       return !doc.body || !getComputedStyle(doc.body).writingMode.startsWith('vertical')
     },
-    onTrigger: () => void bookmarkPage(false),
+    onTrigger: () => void bookmarkCtrl.bookmarkPage(false),
   })
-
-  /** A bookmark just made, which the panel opens for naming. */
-  let renameCfi = $state<string | null>(null)
-
-  async function rename(cfi: string, name: string) {
-    bookmarks = bookmarks.map((b) => (b.cfi === cfi ? { ...b, name } : b))
-    await renameBookmark(book.id, cfi, name)
-  }
 
   /** "p. 12" for a 0..1 position, from the current page count. */
   function pageOf(progress: number | null): string {
@@ -395,8 +319,6 @@
     return t('reader.pageShort', { n: `${page.estimated ? '~' : ''}${n}` })
   }
 
-  // Search the whole book. The line stays up, and the matches marked in the text, until it is closed.
-  let searchOpen = $state(false)
   /** The read aloud player is up (ReadAloud.svelte). */
   let aloud = $state(false)
   /** A narrated book (EPUB 3 media overlays): read it with the synthetic voice instead of its recording. */
@@ -407,149 +329,21 @@
   /** The same, for the recorded narration of a narrated book (Narration.svelte). */
   let narrator = $state<{ readFrom(range: Range): void } | null>(null)
   const openView = () => view
-  let listOpen = $state(false)
-  let searchQuery = $state('')
-  let searching = $state(false)
-  let searchCase = $state(false) // only matches with the same capital letters
-  let searchWords = $state(false) // only whole words
-  let results = $state<SearchGroup[]>([])
-  /** The match gone to, counted through all the results; -1 before the first. */
-  let searchAt = $state(-1)
-  let searchToken = 0
-  const matches = $derived(results.flatMap((g) => g.items))
 
-  // Every match is tinted faintly in the text; the one gone to is tinted again, to tell it from the others on the page.
-  const MATCH_COLOR = '#ffb020'
-  const faintMark = (rects: DOMRect[], options: { color: string }) => {
-    const mark = (Overlayer.highlight as (r: DOMRect[], o: { color: string }) => SVGElement)(rects, options)
-    mark.style.opacity = '0.16'
-    return mark
-  }
-  let marked: string | null = null
-  const drawMark = (cfi: string) => view?.addAnnotation({ value: cfi, current: true } as never)
-  function markMatch(cfi: string | null) {
-    const old = marked
-    marked = cfi
-    if (old && old !== cfi) {
-      const own = highlights.find((h) => h.cfi === old) // a highlight made on the same words stays
-      view?.deleteAnnotation({ value: old }).then(() => own && draw(own))
-    }
-    if (cfi) drawMark(cfi)
-  }
-
-  async function runSearch(q: string) {
-    const v = view
-    const token = ++searchToken
-    results = []
-    searchAt = -1
-    markMatch(null)
-    v?.clearSearch()
-    if (!v || q.length < 2) {
-      searching = false
-      return
-    }
-    searching = true
-    try {
-      const opts = { query: q, matchCase: searchCase, matchWholeWords: searchWords, draw: faintMark, drawOptions: { color: MATCH_COLOR } }
-      for await (const r of v.search(opts as { query: string })) {
-        if (token !== searchToken) return // a newer search took over
-        const item = r as { label?: string; subitems?: SearchGroup['items'] }
-        if (!item.subitems) continue
-        let label = item.label ?? ''
-        // A PDF's matches go by page: it may have no chapters at all.
-        if (v.isFixedLayout) {
-          const to = v.resolveNavigation(item.subitems[0]!.cfi) as { index: number }
-          label = `${t('reader.page', { n: to.index + 1 })}${label ? ` · ${label}` : ''}`
-        }
-        results = [...results, { label, items: item.subitems }]
-      }
-    } catch (err) {
-      console.warn('Search failed', err)
-    }
-    if (token === searchToken) searching = false
-  }
-
-  function submitSearch(q: string) {
-    listOpen = true
-    // The same words again only bring the list back.
-    if (q === searchQuery && matches.length) return
-    searchQuery = q
-    runSearch(q)
-  }
-
-  /** Turning an option on or off searches again for the same words. */
-  function setSearchOptions(o: { matchCase: boolean; wholeWords: boolean }) {
-    searchCase = o.matchCase
-    searchWords = o.wholeWords
-    if (searchQuery) runSearch(searchQuery)
-  }
-
-  async function goToMatch(i: number) {
-    const v = view
-    const match = matches[i]
-    if (!v || !match) return
-    const first = searchAt < 0
-    searchAt = i
-    if (isMobile) listOpen = false // the list covers the page
-    // Only the first jump goes into the history, so Back returns to where you were reading, not match by match.
-    if (first) await v.goTo(match.cfi)
-    else await v.renderer.goTo(v.resolveNavigation(match.cfi) as { index: number })
-    markMatch(match.cfi)
-    await showOnPage(match.cfi)
-  }
-
-  /** A zoomed-in PDF page does not move by itself: bring the match into view. */
-  async function showOnPage(cfi: string) {
-    const v = view
-    if (!v?.isFixedLayout) return
-    const { index, anchor } = v.resolveNavigation(cfi) as unknown as { index: number; anchor: (doc: Document) => Range }
-    // The page's text arrives a moment after its picture.
-    for (let i = 0; i < 20; i++) {
-      const doc = v.renderer.getContents?.().find((c) => c.index === index)?.doc
-      const frame = doc?.defaultView?.frameElement?.getBoundingClientRect()
-      if (doc && frame && doc.querySelector('.textLayer span')) {
-        const r = anchor(doc).getBoundingClientRect()
-        const box = v.renderer.getBoundingClientRect()
-        const x = frame.left + r.left + r.width / 2
-        const y = frame.top + r.top + r.height / 2
-        if (x < box.left || x > box.right || y < box.top || y > box.bottom)
-          v.renderer.scrollBy({ left: x - box.left - box.width / 2, top: y - box.top - box.height / 2 })
-        return
-      }
-      await new Promise((done) => setTimeout(done, 100))
-    }
-  }
-
-  function stepMatch(by: 1 | -1) {
-    const n = matches.length
-    if (n) goToMatch(searchAt < 0 ? (by > 0 ? 0 : n - 1) : (searchAt + by + n) % n)
-  }
-
-  function openSearch() {
-    drawer = null
-    tocOpen = false
-    closeSettings()
-    hideControls()
-    searchOpen = true
-    tick().then(() => document.querySelector<HTMLInputElement>('[role="search"] input')?.focus())
-  }
-
-  function closeSearch() {
-    searchToken++
-    searchOpen = false
-    listOpen = false
-    searching = false
-    searchQuery = ''
-    searchAt = -1
-    results = []
-    markMatch(null)
-    view?.clearSearch()
-  }
-
-  async function removeBookmark(cfi: string) {
-    bookmarks = bookmarks.filter((b) => b.cfi !== cfi)
-    await deleteBookmark(book.id, cfi)
-  }
+  // Search the whole book. The line stays up, and the matches marked in the text, until it is closed.
+  const searchCtrl = createBookSearch({
+    getView: () => view,
+    redrawHighlight(cfi) {
+      const own = highlights.find((h) => h.cfi === cfi)
+      if (own) void draw(own)
+    },
+    onOpen() {
+      drawer = null
+      tocOpen = false
+      closeSettings()
+      hideControls()
+    },
+  })
 
   function toggleDrawer(tab: PanelTab) {
     drawer = drawer === tab ? null : tab
@@ -615,55 +409,8 @@
     if (text) quoting = text
   }
 
-  // The book's characters (characters.ts). The person button over a selection shows who the words could be
-  // (`picking`), or straight away adds them if there is nobody yet; `editingChar` is the dialog to add or change one.
-  let characters = $state<Character[]>([])
-  type Place = { cfi: string; progress: number | null; section: number }
-  let picking = $state<{ words: string; at: Place } | null>(null)
-  /** `passage`: one added to them, highlighted in the book once they are saved. */
-  let editingChar = $state<{ character: Character; isNew: boolean; quote: string; passage?: { words: string; at: Place } } | null>(null)
-  const sortedCharacters = $derived([...characters].sort(byAppearance))
-  /** Who a selected name is: shown in the menu over it. Only for a few words, and only a close match. */
-  const selectedWho = $derived.by(() => {
-    const t = toolbar
-    if (!t || !settings.characters || !characters.length) return null
-    const text = t.text ?? highlights.find((h) => h.cfi === t.cfi)?.text ?? ''
-    return text.length <= 60 ? (findCharacters(text, characters, 0.7)[0] ?? null) : null
-  })
-
-  function addCharacter() {
-    const t = toolbar
-    if (!t) return
-    const lit = highlights.find((h) => h.cfi === t.cfi)
-    const at = { cfi: t.cfi, progress: lit?.progress ?? lastDetail?.fraction ?? null, section: lit?.section ?? t.index ?? 0 }
-    const words = takeWords().slice(0, 2000)
-    if (!words) return
-    if (characters.length) picking = { words, at }
-    else startCharacter('', { words, at })
-  }
-
-  /** A new character from the sheet: named by what is in its box, or the words selected. */
-  function startCharacter(name: string, p = picking) {
-    if (!p) return
-    // A passage is a quote of theirs, not their name.
-    const long = isPassage(p.words)
-    const c = newCharacter(name || (long ? '' : p.words), p.at)
-    if (!long) return void (editingChar = { character: c, isNew: true, quote: p.words })
-    editingChar = { character: withQuote(c, quoteOf(p)), isNew: true, quote: '', passage: p }
-  }
-
-  const quoteOf = (p: { words: string; at: Place }) => ({ cfi: p.at.cfi, text: p.words, progress: p.at.progress })
-
-  /** The selected passage added to someone as a quote, and highlighted in the book so it is easy to find again. */
-  async function addPassage(c: Character) {
-    const p = picking
-    if (!p) return
-    picking = null
-    await storeCharacter(withQuote(c, quoteOf(p)))
-    await markPassage(p)
-  }
-
-  async function markPassage(p: { words: string; at: Place }) {
+  // The book's characters (characters.ts).
+  async function markPassage(p: CharacterPassage) {
     if (highlights.some((h) => h.cfi === p.at.cfi)) return
     const h: Highlight = {
       cfi: p.at.cfi,
@@ -679,21 +426,14 @@
     await draw(h)
   }
 
-  async function storeCharacter(c: Character) {
-    const next = { ...c, updatedAt: Date.now() }
-    const passage = editingChar?.passage
-    if (editingChar?.isNew) picking = null // added: back to the book
-    editingChar = null
-    characters = [...characters.filter((x) => x.id !== c.id), next]
-    await saveCharacter(book.id, next).catch((e) => console.error('Could not save the character', e))
-    if (passage) await markPassage(passage)
-  }
-
-  async function removeCharacter(id: string) {
-    editingChar = null
-    characters = characters.filter((x) => x.id !== id)
-    await deleteCharacter(book.id, id).catch((e) => console.error('Could not delete the character', e))
-  }
+  const charCtrl = createCharacterController({
+    bookId: () => book.id,
+    getToolbar: () => toolbar,
+    takeWords,
+    getLastDetail: () => lastDetail,
+    getHighlightAt: (cfi) => highlights.find((h) => h.cfi === cfi),
+    onMarkPassage: markPassage,
+  })
 
   function copySelection() {
     const text = toolbar?.text
@@ -1251,7 +991,7 @@
     if (e.pointerType === 'touch') return
     // The ribbon's corner has a menu of its own, which the bars would get in the way of.
     // So have the read aloud player and page footnotes, which the bottom bar would cover as the pointer reaches them.
-    if (cornerOpen || (e.target as Element).closest('.corner, .aloud, .page-notes')) {
+    if (bookmarkCtrl.cornerOpen || (e.target as Element).closest('.corner, .aloud, .page-notes')) {
       if (controlsVisible && hoverShown) armHide()
       return
     }
@@ -1275,8 +1015,8 @@
   /** Left quarter: previous page. Right quarter: next page. Middle: show or hide controls. */
   function onZoneClick(x: number) {
     // The list of matches closes like the panels; the search line itself stays.
-    if (listOpen) {
-      listOpen = false
+    if (searchCtrl.listOpen) {
+      searchCtrl.listOpen = false
       return
     }
     // A click on the page just closes an open note, toolbar or the settings panel.
@@ -1304,7 +1044,7 @@
   function onPageClick(x: number, onWord: boolean) {
     const r = stage.getBoundingClientRect()
     const side = Math.abs((x - r.left) / r.width - 0.5) > 0.25
-    if (!isMobile && onWord && side && !(listOpen || note || settingsOpen || toolbar || drawer || tocOpen))
+    if (!isMobile && onWord && side && !(searchCtrl.listOpen || note || settingsOpen || toolbar || drawer || tocOpen))
       pendingClick = setTimeout(() => onZoneClick(x), DOUBLE_CLICK_MS)
     else onZoneClick(x)
   }
@@ -1328,9 +1068,9 @@
 
   // On a phone, or in a narrow window, there is no room for anything beside the search.
   const narrow = new MediaQuery('max-width: 720px')
-  const searchFillsBar = $derived(searchOpen && (isMobile || narrow.current))
+  const searchFillsBar = $derived(searchCtrl.open && (isMobile || narrow.current))
   /** The title bar is up with the controls and panels, and while searching, since the search is in it. */
-  const titleUp = $derived(controlsVisible || tocOpen || !!drawer || searchOpen)
+  const titleUp = $derived(controlsVisible || tocOpen || !!drawer || searchCtrl.open)
 
   /** The page the line points at while dragging, in the same shape as `page`. */
   const previewPage = $derived.by((): PageInfo | null => {
@@ -1738,6 +1478,7 @@
     return () => {
       offZoom()
       panGesture.destroy()
+      searchCtrl.destroy()
       endDrag()
       clearTimeout(pendingClick)
       cancelAnimationFrame(gliding)
@@ -1788,7 +1529,7 @@
     v.addEventListener('create-overlay', (e) => {
       const { index } = (e as CustomEvent<{ index: number }>).detail
       for (const h of highlights) if (h.section === index) draw(h).catch(console.error)
-      if (marked) drawMark(marked)?.catch(console.error)
+      searchCtrl.redrawCurrent()
     })
     v.addEventListener('draw-annotation', (e) => {
       const { draw: paint, annotation } = (
@@ -1926,8 +1667,8 @@
     applySettings(settings)
     screens = new ScreenPages(v.book.sections)
     highlights = await listHighlights(book.id)
-    bookmarks = await listBookmarks(book.id)
-    characters = await listCharacters(book.id).catch((e) => (console.error('No characters', e), []))
+    await bookmarkCtrl.load()
+    await charCtrl.load()
     // `startAt`: a place picked elsewhere (a note in the library) wins over where the reader left off.
     const where = startAt ?? book.location
     await v.init({ lastLocation: where, showTextStart: !where })
@@ -1982,7 +1723,7 @@
   // The phone's volume buttons, when wanted, turn pages; with a panel or the search open they set the volume again.
   const volumeKeys = (window as unknown as { ReadaheadKeys?: { volumeTurnsPages(on: boolean): void } }).ReadaheadKeys
   $effect(() => {
-    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchOpen && !noting && !looking && !picking && !editingChar && !viewing && !quoting)
+    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchCtrl.open && !noting && !looking && !charCtrl.picking && !charCtrl.editing && !viewing && !quoting)
     return () => volumeKeys?.volumeTurnsPages(false)
   })
   const onVolume = (e: Event) => void ((e as CustomEvent<number>).detail > 0 ? view?.next() : view?.prev())
@@ -2004,12 +1745,12 @@
     if ((e.ctrlKey || e.metaKey) && !e.altKey && isLetter(e, 'd')) {
       if ((e.target as Element | null)?.closest?.('input, textarea')) return
       e.preventDefault()
-      toggleBookmark()
+      bookmarkCtrl.toggle()
       return
     }
     if ((e.ctrlKey || e.metaKey) && !e.altKey && isLetter(e, 'f')) {
       e.preventDefault()
-      openSearch()
+      searchCtrl.openSearch()
       return
     }
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
@@ -2030,16 +1771,16 @@
     if (e.key === 'Escape') {
       if (viewing) closePicture()
       else if (quoting) quoting = null
-      else if (editingChar) editingChar = null
-      else if (picking) picking = null
+      else if (charCtrl.editing) charCtrl.editing = null
+      else if (charCtrl.picking) charCtrl.picking = null
       else if (looking) looking = null
       else if (noting) noting = null
-      else if (cornerOpen) cornerOpen = false
+      else if (bookmarkCtrl.cornerOpen) bookmarkCtrl.cornerOpen = false
       else if (toolbar) closeToolbar()
       else if (tocOpen) tocOpen = false
       else if (drawer) drawer = null
-      else if (listOpen) listOpen = false
-      else if (searchOpen) closeSearch()
+      else if (searchCtrl.listOpen) searchCtrl.listOpen = false
+      else if (searchCtrl.open) searchCtrl.close()
       else if (fullscreen.on) exitFullscreen()
       else if (note) closeNote()
       else if (pageNotes.length && !pageNotesCollapsed && !notesInPage) pageNotesCollapsed = true
@@ -2087,19 +1828,19 @@
 <!-- The book's name is in the bar at the bottom. -->
 {#snippet searchLine()}
   <SearchBar
-    query={searchQuery}
-    {results}
-    {searching}
-    at={searchAt}
-    {listOpen}
-    matchCase={searchCase}
-    wholeWords={searchWords}
-    onOptions={setSearchOptions}
-    onSubmit={submitSearch}
-    onStep={stepMatch}
-    onPick={goToMatch}
-    onToggleList={() => (listOpen = !listOpen)}
-    onClose={closeSearch}
+    query={searchCtrl.query}
+    results={searchCtrl.results}
+    searching={searchCtrl.searching}
+    at={searchCtrl.at}
+    listOpen={searchCtrl.listOpen}
+    matchCase={searchCtrl.matchCase}
+    wholeWords={searchCtrl.wholeWords}
+    onOptions={searchCtrl.setOptions}
+    onSubmit={searchCtrl.submit}
+    onStep={searchCtrl.stepMatch}
+    onPick={searchCtrl.goToMatch}
+    onToggleList={() => (searchCtrl.listOpen = !searchCtrl.listOpen)}
+    onClose={searchCtrl.close}
   />
 {/snippet}
 
@@ -2125,7 +1866,7 @@
   {/snippet}
   {#snippet actions()}
     {#if !searchFillsBar}
-    {#if fixedLayout && !isMobile && !searchOpen}
+    {#if fixedLayout && !isMobile && !searchCtrl.open}
       <div class="zoom" role="group" aria-label={t('reader.zoom')}>
         <button class="ghost nav" onclick={() => zoomSteps(-3)} title="{t('reader.zoomOut')} (Ctrl+−)" aria-label={t('reader.zoomOut')}>
           <Icon name="minus" size={18} />
@@ -2136,14 +1877,12 @@
         </button>
       </div>
     {/if}
-    {#if searchOpen}
+    {#if searchCtrl.open}
       {@render searchLine()}
     {:else}
       <button
         class="ghost nav"
-        class:on={searchOpen}
-        aria-pressed={searchOpen}
-        onclick={() => (searchOpen ? closeSearch() : openSearch())}
+        onclick={searchCtrl.openSearch}
         title="{t('reader.searchInBook')} (Ctrl+F)"
         aria-label={t('reader.search')}
       >
@@ -2178,7 +1917,7 @@
       title={t('reader.bookmarksTitle')}
       aria-label={t('reader.bookmarks')}
     >
-      <Icon name="bookmark" filled={bookmarked} />
+      <Icon name="bookmark" filled={bookmarkCtrl.bookmarked} />
     </button>
     {#if settings.characters}
       <button
@@ -2208,19 +1947,19 @@
   <!-- "corner": as at the bookmark's, the mouse resting here does not bring the title bar over it. -->
   <button class="corner theme-corner" aria-label={t('reader.lightDark')} title={t('reader.lightOrDark')} onclick={toggleTheme}></button>
   <div class="pull" class:ready={pullMark.ready} class:settling={!pullMark.pulling} style:height="{pullMark.pull}px" aria-hidden="true">
-    <span class="pull-tag"><Icon name="bookmark" filled={bookmarked !== pullMark.ready} size={18} /></span>
-    <span>{pullMark.ready ? (bookmarked ? t('reader.releaseRemove') : t('reader.releaseAdd')) : bookmarked ? t('reader.pullRemove') : t('reader.pullAdd')}</span>
+    <span class="pull-tag"><Icon name="bookmark" filled={bookmarkCtrl.bookmarked !== pullMark.ready} size={18} /></span>
+    <span>{pullMark.ready ? (bookmarkCtrl.bookmarked ? t('reader.releaseRemove') : t('reader.releaseAdd')) : bookmarkCtrl.bookmarked ? t('reader.pullRemove') : t('reader.pullAdd')}</span>
   </div>
   {#if here}
     <BookmarkCorner
-      {bookmarked}
-      name={pageBookmarks[0]?.name || pageBookmarks[0]?.label || t('notes.bookmark')}
-      bind:open={cornerOpen}
-      onAdd={() => bookmarkPage(false)}
-      onAddNamed={addNamedFromCorner}
+      bookmarked={bookmarkCtrl.bookmarked}
+      name={bookmarkCtrl.pageBookmarks[0]?.name || bookmarkCtrl.pageBookmarks[0]?.label || t('notes.bookmark')}
+      bind:open={bookmarkCtrl.cornerOpen}
+      onAdd={() => bookmarkCtrl.bookmarkPage(false)}
+      onAddNamed={bookmarkCtrl.addNamedFromCorner}
       onTap={tapMiddle}
-      onRename={renameFromCorner}
-      onRemove={() => bookmarkPage(false)}
+      onRename={bookmarkCtrl.renameFromCorner}
+      onRemove={() => bookmarkCtrl.bookmarkPage(false)}
     />
   {/if}
   <div
@@ -2298,22 +2037,22 @@
   {#if drawer}
     <AnnotationsPanel
       tab={drawer}
-      bookmarks={sortedBookmarks}
+      bookmarks={bookmarkCtrl.sorted}
       highlights={sortedHighlights}
-      {bookmarked}
-      {renameCfi}
+      bookmarked={bookmarkCtrl.bookmarked}
+      renameCfi={bookmarkCtrl.renameCfi}
       {pageOf}
-      onRename={rename}
-      onRenameShown={() => (renameCfi = null)}
-      onToggleBookmark={toggleBookmark}
+      onRename={bookmarkCtrl.rename}
+      onRenameShown={() => (bookmarkCtrl.renameCfi = null)}
+      onToggleBookmark={bookmarkCtrl.toggle}
       onJump={jumpTo}
-      onDeleteBookmark={removeBookmark}
+      onDeleteBookmark={bookmarkCtrl.remove}
       onDeleteHighlight={removeHighlightAt}
       onEditNote={(cfi) => (noting = highlights.find((h) => h.cfi === cfi) ?? null)}
       onShareHighlight={(h) => (quoting = h.text)}
-      characters={sortedCharacters}
-      onAddCharacter={(name) => (editingChar = { character: newCharacter(name), isNew: true, quote: '' })}
-      onEditCharacter={(c) => (editingChar = { character: c, isNew: false, quote: '' })}
+      characters={charCtrl.sorted}
+      onAddCharacter={(name) => (charCtrl.editing = { character: newCharacter(name), isNew: true, quote: '' })}
+      onEditCharacter={(c) => (charCtrl.editing = { character: c, isNew: false, quote: '' })}
     />
   {/if}
   {#if aloud && openView()}
@@ -2454,34 +2193,34 @@
     onSearch={searchSelection}
     onTranslate={translateSelection}
     onQuote={shareQuoteSelection}
-    onCharacter={settings.characters ? addCharacter : undefined}
-    who={selectedWho}
+    onCharacter={settings.characters ? charCtrl.addFromSelection : undefined}
+    who={charCtrl.selectedWho}
     onDelete={removeHighlight}
   />
 {/if}
 
-{#if picking}
+{#if charCtrl.picking}
   <CharacterSheet
-    {characters}
-    words={picking.words}
+    characters={charCtrl.characters}
+    words={charCtrl.picking.words}
     {pageOf}
-    onAdd={startCharacter}
-    onEdit={(c) => (editingChar = { character: c, isNew: false, quote: '' })}
-    onAlias={(c, w) => storeCharacter(withAlias(c, w))}
-    onPassage={addPassage}
-    onJump={(cfi) => ((picking = null), jumpTo(cfi))}
-    onClose={() => (picking = null)}
+    onAdd={charCtrl.startNew}
+    onEdit={(c) => (charCtrl.editing = { character: c, isNew: false, quote: '' })}
+    onAlias={(c, w) => charCtrl.store(withAlias(c, w))}
+    onPassage={charCtrl.addPassage}
+    onJump={(cfi) => ((charCtrl.picking = null), jumpTo(cfi))}
+    onClose={() => (charCtrl.picking = null)}
   />
 {/if}
-{#if editingChar}
-  {@const c = editingChar.character}
+{#if charCtrl.editing}
+  {@const c = charCtrl.editing.character}
   <CharacterDialog
     character={c}
-    isNew={editingChar.isNew}
-    quote={editingChar.quote}
-    onSave={storeCharacter}
-    onDelete={editingChar.isNew ? undefined : () => removeCharacter(c.id)}
-    onCancel={() => (editingChar = null)}
+    isNew={charCtrl.editing.isNew}
+    quote={charCtrl.editing.quote}
+    onSave={charCtrl.store}
+    onDelete={charCtrl.editing.isNew ? undefined : () => charCtrl.remove(c.id)}
+    onCancel={() => (charCtrl.editing = null)}
   />
 {/if}
 
