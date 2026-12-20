@@ -7,7 +7,8 @@
 
 **Readahead :: Your way to read anything**
 
-[![try it live](https://img.shields.io/badge/try%20it%20live-readahead.someshelf.com-a4202a?style=flat-square)](https://readahead.someshelf.com)
+[![try it live](https://img.shields.io/badge/try%20it%20live-readahead.someshelf.com-a4202a?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjkiLz48cGF0aCBkPSJNMyAxMmgxOE0xMiAzYzIuNSAyLjcgMy44IDUuNyAzLjggOXMtMS4zIDYuMy0zLjggOWMtMi41LTIuNy0zLjgtNS43LTMuOC05UzkuNSA1LjcgMTIgM3oiLz48L3N2Zz4%3D)](https://readahead.someshelf.com)
+[![website](https://img.shields.io/badge/website-timurcravtov.github.io-2d2d2d?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjkiLz48cGF0aCBkPSJNMyAxMmgxOE0xMiAzYzIuNSAyLjcgMy44IDUuNyAzLjggOXMtMS4zIDYuMy0zLjggOWMtMi41LTIuNy0zLjgtNS43LTMuOC05UzkuNSA1LjcgMTIgM3oiLz48L3N2Zz4%3D)](https://timurcravtov.github.io/Readahead/)
 [![release](https://img.shields.io/github/v/release/TimurCravtov/Readahead?style=flat-square&color=a4202a)](https://github.com/TimurCravtov/Readahead/releases/latest)
 [![platforms](https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Android-2d2d2d?style=flat-square)](#download)
 [![formats](https://img.shields.io/badge/formats-EPUB%20%C2%B7%20PDF%20%C2%B7%20MOBI%20%C2%B7%20FB2%20%C2%B7%20CBZ-a4202a?style=flat-square)](#about)
