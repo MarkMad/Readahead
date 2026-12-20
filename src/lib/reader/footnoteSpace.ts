@@ -1,14 +1,21 @@
-// Room for the page footnotes, as in a printed book: the page keeps its size, and the text that would sit under the notes
-// panel moves on to the next page. An empty spacer is put into the chapter just before the first line the panel would
-// cover, filling the rest of the column, so everything after it flows on. Nothing before the spacer moves, so pages that
-// were already read stay as they were, and the view never has to lay itself out again (no blink, no lost place).
+// The page footnotes, set as in a printed book: at the foot of each column (so each page of a two-page spread has its
+// own), drawn in the chapter itself. Being part of the page, they turn with it, and the next page's are there before it
+// comes in. The page keeps its size: the text that would sit under a column's notes moves on to the next page. An empty
+// spacer is put into the chapter just before the first line they would cover, filling the rest of the column, so
+// everything after it flows on. Nothing before the spacer moves, so pages already read stay as they were.
 //
-// The spacers are not part of the book: vendor/foliate-js/epubcfi.js skips them, so reading positions and highlights are
-// the same with or without them. They are tied to the page size and the text settings, so a change of either clears them.
+// Neither is part of the book: vendor/foliate-js/epubcfi.js skips them, so reading positions and highlights are the same
+// with or without them, and the notes are drawn in a shadow root, out of reach of the book's styles, its search and read
+// aloud. They are tied to the page size and the text settings, so a change of either clears them.
 //
 // Paginated, horizontal, left-to-right text only; anything else keeps the notes panel over the page.
+import type { PageFootnote } from './pageFootnotes'
 
 export const SPACER_ATTR = 'data-readahead-spacer'
+/** The notes at the foot of a column. Its value: the references the column holds as set (their keys, in order). */
+export const NOTES_ATTR = 'data-readahead-notes'
+/** The left of the column the notes are for, in the chapter's coordinates. */
+const COLUMN_ATTR = 'data-readahead-column'
 
 /** One page of the chapter, in the chapter frame's own coordinates (x across the whole chapter, y down the column). */
 export interface PageGeometry {
@@ -53,19 +60,11 @@ export function pageGeometry(doc: Document, host: HTMLElement, offset = 0): Page
   return { doc, frame, size, page, columns, bottom: html.clientHeight }
 }
 
-/** The page in the app's coordinates, to look for the footnote references on it. */
-export function pageArea(g: PageGeometry): { left: number; right: number; top: number; bottom: number } {
-  return {
-    left: g.frame.left + g.page * g.size,
-    right: g.frame.left + (g.page + 1) * g.size,
-    top: g.frame.top,
-    bottom: g.frame.top + g.bottom,
-  }
-}
+export type Column = { left: number; right: number }
 
-/** The page's columns in the app's coordinates, to put its notes in reading order. */
-export function pageColumns(g: PageGeometry): { left: number; right: number }[] {
-  return g.columns.map((c) => ({ left: g.frame.left + c.left, right: g.frame.left + c.right }))
+/** A column in the app's coordinates, to look for the footnote references in it. */
+export function columnArea(g: PageGeometry, col: Column): { left: number; right: number; top: number; bottom: number } {
+  return { left: g.frame.left + col.left, right: g.frame.left + col.right, top: g.frame.top, bottom: g.frame.top + g.bottom }
 }
 
 /** What the spacers were made for: a change means they no longer fit and must go. */
@@ -98,27 +97,64 @@ function removeSpacer(s: HTMLElement) {
   }
 }
 
-export function clearSpacers(doc: Document) {
-  for (const s of spacers(doc)) removeSpacer(s)
-}
+const noteBoxes = (doc: Document) => Array.from(doc.querySelectorAll<HTMLElement>(`[${NOTES_ATTR}]`))
+const keysOf = (notes: PageFootnote[]) => notes.map((n) => n.key).join(' ')
 
-/** The spacers on this page or after it. Any made for later pages are stale once this page changes. */
-export function clearSpacersFrom(g: PageGeometry) {
-  const from = g.page * g.size
-  for (const s of spacers(g.doc)) if (s.getBoundingClientRect().left >= from - 1) removeSpacer(s)
+/** Whether the chapter has anything of this in it. */
+export function hasInjected(doc: Document): boolean {
+  return !!doc.querySelector(`[${SPACER_ATTR}], [${NOTES_ATTR}]`)
 }
 
 /**
- * Whether this page's room is made ('made'), not made ('none'), or was made but no longer reaches the bottom of its
- * column ('stale': something above it changed size, a picture that loaded late) and has to be made again.
+ * Lays the chapter out again from scratch. After text moves from column to column, Chromium (WebView2) can go on painting
+ * some of what follows where it was before, two lines drawn over each other, even though the layout itself is right; a
+ * full layout puts it right. It is cheap: a millisecond for a long chapter. Run after every change to the chapter, before
+ * anything can be painted.
  */
-export function roomState(g: PageGeometry): 'none' | 'made' | 'stale' {
-  const from = g.page * g.size
-  const mine = spacers(g.doc)
+function relayout(doc: Document) {
+  const { style } = doc.documentElement
+  const width = style.getPropertyValue('column-width')
+  if (!parseFloat(width)) return
+  const priority = style.getPropertyPriority('column-width')
+  style.setProperty('column-width', `${parseFloat(width) - 1}px`, 'important')
+  doc.documentElement.getBoundingClientRect()
+  style.setProperty('column-width', width, priority)
+  doc.documentElement.getBoundingClientRect()
+}
+
+export function clearAll(doc: Document) {
+  for (const b of noteBoxes(doc)) b.remove()
+  for (const s of spacers(doc)) removeSpacer(s)
+  relayout(doc)
+}
+
+/**
+ * Takes out what was set from `x` on (chapter coordinates): for a column that changed, and every one after it, which it
+ * changes too. True if there was any.
+ */
+export function clearFrom(doc: Document, x: number): boolean {
+  const boxes = noteBoxes(doc).filter((b) => Number(b.getAttribute(COLUMN_ATTR)) >= x - 1)
+  // Where the spacers are before any goes: taking one out moves the text after it, and the spacers in it.
+  const doomed = spacers(doc).filter((s) => s.getBoundingClientRect().left >= x - 1)
+  for (const b of boxes) b.remove()
+  for (const s of doomed) removeSpacer(s)
+  if (doomed.length) relayout(doc)
+  return boxes.length + doomed.length > 0
+}
+
+/**
+ * Whether column `col` is set for the references it holds now (`found`): its notes are there for them, and the room it
+ * made still reaches the bottom of the column (a picture that loaded late above it would have pushed it on).
+ */
+export function columnMade(g: PageGeometry, col: Column, found: PageFootnote[]): boolean {
+  const inColumn = (x: number) => x >= col.left - 1 && x < col.right + 1
+  const boxes = noteBoxes(g.doc).filter((b) => inColumn(Number(b.getAttribute(COLUMN_ATTR))))
+  const rooms = spacers(g.doc)
     .map((s) => s.getBoundingClientRect())
-    .filter((r) => r.left >= from - 1 && r.left < from + g.size - 1)
-  if (!mine.length) return 'none'
-  return mine.every((r) => r.bottom <= g.bottom + 0.5 && r.bottom >= g.bottom - 6) ? 'made' : 'stale'
+    .filter((r) => inColumn(r.left))
+  if (!boxes.length) return !found.length && !rooms.length
+  if (boxes.length > 1 || rooms.length > 1 || boxes[0]!.getAttribute(NOTES_ATTR) !== keysOf(found)) return false
+  return rooms.every((r) => r.bottom <= g.bottom + 0.5 && r.bottom >= g.bottom - 6)
 }
 
 const BLOCK_DISPLAYS = new Set(['block', 'list-item', 'flow-root', 'table', 'table-cell', 'table-row', 'flex', 'grid'])
@@ -270,17 +306,207 @@ function placeSpacer(g: PageGeometry, col: { left: number; right: number }, cove
   return true
 }
 
-/**
- * Make room on page `g` for a notes panel whose top is at `panelTop` (app coordinates): in each column, everything
- * that would sit under the panel moves on to the next page. Columns are done in order, since cutting one moves text
- * into the next.
- */
-export function makeRoom(g: PageGeometry, panelTop: number) {
-  const cut = panelTop - g.frame.top - 12 // a little air between the last line and the notes
-  if (cut >= g.bottom) return // the panel fits in the bottom margin
-  if (cut < g.bottom * 0.35) return // a panel that tall would leave no page: it stays over the text
-  for (const col of g.columns) {
-    const covered = firstCovered(g, col, cut)
-    if (covered) placeSpacer(g, col, covered)
+/** Between the last line of text and the notes. */
+const AIR = 12
+
+/** The bottom of the line a reference is on (chapter coordinates): it stays on the page if the cut is at or below it. */
+function lineBottom(g: PageGeometry, col: Column, n: PageFootnote): number {
+  const y = n.y - g.frame.top
+  const foot = n.bottom - g.frame.top
+  // The first character of the line, as firstCovered measures lines.
+  const caret = g.doc.caretRangeFromPoint?.(col.left + 2, y)
+  const node = caret?.startContainer
+  const r = caret && node?.nodeType === 3 ? charRect(g.doc, node as Text, caret.startOffset) : null
+  if (!r || r.right < col.left - 2 || r.left > col.right + 2 || r.top > y + 4 || r.bottom < y - 4) return foot + 4
+  return Math.max(r.bottom, foot)
+}
+
+const BOX_CSS = `
+  .notes {
+    all: initial; display: block; box-sizing: border-box;
+    font-family: var(--ra-notes-font, serif); font-size: var(--ra-notes-size, 13px); line-height: 1.4;
+    color: var(--ra-fg, currentColor); text-align: start; -webkit-user-select: none; user-select: none; cursor: default;
   }
+  .rule {
+    width: min(30%, 10em); height: 0; margin: 0 0 0.45em;
+    border-top: 1px solid color-mix(in srgb, var(--ra-fg, currentColor) 40%, transparent);
+  }
+  ol {
+    list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.15em;
+    max-height: var(--ra-notes-max, 40vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  }
+  ol::-webkit-scrollbar { display: none; }
+  /* More than fits: the last line fades, and the rest scrolls. */
+  .notes.clipped ol {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.6em), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 1.6em), transparent);
+  }
+  li { margin: 0; padding: 0; }
+  button {
+    all: unset; box-sizing: border-box; display: flex; align-items: baseline; gap: 0.45em;
+    width: calc(100% + 0.5em); margin: 0 -0.25em; padding: 0.05em 0.25em; border-radius: 5px; cursor: pointer;
+  }
+  button:hover { background: color-mix(in srgb, var(--ra-fg, currentColor) 7%, transparent); }
+  button:focus-visible { outline: 2px solid var(--ra-accent, currentColor); outline-offset: -2px; }
+  .ref {
+    flex-shrink: 0; font-size: 0.85em; font-weight: 600; font-variant-numeric: tabular-nums;
+    color: var(--ra-accent, currentColor);
+  }
+  button:hover .ref { text-decoration: underline; text-underline-offset: 2px; }
+  .text {
+    min-width: 0; white-space: pre-line; overflow-wrap: anywhere;
+    color: color-mix(in srgb, var(--ra-fg, currentColor) 84%, var(--ra-bg, transparent));
+  }
+`
+
+/** What the notes say about themselves, and what a click on one does. */
+export interface NotesText {
+  label: string
+  goTo: string
+  open: (href: string) => void
+}
+
+/** The notes of a column, laid out (out of sight) at its top to be measured. */
+function makeBox(g: PageGeometry, col: Column, notes: PageFootnote[], text: NotesText): HTMLElement {
+  const { doc } = g
+  const body = doc.defaultView!.getComputedStyle(doc.body)
+  const size = Math.max(12, Math.min(15, Math.round(parseFloat(body.fontSize) * 0.8)))
+  const box = doc.createElement('div')
+  box.setAttribute(NOTES_ATTR, keysOf(notes))
+  box.setAttribute(COLUMN_ATTR, String(col.left))
+  box.setAttribute('role', 'note')
+  box.setAttribute('aria-label', text.label)
+  box.style.cssText = [
+    'position: absolute',
+    `left: ${col.left}px`,
+    'top: 0',
+    `width: ${col.right - col.left}px`,
+    'height: auto',
+    'margin: 0',
+    'padding: 0',
+    'border: 0',
+    'display: block',
+    'visibility: hidden',
+    'z-index: 1',
+    'background: none',
+    'transform: none',
+  ]
+    .map((d) => `${d} !important`)
+    .join(';')
+  box.style.setProperty('--ra-notes-font', body.fontFamily)
+  box.style.setProperty('--ra-notes-size', `${size}px`)
+  box.style.setProperty('--ra-notes-max', `${Math.round(g.bottom * 0.36)}px`)
+  const root = box.attachShadow({ mode: 'open' })
+  root.innerHTML = `<style>${BOX_CSS}</style><div class="notes"><div class="rule"></div><ol></ol></div>`
+  const ol = root.querySelector('ol')!
+  for (const n of notes) {
+    const button = doc.createElement('button')
+    button.type = 'button'
+    button.title = text.goTo
+    const ref = doc.createElement('span')
+    ref.className = 'ref'
+    ref.textContent = n.marker
+    const words = doc.createElement('span')
+    words.className = 'text'
+    words.textContent = n.text
+    button.append(ref, words)
+    // Kept from the page, where a click would turn it or look up a word.
+    button.addEventListener('click', (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      text.open(n.href)
+    })
+    const li = doc.createElement('li')
+    li.append(button)
+    ol.append(li)
+  }
+  const notesEl = root.querySelector('.notes')!
+  ol.addEventListener('scroll', () => notesEl.classList.toggle('clipped', ol.scrollTop + ol.clientHeight < ol.scrollHeight - 1), {
+    passive: true,
+  })
+  doc.documentElement.append(box)
+  return box
+}
+
+/** The notes' list starts this far below the top of the box (under the rule). */
+function listTop(box: HTMLElement): number {
+  const ol = box.shadowRoot?.querySelector('ol')
+  return ol ? ol.getBoundingClientRect().top - box.getBoundingClientRect().top : 0
+}
+
+/** The least a box is worth showing at: the rule and three lines. */
+function leastHeight(box: HTMLElement): number {
+  const size = parseFloat(box.style.getPropertyValue('--ra-notes-size')) || 13
+  return listTop(box) + size * 1.4 * 3
+}
+
+/** Fits the notes into `room`: what does not fit scrolls, its last line fading. */
+function fitBox(box: HTMLElement, room: number) {
+  box.style.setProperty('--ra-notes-max', `${Math.max(0, Math.floor(room - listTop(box)))}px`)
+}
+
+function showBox(g: PageGeometry, box: HTMLElement) {
+  box.style.setProperty('display', 'block', 'important')
+  const ol = box.shadowRoot?.querySelector('ol')
+  if (ol) box.shadowRoot!.querySelector('.notes')!.classList.toggle('clipped', ol.scrollHeight > ol.clientHeight + 1)
+  box.style.setProperty('top', `${Math.floor(g.bottom - box.getBoundingClientRect().height)}px`, 'important')
+  box.style.setProperty('visibility', 'visible', 'important')
+}
+
+/**
+ * Sets column `col` of page `g` for the references in it (`found`, as the column holds them with nothing set in it):
+ * their notes at its foot, and the text that would be under them moved on. A reference so near the foot that not even a
+ * few lines of its note would fit under it goes on with its line, to the next page. Returns the notes it shows.
+ */
+export function setColumn(g: PageGeometry, col: Column, found: PageFootnote[], text: NotesText): PageFootnote[] {
+  if (!found.length) return []
+  const lines = new Map(found.map((n) => [n, lineBottom(g, col, n)]))
+  let notes = found
+  // The cut stays at or above this, so the lines of the references sent on do go.
+  let ceiling = g.bottom
+  let cut = g.bottom
+  let box: HTMLElement | null = null
+  for (let round = 0; round < 4; round++) {
+    box?.remove()
+    box = null
+    if (!notes.length) {
+      cut = ceiling
+      break
+    }
+    box = makeBox(g, col, notes, text)
+    const h = box.getBoundingClientRect().height
+    cut = Math.min(g.bottom - h - AIR, ceiling)
+    const low = Math.max(...notes.map((n) => lines.get(n)!))
+    if (low <= cut + 0.5) break
+    // A reference under the cut. Its note fits below its line, if only in part: it stays, and the note scrolls.
+    const room = g.bottom - low - AIR
+    if (room >= Math.min(h, leastHeight(box))) {
+      fitBox(box, room)
+      cut = low
+      break
+    }
+    // It does not: it goes on with its line, and its note with it.
+    const sent = notes.filter((n) => lines.get(n)! > cut + 0.5)
+    ceiling = Math.min(ceiling, ...sent.map((n) => lines.get(n)! - 1))
+    notes = notes.filter((n) => !sent.includes(n))
+  }
+  box?.style.setProperty('display', 'none', 'important') // out of the way of the lines being measured
+  let placed = false
+  if (cut < g.bottom - 0.5) {
+    const covered = firstCovered(g, col, cut)
+    if (covered) placed = placeSpacer(g, col, covered)
+  }
+  // The references the column holds now, to know it as set next time: only those kept, if the rest did go on.
+  const holds = placed ? notes : found
+  if (box) {
+    box.setAttribute(NOTES_ATTR, keysOf(holds))
+    showBox(g, box)
+  } else {
+    // Every reference went on: an empty box still says the column is set.
+    const empty = makeBox(g, col, [], text)
+    empty.setAttribute(NOTES_ATTR, keysOf(holds))
+    empty.style.setProperty('display', 'none', 'important')
+  }
+  if (placed) relayout(g.doc)
+  return notes
 }

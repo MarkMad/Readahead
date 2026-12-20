@@ -59,6 +59,8 @@ export function bookCSS(
     html {
       color-scheme: ${isDark(bg) ? 'dark' : 'light'};
       font-size: ${s.fontSize}px !important;
+      /* For the page footnotes set in the page (footnoteSpace.ts), so they change colour with the theme. */
+      --ra-fg: ${fg}; --ra-bg: ${bg}; --ra-accent: ${accent};
     }
     html, body {
       background: ${opts.sheet ? 'transparent' : bg} !important;

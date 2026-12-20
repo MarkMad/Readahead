@@ -12,6 +12,9 @@ export interface PageFootnote {
   text: string
   /** Book-resolved href, for opening the full note panel or jumping to it. */
   href: string
+  /** Where its reference is on screen (app coordinates): its middle, and its foot. */
+  y: number
+  bottom: number
 }
 
 export type FootnoteDocCache = Map<number, Promise<Document | null>>
@@ -266,6 +269,7 @@ export async function findFootnotesIn(
     marker: string
     sortX: number
     sortY: number
+    bottom: number
   }[] = []
 
   for (const { doc, index } of contents) {
@@ -290,7 +294,7 @@ export async function findFootnotesIn(
       const resolvedHref = section?.resolveHref?.(rawHref) ?? rawHref
       const marker = formatMarker(a.textContent ?? '')
       if (!marker) continue
-      candidates.push({ a, doc, sectionIndex, rawHref, resolvedHref, marker, sortX: cx, sortY: cy })
+      candidates.push({ a, doc, sectionIndex, rawHref, resolvedHref, marker, sortX: cx, sortY: cy, bottom: frame.top + rect.bottom })
     }
   }
 
@@ -333,7 +337,7 @@ export async function findFootnotesIn(
     const text = extractFootnoteText(targetDoc, target, c.marker)
     if (!text) continue
     seen.add(key)
-    notes.push({ key, marker: c.marker, text, href: c.resolvedHref })
+    notes.push({ key, marker: c.marker, text, href: c.resolvedHref, y: c.sortY, bottom: c.bottom })
   }
 
   return notes

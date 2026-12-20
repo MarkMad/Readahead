@@ -188,10 +188,11 @@ export const compare = (a, b) => {
 const isTextNode = ({ nodeType }) => nodeType === 3 || nodeType === 4
 const isElementNode = ({ nodeType }) => nodeType === 1
 
-// Readahead patch: the reader puts empty spacer elements into a chapter to leave room for the page footnotes
+// Readahead patch: the reader puts the page footnotes into a chapter, with empty spacer elements to leave room for them
 // (src/lib/reader/footnoteSpace.ts). They are not part of the book: skipping them here also joins the text on either
 // side back into one chunk, so every CFI (reading position, highlights, bookmarks) is the same with or without them.
-const isInjected = node => isElementNode(node) && node.hasAttribute('data-readahead-spacer')
+const isInjected = node => isElementNode(node)
+    && (node.hasAttribute('data-readahead-spacer') || node.hasAttribute('data-readahead-notes'))
 
 const getChildNodes = (node, filter) => {
     const nodes = Array.from(node.childNodes)

@@ -12,7 +12,7 @@
   import { ScreenPages, pageInfoFrom, formatPage, formatPercent } from './pageinfo'
   import { bookCSS, onThemeChange } from './bookStyles'
   import { findFootnotesIn, findVisibleFootnotes, type FootnoteDocCache, type PageFootnote } from './pageFootnotes'
-  import { SPACER_ATTR, clearSpacers, clearSpacersFrom, layoutKey, makeRoom, pageArea, pageColumns, pageGeometry, roomState, type PageGeometry } from './footnoteSpace'
+  import { NOTES_ATTR, clearAll, clearFrom, columnArea, columnMade, hasInjected, layoutKey, pageGeometry, setColumn, type NotesText, type PageGeometry } from './footnoteSpace'
   import { coverUrl, readBookFile, saveProgress, type Book } from '../library/library'
   import { openLink } from '../platform/links'
   import LookupSheet from '../lookup/LookupSheet.svelte'
@@ -776,51 +776,47 @@
   let noteView: FoliateView | null = null
   let pageNotes = $state<PageFootnote[]>([])
   let pageNotesCollapsed = $state(false)
+  /** The page's notes are set in the page itself (footnoteSpace.ts), not in the panel over it. */
+  let notesInPage = $state(false)
   const footnoteDocs: FootnoteDocCache = new Map()
   const footnoteMargins = $derived(marginValues(settings.margins))
   const notesFont = $derived(Math.max(12, Math.min(15, Math.round(settings.fontSize * 0.8))))
   const onSheet = $derived(settings.theme === 'book' && settings.layout !== 'scroll' && !fixedBook)
 
-  // The notes of a page sit under its text as in a printed book: the text that would be under the panel moves on to the
-  // next page (footnoteSpace.ts), the page itself keeps its size. The next page is made ready while this one is read, so
-  // turning to it changes nothing on screen. Scrolled books keep the panel over the text.
+  // The notes of a page are set in the page, as in a printed book (footnoteSpace.ts): at the foot of each column, the text
+  // that would be under them moved on to the next page. Being part of the page, they turn with it; the next page is set
+  // while this one is read, so turning to it changes nothing on screen. Scrolled books, and text set right to left or
+  // downwards, keep the panel over the page.
   let arrangeToken = 0
-  /** The notes of a page not on screen yet, laid out out of sight to learn how tall the panel will be. */
-  let measureNotes = $state<PageFootnote[]>([])
   const spacerLayout = new WeakMap<Document, string>()
   const sameNotes = (a: PageFootnote[], b: PageFootnote[]) => a.length === b.length && a.every((n, i) => n.key === b[i]?.key)
-
-  async function panelTopFor(notes: PageFootnote[]): Promise<number> {
-    measureNotes = notes
-    await tick()
-    return stage?.querySelector('.page-notes.measure')?.getBoundingClientRect().top ?? Infinity
+  const notesText: NotesText = {
+    get label() {
+      return t('reader.footnote')
+    },
+    get goTo() {
+      return t('reader.goToNote')
+    },
+    open: (href) => view?.goTo(href), // recorded in the history, so Back returns here
   }
 
-  /** Make room on page `g` for its notes. Returns the notes still on it once the text under the panel has moved on. */
-  async function roomFor(v: FoliateView, g: PageGeometry, notes: PageFootnote[], stale: () => boolean) {
-    const top = await panelTopFor(notes)
-    if (stale()) return null
-    clearSpacersFrom(g)
-    makeRoom(g, top)
-    let left = await findFootnotesIn(v, pageArea(g), footnoteDocs, pageColumns(g))
-    if (stale()) return null
-    if (left.length < notes.length) {
-      // A marker moved on with its line, so a smaller panel may do: kept only if no marker comes back with it.
-      const smaller = await panelTopFor(left)
+  /** Sets the columns of page `g` for their notes, in order, since setting one moves text into the next. Its notes. */
+  async function setPage(v: FoliateView, g: PageGeometry, stale: () => boolean): Promise<PageFootnote[] | null> {
+    const shown: PageFootnote[] = []
+    for (const col of g.columns) {
+      const find = () => findFootnotesIn(v, columnArea(g, col), footnoteDocs)
+      let found = await find()
       if (stale()) return null
-      if (smaller > top + 4) {
-        clearSpacersFrom(g)
-        makeRoom(g, smaller)
-        const again = await findFootnotesIn(v, pageArea(g), footnoteDocs, pageColumns(g))
-        if (stale()) return null
-        if (sameNotes(again, left)) return left
-        clearSpacersFrom(g)
-        makeRoom(g, top)
-        left = await findFootnotesIn(v, pageArea(g), footnoteDocs, pageColumns(g))
-        if (stale()) return null
+      if (!columnMade(g, col, found)) {
+        if (clearFrom(g.doc, col.left)) {
+          found = await find() // what the column holds with nothing set in it
+          if (stale()) return null
+        }
+        found = setColumn(g, col, found, notesText)
       }
+      shown.push(...found)
     }
-    return left
+    return shown
   }
 
   function showNotes(found: PageFootnote[]) {
@@ -842,6 +838,19 @@
     if (stale()) return
     const g = doc && !v.renderer.scrolled ? pageGeometry(doc, host) : null
     if (!doc || !g) {
+      notesInPage = false
+      if (doc && hasInjected(doc)) {
+        // Set for pages, they would leave gaps in scrolled text: take them out, and come back to the text on screen.
+        const frame = doc.defaultView?.frameElement?.getBoundingClientRect()
+        const area = host.getBoundingClientRect()
+        const start = frame && doc.caretRangeFromPoint?.(area.left - frame.left + 8, area.top - frame.top + 8)
+        clearAll(doc)
+        spacerLayout.delete(doc)
+        if (start) {
+          await v.renderer.scrollToAnchor?.(start)
+          return
+        }
+      }
       const found = await findVisibleFootnotes(v, host, footnoteDocs)
       if (!stale()) showNotes(found)
       return
@@ -849,31 +858,43 @@
     const key = layoutKey(g)
     if (spacerLayout.get(doc) !== key) {
       spacerLayout.set(doc, key)
-      if (doc.querySelector(`[${SPACER_ATTR}]`)) {
-        // Made for another page size or text size: take them out, and come back to the text that is on screen.
+      if (hasInjected(doc)) {
+        // Set for another page size or text size: take them out, and come back to the text that is on screen.
         const start = doc.caretRangeFromPoint?.(g.columns[0]!.left + 2, 2)
-        clearSpacers(doc)
+        clearAll(doc)
         if (start) {
           await v.renderer.scrollToAnchor?.(start) // its relocate arranges the page again
           return
         }
       }
     }
-    let notes = await findFootnotesIn(v, pageArea(g), footnoteDocs, pageColumns(g))
-    if (stale()) return
-    if (notes.length && roomState(g) !== 'made') {
-      const left = await roomFor(v, g, notes, stale)
-      if (!left) return
-      notes = left
-    }
-    showNotes(notes)
+    const shown = await setPage(v, g, stale)
+    if (!shown) return
+    notesInPage = true
+    showNotes(shown)
     // The next page, out of sight.
     const next = pageGeometry(doc, host, 1)
-    if (next && roomState(next) !== 'made') {
-      const upcoming = await findFootnotesIn(v, pageArea(next), footnoteDocs, pageColumns(next))
-      if (!stale() && upcoming.length) await roomFor(v, next, upcoming, stale)
+    if (next) await setPage(v, next, stale)
+  }
+
+  /** Where the page's notes are on screen (app coordinates), to keep the bottom bar off them. */
+  function notesBand(): { top: number; bottom: number } | null {
+    if (!pageNotes.length || note) return null
+    if (!notesInPage) return stage.querySelector('.page-notes')?.getBoundingClientRect() ?? null
+    const doc = view?.renderer.getContents?.()[0]?.doc
+    const frame = doc?.defaultView?.frameElement?.getBoundingClientRect()
+    if (!doc || !frame || !host) return null
+    const area = host.getBoundingClientRect()
+    let top = Infinity
+    let bottom = -Infinity
+    for (const box of doc.querySelectorAll(`[${NOTES_ATTR}]`)) {
+      const r = box.getBoundingClientRect()
+      const left = frame.left + r.left
+      if (!r.height || left + r.width < area.left || left > area.right) continue
+      top = Math.min(top, frame.top + r.top)
+      bottom = Math.max(bottom, frame.top + r.bottom)
     }
-    if (!stale()) measureNotes = []
+    return top < bottom ? { top, bottom } : null
   }
   /** A link that leaves the book: left to the page engine, it would open over the app. */
   function openOutside(e: Event) {
@@ -1335,7 +1356,7 @@
       if (controlsVisible && hoverShown) armHide()
       return
     }
-    const fnBox = pageNotes.length && !note ? stage.querySelector('.page-notes:not(.measure)')?.getBoundingClientRect() : null
+    const fnBox = notesBand()
     if (fnBox && y >= fnBox.top - 8 && y <= fnBox.bottom) {
       if (controlsVisible && hoverShown) armHide()
       return
@@ -2245,7 +2266,7 @@
       else if (searchOpen) closeSearch()
       else if (fullscreen.on) exitFullscreen()
       else if (note) closeNote()
-      else if (pageNotes.length && !pageNotesCollapsed) pageNotesCollapsed = true
+      else if (pageNotes.length && !pageNotesCollapsed && !notesInPage) pageNotesCollapsed = true
       else if (settingsOpen) closeSettings()
       else onBack()
       return
@@ -2449,10 +2470,9 @@
       bind:this={host}
     ></div>
   </div>
-  {#snippet notesPanel(list: PageFootnote[], measure: boolean)}
+  {#if pageNotes.length && !pageNotesCollapsed && !note && !notesInPage}
     <aside
       class="page-notes"
-      class:measure
       class:aloud
       class:sheet={onSheet}
       style:--cols-set={settings.layout === 'double' ? 2 : 1}
@@ -2464,13 +2484,11 @@
         : `calc(${footnoteMargins.maxInlineSize} - ${footnoteMargins.gap})`}
       style:font-family={FONTS.find((f) => f.id === settings.font)?.stack ?? 'Georgia, serif'}
       style:font-size="{notesFont}px"
-      aria-label={measure ? undefined : t('reader.footnote')}
-      aria-hidden={measure ? 'true' : undefined}
-      inert={measure}
+      aria-label={t('reader.footnote')}
     >
       <div class="page-notes-inner">
         <ol>
-          {#each list as fn (fn.key)}
+          {#each pageNotes as fn (fn.key)}
             <li>
               <button type="button" class="fn-item" title={t('reader.goToNote')} onclick={() => view?.goTo(fn.href)}>
                 <span class="fn-ref">{fn.marker}</span>
@@ -2484,9 +2502,7 @@
         </button>
       </div>
     </aside>
-  {/snippet}
-  {#if pageNotes.length && !pageNotesCollapsed && !note}{@render notesPanel(pageNotes, false)}{/if}
-  {#if measureNotes.length}{@render notesPanel(measureNotes, true)}{/if}
+  {/if}
   {#if error}<p class="error">{error}</p>{/if}
   {#if fullscreen.on && settings.fullscreenInfo}<StatusClock />{/if}
 
@@ -2554,7 +2570,7 @@
     <div class="note-body" bind:this={noteHost}></div>
   </div>
   <footer class:faded={controlsVisible}>
-    {#if pageNotes.length && pageNotesCollapsed && !note}
+    {#if pageNotes.length && pageNotesCollapsed && !note && !notesInPage}
       <button type="button" class="fn-pill" onclick={() => (pageNotesCollapsed = false)}>
         {pageNotes.map((n) => `[${n.marker}]`).join(' ')}
       </button>
@@ -2800,8 +2816,6 @@
     color: var(--fg);
   }
   .page-notes.aloud { bottom: calc(var(--footer-h) + 52px); }
-  /* The same panel for a page not on screen yet, only to be measured (see `panelTopFor`). */
-  .page-notes.measure { visibility: hidden; pointer-events: none; }
   /* The Book theme: the notes are the foot of the paper, as in a printed book: on the sheet (same width as in .host.sheet),
      in the paper's own colour and grain, under a thin rule the width of the text. */
   .page-notes.sheet {
