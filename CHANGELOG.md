@@ -9,6 +9,16 @@ each with a list.
 
 ## Unreleased
 
+### New
+
+- In a narrated book, select text and tap "Read aloud from here" to start the recording at that paragraph.
+
+### Improved
+
+- Turn pages or jump around while a narrated book plays: the page no longer jumps back to the sentence being said. Tap
+  "Play from this page" to listen from where you are, or "Back to the narration" to return to it.
+- Switching between the recording and the synthetic voice carries on from the sentence being said, not the top of the page.
+
 ## 0.13.0 — 2026-12-20
 
 ### New
