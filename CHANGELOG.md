@@ -9,6 +9,8 @@ each with a list.
 
 ## Unreleased
 
+## 0.13.2 — 2026-12-20
+
 ### New
 
 - Pick the colour of the sentence being read aloud or narrated, in Settings → Appearance.
