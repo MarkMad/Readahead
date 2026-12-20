@@ -14,8 +14,10 @@
   import { createPanGesture } from './panGesture'
   import { createPullBookmark } from './pullBookmark.svelte'
   import { createBookSearch, MATCH_COLOR } from './bookSearch.svelte'
-  import { createBookmarkController, sortByBook } from './bookmarkController.svelte'
-  import { createCharacterController, type CharacterPassage } from '../characters/characterController.svelte'
+  import { createBookmarkController } from './bookmarkController.svelte'
+  import { createCharacterController } from '../characters/characterController.svelte'
+  import { createHighlightController, hasTextLayer, withDot } from './highlightController.svelte'
+  import { createZoomController } from './zoomController.svelte'
   import { bookCSS, onThemeChange } from './bookStyles'
   import { findFootnotesIn, findVisibleFootnotes, type FootnoteDocCache, type PageFootnote } from './pageFootnotes'
   import { NOTES_ATTR, clearAll, clearFrom, columnArea, columnMade, hasInjected, layoutKey, pageGeometry, setColumn, type NotesText, type PageGeometry } from './footnoteSpace'
@@ -37,7 +39,7 @@
   import SettingsPanel from '../settings/SettingsPanel.svelte'
   import HighlightToolbar from './HighlightToolbar.svelte'
   import StatusClock from './StatusClock.svelte'
-  import { attachZoom, type ZoomPoint } from './zoomGestures'
+  import { attachZoom } from './zoomGestures'
   import TocPanel from './TocPanel.svelte'
   import AnnotationsPanel, { type PanelTab } from './AnnotationsPanel.svelte'
   import SearchBar from './SearchBar.svelte'
@@ -48,19 +50,9 @@
   import CharacterSheet from '../characters/CharacterSheet.svelte'
   import CharacterDialog from '../characters/CharacterDialog.svelte'
   import { newCharacter, withAlias } from '../characters/characters'
-  import {
-    colorValue,
-    deleteHighlight,
-    HIGHLIGHT_COLORS,
-    listHighlights,
-    saveHighlight,
-    setHighlightProgress,
-    type Highlight,
-    type HighlightColor,
-    type HighlightStyle,
-  } from './highlights'
+  import { colorValue, type HighlightStyle } from './highlights'
   import { exitFullscreen, fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
-  import { settings, updateSettings, toggleTheme, marginValues, FONTS, DEFAULT_FONT_SIZE, PAGE_TURNS, KEEP_AWAKE, type ReaderSettings } from '../settings/settings.svelte'
+  import { settings, toggleTheme, marginValues, FONTS, PAGE_TURNS, KEEP_AWAKE, type ReaderSettings } from '../settings/settings.svelte'
 
   let { book, startAt = null, onBack }: { book: Book; startAt?: string | null; onBack: () => void } = $props()
 
@@ -77,209 +69,21 @@
   let settingsOpen = $state(false)
   /** Comics and other fixed-layout books can't change font or layout. */
   let fixedLayout = $state(false)
-  // Highlights. Selecting text opens a toolbar to highlight or underline it in one
-  // of five colours; clicking an existing highlight opens the same toolbar to
-  // change or remove it. They are stored per book and redrawn when it opens.
-  let highlights = $state<Highlight[]>([])
-  type Anchor = { left: number; right: number; top: number; bottom: number }
-  let toolbar = $state<{
-    mode: 'new' | 'edit'
-    anchor: Anchor
-    style: HighlightStyle
-    color: HighlightColor | null
-    doc: Document
-    cfi: string
-    /** Only for a new selection. */
-    index?: number
-    text?: string
-  } | null>(null)
-  /** When a click last landed on an existing highlight (so the page-click handler can stand aside). */
-  let highlightHitAt = 0
-
-  function closeToolbar() {
-    toolbar = null
-  }
-
   /** Where the pointer last was, in window coordinates. */
   let pointer = { x: 0, y: 0 }
 
-  /** How far a touch selection's handle reaches below its line. */
-  const HANDLE_DROP = 24
-
-  /**
-   * Where to put the toolbar: above the line the pointer was on, centred on the
-   * pointer. A range's own coordinates are relative to the book's iframe, so the
-   * frame's offset is added. Without a pointer (keyboard selection) it goes at
-   * the end of the selection. On a phone it keeps clear of all of the selection
-   * that is on the page, so it hides none of it.
-   */
-  function anchorOf(doc: Document, range: Range, at?: { x: number; y: number }): Anchor | null {
-    const rects = Array.from(range.getClientRects())
-    if (!rects.length) return null
-    const f = doc.defaultView?.frameElement?.getBoundingClientRect()
-    const dx = f?.left ?? 0
-    const dy = f?.top ?? 0
-    if (isMobile) {
-      // The selection may run on to other pages, which lie off this one sideways.
-      const page = view?.renderer.getBoundingClientRect()
-      const shown = rects.filter((r) => r.width > 0 && (!page || (r.left + dx >= page.left - 1 && r.right + dx <= page.right + 1)))
-      if (shown.length) {
-        const x = at?.x ?? (Math.min(...shown.map((r) => r.left)) + Math.max(...shown.map((r) => r.right))) / 2 + dx
-        const top = Math.min(...shown.map((r) => r.top)) + dy
-        // Below, it also has to clear the handle that hangs under the end of the selection.
-        const bottom = Math.max(...shown.map((r) => r.bottom)) + dy + HANDLE_DROP
-        return { left: x, right: x, top, bottom }
-      }
-    }
-    const last = rects[rects.length - 1]!
-    if (!at) return { left: last.right + dx, right: last.right + dx, top: last.top + dy, bottom: last.bottom + dy }
-    const y = at.y - dy
-    const line = rects.reduce((best, r) =>
-      Math.abs((r.top + r.bottom) / 2 - y) < Math.abs((best.top + best.bottom) / 2 - y) ? r : best,
-    )
-    return { left: at.x, right: at.x, top: line.top + dy, bottom: line.bottom + dy }
-  }
-
-  const hasTextLayer = (doc: Document) => !!doc.querySelector('.textLayer')
-
-  /** A highlight with a written note: a dot at the end of its last line. */
-  const withDot =
-    (shape: (rects: DOMRect[], options: never) => Element) => (rects: DOMRect[], options: { color: string }) => {
-      const svg = (name: string) => document.createElementNS('http://www.w3.org/2000/svg', name)
-      const group = svg('g')
-      group.append(shape(rects, options as never))
-      const last = Array.from(rects).at(-1)
-      if (last) {
-        const dot = svg('circle')
-        for (const [name, value] of Object.entries({ cx: last.right, cy: last.top, r: 4, fill: options.color }))
-          dot.setAttribute(name, String(value))
-        group.append(dot)
-      }
-      return group
-    }
-
-  /** Called after a mouse or keyboard selection finishes. */
-  function offerHighlight(doc: Document, index: number, at?: { x: number; y: number }) {
-    const v = view
-    const sel = doc.getSelection()
-    // Of the fixed pages only PDF's have a text layer to anchor a highlight to.
-    if (!v || (v.isFixedLayout && !hasTextLayer(doc)) || !sel || sel.isCollapsed || sel.rangeCount === 0) return
-    const text = sel.toString().trim()
-    const range = sel.getRangeAt(0)
-    const anchor = anchorOf(doc, range, at)
-    if (!text || !anchor) return
-    note && closeNote()
-    toolbar = {
-      mode: 'new',
-      anchor,
-      style: settings.highlightStyle,
-      color: null,
-      doc,
-      cfi: v.getCFI(index, range),
-      index,
-      text,
-    }
-  }
-
-  async function draw(h: Highlight) {
-    await view?.addAnnotation({ value: h.cfi, color: h.color, style: h.style, noted: !!h.note } as never)
-  }
-
-  /** The highlight a note is being written on; one not yet saved when the note started from a selection. */
-  let noting = $state.raw<Highlight | null>(null)
-
-  function writeNote() {
-    const t = toolbar
-    if (!t) return
-    noting = highlights.find((h) => h.cfi === t.cfi) ?? {
-      cfi: t.cfi,
-      section: t.index ?? 0,
-      color: t.color ?? HIGHLIGHT_COLORS[0].id,
-      style: t.style,
-      text: t.text ?? '',
-      progress: lastDetail?.fraction ?? null,
-      createdAt: Date.now(),
-    }
-    t.doc.getSelection()?.removeAllRanges()
-    closeToolbar()
-  }
-
-  async function saveNote(text: string) {
-    const h = noting
-    noting = null
-    const note = text.trim()
-    // Nothing written on a passage that was not highlighted: leave it alone.
-    if (!h || (!note && !highlights.some((x) => x.cfi === h.cfi))) return
-    const next = { ...h, note }
-    highlights = [...highlights.filter((x) => x.cfi !== h.cfi), next]
-    await saveHighlight(book.id, next)
-    await draw(next)
-  }
-
-  async function chooseColor(color: HighlightColor) {
-    const t = toolbar
-    const v = view
-    if (!t || !v) return
-    if (t.mode === 'new') {
-      const h: Highlight = {
-        cfi: t.cfi,
-        section: t.index ?? 0,
-        color,
-        style: t.style,
-        text: t.text ?? '',
-        progress: lastDetail?.fraction ?? null,
-        createdAt: Date.now(),
-        note: highlights.find((x) => x.cfi === t.cfi)?.note, // the same words highlighted again keep their note
-      }
-      highlights = [...highlights.filter((x) => x.cfi !== h.cfi), h]
-      t.doc.getSelection()?.removeAllRanges()
-      closeToolbar()
-      await saveHighlight(book.id, h)
-      await draw(h)
-    } else {
-      const h = highlights.find((x) => x.cfi === t.cfi)
-      if (!h) return
-      await restyle(h, { color })
-      closeToolbar()
-    }
-  }
-
-  async function chooseStyle(style: HighlightStyle) {
-    const t = toolbar
-    if (!t) return
-    updateSettings({ highlightStyle: style })
-    t.style = style
-    if (t.mode === 'edit') {
-      const h = highlights.find((x) => x.cfi === t.cfi)
-      if (h) await restyle(h, { style }) // stays open so the colour can be changed too
-    }
-  }
-
-  async function restyle(h: Highlight, patch: Partial<Pick<Highlight, 'color' | 'style'>>) {
-    const next = { ...h, ...patch }
-    highlights = highlights.map((x) => (x.cfi === h.cfi ? next : x))
-    await saveHighlight(book.id, next)
-    await draw(next)
-  }
-
-  // New shades chosen in the settings: paint the highlights on screen again.
-  $effect(() => {
-    void settings.highlightColors.join()
-    untrack(() => highlights.forEach((h) => void draw(h)))
+  const hlCtrl = createHighlightController({
+    bookId: () => book.id,
+    getView: () => view,
+    getLastDetail: () => lastDetail,
+    getPointer: () => pointer,
+    onBeforeOpen: () => void (note && closeNote()),
   })
 
-  async function removeHighlightAt(cfi: string) {
-    highlights = highlights.filter((x) => x.cfi !== cfi)
-    await view?.deleteAnnotation({ value: cfi })
-    await deleteHighlight(book.id, cfi)
-  }
-
-  async function removeHighlight() {
-    const t = toolbar
-    if (!t) return
-    closeToolbar()
-    await removeHighlightAt(t.cfi)
-  }
+  const zoomCtrl = createZoomController({
+    getView: () => view,
+    getStage: () => stage,
+  })
 
   let drawer = $state<PanelTab | null>(null)
   /** What the book is laid out in. */
@@ -289,8 +93,6 @@
   let tocHref = $state('')
   let toc = $state<TocItem[] | null>(null)
   let here = $state<{ cfi: string } | null>(null)
-
-  const sortedHighlights = $derived(sortByBook(highlights))
 
   const bookmarkCtrl = createBookmarkController({
     bookId: () => book.id,
@@ -304,7 +106,7 @@
   const pullMark = createPullBookmark({
     canPull(doc: Document): boolean {
       const r = view?.renderer
-      if (!r || r.scrolled || handles || drawer || tocOpen || pageZoom != null) return false
+      if (!r || r.scrolled || handles || drawer || tocOpen || zoomCtrl.isZoomed) return false
       if (doc.getSelection()?.isCollapsed === false || (globalThis.visualViewport?.scale ?? 1) > 1) return false
       // In vertical writing, pages turn with a vertical swipe.
       return !doc.body || !getComputedStyle(doc.body).writingMode.startsWith('vertical')
@@ -334,8 +136,8 @@
   const searchCtrl = createBookSearch({
     getView: () => view,
     redrawHighlight(cfi) {
-      const own = highlights.find((h) => h.cfi === cfi)
-      if (own) void draw(own)
+      const own = hlCtrl.find(cfi)
+      if (own) void hlCtrl.draw(own)
     },
     onOpen() {
       drawer = null
@@ -356,13 +158,14 @@
 
   /** Read aloud from the selected text: the player opens there, or moves there if it is open. */
   function readSelection() {
-    const sel = toolbar?.doc.getSelection()
+    const sel = hlCtrl.toolbar?.doc.getSelection()
     const range = sel?.rangeCount ? sel.getRangeAt(0).cloneRange() : null
     sel?.removeAllRanges()
-    closeToolbar()
+    hlCtrl.closeToolbar()
     if (!range) return
     range.collapse(true)
-    if (aloud && (synthetic ? player : narrator ?? player)) (synthetic ? player : narrator ?? player)!.readFrom(range)
+    const active = synthetic ? player : (narrator ?? player)
+    if (aloud && active) active.readFrom(range)
     else {
       aloudFrom = range
       aloud = true
@@ -380,67 +183,31 @@
     viewing = null
   }
 
-  /** The words the menu is over, put away with it. */
-  function takeWords(): string {
-    const t = toolbar
-    const words = (t?.text ?? highlights.find((h) => h.cfi === t?.cfi)?.text ?? '').replace(/\s+/g, ' ').trim()
-    t?.doc.getSelection()?.removeAllRanges()
-    closeToolbar()
-    return words
-  }
   const language = () => baseLanguage((view?.book as { metadata?: { language?: unknown } } | undefined)?.metadata?.language)
 
   function searchSelection() {
-    const words = takeWords().slice(0, 200)
+    const words = hlCtrl.takeWords().slice(0, 200)
     if (!words) return
     if (settings.searchPreview) looking = { words, language: language() }
     else searchWith(searchEngines()[0]!, words, language())
   }
   function translateSelection() {
-    const words = takeWords()
+    const words = hlCtrl.takeWords()
     if (words) translate(words, language())
   }
   function shareQuoteSelection() {
-    const t = toolbar
-    // Keep paragraph breaks intact (unlike takeWords, which flattens them for search/translate).
-    const text = (t?.text ?? highlights.find((h) => h.cfi === t?.cfi)?.text ?? '').trim()
-    t?.doc.getSelection()?.removeAllRanges()
-    closeToolbar()
+    const text = hlCtrl.takeText()
     if (text) quoting = text
-  }
-
-  // The book's characters (characters.ts).
-  async function markPassage(p: CharacterPassage) {
-    if (highlights.some((h) => h.cfi === p.at.cfi)) return
-    const h: Highlight = {
-      cfi: p.at.cfi,
-      section: p.at.section,
-      color: HIGHLIGHT_COLORS[0].id,
-      style: settings.highlightStyle,
-      text: p.words,
-      progress: p.at.progress,
-      createdAt: Date.now(),
-    }
-    highlights = [...highlights, h]
-    await saveHighlight(book.id, h).catch((e) => console.error('Could not highlight the passage', e))
-    await draw(h)
   }
 
   const charCtrl = createCharacterController({
     bookId: () => book.id,
-    getToolbar: () => toolbar,
-    takeWords,
+    getToolbar: () => hlCtrl.toolbar,
+    takeWords: hlCtrl.takeWords,
     getLastDetail: () => lastDetail,
-    getHighlightAt: (cfi) => highlights.find((h) => h.cfi === cfi),
-    onMarkPassage: markPassage,
+    getHighlightAt: hlCtrl.find,
+    onMarkPassage: hlCtrl.markPassage,
   })
-
-  function copySelection() {
-    const text = toolbar?.text
-    if (text) navigator.clipboard?.writeText(text).catch(console.error)
-    toolbar?.doc.getSelection()?.removeAllRanges()
-    closeToolbar()
-  }
 
   // Jumping (footnote "Go to note", links) records where you were so you can come back.
   let canGoBack = $state(false)
@@ -913,7 +680,7 @@
       const range = sel.getRangeAt(0).cloneRange()
       sel.removeAllRanges()
       select(doc, range.startContainer, range.startOffset, range.endContainer, range.endOffset)
-      offerHighlight(doc, index)
+      hlCtrl.offer(doc, index)
     }
     placeHandles()
   }
@@ -940,7 +707,7 @@
         : { node: range.endContainer, offset: range.endOffset }
     grab = { dx: spot.x + (which === 'end' ? -1 : 1) - e.clientX, dy: (spot.top + spot.bottom) / 2 - e.clientY }
     moveFinger(e)
-    closeToolbar()
+    hlCtrl.closeToolbar()
     startDrag(h.doc, anchor, true)
   }
 
@@ -956,7 +723,7 @@
     e.stopPropagation()
     endDrag()
     const h = handleDoc
-    if (h) offerHighlight(h.doc, h.index, pointer)
+    if (h) hlCtrl.offer(h.doc, h.index, pointer)
     placeHandles()
   }
 
@@ -1020,11 +787,11 @@
       return
     }
     // A click on the page just closes an open note, toolbar or the settings panel.
-    if (note || settingsOpen || toolbar || drawer || tocOpen) {
+    if (note || settingsOpen || hlCtrl.toolbar || drawer || tocOpen) {
       tocOpen = false
       closeNote()
       closeSettings()
-      closeToolbar()
+      hlCtrl.closeToolbar()
       drawer = null
       return
     }
@@ -1044,7 +811,7 @@
   function onPageClick(x: number, onWord: boolean) {
     const r = stage.getBoundingClientRect()
     const side = Math.abs((x - r.left) / r.width - 0.5) > 0.25
-    if (!isMobile && onWord && side && !(searchCtrl.listOpen || note || settingsOpen || toolbar || drawer || tocOpen))
+    if (!isMobile && onWord && side && !(searchCtrl.listOpen || note || settingsOpen || hlCtrl.toolbar || drawer || tocOpen))
       pendingClick = setTimeout(() => onZoneClick(x), DOUBLE_CLICK_MS)
     else onZoneClick(x)
   }
@@ -1163,7 +930,7 @@
     releasePage()
     relayout()
     if (handles) placeHandles()
-    if (pageZoom != null) notePageZoom() // the fit changed with the window
+    if (zoomCtrl.isZoomed) zoomCtrl.notePageZoom() // the fit changed with the window
   }
 
   /** Screen counts depend on the layout: remeasure everything. */
@@ -1247,7 +1014,7 @@
   $effect(() => {
     const mode = settings.pdfLayout
     untrack(() => {
-      if (view?.isFixedLayout) fitPage(view) // a layout is fitted to the window anew
+      if (view?.isFixedLayout) zoomCtrl.fitPage(view) // a layout is fitted to the window anew
       pdfLayout(mode)
     })
   })
@@ -1260,216 +1027,9 @@
     untrack(() => view?.renderer.setStyles?.(bookCSS(settings, { sheet: sheetOn() })))
   })
 
-  // Zoom: Ctrl + wheel, trackpad pinch, touch pinch and Ctrl + / - / 0. Text
-  // books change the font size; fixed pages (PDF, comics) change the page scale.
-  // Either way the zoom is toward the pointer: the text (or the spot of the page)
-  // under it stays under it.
-  let pageZoom: number | null = null // null: fit the page
-  let zoomPercent = $state(100) // the page's size against fitting it, shown by the zoom buttons
-  /** Note the zoom for the buttons, once a frame at most. */
-  let zoomNoted = 0
-  function notePageZoom() {
-    zoomNoted ||= requestAnimationFrame(() => {
-      zoomNoted = 0
-      const v = view
-      const fit = v && pageZoom != null ? fitZoom(v) : 0
-      zoomPercent = fit ? Math.round((pageZoom! / fit) * 100) : 100
-    })
-  }
-  const ZOOM_STEP = 1.06 // per step of a fixed page; a wheel notch is about three steps
-  // One zoom at a time: each waits for the previous layout to settle. Steps that
-  // arrive meanwhile are added up and applied together.
-  let zoomChain: Promise<unknown> = Promise.resolve()
-  let queued: { steps: number; at?: ZoomPoint } | null = null
-
-  let textSteps = 0 // fractions of a step not yet applied to the font size
-
-  function zoomSteps(steps: number, at?: ZoomPoint, pinch?: number) {
-    // A pinch makes the page follow the fingers exactly, as in a browser.
-    if (view?.isFixedLayout) return zoomPage(pinch ? Math.log(pinch) / Math.log(ZOOM_STEP) : Math.max(-4, Math.min(4, steps)), at ?? centre(), !pinch) // a wheel never jumps more than 4 steps at once
-    // Font sizes are whole pixels: gather fractions (a trackpad pinch) until they make one.
-    textSteps += steps
-    const whole = Math.trunc(textSteps)
-    if (!whole) return
-    textSteps -= whole
-    steps = whole
-    if (queued) {
-      queued.steps += steps
-      queued.at = at ?? queued.at
-      return
-    }
-    queued = { steps, at }
-    zoomChain = zoomChain
-      .then(() => {
-        const q = queued!
-        queued = null
-        if (q.steps) return doZoom(q.steps, q.at)
-      })
-      .catch(console.error)
-  }
-
-  function resetZoom() {
-    zoomChain = zoomChain
-      .then(async () => {
-        const v = view
-        if (!v) return
-        if (v.isFixedLayout) {
-          cancelAnimationFrame(gliding)
-          gliding = 0
-          zoomTo = null
-          fitPage(v)
-        } else {
-          await zoomText(v, DEFAULT_FONT_SIZE - settings.fontSize, centre())
-        }
-      })
-      .catch(console.error)
-  }
-
-  /** The middle of the reading area, for zooming with the keyboard. */
-  function centre(): ZoomPoint {
-    const r = stage.getBoundingClientRect()
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
-  }
-
-  async function doZoom(steps: number, at: ZoomPoint = centre()) {
-    const v = view
-    if (!v) return
-    await zoomText(v, steps, at)
-  }
-
-  /** The text under a window point, as a range in its book frame. */
-  function textAt(v: FoliateView, at: ZoomPoint): { doc: Document; range: Range } | null {
-    for (const { doc } of v.renderer.getContents?.() ?? []) {
-      const f = doc.defaultView?.frameElement?.getBoundingClientRect()
-      const range = doc.caretRangeFromPoint(at.x - (f?.left ?? 0), at.y - (f?.top ?? 0))
-      if (range && caretBox(doc, range)) return { doc, range }
-    }
-    return null
-  }
-
-  async function zoomText(v: FoliateView, steps: number, at: ZoomPoint) {
-    const anchor = textAt(v, at)
-    updateSettings({ fontSize: settings.fontSize + steps })
-    await tick()
-    await sleep(180) // the new size is applied, then the book re-lays itself out
-    if (!anchor || view !== v) return
-    const r = v.renderer
-    // Bring the page that now holds that text into view...
-    await r.scrollToAnchor?.(anchor.range)
-    // ...and in a scrolling layout, put the text back under the pointer.
-    if (r.scrolled) {
-      const box = caretBox(anchor.doc, anchor.range)
-      const f = anchor.doc.defaultView?.frameElement?.getBoundingClientRect()
-      if (box) r.scrollBy?.(0, box.top + (f?.top ?? 0) - at.y)
-    }
-  }
-
-
-  // Fixed pages zoom as in a browser: every frame of the gesture resizes the page for real, at once. pdf.js stretches
-  // what it has drawn (in CSS, so the GPU does it) and draws it sharp once the zooming pauses. Zooming out so shows the
-  // whole page straight away, never a shrunken picture of what was on screen with nothing around it.
-  /** The scale the page is shown at (pdf.js records it on the page). */
-  function shownZoom(v: FoliateView): number {
-    if (pageZoom != null) return pageZoom
-    if (v.renderer.scale) return v.renderer.scale
-    const doc = v.renderer.getContents?.()[0]?.doc
-    return parseFloat(doc?.documentElement.style.getPropertyValue('--scale-factor') ?? '') / devicePixelRatio || 1
-  }
-
-  /** The scale at which the page (or both pages of a spread) just fits the view: what no zoom shows. */
-  function fitZoom(v: FoliateView): number {
-    const r = v.renderer
-    if (r.fitScale) return r.fitScale // the scrolling layout: a page fits the width, whatever else is on screen
-    const area = r.getBoundingClientRect()
-    let w = 0
-    let h = 0
-    for (const { doc } of r.getContents?.() ?? []) {
-      const b = doc.defaultView?.frameElement?.getBoundingClientRect()
-      if (b && b.width > 0) {
-        w += b.width
-        h = Math.max(h, b.height)
-      }
-    }
-    return w && h ? shownZoom(v) * Math.min(area.width / w, area.height / h) : 0
-  }
-
-  // A pinch follows the fingers frame by frame; a wheel notch or a key (a big step at once) glides there in a few frames.
-  let zoomTo: { zoom: number; at: ZoomPoint; fit: number; min: number; glide: boolean } | null = null
-  let gliding = 0
-  const GLIDE = 0.4 // share of the remaining way covered per frame (~100 ms for a wheel notch)
-
-  function zoomPage(steps: number, at: ZoomPoint, smooth: boolean) {
-    const v = view
-    if (!v) return
-    const fit = zoomTo?.fit ?? fitZoom(v)
-    // Smaller than fitting the page shows nothing more; the scrolling layout fits the width, and may go below it until a
-    // whole page and more is in view.
-    const min = zoomTo?.min ?? (v.renderer.minScale || fit || 0.3)
-    const from = zoomTo?.zoom ?? shownZoom(v)
-    let zoom = Math.min(6, Math.max(min, from * ZOOM_STEP ** steps))
-    if (fit && from > fit * 1.001 && zoom < fit) zoom = fit // zooming out stops at the fit before going past it
-    zoomTo = { zoom, at, fit, min, glide: settings.animations && smooth }
-    gliding ||= requestAnimationFrame(glide)
-  }
-
-  function glide() {
-    gliding = 0
-    const v = view
-    const z = zoomTo
-    if (!v?.isFixedLayout || !z) return
-    const now = shownZoom(v)
-    const ratio = z.zoom / now
-    const zoom = !z.glide || Math.abs(ratio - 1) < 0.004 ? z.zoom : now * ratio ** GLIDE
-    // Back at the fit: no zoom at all, so the page fits again when the window changes.
-    if (z.fit && Math.abs(zoom / z.fit - 1) < 0.001) {
-      if (pageZoom != null) keepSpot(v, z.at, () => fitPage(v))
-    } else setPageZoom(v, zoom, z.at)
-    if (zoom === z.zoom) zoomTo = null
-    else gliding = requestAnimationFrame(glide)
-  }
-
-  /** On-screen box of the page being shown. */
-  function pageBox(v: FoliateView): DOMRect | null {
-    for (const { doc } of v.renderer.getContents?.() ?? []) {
-      const rect = doc.defaultView?.frameElement?.getBoundingClientRect()
-      if (rect && rect.width > 0) return rect
-    }
-    return null
-  }
-
-  /** Show the page fitting the view, as when the book opens. */
-  function fitPage(v: FoliateView) {
-    pageZoom = null
-    v.renderer.setAttribute('zoom', 'fit-page')
-    notePageZoom()
-  }
-
-  /** Show the page at `zoom`, keeping the spot under `at` where it is. */
-  function setPageZoom(v: FoliateView, zoom: number, at: ZoomPoint) {
-    keepSpot(v, at, () => {
-      pageZoom = zoom
-      v.renderer.setAttribute('zoom', String(zoom))
-    })
-    notePageZoom()
-  }
-
-  /** Change the zoom with `change`, keeping the spot of the page under `at` where it is. */
-  function keepSpot(v: FoliateView, at: ZoomPoint, change: () => void) {
-    const r = v.renderer
-    const before = pageBox(v)
-    const spot = before && { u: (at.x - before.left) / before.width, v: (at.y - before.top) / before.height }
-    change()
-    // The page grew or shrank around its own corner; scroll so the same spot is under the pointer.
-    const after = pageBox(v)
-    if (spot && after) {
-      r.scrollLeft += after.left + spot.u * after.width - at.x
-      r.scrollTop += after.top + spot.v * after.height - at.y
-    }
-  }
-
   onMount(() => {
     // On the book's own area (not window), so pinching or wheel-zooming a panel or the picture viewer does not zoom the book behind it.
-    const offZoom = attachZoom(bookArea, zoomSteps)
+    const offZoom = attachZoom(bookArea, zoomCtrl.zoomSteps)
     const offTheme = onThemeChange(() => view?.renderer.setStyles?.(bookCSS(settings, { sheet: sheetOn() })))
     open().catch((e) => {
       error = String(e)
@@ -1479,9 +1039,9 @@
       offZoom()
       panGesture.destroy()
       searchCtrl.destroy()
+      zoomCtrl.destroy()
       endDrag()
       clearTimeout(pendingClick)
-      cancelAnimationFrame(gliding)
       offTheme()
       settleToken++
       arrangeToken++
@@ -1489,7 +1049,7 @@
       pageNotesCollapsed = false
       footnoteDocs.clear()
       closeNote()
-      closeToolbar()
+      hlCtrl.closeToolbar()
       clearTimeout(hideTimer)
       flush()
       view?.close()
@@ -1517,7 +1077,7 @@
       // A tap on a phone reports the same page again (it snaps into place): only a real move closes things.
       if (detail.cfi !== relocatedAt) {
         if (note) closeNote() // the page moved on
-        closeToolbar()
+        hlCtrl.closeToolbar()
       }
       relocatedAt = detail.cfi
       userActive() // the book's own frame does not pass touches up to the page
@@ -1528,7 +1088,7 @@
     // Foliate asks us to draw each stored highlight once its chapter is on screen.
     v.addEventListener('create-overlay', (e) => {
       const { index } = (e as CustomEvent<{ index: number }>).detail
-      for (const h of highlights) if (h.section === index) draw(h).catch(console.error)
+      hlCtrl.drawSection(index)
       searchCtrl.redrawCurrent()
     })
     v.addEventListener('draw-annotation', (e) => {
@@ -1545,16 +1105,8 @@
       paint(annotation.noted ? withDot(shape) : shape, underline ? { color, width: 2 } : { color })
     })
     v.addEventListener('show-annotation', (e) => {
-      highlightHitAt = Date.now()
       const { value, range } = (e as CustomEvent<{ value: string; range: Range }>).detail
-      const h = highlights.find((x) => x.cfi === value)
-      const doc = range.commonAncestorContainer.ownerDocument
-      const anchor = doc && anchorOf(doc, range, pointer)
-      if (!h || !doc || !anchor) return
-      note && closeNote()
-      // Clicking the highlight whose menu is open puts the menu away.
-      if (toolbar?.mode === 'edit' && toolbar.cfi === h.cfi) return closeToolbar()
-      toolbar = { mode: 'edit', anchor, style: h.style, color: h.color, doc, cfi: h.cfi }
+      hlCtrl.showAnnotation(value, range)
     })
     v.addEventListener('external-link', openOutside)
     v.addEventListener('link', (e) => {
@@ -1581,7 +1133,7 @@
       // (PDF) turns off the browser's own pinch in its CSS, so its listeners need not hold up scrolling.
       attachZoom(
         doc,
-        zoomSteps,
+        zoomCtrl.zoomSteps,
         (x, y) => toWindowPoint(doc, x, y),
         { passive: v.isFixedLayout },
       )
@@ -1602,26 +1154,26 @@
         ev.preventDefault()
         // In scroll layout and on PDF pages the reader doesn't take the selection over (see onTouchSelection), so
         // offer the bar here.
-        if (settings.layout === 'scroll' || v.isFixedLayout) setTimeout(() => offerHighlight(doc, index), 0)
+        if (settings.layout === 'scroll' || v.isFixedLayout) setTimeout(() => hlCtrl.offer(doc, index), 0)
       })
       // Offer to highlight when a selection is finished with the mouse or the keyboard.
       doc.addEventListener('mouseup', (ev) => {
         endDrag()
         const at = toWindowPoint(doc, ev.clientX, ev.clientY)
         pointer = at
-        setTimeout(() => offerHighlight(doc, index, at), 0)
+        setTimeout(() => hlCtrl.offer(doc, index, at), 0)
       })
       doc.addEventListener('keyup', (ev) => {
-        if (ev.shiftKey || ev.key.startsWith('Arrow')) offerHighlight(doc, index)
+        if (ev.shiftKey || ev.key.startsWith('Arrow')) hlCtrl.offer(doc, index)
       })
       let settled: ReturnType<typeof setTimeout> | undefined
       doc.addEventListener('selectionchange', () => {
-        if (toolbar?.mode === 'new' && doc.getSelection()?.isCollapsed) closeToolbar()
+        if (hlCtrl.toolbar?.mode === 'new' && doc.getSelection()?.isCollapsed) hlCtrl.closeToolbar()
         onTouchSelection(doc, index)
         // A PDF page on a phone is selected with Android's own handles: offer the bar once they come to rest.
         if (!isMobile || !v.isFixedLayout) return
         clearTimeout(settled)
-        settled = setTimeout(() => offerHighlight(doc, index), 400)
+        settled = setTimeout(() => hlCtrl.offer(doc, index), 400)
       })
       // A tap (or click) that clears a selection only clears it: by the time of its click the selection is gone already.
       let selectedAtPress = false
@@ -1650,7 +1202,7 @@
         // Foliate reports a click on a highlight in its own listener, which runs
         // just after this one: wait for it, and leave highlight clicks to the toolbar.
         setTimeout(() => {
-          if (Date.now() - highlightHitAt > 100) onPageClick(at.x, onWord)
+          if (Date.now() - hlCtrl.lastHitAt > 100) onPageClick(at.x, onWord)
         }, 0)
       })
     })
@@ -1666,23 +1218,14 @@
     toc = v.book.toc ?? null
     applySettings(settings)
     screens = new ScreenPages(v.book.sections)
-    highlights = await listHighlights(book.id)
+    await hlCtrl.load()
     await bookmarkCtrl.load()
     await charCtrl.load()
     // `startAt`: a place picked elsewhere (a note in the library) wins over where the reader left off.
     const where = startAt ?? book.location
     await v.init({ lastLocation: where, showTextStart: !where })
     bookShown() // the cover that grew over the screen can go
-    // Highlights saved before positions were tracked: use where their chapter starts.
-    const starts = v.getSectionFractions()
-    for (const h of highlights) {
-      if (h.progress != null) continue
-      const p = starts[h.section]
-      if (p == null) continue
-      h.progress = p
-      setHighlightProgress(book.id, h.cfi, p).catch(console.error)
-    }
-    highlights = [...highlights]
+    hlCtrl.backfillProgress(v)
   }
 
   // The screen stays on while a book is open, as long as the setting says.
@@ -1723,7 +1266,7 @@
   // The phone's volume buttons, when wanted, turn pages; with a panel or the search open they set the volume again.
   const volumeKeys = (window as unknown as { ReadaheadKeys?: { volumeTurnsPages(on: boolean): void } }).ReadaheadKeys
   $effect(() => {
-    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchCtrl.open && !noting && !looking && !charCtrl.picking && !charCtrl.editing && !viewing && !quoting)
+    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchCtrl.open && !hlCtrl.noting && !looking && !charCtrl.picking && !charCtrl.editing && !viewing && !quoting)
     return () => volumeKeys?.volumeTurnsPages(false)
   })
   const onVolume = (e: Event) => void ((e as CustomEvent<number>).detail > 0 ? view?.next() : view?.prev())
@@ -1756,9 +1299,9 @@
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
       // A key press is a wheel notch on a page, one pixel of type in a text book.
       const step = view?.isFixedLayout ? 3 : 1
-      if (e.key === '=' || e.key === '+') zoomSteps(step)
-      else if (e.key === '-') zoomSteps(-step)
-      else if (e.key === '0') resetZoom()
+      if (e.key === '=' || e.key === '+') zoomCtrl.zoomSteps(step)
+      else if (e.key === '-') zoomCtrl.zoomSteps(-step)
+      else if (e.key === '0') zoomCtrl.resetZoom()
       else return
       e.preventDefault()
       return
@@ -1774,9 +1317,9 @@
       else if (charCtrl.editing) charCtrl.editing = null
       else if (charCtrl.picking) charCtrl.picking = null
       else if (looking) looking = null
-      else if (noting) noting = null
+      else if (hlCtrl.noting) hlCtrl.noting = null
       else if (bookmarkCtrl.cornerOpen) bookmarkCtrl.cornerOpen = false
-      else if (toolbar) closeToolbar()
+      else if (hlCtrl.toolbar) hlCtrl.closeToolbar()
       else if (tocOpen) tocOpen = false
       else if (drawer) drawer = null
       else if (searchCtrl.listOpen) searchCtrl.listOpen = false
@@ -1868,11 +1411,11 @@
     {#if !searchFillsBar}
     {#if fixedLayout && !isMobile && !searchCtrl.open}
       <div class="zoom" role="group" aria-label={t('reader.zoom')}>
-        <button class="ghost nav" onclick={() => zoomSteps(-3)} title="{t('reader.zoomOut')} (Ctrl+−)" aria-label={t('reader.zoomOut')}>
+        <button class="ghost nav" onclick={() => zoomCtrl.zoomSteps(-3)} title="{t('reader.zoomOut')} (Ctrl+−)" aria-label={t('reader.zoomOut')}>
           <Icon name="minus" size={18} />
         </button>
-        <button class="ghost pct" onclick={resetZoom} title="{t('reader.fit')} (Ctrl+0)" aria-label={t('reader.fit')}>{zoomPercent}%</button>
-        <button class="ghost nav" onclick={() => zoomSteps(3)} title="{t('reader.zoomIn')} (Ctrl++)" aria-label={t('reader.zoomIn')}>
+        <button class="ghost pct" onclick={zoomCtrl.resetZoom} title="{t('reader.fit')} (Ctrl+0)" aria-label={t('reader.fit')}>{zoomCtrl.zoomPercent}%</button>
+        <button class="ghost nav" onclick={() => zoomCtrl.zoomSteps(3)} title="{t('reader.zoomIn')} (Ctrl++)" aria-label={t('reader.zoomIn')}>
           <Icon name="plus" size={18} />
         </button>
       </div>
@@ -2038,7 +1581,7 @@
     <AnnotationsPanel
       tab={drawer}
       bookmarks={bookmarkCtrl.sorted}
-      highlights={sortedHighlights}
+      highlights={hlCtrl.sorted}
       bookmarked={bookmarkCtrl.bookmarked}
       renameCfi={bookmarkCtrl.renameCfi}
       {pageOf}
@@ -2047,8 +1590,8 @@
       onToggleBookmark={bookmarkCtrl.toggle}
       onJump={jumpTo}
       onDeleteBookmark={bookmarkCtrl.remove}
-      onDeleteHighlight={removeHighlightAt}
-      onEditNote={(cfi) => (noting = highlights.find((h) => h.cfi === cfi) ?? null)}
+      onDeleteHighlight={hlCtrl.removeAt}
+      onEditNote={(cfi) => (hlCtrl.noting = hlCtrl.find(cfi) ?? null)}
       onShareHighlight={(h) => (quoting = h.text)}
       characters={charCtrl.sorted}
       onAddCharacter={(name) => (charCtrl.editing = { character: newCharacter(name), isNew: true, quote: '' })}
@@ -2178,24 +1721,25 @@
   {/each}
 {/if}
 
-{#if toolbar}
+{#if hlCtrl.toolbar}
+  {@const tb = hlCtrl.toolbar}
   <HighlightToolbar
-    anchor={toolbar.anchor}
-    mode={toolbar.mode}
-    style={toolbar.style}
-    color={toolbar.color}
-    onStyle={chooseStyle}
-    onColor={chooseColor}
-    note={toolbar.mode === 'edit' ? (highlights.find((h) => h.cfi === toolbar?.cfi)?.note ?? '') : ''}
-    onNote={writeNote}
-    onCopy={copySelection}
+    anchor={tb.anchor}
+    mode={tb.mode}
+    style={tb.style}
+    color={tb.color}
+    onStyle={hlCtrl.chooseStyle}
+    onColor={hlCtrl.chooseColor}
+    note={tb.mode === 'edit' ? (hlCtrl.find(tb.cfi)?.note ?? '') : ''}
+    onNote={hlCtrl.writeNote}
+    onCopy={hlCtrl.copySelection}
     onRead={readSelection}
     onSearch={searchSelection}
     onTranslate={translateSelection}
     onQuote={shareQuoteSelection}
     onCharacter={settings.characters ? charCtrl.addFromSelection : undefined}
     who={charCtrl.selectedWho}
-    onDelete={removeHighlight}
+    onDelete={hlCtrl.removeCurrent}
   />
 {/if}
 
@@ -2239,8 +1783,8 @@
   <LookupSheet words={looking.words} language={looking.language} onClose={() => (looking = null)} />
 {/if}
 
-{#if noting}
-  <NoteDialog quote={noting.text} initial={noting.note ?? ''} onSave={saveNote} onCancel={() => (noting = null)} />
+{#if hlCtrl.noting}
+  <NoteDialog quote={hlCtrl.noting.text} initial={hlCtrl.noting.note ?? ''} onSave={hlCtrl.saveNote} onCancel={() => (hlCtrl.noting = null)} />
 {/if}
 
 <style>
