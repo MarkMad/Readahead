@@ -58,10 +58,9 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions (the handler only reports the pointer leaving) -->
 <div class="shell" class:overlay class:reveal onpointerleave={onleave}>
-{#if custom}
-  <div class="titlebar" class:maximized class:divider data-tauri-drag-region>
+  <div class={custom ? 'titlebar' : 'toolbar'} class:maximized={custom && maximized} class:divider data-tauri-drag-region={custom ? '' : undefined}>
     {#if leading}<div class="leading">{@render leading()}</div>{/if}
-    {#if brand}
+    {#if custom && brand}
       <img class="logo" src={logo} alt="" data-tauri-drag-region />
       <!-- The app name shows only where there is no book title to show instead. -->
       {#if !title}<span class="app" data-tauri-drag-region>Readahead</span>{/if}
@@ -69,42 +68,28 @@
     {#if middle}
       <div class="middle">{@render middle()}</div>
     {:else}
-      <span class="title" data-tauri-drag-region>{title}</span>
+      <span class="title" data-tauri-drag-region={custom ? '' : undefined}>{title}</span>
     {/if}
     <div class="actions">{@render actions?.()}</div>
-    {#if fullscreenButton}
+    {#if fullscreenButton && (custom || !isMobile)}
       <button class="ghost nav" onclick={toggleFullscreen} title="{fullscreen.on ? t('ui.exitFullScreen') : t('ui.fullScreen')} (F11)" aria-label={t('ui.fullScreen')}>
         <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} />
       </button>
     {/if}
-    <div class="controls">
-      <button aria-label={t('ui.minimize')} onclick={() => win.minimize()}>
-        <Icon name="minimize" />
-      </button>
-      <button aria-label={maximized ? t('ui.restore') : t('ui.maximize')} onclick={() => win.toggleMaximize()}>
-        <Icon name={maximized ? 'restore' : 'maximize'} />
-      </button>
-      <button class="close" aria-label={t('ui.close')} onclick={() => win.close()}>
-        <Icon name="close" />
-      </button>
-    </div>
-  </div>
-{:else}
-  <div class="toolbar" class:divider>
-    {#if leading}<div class="leading">{@render leading()}</div>{/if}
-    {#if middle}
-      <div class="middle">{@render middle()}</div>
-    {:else}
-      <span class="title">{title}</span>
-    {/if}
-    <div class="actions">{@render actions?.()}</div>
-    {#if !isMobile && fullscreenButton}
-      <button class="ghost nav" onclick={toggleFullscreen} title="{fullscreen.on ? t('ui.exitFullScreen') : t('ui.fullScreen')} (F11)" aria-label={t('ui.fullScreen')}>
-        <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} />
-      </button>
+    {#if custom}
+      <div class="controls">
+        <button aria-label={t('ui.minimize')} onclick={() => win.minimize()}>
+          <Icon name="minimize" />
+        </button>
+        <button aria-label={maximized ? t('ui.restore') : t('ui.maximize')} onclick={() => win.toggleMaximize()}>
+          <Icon name={maximized ? 'restore' : 'maximize'} />
+        </button>
+        <button class="close" aria-label={t('ui.close')} onclick={() => win.close()}>
+          <Icon name="close" />
+        </button>
+      </div>
     {/if}
   </div>
-{/if}
 </div>
 
 <style>
@@ -134,8 +119,7 @@
   .middle { display: flex; flex: 1; min-width: 0; align-items: center; padding: 0 0.35rem; }
   .logo { width: 22px; height: 22px; }
   .app { font-weight: 600; font-size: 0.92rem; }
-  .title { color: var(--muted); font-size: 0.92rem; }
-  .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .title { flex: 1; min-width: 0; color: var(--muted); font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* align-items: a button shorter than the row (the outlined +) sits in the middle of it, not at the top. */
   .actions, .leading { display: flex; align-items: center; gap: 0.25rem; }
   .titlebar :global(.ghost), .toolbar :global(.ghost) { height: 36px; font-size: 0.92rem; }

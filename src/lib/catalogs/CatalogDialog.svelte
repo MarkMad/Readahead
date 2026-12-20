@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '../i18n'
   import { untrack } from 'svelte'
-  import Modal from '../ui/Modal.svelte'
+  import Dialog from '../ui/Dialog.svelte'
   import { saveCatalog, type Catalog } from './catalogs.svelte'
 
   let { editing, onDone }: { editing?: Catalog; onDone: () => void } = $props()
@@ -21,16 +21,22 @@
   }
 </script>
 
-<Modal title={editing ? t('cat.editTitle') : t('cat.addTitle')} confirmLabel={editing ? t('ui.save') : t('cat.add')} onConfirm={add} onCancel={onDone}>
-  <div class="fields">
+<Dialog
+  title={editing ? t('cat.editTitle') : t('cat.addTitle')}
+  compact
+  width={400}
+  onClose={onDone}
+  action={{ label: editing ? t('ui.save') : t('cat.add'), run: add }}
+>
+  <form class="fields" onsubmit={(e) => (e.preventDefault(), add())}>
     <!-- svelte-ignore a11y_autofocus -->
-    <input type="text" inputmode="url" autocapitalize="off" spellcheck="false" bind:value={url} oninput={() => (error = '')} placeholder={t('cat.address')} aria-label={t('cat.address')} autofocus={!editing} />
-    <input type="text" bind:value={name} maxlength="60" placeholder={t('cat.nameOptional')} aria-label={t('cat.name')} />
-  </div>
+    <input class="filled" type="text" inputmode="url" autocapitalize="off" spellcheck="false" bind:value={url} oninput={() => (error = '')} onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), add())} placeholder={t('cat.address')} aria-label={t('cat.address')} autofocus={!editing} />
+    <input class="filled" type="text" bind:value={name} maxlength="60" onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), add())} placeholder={t('cat.nameOptional')} aria-label={t('cat.name')} />
+  </form>
   {#if error}<p role="alert">{error}</p>{/if}
-</Modal>
+</Dialog>
 
 <style>
-  .fields { display: flex; flex-direction: column; gap: 0.5rem; }
-  p { margin: 0.5rem 0 0; font-size: 0.82rem; color: var(--danger); }
+  .fields { display: flex; flex-direction: column; gap: 0.65rem; }
+  p { margin: 0; padding-left: 0.2rem; font-size: 0.82rem; color: var(--danger); }
 </style>

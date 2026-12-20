@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '../i18n'
-  import Modal from '../ui/Modal.svelte'
+  import Dialog from '../ui/Dialog.svelte'
   import Icon from '../ui/Icon.svelte'
   import { flatten, height, subtree, MAX_DEPTH, type Folder } from './folders'
 
@@ -30,7 +30,7 @@
   })
 </script>
 
-<Modal {title} confirmLabel={null} {onCancel}>
+<Dialog {title} compact width={380} onClose={onCancel}>
   <div class="targets">
     <button type="button" disabled={current === null} onclick={() => onPick(null)}>
       <Icon name="book" size={15} /> {t('move.top')}
@@ -42,7 +42,7 @@
     {/each}
   </div>
   {#if !folders.length}<p>{t('move.noFolders')}</p>{/if}
-</Modal>
+</Dialog>
 
 <style>
   .targets { display: flex; flex-direction: column; max-height: 45vh; overflow-y: auto; }

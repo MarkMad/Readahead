@@ -77,49 +77,35 @@
 
   const fileBase = $derived(`${quote.title || 'Readahead'} - quote`)
 
-  async function saveCard() {
+  async function withPng(run: (blob: Blob) => Promise<void>, onError?: (e: unknown) => string) {
     if (!canvas || busy) return
     busy = true
     try {
-      const blob = await canvasToPng(canvas)
+      await run(await canvasToPng(canvas))
+    } catch (e) {
+      console.error(e)
+      tell(onError ? onError(e) : t('quote.failed', { error: String(e) }))
+    } finally {
+      busy = false
+    }
+  }
+
+  const saveCard = () =>
+    withPng(async (blob) => {
       const where = await savePictureBlob(blob, fileBase)
       if (where) tell(isMobile ? t('ui.savedToDownloads') : t('ui.savedTo', { where }))
-    } catch (e) {
-      console.error(e)
-      tell(t('quote.failed', { error: String(e) }))
-    } finally {
-      busy = false
-    }
-  }
+    })
 
-  async function shareCard() {
-    if (!canvas || busy) return
-    busy = true
-    try {
-      const blob = await canvasToPng(canvas)
-      await sharePictureBlob(blob, fileBase)
-    } catch (e) {
-      console.error(e)
-      tell(t('quote.failed', { error: String(e) }))
-    } finally {
-      busy = false
-    }
-  }
+  const shareCard = () => withPng((blob) => sharePictureBlob(blob, fileBase))
 
-  async function copyCard() {
-    if (!canvas || busy) return
-    busy = true
-    try {
-      const blob = await canvasToPng(canvas)
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
-      tell(t('quote.copied'))
-    } catch (e) {
-      console.error(e)
-      tell(t('quote.copyFailed'))
-    } finally {
-      busy = false
-    }
-  }
+  const copyCard = () =>
+    withPng(
+      async (blob) => {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+        tell(t('quote.copied'))
+      },
+      () => t('quote.copyFailed'),
+    )
 
   const canCopy = typeof ClipboardItem !== 'undefined' && !!navigator.clipboard?.write
   const time = animDuration
