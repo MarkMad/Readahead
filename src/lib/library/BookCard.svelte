@@ -245,5 +245,24 @@
   .card.list.picked { background: color-mix(in srgb, var(--accent) 10%, transparent); }
   .card.picking .cover:hover { transform: none; }
   .syncstate { display: inline-flex; align-items: center; gap: 0.25rem; }
+
+  /* Another book held over this one makes a folder of the two (BookDrag.svelte): the cover turns into the folder, a
+     tinted box, and its picture shrinks into the left of it, leaving the right for the book about to come in. */
+  .cover > img, .cover > .placeholder {
+    transition: scale 220ms cubic-bezier(0.2, 0.8, 0.2, 1), translate 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      border-radius 220ms ease, box-shadow 220ms ease;
+  }
+  .cover > .pin, .cover > .badge, .cover > .bar { transition: opacity 140ms ease; }
+  .card:global(.drop-over) .cover {
+    transform: none; scale: 1.06; outline-color: transparent;
+    background: color-mix(in srgb, var(--fg) 13%, var(--bg));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 10%, transparent), 0 10px 26px rgb(0 0 0 / 0.2);
+  }
+  .card:global(.drop-over) .cover > img, .card:global(.drop-over) .cover > .placeholder {
+    scale: 0.42; translate: -23% 0; border-radius: 14px; box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
+  }
+  .card.list:global(.drop-over) .cover > img, .card.list:global(.drop-over) .cover > .placeholder { border-radius: 8px; }
+  .card:global(.drop-over) .cover > .pin, .card:global(.drop-over) .cover > .badge, .card:global(.drop-over) .cover > .bar,
+  .card:global(.drop-over) .tick { opacity: 0; }
   .syncstate.off { opacity: 0.8; }
 </style>

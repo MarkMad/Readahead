@@ -4,6 +4,7 @@
   import Icon from '../ui/Icon.svelte'
   import { bookDrag } from './bookDrag'
   import { closeBookMenu } from './bookMenu.svelte'
+  import { settings } from '../settings/settings.svelte'
 
   // Dragging a book in the library: onto a folder, onto another book, into the bin's corner, bottom right, or into the
   // corner that marks it read (or unread, if it is read), bottom left.
@@ -86,9 +87,44 @@
       }
       overBin = !!hit?.hasAttribute('data-drop-bin')
       overRead = !!hit?.hasAttribute('data-drop-read')
-      // Small over a folder or a corner, so that it does not hide what it is about to land in.
-      const small = overBin || overRead || hit?.dataset.dropFolder !== undefined
-      ghost.style.transform = `translate(${last.x - ghost.offsetWidth / 2}px, ${last.y - ghost.offsetHeight / 2}px) rotate(-7deg) scale(${small ? 0.4 : 1})`
+      // Small over a folder or a corner, so that it does not hide what it is about to land in; smaller over a book too,
+      // which turns into a folder for it.
+      const scale = overBin || overRead || hit?.dataset.dropFolder !== undefined ? 0.4 : hit ? 0.6 : 1
+      ghost.style.transform = `translate(${last.x - ghost.offsetWidth / 2}px, ${last.y - ghost.offsetHeight / 2}px) rotate(-7deg) scale(${scale})`
+    }
+
+    /**
+     * The held book goes into the folder it was let go over: the free right half of a book turned folder (see
+     * BookCard.svelte), or the icon of a folder in the bar, which then gives a little bump. `done` runs once it is in.
+     */
+    function land(ghost: HTMLElement, target: HTMLElement, done: () => void) {
+      const intoBook = !!target.dataset.book
+      const box = (intoBook ? target.querySelector('.cover') : (target.querySelector('svg') ?? target))?.getBoundingClientRect()
+      if (!settings.animations || !box) {
+        ghost.remove()
+        return done()
+      }
+      // The book picture in the folder is 0.42 of the cover (scaled up with it by 1.06), its middle 23% right of centre.
+      const width = box.width * (intoBook ? 0.42 : 0.9)
+      const x = box.left + box.width / 2 + (intoBook ? box.width * 0.23 : 0)
+      const y = box.top + box.height / 2
+      const scale = width / ghost.offsetWidth
+      const to = `translate(${x - ghost.offsetWidth / 2}px, ${y - ghost.offsetHeight / 2}px) rotate(0deg) scale(${scale})`
+      const flight = ghost.animate(
+        [
+          { transform: ghost.style.transform, opacity: 0.92 },
+          { transform: to, opacity: 1, offset: 0.75 },
+          { transform: to, opacity: 0 },
+        ],
+        { duration: 300, easing: 'cubic-bezier(0.3, 0.7, 0.3, 1)', fill: 'forwards' },
+      )
+      if (!intoBook) {
+        target.animate([{ scale: '1' }, { scale: '1.08', offset: 0.75 }, { scale: '1' }], { duration: 360, easing: 'ease-out' })
+      }
+      flight.finished.catch(() => {}).finally(() => {
+        ghost.remove()
+        done()
+      })
     }
 
     /** Scroll the library when the book is held near its top or bottom. */
@@ -108,9 +144,8 @@
       const id = card?.dataset.book
       const target = over
       const was = dragging
+      const held = ghost
       card?.classList.remove('dragged', 'held')
-      target?.classList.remove('drop-over')
-      ghost?.remove()
       cancelAnimationFrame(frame)
       card = ghost = over = null
       dragging = overBin = overRead = false
@@ -123,11 +158,22 @@
       }
       window.addEventListener('click', swallow, true)
       setTimeout(() => window.removeEventListener('click', swallow, true), 100)
-      if (!drop || !id || !target) return
-      if (target.hasAttribute('data-drop-bin')) onRemove(id)
-      else if (target.hasAttribute('data-drop-read')) onRead(id)
-      else if (target.dataset.dropFolder !== undefined) onFolder(id, target.dataset.dropFolder || null)
-      else if (target.dataset.book) onBook(id, target.dataset.book)
+      const intoFolder = target?.dataset.dropFolder !== undefined || !!target?.dataset.book
+      if (!drop || !id || !target || !held || !intoFolder) {
+        held?.remove()
+        target?.classList.remove('drop-over')
+        if (!drop || !id || !target) return
+        if (target.hasAttribute('data-drop-bin')) onRemove(id)
+        else if (target.hasAttribute('data-drop-read')) onRead(id)
+        return
+      }
+      // A book under it stays a folder until the held one is in; a folder's ring goes now.
+      if (!target.dataset.book) target.classList.remove('drop-over')
+      land(held, target, () => {
+        target.classList.remove('drop-over')
+        if (target.dataset.dropFolder !== undefined) onFolder(id, target.dataset.dropFolder || null)
+        else onBook(id, target.dataset.book!)
+      })
     }
 
     // Mouse and pen.
@@ -242,7 +288,6 @@
     box-shadow: 0 14px 34px rgb(0 0 0 / 0.35) !important;
   }
   :global(.drag-ghost), :global(.drag-ghost *) { pointer-events: none !important; }
-  :global(article[data-book].drop-over .cover), :global([data-drop-folder].drop-over) {
-    outline: 3px solid var(--accent); outline-offset: 2px;
-  }
+  /* A book under the held one turns into a folder instead (BookCard.svelte). */
+  :global([data-drop-folder].drop-over) { outline: 3px solid var(--accent); outline-offset: 2px; }
 </style>
