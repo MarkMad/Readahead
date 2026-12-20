@@ -740,7 +740,12 @@ export class Paginator extends HTMLElement {
             return { flow, margin, gap, columnWidth }
         }
 
-        const divisor = Math.min(maxColumnCount, Math.ceil(size / maxInlineSize))
+        // Readahead patch: with the `spread` attribute (the reader chose two pages) the columns are not limited by
+        // max-inline-size: at small margins that cap is huge, and a wide window got one column across the spine.
+        // A column still has to stay readable, so a narrow window keeps fewer.
+        const divisor = this.hasAttribute('spread')
+            ? Math.max(1, Math.min(maxColumnCount, Math.floor(size / 320)))
+            : Math.min(maxColumnCount, Math.ceil(size / maxInlineSize))
         const columnWidth = (size / divisor) - gap
         this.setAttribute('dir', rtl ? 'rtl' : 'ltr')
 

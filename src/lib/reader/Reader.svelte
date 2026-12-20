@@ -1556,6 +1556,8 @@
     const flow = s.layout === 'scroll' ? 'scrolled' : 'paginated'
     const columns = s.layout === 'double' ? '2' : '1'
     const m = marginValues(s.margins)
+    // Two pages means two columns whatever the margins: see the `spread` patch in vendor/foliate-js/paginator.js.
+    r.toggleAttribute('spread', s.layout === 'double')
     const wanted: Record<string, string> = {
       'max-column-count': columns,
       gap: m.gap,
