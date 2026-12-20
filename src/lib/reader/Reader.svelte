@@ -1668,7 +1668,9 @@
     const wanted: Record<string, string> = {
       'max-column-count': columns,
       gap: m.gap,
-      margin: m.margin,
+      // On the Book theme's sheet (.host.sheet, 22px in from the top and the bottom, 6px on a phone) the text keeps
+      // clear of the paper's edge, as on a printed page.
+      margin: sheetOn() ? `${Math.max(parseFloat(m.margin), isMobile ? 16 : 38)}px` : m.margin,
       'max-inline-size': m.maxInlineSize,
     }
     // Most of these only set a CSS variable, so the layout must be re-run by hand.
