@@ -9,6 +9,14 @@ each with a list.
 
 ## Unreleased
 
+### New
+
+- Pick the colour of the sentence being read aloud or narrated, in Settings → Appearance.
+
+### Fixed
+
+- In a narrated book, pressing Play after pausing and moving to another page now plays; it used to show "playing" in silence.
+
 ## 0.13.1 — 2026-12-20
 
 ### New
