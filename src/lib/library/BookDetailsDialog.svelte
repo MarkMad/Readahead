@@ -499,9 +499,8 @@
   }
   .change {
     position: absolute; right: 8px; bottom: 8px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
-    color: #fff; background: rgb(0 0 0 / 0.5); opacity: 0; transition: opacity 150ms ease;
+    color: #fff; background: rgb(0 0 0 / 0.5);
   }
-  .change { opacity: 1; }
 
   .soft {
     display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; padding: 0.5rem 0.8rem; border: none; border-radius: 12px;
@@ -509,7 +508,6 @@
   }
   .soft:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 10%, transparent); }
   .soft:disabled { opacity: 0.5; }
-  .soft.danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, transparent); }
   .problem { margin: 0; padding: 0.6rem 0.8rem; border-radius: 12px; font-size: 0.88rem; color: var(--danger); background: color-mix(in srgb, var(--danger) 9%, transparent); }
   .note { margin: -0.4rem 0 0 0.2rem; color: var(--muted); font-size: 0.9rem; }
 

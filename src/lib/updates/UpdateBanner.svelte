@@ -39,7 +39,7 @@
   </div>
   {#if showNotes}
     <WhatsNewDialog
-      title={t('upd.isAvailable', { version: updater.available.version })}
+      title={t('upd.isAvailable', { version: `v${updater.available.version}` })}
       releases={notes}
       onClose={() => (showNotes = false)}
       action={{ label: actionLabel, run: installUpdate, disabled: updater.installing }}

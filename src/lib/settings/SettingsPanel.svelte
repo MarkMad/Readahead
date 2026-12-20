@@ -192,7 +192,31 @@
     b.classList.add('picked')
     b.addEventListener('animationend', () => b.classList.remove('picked'), { once: true })
   }
+  const DETAILS_CHOICES = DETAILS_TO_FILE.map((id) => ({ id, label: t(`set.detailsToFile.${id}`) }))
 </script>
+
+{#snippet toggle(label: string, checked: boolean, onChange: (checked: boolean) => void)}
+  <label class="switch">
+    <span>{label}</span>
+    <input type="checkbox" role="switch" {checked} onchange={(e) => onChange(e.currentTarget.checked)} />
+  </label>
+{/snippet}
+
+{#snippet choices<T extends string>(
+  items: readonly { id: T; label: string }[],
+  value: T,
+  onPick: (id: T) => void,
+  cls = '',
+  ariaLabel?: string,
+)}
+  <div class="aligns {cls}" role={ariaLabel ? 'group' : undefined} aria-label={ariaLabel}>
+    {#each items as item (item.id)}
+      <button class="align" class:active={value === item.id} aria-pressed={value === item.id} onclick={() => onPick(item.id)}>
+        {item.label}
+      </button>
+    {/each}
+  </div>
+{/snippet}
 
 <!-- A slider whose null value means "Book" (leave the book's own spacing alone). -->
 {#snippet slider(
@@ -240,28 +264,9 @@
       <h3>PDF</h3>
       <div class="row">
         <div class="row-head"><span>{t('set.pdfPages')}</span></div>
-        <div class="aligns pdf-layouts">
-          {#each PDF_LAYOUTS as l}
-            <button
-              class="align"
-              class:active={settings.pdfLayout === l.id}
-              onclick={() => updateSettings({ pdfLayout: l.id })}
-              aria-pressed={settings.pdfLayout === l.id}
-            >
-              {l.label}
-            </button>
-          {/each}
-        </div>
+        {@render choices(PDF_LAYOUTS, settings.pdfLayout, (pdfLayout) => updateSettings({ pdfLayout }))}
       </div>
-      <label class="switch">
-        <span>{t('set.pdfInvert')}</span>
-        <input
-          type="checkbox"
-          role="switch"
-          checked={settings.pdfInvert}
-          onchange={(e) => updateSettings({ pdfInvert: e.currentTarget.checked })}
-        />
-      </label>
+      {@render toggle(t('set.pdfInvert'), settings.pdfInvert, (pdfInvert) => updateSettings({ pdfInvert }))}
     </section>
   {/snippet}
   {#snippet cssFields()}
@@ -393,27 +398,16 @@
   {#if show('lookup')}
     <section>
       <h3>{t('set.search')}</h3>
-      <div class="aligns">
-        {#each searchChoices as e (e.id)}
-          <button class="align" class:active={settings.searchEngine === e.id} aria-pressed={settings.searchEngine === e.id} onclick={() => updateSettings({ searchEngine: e.id })}>{e.label}</button>
-        {/each}
-      </div>
+      {@render choices(searchChoices, settings.searchEngine, (searchEngine) => updateSettings({ searchEngine }))}
       {#if settings.searchEngine === 'custom'}
         <input class="address" type="url" aria-label={t('set.searchAddress')} placeholder="https://example.com/?q=%s" value={settings.searchCustom} onchange={(e) => updateSettings({ searchCustom: e.currentTarget.value.trim() })} />
         {#if !usableAddress(settings.searchCustom)}<p class="note">{t('set.searchAddressNote')}</p>{/if}
       {/if}
-      <label class="switch">
-        <span>{t('set.wikiPreview')}</span>
-        <input type="checkbox" role="switch" checked={settings.searchPreview} onchange={(e) => updateSettings({ searchPreview: e.currentTarget.checked })} />
-      </label>
+      {@render toggle(t('set.wikiPreview'), settings.searchPreview, (searchPreview) => updateSettings({ searchPreview }))}
     </section>
     <section>
       <h3>{t('set.translate')}</h3>
-      <div class="aligns">
-        {#each translatorChoices as tc (tc.id)}
-          <button class="align" class:active={translator === tc.id} aria-pressed={translator === tc.id} onclick={() => updateSettings({ translator: tc.id })}>{tc.label}</button>
-        {/each}
-      </div>
+      {@render choices(translatorChoices, translator, (id) => updateSettings({ translator: id }))}
       {#if translator === 'phone'}
         <label class="pick">
           <span>{t('set.app')}</span>
@@ -438,10 +432,7 @@
     </section>
     <section>
       <h3>{t('set.characters')}</h3>
-      <label class="switch">
-        <span>{t('set.trackCharacters')}</span>
-        <input type="checkbox" role="switch" checked={settings.characters} onchange={(e) => updateSettings({ characters: e.currentTarget.checked })} />
-      </label>
+      {@render toggle(t('set.trackCharacters'), settings.characters, (characters) => updateSettings({ characters }))}
       <p class="note">{t('set.charactersNote')}</p>
     </section>
   {/if}
@@ -500,18 +491,7 @@
       {@render slider(t('set.indent'), settings.indent, INDENT, (n) => `${n} em`, (v) => updateSettings({ indent: v }))}
       <div class="row">
         <div class="row-head"><span>{t('set.alignment')}</span></div>
-        <div class="aligns">
-          {#each ALIGNS as a}
-            <button
-              class="align"
-              class:active={settings.align === a.id}
-              onclick={() => updateSettings({ align: a.id })}
-              aria-pressed={settings.align === a.id}
-            >
-              {a.label}
-            </button>
-          {/each}
-        </div>
+        {@render choices(ALIGNS, settings.align, (align) => updateSettings({ align }))}
       </div>
     </section>
     {/if}
@@ -537,18 +517,7 @@
     <section>
       <h3>{t('set.pageTurn')}</h3>
       {#if !settings.animations}<p class="note">{t('set.animationsOff')}</p>{/if}
-      <div class="aligns turns">
-        {#each PAGE_TURNS as p}
-          <button
-            class="align"
-            class:active={settings.pageTurn === p.id}
-            onclick={() => updateSettings({ pageTurn: p.id })}
-            aria-pressed={settings.pageTurn === p.id}
-          >
-            {p.label}
-          </button>
-        {/each}
-      </div>
+      {@render choices(PAGE_TURNS, settings.pageTurn, (pageTurn) => updateSettings({ pageTurn }), 'turns')}
     </section>
     {/if}
     {#if show('margins')}
@@ -566,15 +535,7 @@
     {#if show('buttons') && isMobile}
       <section>
         <h3>{t('set.buttons')}</h3>
-        <label class="switch">
-          <span>{t('set.volumeKeys')}</span>
-          <input
-            type="checkbox"
-            role="switch"
-            checked={settings.volumeKeys}
-            onchange={(e) => updateSettings({ volumeKeys: e.currentTarget.checked })}
-          />
-        </label>
+        {@render toggle(t('set.volumeKeys'), settings.volumeKeys, (volumeKeys) => updateSettings({ volumeKeys }))}
       </section>
     {/if}
   {/if}
@@ -583,35 +544,13 @@
   {#if show('library')}
     <section>
       <h3>{t('set.library')}</h3>
-      <label class="switch">
-        <span>{t('set.showContinue')}</span>
-        <input
-          type="checkbox"
-          role="switch"
-          checked={settings.showContinue}
-          onchange={(e) => updateSettings({ showContinue: e.currentTarget.checked })}
-        />
-      </label>
+      {@render toggle(t('set.showContinue'), settings.showContinue, (showContinue) => updateSettings({ showContinue }))}
       {#if canOpenWindows}
-        <label class="switch">
-          <span>{t('set.ownWindow')}</span>
-          <input
-            type="checkbox"
-            role="switch"
-            checked={settings.bookWindows}
-            onchange={(e) => updateSettings({ bookWindows: e.currentTarget.checked })}
-          />
-        </label>
+        {@render toggle(t('set.ownWindow'), settings.bookWindows, (bookWindows) => updateSettings({ bookWindows }))}
         <p class="note">{t('set.ownWindowNote')}</p>
       {/if}
       <p class="choice-label">{t('set.detailsToFile')}</p>
-      <div class="aligns" role="group" aria-label={t('set.detailsToFile')}>
-        {#each DETAILS_TO_FILE as choice (choice)}
-          <button class="align" class:active={settings.detailsToFile === choice} aria-pressed={settings.detailsToFile === choice} onclick={() => updateSettings({ detailsToFile: choice })}>
-            {t(`set.detailsToFile.${choice}`)}
-          </button>
-        {/each}
-      </div>
+      {@render choices(DETAILS_CHOICES, settings.detailsToFile, (detailsToFile) => updateSettings({ detailsToFile }), '', t('set.detailsToFile'))}
       <p class="note">{t('set.detailsToFileNote')}</p>
     </section>
   {/if}
@@ -637,15 +576,7 @@
         oninput={(e) => updateSettings({ brightness: +e.currentTarget.value })}
       />
     </div>
-    <label class="switch">
-      <span>{t('set.followSystem')}</span>
-      <input
-        type="checkbox"
-        role="switch"
-        checked={settings.brightness === null}
-        onchange={(e) => updateSettings({ brightness: e.currentTarget.checked ? null : 0.6 })}
-      />
-    </label>
+    {@render toggle(t('set.followSystem'), settings.brightness === null, (on) => updateSettings({ brightness: on ? null : 0.6 }))}
     <p class="note">{isMobile ? t('set.brightnessPhone') : t('set.brightnessPc')}</p>
   </section>
   {/if}
@@ -678,29 +609,13 @@
         <kbd>F11</kbd>
       </button>
     {/if}
-    <label class="switch">
-      <span>{t('set.timeBattery')}</span>
-      <input
-        type="checkbox"
-        role="switch"
-        checked={settings.fullscreenInfo}
-        onchange={(e) => updateSettings({ fullscreenInfo: e.currentTarget.checked })}
-      />
-    </label>
+    {@render toggle(t('set.timeBattery'), settings.fullscreenInfo, (fullscreenInfo) => updateSettings({ fullscreenInfo }))}
   </section>
   {/if}
   {#if show('motion')}
   <section>
     <h3>{t('set.motion')}</h3>
-    <label class="switch">
-      <span>{t('set.animations')}</span>
-      <input
-        type="checkbox"
-        role="switch"
-        checked={settings.animations}
-        onchange={(e) => updateSettings({ animations: e.currentTarget.checked })}
-      />
-    </label>
+    {@render toggle(t('set.animations'), settings.animations, (animations) => updateSettings({ animations }))}
   </section>
   {/if}
 
@@ -729,16 +644,17 @@
 
 <style>
   .switch { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; cursor: pointer; }
+  /* A panel of one fixed height (it does not grow or shrink from tab to tab) with tabs along its top, an icon over
+     each name; only the chosen tab's settings scroll inside it, each group on a card of its own. */
   .panel {
-    position: absolute; right: 0.75rem; bottom: calc(100% + 0.5rem); width: 300px;
-    max-height: calc(100vh - 140px); overflow-y: auto;
-    display: flex; flex-direction: column; gap: 1rem; padding: 0.9rem;
+    position: absolute; right: 0.75rem; bottom: calc(100% + 0.5rem); width: 352px; height: min(64dvh, 500px);
+    overflow: hidden; display: flex; flex-direction: column;
     border-radius: 14px; background: var(--bg);
     border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
     box-shadow: 0 14px 40px rgb(0 0 0 / 0.22);
     color: var(--fg); font-size: 0.85rem; text-align: left;
   }
-  .body { display: flex; flex-direction: column; gap: 1rem; }
+  .body { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; gap: 0.6rem; padding: 0.7rem 0.7rem 0.9rem; }
 
   .palettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 0.4rem; }
   .palette {
@@ -757,10 +673,6 @@
   .dot.active { outline-color: var(--accent); }
   .shades input { flex: 1; min-width: 0; height: 36px; padding: 2px; border: none; border-radius: 8px; background: transparent; cursor: pointer; }
 
-  /* A panel of one fixed height (it does not grow or shrink from tab to tab) with tabs along its top, an icon over
-     each name; only the chosen tab's settings scroll inside it, each group on a card of its own. */
-  .panel { width: 352px; overflow: hidden; padding: 0; gap: 0; height: min(64dvh, 500px); max-height: none; }
-  .panel .body { flex: 1; min-height: 0; overflow-y: auto; gap: 0.6rem; padding: 0.7rem 0.7rem 0.9rem; }
   .tabbar { display: contents; }
   .tabs {
     display: flex; flex-shrink: 0; gap: 2px; padding: 0.45rem 0.4rem 0.4rem;
@@ -894,7 +806,6 @@
   .switch + .note { margin-top: 0.3rem; }
   :global(html.mobile) .address, :global(html.mobile) .pick select { height: 46px; font-size: 1rem; }
   .aligns.turns { grid-template-columns: repeat(4, 1fr); }
-  .aligns.pdf-layouts { grid-template-columns: repeat(3, 1fr); }
   .align { padding: 0.4rem 0; border-radius: 8px; font-size: 0.8rem; background: color-mix(in srgb, var(--fg) 5%, transparent); }
   .align:hover { color: var(--accent); }
   .align.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
@@ -907,10 +818,10 @@
   .layout:hover { color: var(--accent); }
   .layout.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 
-  /* Phones: a sheet across the whole width above the bar, with room for fingers. */
+  /* Phones: a sheet across the whole width above the bar, shorter than the full sheet so the page above can be seen. */
   :global(html.mobile) .panel {
-    left: 0; right: 0; width: auto; bottom: 100%; gap: 1.3rem; padding: 1rem 1rem 1.2rem;
-    max-height: 68dvh; border-radius: 18px 18px 0 0; border-width: 1px 0 0; font-size: 1.05rem;
+    left: 0; right: 0; width: auto; bottom: 100%; height: min(46dvh, 380px);
+    border-radius: 18px 18px 0 0; border-width: 1px 0 0; font-size: 1rem;
   }
   :global(html.mobile) .panel .body :global(section h3) { font-size: 0.95rem; }
   :global(html.mobile) .note { font-size: 0.9rem; }
@@ -928,8 +839,6 @@
   :global(html.mobile) .reset { padding: 0.45rem 0.8rem; font-size: 0.9rem; }
   :global(html.mobile) .align { padding: 0.8rem 0; font-size: 1rem; }
   :global(html.mobile) .layout { padding: 0.8rem 0.2rem; font-size: 0.95rem; }
-  /* Phones: shorter than the full sheet, so the page above it can be seen. */
-  :global(html.mobile) .panel { padding: 0; gap: 0; height: min(46dvh, 380px); max-height: none; font-size: 1rem; }
   :global(html.mobile) .tabs button { padding: 0.3rem 0 0.2rem; font-size: 0.78rem; }
   :global(html.mobile) .tabs .ic { width: 52px; height: 30px; border-radius: 15px; }
   :global(html.mobile) .panel .body { gap: 0.7rem; padding: 0.8rem 0.8rem 1.1rem; }
@@ -976,11 +885,6 @@
   .panel.page .body :global(section h3) { margin: 0 0 0.85rem; font-size: 0.98rem; font-weight: 600; color: var(--fg); letter-spacing: 0; text-transform: none; }
   .panel.page .css h3 { margin-bottom: 0.3rem; }
   .panel.page .css textarea { min-height: 8rem; }
-  /* On a card the chips and choices need a touch more colour to stand out from it. */
-  .panel.page .font:not(.active), :global(html.mobile) .panel.page .font:not(.active),
-  .panel.page .align:not(.active), .panel.page .layout:not(.active), .panel.page .palette:not(.active) {
-    background: color-mix(in srgb, var(--fg) 7%, transparent);
-  }
   .panel.page .fs { margin: 0 0 0.6rem; padding: 0.7rem 0.85rem; border: none; border-radius: 12px; font-size: 0.95rem; background: color-mix(in srgb, var(--fg) 7%, transparent); }
   .panel.page .fs:last-child { margin-bottom: 0; }
   /* Six palettes in one row when there is room for them. */

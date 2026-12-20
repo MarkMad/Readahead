@@ -3,7 +3,7 @@
   import { onMount, untrack } from 'svelte'
   import Dialog from '../ui/Dialog.svelte'
   import Icon from '../ui/Icon.svelte'
-  import { hasTag } from './folders'
+  import { hasTag, MAX_TAG_NAME } from './folders'
 
   // A book's tags (or several books'): every tag in the library as a chip to tap on or off, and a field for a new one.
   let {
@@ -66,7 +66,7 @@
       bind:this={field}
       type="text"
       bind:value={draft}
-      maxlength="30"
+      maxlength={MAX_TAG_NAME}
       placeholder={t('lib.newTag')}
       aria-label={t('lib.newTag')}
       enterkeyhint="done"
