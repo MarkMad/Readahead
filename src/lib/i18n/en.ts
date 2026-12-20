@@ -802,6 +802,12 @@ const en = {
   "aloud.panelTitle": "Voice, speed and sleep timer",
   "aloud.stopped": "Stopped: {reason}",
   "aloud.stop": "Stop reading aloud",
+  "narration.label": "Narration",
+  "narration.stop": "Stop the narration",
+  "narration.stopped": "The narration stopped: {reason}",
+  "narration.none": "No narration from this page on.",
+  "narration.toSynthetic": "Switch to a synthetic voice",
+  "narration.toRecorded": "Switch to the recorded narration",
   // The reader: its bars and buttons
   "reader.page": "Page {n}",
   "reader.pageShort": "p. {n}",

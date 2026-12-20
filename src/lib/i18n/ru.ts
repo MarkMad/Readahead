@@ -797,6 +797,12 @@ const ru: Messages = {
   "aloud.panelTitle": "Голос, скорость и таймер сна",
   "aloud.stopped": "Остановлено: {reason}",
   "aloud.stop": "Остановить чтение вслух",
+  "narration.label": "Озвучка",
+  "narration.stop": "Остановить озвучку",
+  "narration.stopped": "Озвучка остановилась: {reason}",
+  "narration.none": "С этой страницы озвучки нет.",
+  "narration.toSynthetic": "Переключить на синтезированный голос",
+  "narration.toRecorded": "Переключить на записанную озвучку",
   // The reader: its bars and buttons
   "reader.page": "Страница {n}",
   "reader.pageShort": "с. {n}",

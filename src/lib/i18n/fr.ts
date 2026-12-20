@@ -797,6 +797,12 @@ const fr: Messages = {
   "aloud.panelTitle": "Voix, vitesse et minuterie",
   "aloud.stopped": "Arrêté : {reason}",
   "aloud.stop": "Arrêter la lecture à voix haute",
+  "narration.label": "Narration",
+  "narration.stop": "Arrêter la narration",
+  "narration.stopped": "La narration s'est arrêtée : {reason}",
+  "narration.none": "Pas de narration à partir de cette page.",
+  "narration.toSynthetic": "Passer à une voix de synthèse",
+  "narration.toRecorded": "Passer à la narration enregistrée",
   // The reader: its bars and buttons
   "reader.page": "Page {n}",
   "reader.pageShort": "p. {n}",

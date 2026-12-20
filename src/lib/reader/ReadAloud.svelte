@@ -16,7 +16,18 @@
   // Reading the book aloud from the page that is open: a paragraph at a time, the sentence being said marked and kept
   // in view, on into the next chapter. foliate's TTS (vendor/foliate-js/tts.js) splits a chapter into paragraphs and
   // sentences; speech.ts says them.
-  let { view, startAt = null, onClose }: { view: FoliateView; startAt?: Range | null; onClose: () => void } = $props()
+  let {
+    view,
+    startAt = null,
+    onClose,
+    onSwitch,
+  }: {
+    view: FoliateView
+    startAt?: Range | null
+    onClose: () => void
+    /** A narrated book (EPUB 3 media overlays): go back to its recording. */
+    onSwitch?: () => void
+  } = $props()
 
   const voice = speaker()
   const MARK = 'readahead-aloud'
@@ -449,6 +460,9 @@
       <button class:on={panel} onclick={() => (panel = !panel)} title={t('aloud.panelTitle')} aria-label={t('aloud.settings')} aria-expanded={panel}>
         <Icon name="sliders" size={16} />
       </button>
+      {#if onSwitch}
+        <button onclick={onSwitch} title={t('narration.toRecorded')} aria-label={t('narration.toRecorded')}><Icon name="swap" size={16} /></button>
+      {/if}
       {#if failed}<span class="note">{t('aloud.stopped', { reason: failed })}</span>{/if}
     {/if}
     <button onclick={close} title={t('aloud.stop')} aria-label={t('aloud.stop')}><Icon name="close" size={16} /></button>

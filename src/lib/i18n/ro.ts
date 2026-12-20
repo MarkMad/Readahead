@@ -797,6 +797,12 @@ const ro: Messages = {
   "aloud.panelTitle": "Voce, viteză și temporizator",
   "aloud.stopped": "Oprit: {reason}",
   "aloud.stop": "Oprește citirea cu voce tare",
+  "narration.label": "Narațiune",
+  "narration.stop": "Oprește narațiunea",
+  "narration.stopped": "Narațiunea s-a oprit: {reason}",
+  "narration.none": "Nu există narațiune de la această pagină încolo.",
+  "narration.toSynthetic": "Treci la o voce sintetică",
+  "narration.toRecorded": "Treci la narațiunea înregistrată",
   // The reader: its bars and buttons
   "reader.page": "Pagina {n}",
   "reader.pageShort": "p. {n}",

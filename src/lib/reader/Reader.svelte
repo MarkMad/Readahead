@@ -35,6 +35,7 @@
   import AnnotationsPanel, { type PanelTab } from './AnnotationsPanel.svelte'
   import SearchBar, { type SearchGroup } from './SearchBar.svelte'
   import ReadAloud from './ReadAloud.svelte'
+  import Narration from './Narration.svelte'
   import NoteDialog from './NoteDialog.svelte'
   import { deleteBookmark, listBookmarks, renameBookmark, saveBookmark, type Bookmark } from './bookmarks'
   import BookmarkCorner from './BookmarkCorner.svelte'
@@ -455,6 +456,8 @@
   let searchOpen = $state(false)
   /** The read aloud player is up (ReadAloud.svelte). */
   let aloud = $state(false)
+  /** A narrated book (EPUB 3 media overlays): read it with the synthetic voice instead of its recording. */
+  let synthetic = $state(false)
   /** Where the player starts when it opens from selected text; else at the page. */
   let aloudFrom = $state.raw<Range | null>(null)
   let player = $state<{ readFrom(range: Range): void } | null>(null)
@@ -2413,7 +2416,19 @@
     />
   {/if}
   {#if aloud && openView()}
-    <div class="aloud-slot" class:hidden={controlsVisible}><ReadAloud bind:this={player} view={openView()!} startAt={aloudFrom} onClose={() => ((aloud = false), (aloudFrom = null))} /></div>
+    <div class="aloud-slot" class:hidden={controlsVisible}>
+      {#if openView()!.mediaOverlay && !synthetic}
+        <Narration view={openView()!} onClose={() => ((aloud = false), (aloudFrom = null))} onSwitch={() => (synthetic = true)} />
+      {:else}
+        <ReadAloud
+          bind:this={player}
+          view={openView()!}
+          startAt={aloudFrom}
+          onClose={() => ((aloud = false), (aloudFrom = null))}
+          onSwitch={openView()!.mediaOverlay ? () => ((synthetic = false), (aloudFrom = null)) : undefined}
+        />
+      {/if}
+    </div>
   {/if}
   <div class="note" class:open={!!note} class:raised={controlsVisible} aria-hidden={!note} role="region" aria-label={t('reader.note')}>
     <div class="note-head">

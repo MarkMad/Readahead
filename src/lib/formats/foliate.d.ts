@@ -31,6 +31,19 @@ export interface TocItem {
   subitems?: TocItem[] | null
 }
 
+/** The player of an EPUB 3 book's narration (vendor/foliate-js/epub.js). */
+export interface MediaOverlay extends EventTarget {
+  /** Play from the first passage of section `index` that passes `filter`. */
+  start(index: number, filter?: (item: { text: string }, i: number, items: { text: string }[]) => boolean): Promise<void>
+  pause(): void
+  resume(): void
+  stop(): void
+  prev(): void
+  next(): void
+  setVolume(volume: number): void
+  setRate(rate: number): void
+}
+
 export interface FoliateView extends HTMLElement {
   book: {
     metadata?: { title?: string | Record<string, string>; author?: unknown }
@@ -47,6 +60,8 @@ export interface FoliateView extends HTMLElement {
       | null
     isExternal?: (uri: string) => boolean
   }
+  /** EPUB 3 narration (media overlays): set when the book has audio synced to its text. */
+  mediaOverlay?: MediaOverlay | null
   isFixedLayout: boolean
   /** The latest reported location (set when the book relocates). */
   lastLocation?: { cfi?: string; range?: Range } | null
