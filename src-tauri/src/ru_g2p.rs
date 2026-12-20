@@ -1619,63 +1619,6 @@ pub fn preprocess_piper_ru(cache: &RuG2pCache, g2p_dir: &Path, text: &str) -> Op
     Some(respell(&dict.accentuate(text)))
 }
 
-// --- Minimal protobuf writer for ONNX ModelProto.metadata_props (field 14) ---
-
-fn push_varint(buf: &mut Vec<u8>, mut val: u64) {
-    loop {
-        let byte = (val & 0x7F) as u8;
-        val >>= 7;
-        if val == 0 {
-            buf.push(byte);
-            break;
-        }
-        buf.push(byte | 0x80);
-    }
-}
-
-fn push_string_field(buf: &mut Vec<u8>, field_num: u32, value: &str) {
-    push_varint(buf, ((field_num << 3) | 2) as u64);
-    push_varint(buf, value.len() as u64);
-    buf.extend_from_slice(value.as_bytes());
-}
-
-pub fn append_onnx_metadata(path: &Path, props: &[(&str, &str)]) -> Result<(), String> {
-    let mut encoded = Vec::new();
-    for &(k, v) in props {
-        let mut entry = Vec::new();
-        push_string_field(&mut entry, 1, k);
-        push_string_field(&mut entry, 2, v);
-        push_varint(&mut encoded, (14 << 3) | 2);
-        push_varint(&mut encoded, entry.len() as u64);
-        encoded.extend_from_slice(&entry);
-    }
-    let mut file = std::fs::OpenOptions::new().append(true).open(path).map_err(|e| e.to_string())?;
-    file.write_all(&encoded).map_err(|e| e.to_string())?;
-    file.flush().map_err(|e| e.to_string())
-}
-
-pub fn write_tokens_from_config(config_json: &[u8], out_path: &Path) -> Result<(), String> {
-    let root: serde_json::Value = serde_json::from_slice(config_json).map_err(|e| e.to_string())?;
-    let vocab = root
-        .get("vocab")
-        .or(Some(&root))
-        .and_then(|v| v.as_object())
-        .ok_or("vocab JSON is missing object")?;
-    let mut pairs: Vec<(&str, i64)> = vocab
-        .iter()
-        .filter_map(|(sym, id)| id.as_i64().map(|n| (sym.as_str(), n)))
-        .collect();
-    pairs.sort_by_key(|&(_, id)| id);
-    let mut out = String::new();
-    for (sym, id) in pairs {
-        out.push_str(sym);
-        out.push(' ');
-        out.push_str(&id.to_string());
-        out.push('\n');
-    }
-    std::fs::write(out_path, out).map_err(|e| e.to_string())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
