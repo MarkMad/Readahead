@@ -8,8 +8,8 @@
   import BookActions from './BookActions.svelte'
   import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from '../ui/menuState.svelte'
   import type { TagAction } from './folders'
-  import { coverUrl, languageLabel, readDetails, type Book, type FileDetails } from './library'
-  import { isFinished } from './libraryView'
+  import { coverUrl, languageLabel, readDetails, titleHue, type Book, type FileDetails } from './library'
+  import { bookSyncInfo, isFinished } from './libraryView'
   import { listBookmarks, type Bookmark } from '../reader/bookmarks'
   import { colorValue, listHighlights, type Highlight } from '../reader/highlights'
   import { ago, sync } from '../sync/sync.svelte'
@@ -172,7 +172,7 @@
     onRead(book)
   }
   const pct = $derived(Math.round(book.progress * 100))
-  const hue = $derived([...book.title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7))
+  const hue = $derived(titleHue(book.title))
 
   const day = (ms: number) => new Date(ms).toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' })
   const size = (bytes: number) => (bytes < 1048576 ? t('size.kb', { n: Math.max(1, Math.round(bytes / 1024)) }) : t('size.mb', { n: (bytes / 1048576).toLocaleString(locale, { maximumFractionDigits: 1 }) }))
@@ -206,7 +206,7 @@
         ['folder', folder || t('details.rootFolder')],
         ['added', day(book.addedAt)],
         ['lastRead', book.lastReadAt ? ago(book.lastReadAt) : t('details.notYet')],
-        ['sync', syncOn ? (!book.syncEnabled ? t('card.thisDevice') : book.syncedAt ? t('book.syncedAgo', { ago: ago(book.syncedAt) }) : t('card.waiting')) : ''],
+        ['sync', syncOn ? (book.syncedAt ? bookSyncInfo(book).long : bookSyncInfo(book).short) : ''],
       ] as [Fact, string | null | undefined][]
     ).filter((f): f is [Fact, string] => !!f[1]),
   )
@@ -250,7 +250,7 @@
           title={cover ? t('page.holdCover', { action: book.lastReadAt ? t('page.continue') : t('page.read') }) : undefined}
         >
           {#if cover}
-            <img src={cover} alt="" draggable="false" />
+            <img src={cover} alt="" draggable="false" class:page={book.format === 'pdf'} />
           {:else}
             <div class="placeholder" style="--h: {hue}">{book.title}</div>
           {/if}
@@ -409,6 +409,7 @@
   .open:hover { filter: brightness(1.05); }
   .open:active { scale: 0.98; }
   .cover img { display: block; width: 100%; height: 100%; object-fit: cover; -webkit-touch-callout: none; }
+  .cover img.page { object-fit: contain; background: #fff; }
   /* ⤢ at the top right, under a computer's pointer: the cover, over the whole screen. */
   .expand {
     position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 32px; height: 32px; min-height: 0; padding: 0;

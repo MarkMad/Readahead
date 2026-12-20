@@ -1,8 +1,9 @@
 <script lang="ts">
   import { t } from '../i18n'
-  import { onDestroy, onMount } from 'svelte'
+  import { onDestroy, onMount, untrack } from 'svelte'
   import Icon from '../ui/Icon.svelte'
-  import { settings, updateSettings, SPEECH_RATE, SPEECH_RATE_PRESETS } from '../settings/settings.svelte'
+  import AloudPill, { formatRate, nextRatePreset } from './AloudPill.svelte'
+  import { settings, updateSettings, SPEECH_RATE } from '../settings/settings.svelte'
   import { userActive } from '../platform/keepAwake'
   import { paintAloud } from './aloudMark'
   import type { FoliateView } from '../formats/foliate'
@@ -24,7 +25,7 @@
     onSwitch: (from: Range | null) => void
   } = $props()
 
-  const overlay = view.mediaOverlay!
+  const overlay = untrack(() => view.mediaOverlay!)
   let playing = $state(false)
   let started = false
   /** Why nothing is being said, when it isn't. */
@@ -37,7 +38,6 @@
   let current = ''
   let movedAt = 0
 
-  const fmtRate = (r: number) => `${Number(r.toFixed(2))}×`
   const rate = () => Math.min(SPEECH_RATE.max, Math.max(SPEECH_RATE.min, settings.speechRate))
 
   /** A node of the book's page. It is in a frame of its own, so `instanceof Node` does not hold for it. */
@@ -141,7 +141,7 @@
 
   /** The rate button: the next of the usual speeds, back to the slowest after the fastest. */
   function nextPreset() {
-    setRate(SPEECH_RATE_PRESETS.find((r) => r > settings.speechRate + 0.001) ?? SPEECH_RATE_PRESETS[0]!)
+    setRate(nextRatePreset(settings.speechRate))
   }
 
   /** The colour of the mark on every page of the book that is open (a new page has none until the next sentence). */
@@ -189,51 +189,31 @@
   })
 </script>
 
-<div class="aloud" role="toolbar" aria-label={t('narration.label')}>
-  {#if away}
-    <div class="msg away" role="status">
-      <span>{t('narration.away')}</span>
-      <span class="actions">
-        <button onclick={() => play()}>{t('narration.playHere')}</button>
-        <button onclick={back}>{t('narration.back')}</button>
-      </span>
-    </div>
-  {/if}
-  {#if note}<p class="msg" role="status">{note}</p>{/if}
-  <div class="pill">
-    <button onclick={() => overlay.prev()} title={t('aloud.prev')} aria-label={t('aloud.prev')}><Icon name="back" size={18} /></button>
-    <button class="main" onclick={() => (playing ? pause() : play())} title={playing ? t('aloud.pause') : t('aloud.play')} aria-label={playing ? t('aloud.pause') : t('aloud.play')}>
-      <Icon name={playing ? 'pause' : 'play'} size={18} />
-    </button>
-    <button onclick={() => overlay.next()} title={t('aloud.next')} aria-label={t('aloud.next')}><Icon name="chevron" size={18} /></button>
-    <button class="rate" onclick={nextPreset} title={t('aloud.speedTap')}>{fmtRate(settings.speechRate)}</button>
-    <button onclick={() => onSwitch(sentence())} title={t('narration.toSynthetic')} aria-label={t('narration.toSynthetic')}><Icon name="swap" size={16} /></button>
-    <button onclick={close} title={t('narration.stop')} aria-label={t('narration.stop')}><Icon name="close" size={16} /></button>
-  </div>
-</div>
+<AloudPill label={t('narration.label')}>
+  {#snippet above()}
+    {#if away}
+      <div class="msg away" role="status">
+        <span>{t('narration.away')}</span>
+        <span class="actions">
+          <button onclick={() => play()}>{t('narration.playHere')}</button>
+          <button onclick={back}>{t('narration.back')}</button>
+        </span>
+      </div>
+    {/if}
+    {#if note}<p class="msg" role="status">{note}</p>{/if}
+  {/snippet}
+  <button onclick={() => overlay.prev()} title={t('aloud.prev')} aria-label={t('aloud.prev')}><Icon name="back" size={18} /></button>
+  <button class="main" onclick={() => (playing ? pause() : play())} title={playing ? t('aloud.pause') : t('aloud.play')} aria-label={playing ? t('aloud.pause') : t('aloud.play')}>
+    <Icon name={playing ? 'pause' : 'play'} size={18} />
+  </button>
+  <button onclick={() => overlay.next()} title={t('aloud.next')} aria-label={t('aloud.next')}><Icon name="chevron" size={18} /></button>
+  <button class="rate" onclick={nextPreset} title={t('aloud.speedTap')}>{formatRate(settings.speechRate)}</button>
+  <button onclick={() => onSwitch(sentence())} title={t('narration.toSynthetic')} aria-label={t('narration.toSynthetic')}><Icon name="swap" size={16} /></button>
+  <button onclick={close} title={t('narration.stop')} aria-label={t('narration.stop')}><Icon name="close" size={16} /></button>
+</AloudPill>
 
 <style>
-  .aloud {
-    margin: 0 auto; width: max-content; max-width: calc(100% - 1.5rem); box-sizing: border-box;
-    display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
-    font-family: system-ui, sans-serif; font-size: 0.85rem; color: var(--fg);
-  }
-  .pill {
-    background: var(--bg); border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
-    box-shadow: 0 8px 30px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.12);
-    display: flex; align-items: center; gap: 0.2rem; padding: 0.35rem 0.45rem; border-radius: 999px; max-width: 100%;
-    animation: rise 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
   @keyframes rise { from { opacity: 0; translate: 0 12px; } }
-  :global(html.no-motion) .pill { animation: none; }
-  button {
-    display: grid; place-items: center; min-width: 36px; height: 36px; padding: 0 0.4rem; border: none; border-radius: 999px;
-    background: transparent; color: inherit; font: inherit; font-variant-numeric: tabular-nums;
-  }
-  button:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }
-  .main { background: var(--accent); color: #fff; width: 40px; height: 40px; }
-  .main:hover { background: color-mix(in srgb, var(--accent) 85%, #000); }
-  .rate { min-width: 52px; font-weight: 600; }
   /* Why nothing is playing: on its own line over the controls, so a narrow screen can wrap it instead of cutting it. */
   .msg {
     margin: 0; box-sizing: border-box; max-width: min(21rem, calc(100vw - 1.5rem)); padding: 0.5rem 0.9rem; border-radius: 14px;
@@ -245,5 +225,8 @@
   :global(html.no-motion) .msg { animation: none; }
   .msg.away { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
   .msg.away .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem; }
-  .msg.away button { height: auto; min-width: 0; padding: 0.35rem 0.8rem; color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .msg.away button {
+    border: none; border-radius: 999px; font: inherit;
+    padding: 0.35rem 0.8rem; color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
 </style>

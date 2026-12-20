@@ -2,13 +2,12 @@
   import { t } from '../i18n'
   import { canShare, type Book } from './library'
   import { pick } from './selection.svelte'
-  import Icon, { type IconName } from '../ui/Icon.svelte'
-  import { ago } from '../sync/sync.svelte'
+  import Icon from '../ui/Icon.svelte'
   import { menuAction as act } from '../ui/menuState.svelte'
   import Menu from '../ui/Menu.svelte'
   import { isPinned, togglePin } from './pins.svelte'
   import { canOpenWindows, openInWindow, opensInWindows } from '../platform/bookWindows'
-  import { isFinished } from './libraryView'
+  import { bookSyncInfo, isFinished } from './libraryView'
   import { editDetails } from './bookEdit.svelte'
 
   // A book's menu: from its card in the library (the ⋯ button or a right click) and from its own page.
@@ -41,13 +40,7 @@
 
   const pinned = $derived(isPinned(book.id))
   const read = $derived(isFinished(book))
-  const sync = $derived<{ icon: IconName; long: string }>(
-    !book.syncEnabled
-      ? { icon: 'cloudOff', long: t('book.notSynced') }
-      : book.syncedAt
-        ? { icon: 'cloud', long: t('book.syncedAgo', { ago: ago(book.syncedAt) }) }
-        : { icon: 'cloudWait', long: t('book.waitingSync') },
-  )
+  const sync = $derived(bookSyncInfo(book))
 </script>
 
 <Menu>

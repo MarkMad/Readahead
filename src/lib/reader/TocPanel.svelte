@@ -2,7 +2,7 @@
   import { t } from '../i18n'
   import { tick } from 'svelte'
   import Icon from '../ui/Icon.svelte'
-  import { sidePanel } from './sidePanel'
+  import SidePanel from './SidePanel.svelte'
   import type { TocItem } from '../formats/foliate'
 
   let {
@@ -51,7 +51,7 @@
   })
 </script>
 
-<aside class="panel" aria-label={t('toc.label')} transition:sidePanel={{ from: 'left' }}>
+<SidePanel side="left" width={320} label={t('toc.label')}>
   <header>
     <span class="title">{t('toc.title')}</span>
     <button class="close" aria-label={t('ui.close')} onclick={onClose}><Icon name="close" size={16} /></button>
@@ -88,16 +88,9 @@
       <p class="empty">{t('toc.none')}</p>
     {/if}
   </div>
-</aside>
+</SidePanel>
 
 <style>
-  .panel {
-    position: absolute; top: 46px; /* under the reader's title bar */ left: 0; bottom: 0; z-index: 12; width: min(320px, 90%);
-    display: flex; flex-direction: column; background: var(--bg);
-    border-right: 1px solid color-mix(in srgb, var(--muted) 28%, transparent);
-    box-shadow: 12px 0 32px rgb(0 0 0 / 0.14);
-  }
-
   header { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.6rem 0.5rem 0.9rem; border-bottom: 1px solid color-mix(in srgb, var(--muted) 22%, transparent); }
   .title { flex: 1; font-size: 0.85rem; font-weight: 600; }
   .close { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: none; border-radius: 8px; }
@@ -123,8 +116,6 @@
   .item.current .page { color: inherit; }
   .empty { margin: 2rem 1rem; text-align: center; color: var(--muted); font-size: 0.85rem; line-height: 1.5; }
 
-  /* Two thirds of a phone, as the notes panel: the page left beside it is where a tap closes it. */
-  :global(html.mobile) .panel { width: min(max(67%, 260px), 440px); top: 52px; }
   :global(html.mobile) .title { font-size: 1.05rem; }
   :global(html.mobile) .close { width: 44px; height: 44px; }
   :global(html.mobile) .field { height: 46px; }

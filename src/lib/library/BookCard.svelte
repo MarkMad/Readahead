@@ -1,9 +1,8 @@
 <script lang="ts">
   import { t } from '../i18n'
   import { coverUrl, titleHue, type Book } from './library'
-  import { isFinished } from './libraryView'
-  import Icon, { type IconName } from '../ui/Icon.svelte'
-  import { ago } from '../sync/sync.svelte'
+  import { bookSyncInfo, isFinished } from './libraryView'
+  import Icon from '../ui/Icon.svelte'
   import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from '../ui/menuState.svelte'
   import BookActions from './BookActions.svelte'
   import { isPinned } from './pins.svelte'
@@ -64,13 +63,7 @@
   const hue = $derived(titleHue(book.title))
 
   // Where the book stands with sync.
-  const sync = $derived<{ icon: IconName; short: string; long: string }>(
-    !book.syncEnabled
-      ? { icon: 'cloudOff', short: t('card.thisDevice'), long: t('book.notSynced') }
-      : book.syncedAt
-        ? { icon: 'cloud', short: t('card.synced'), long: t('book.syncedAgo', { ago: ago(book.syncedAt) }) }
-        : { icon: 'cloudWait', short: t('card.waiting'), long: t('book.waitingSync') },
-  )
+  const sync = $derived(bookSyncInfo(book))
 
   const open = $derived(bookMenu.id === book.id)
 </script>
@@ -148,7 +141,8 @@
     aspect-ratio: 2 / 3; border-radius: 10px;
     background: color-mix(in srgb, var(--fg) 6%, transparent);
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.12), 0 6px 18px rgb(0 0 0 / 0.08);
-    transition: transform 160ms ease, box-shadow 160ms ease;
+    outline: 3px solid transparent; outline-offset: 2px;
+    transition: transform 160ms ease, box-shadow 160ms ease, outline-color 140ms ease, scale 160ms ease;
   }
   .grid .cover { width: 100%; }
   .list .cover { width: 52px; flex-shrink: 0; border-radius: 6px; }
@@ -236,7 +230,6 @@
   /* A phone makes every button at least 44px tall, which stretched the tick into an oval. */
   :global(html.mobile) .tick { min-height: 0; width: 28px; height: 28px; }
   :global(html.mobile) .list .tick { width: 22px; height: 22px; }
-  .cover { outline: 3px solid transparent; outline-offset: 2px; transition: transform 160ms ease, box-shadow 160ms ease, outline-color 140ms ease, scale 160ms ease; }
   /* Focused (a long press focuses the cover before its menu opens), the cover keeps its clear ring: the rule that hides
      a tap's focus ring took it away, and when focus left (a tap on Edit) it came back fading from the text colour. */
   .cover:focus { outline: 3px solid transparent; }

@@ -4,11 +4,12 @@
   import { TTS } from '../../../vendor/foliate-js/tts.js'
   import { textWalker } from '../../../vendor/foliate-js/text-walker.js'
   import Icon from '../ui/Icon.svelte'
+  import AloudPill, { formatRate, nextRatePreset } from './AloudPill.svelte'
   import { speaker, baseLang, speaks, type Voice } from './speech'
   import { cleanSpeechText, detectLangFromText, normalizeLang, shouldMergeWithNext } from './speechText'
   import { voicesHere } from './voices.svelte'
   import PillSelect from '../ui/PillSelect.svelte'
-  import { settings, updateSettings, SPEECH_RATE, SPEECH_RATE_PRESETS, SPEECH_PITCH } from '../settings/settings.svelte'
+  import { settings, updateSettings, SPEECH_RATE, SPEECH_PITCH } from '../settings/settings.svelte'
   import { isMobile } from '../platform/platform'
   import { userActive } from '../platform/keepAwake'
   import { ALOUD_MARK, ALOUD_STRENGTH, paintAloud } from './aloudMark'
@@ -363,11 +364,9 @@
   let pitchDraft = $state<number | null>(null)
   const rateShown = $derived(rateDraft ?? settings.speechRate)
   const pitchShown = $derived(pitchDraft ?? settings.speechPitch)
-  const fmtRate = (r: number) => `${Number(r.toFixed(2))}×`
   /** The rate button: the next of the usual speeds, back to the slowest after the fastest. */
   function nextPreset() {
-    const next = SPEECH_RATE_PRESETS.find((r) => r > settings.speechRate + 0.001) ?? SPEECH_RATE_PRESETS[0]!
-    setRate(next)
+    setRate(nextRatePreset(settings.speechRate))
   }
   const fmtPitch = (p: number) => (Math.abs(p - 1) < 0.001 ? t('aloud.normal') : `${p > 1 ? '+' : '−'}${Math.round(Math.abs(p - 1) * 100)}%`)
   function setRate(r: number) {
@@ -453,102 +452,82 @@
   }
 </script>
 
-<div class="aloud" role="toolbar" aria-label={t('aloud.label')}>
-  {#if panel && voice}
-    <div class="panel" role="group" aria-label={t('aloud.settings')}>
-      <div class="row">
-        <span class="name">{t('aloud.voice')}</span>
-        <PillSelect value={inUse ?? ''} options={voiceOptions} label={t('aloud.voice')} up wide onchange={setVoice} />
-      </div>
-      {#if !forLang.length}
-        <p class="hint">{t('aloud.noVoice', { language: langName(lang) })} {isMobile ? t('aloud.addAndroid') : t('aloud.addWindows')}{voicesHere ? ` ${t('aloud.orDownload')}` : ''}</p>
-      {/if}
+<AloudPill label={t('aloud.label')}>
+  {#snippet above()}
+    {#if panel && voice}
+      <div class="panel" role="group" aria-label={t('aloud.settings')}>
+        <div class="row">
+          <span class="name">{t('aloud.voice')}</span>
+          <PillSelect value={inUse ?? ''} options={voiceOptions} label={t('aloud.voice')} up wide onchange={setVoice} />
+        </div>
+        {#if !forLang.length}
+          <p class="hint">{t('aloud.noVoice', { language: langName(lang) })} {isMobile ? t('aloud.addAndroid') : t('aloud.addWindows')}{voicesHere ? ` ${t('aloud.orDownload')}` : ''}</p>
+        {/if}
 
-      <div class="row">
-        <span class="name">{t('aloud.speed')}</span>
-        <input type="range" min={SPEECH_RATE.min} max={SPEECH_RATE.max} step={SPEECH_RATE.step} value={settings.speechRate}
-          oninput={(e) => (rateDraft = +(e.target as HTMLInputElement).value)}
-          onchange={(e) => setRate(+(e.target as HTMLInputElement).value)}
-          ondblclick={() => setRate(1)} aria-label={t('aloud.speed')} />
-        <span class="value">{fmtRate(rateShown)}</span>
-      </div>
+        <div class="row">
+          <span class="name">{t('aloud.speed')}</span>
+          <input type="range" min={SPEECH_RATE.min} max={SPEECH_RATE.max} step={SPEECH_RATE.step} value={settings.speechRate}
+            oninput={(e) => (rateDraft = +(e.target as HTMLInputElement).value)}
+            onchange={(e) => setRate(+(e.target as HTMLInputElement).value)}
+            ondblclick={() => setRate(1)} aria-label={t('aloud.speed')} />
+          <span class="value">{formatRate(rateShown)}</span>
+        </div>
 
-      <div class="row">
-        <span class="name">{t('aloud.pitch')}</span>
-        <input type="range" min={SPEECH_PITCH.min} max={SPEECH_PITCH.max} step={SPEECH_PITCH.step} value={settings.speechPitch}
-          oninput={(e) => (pitchDraft = +(e.target as HTMLInputElement).value)}
-          onchange={(e) => setPitch(+(e.target as HTMLInputElement).value)}
-          ondblclick={() => setPitch(1)} aria-label={t('aloud.pitch')} />
-        <span class="value">{fmtPitch(pitchShown)}</span>
-      </div>
+        <div class="row">
+          <span class="name">{t('aloud.pitch')}</span>
+          <input type="range" min={SPEECH_PITCH.min} max={SPEECH_PITCH.max} step={SPEECH_PITCH.step} value={settings.speechPitch}
+            oninput={(e) => (pitchDraft = +(e.target as HTMLInputElement).value)}
+            onchange={(e) => setPitch(+(e.target as HTMLInputElement).value)}
+            ondblclick={() => setPitch(1)} aria-label={t('aloud.pitch')} />
+          <span class="value">{fmtPitch(pitchShown)}</span>
+        </div>
 
-      <div class="row">
-        <span class="name">{t('aloud.sleep')}</span>
-        <PillSelect
-          value={String(SLEEP.findIndex((o) => o.id === sleep))}
-          options={SLEEP.map((o, i) => ({ id: String(i), label: o.label }))}
-          label={t('aloud.sleepTimer')}
-          up
-          wide
-          onchange={(i) => setSleep(SLEEP[+i]!.id)}
-        />
+        <div class="row">
+          <span class="name">{t('aloud.sleep')}</span>
+          <PillSelect
+            value={String(SLEEP.findIndex((o) => o.id === sleep))}
+            options={SLEEP.map((o, i) => ({ id: String(i), label: o.label }))}
+            label={t('aloud.sleepTimer')}
+            up
+            wide
+            onchange={(i) => setSleep(SLEEP[+i]!.id)}
+          />
+        </div>
       </div>
-    </div>
-  {/if}
-
-  <div class="pill">
-    {#if !voice}
-      <span class="note">{t('aloud.noVoices')}</span>
-    {:else}
-      <button onclick={() => sentence(-1)} title={t('aloud.prev')} aria-label={t('aloud.prev')}><Icon name="back" size={18} /></button>
-      <button class="main" onclick={() => (playing ? pause() : play())} title={playing ? t('aloud.pause') : t('aloud.read')} aria-label={playing ? t('aloud.pause') : t('aloud.play')}>
-        <Icon name={playing ? 'pause' : 'play'} size={18} />
-      </button>
-      <button onclick={() => sentence(1)} title={t('aloud.next')} aria-label={t('aloud.next')}><Icon name="chevron" size={18} /></button>
-      <button class="rate" onclick={nextPreset} title={t('aloud.speedTap')}>{fmtRate(settings.speechRate)}</button>
-      {#if sleep !== null}<span class="sleep" title={t('aloud.stopsThen')}>{sleep === 'chapter' ? t('aloud.endChapter') : left}</span>{/if}
-      <button class:on={panel} onclick={() => (panel = !panel)} title={t('aloud.panelTitle')} aria-label={t('aloud.settings')} aria-expanded={panel}>
-        <Icon name="sliders" size={16} />
-      </button>
-      {#if onSwitch}
-        <button onclick={() => onSwitch(saying)} title={t('narration.toRecorded')} aria-label={t('narration.toRecorded')}><Icon name="swap" size={16} /></button>
-      {/if}
-      {#if failed}<span class="note">{t('aloud.stopped', { reason: failed })}</span>{/if}
     {/if}
-    <button onclick={close} title={t('aloud.stop')} aria-label={t('aloud.stop')}><Icon name="close" size={16} /></button>
-  </div>
-</div>
+  {/snippet}
+
+  {#if !voice}
+    <span class="note">{t('aloud.noVoices')}</span>
+  {:else}
+    <button onclick={() => sentence(-1)} title={t('aloud.prev')} aria-label={t('aloud.prev')}><Icon name="back" size={18} /></button>
+    <button class="main" onclick={() => (playing ? pause() : play())} title={playing ? t('aloud.pause') : t('aloud.read')} aria-label={playing ? t('aloud.pause') : t('aloud.play')}>
+      <Icon name={playing ? 'pause' : 'play'} size={18} />
+    </button>
+    <button onclick={() => sentence(1)} title={t('aloud.next')} aria-label={t('aloud.next')}><Icon name="chevron" size={18} /></button>
+    <button class="rate" onclick={nextPreset} title={t('aloud.speedTap')}>{formatRate(settings.speechRate)}</button>
+    {#if sleep !== null}<span class="sleep" title={t('aloud.stopsThen')}>{sleep === 'chapter' ? t('aloud.endChapter') : left}</span>{/if}
+    <button class:on={panel} onclick={() => (panel = !panel)} title={t('aloud.panelTitle')} aria-label={t('aloud.settings')} aria-expanded={panel}>
+      <Icon name="sliders" size={16} />
+    </button>
+    {#if onSwitch}
+      <button onclick={() => onSwitch(saying)} title={t('narration.toRecorded')} aria-label={t('narration.toRecorded')}><Icon name="swap" size={16} /></button>
+    {/if}
+    {#if failed}<span class="note">{t('aloud.stopped', { reason: failed })}</span>{/if}
+  {/if}
+  <button onclick={close} title={t('aloud.stop')} aria-label={t('aloud.stop')}><Icon name="close" size={16} /></button>
+</AloudPill>
 
 <style>
-  .aloud {
-    margin: 0 auto; width: max-content; max-width: calc(100% - 1.5rem); box-sizing: border-box;
-    display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
-    font-family: system-ui, sans-serif; font-size: 0.85rem; color: var(--fg);
-  }
-  .pill, .panel {
+  .panel {
     background: var(--bg); border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
     box-shadow: 0 8px 30px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.12);
-  }
-  .pill {
-    display: flex; align-items: center; gap: 0.2rem; padding: 0.35rem 0.45rem; border-radius: 999px; max-width: 100%;
-    animation: rise 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  .panel {
     width: min(21rem, calc(100vw - 1.5rem)); box-sizing: border-box; padding: 0.75rem 0.9rem; border-radius: 16px;
     display: flex; flex-direction: column; gap: 0.55rem;
     animation: rise 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   @keyframes rise { from { opacity: 0; translate: 0 12px; } }
-  :global(html.no-motion) .pill, :global(html.no-motion) .panel { animation: none; }
-  button {
-    display: grid; place-items: center; min-width: 36px; height: 36px; padding: 0 0.4rem; border: none; border-radius: 999px;
-    background: transparent; color: inherit; font: inherit; font-variant-numeric: tabular-nums;
-  }
-  button:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }
-  button.on { color: var(--accent); }
-  .main { background: var(--accent); color: #fff; width: 40px; height: 40px; }
-  .main:hover { background: color-mix(in srgb, var(--accent) 85%, #000); }
-  .rate { min-width: 52px; font-weight: 600; }
+  :global(html.no-motion) .panel { animation: none; }
   .sleep { padding: 0 0.3rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .note { padding: 0 0.6rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 

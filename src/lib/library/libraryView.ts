@@ -1,9 +1,18 @@
 import { t } from '../i18n'
 // What the library page shows: which books, and in which order.
 import type { Book } from './library'
+import type { IconName } from '../ui/Icon.svelte'
+import { ago } from '../sync/sync.svelte'
 
 export type Sort = 'recent' | 'added' | 'title' | 'author' | 'progress'
 export type Layout = 'grid' | 'list'
+
+/** Icon and labels describing a book's sync state. */
+export function bookSyncInfo(book: Book): { icon: IconName; short: string; long: string } {
+  if (!book.syncEnabled) return { icon: 'cloudOff', short: t('card.thisDevice'), long: t('book.notSynced') }
+  if (book.syncedAt) return { icon: 'cloud', short: t('card.synced'), long: t('book.syncedAgo', { ago: ago(book.syncedAt) }) }
+  return { icon: 'cloudWait', short: t('card.waiting'), long: t('book.waitingSync') }
+}
 
 export const SORTS: { id: Sort; label: string }[] = [
   { id: 'recent', label: t('lib.sortRecent') },
