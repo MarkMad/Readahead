@@ -1,0 +1,589 @@
+//! The book library: a SQLite catalogue plus the book files and covers.
+//!
+//! Layout under the app data dir:
+//!   library.db          catalogue (books table)
+//!   books/<id>.<ext>    imported copies of the book files
+//!   covers/<id>.<ext>   cover images, served to the webview via the asset protocol
+//!
+//! A book's id is the SHA-256 of its bytes, so importing the same file twice
+//! finds the existing entry instead of duplicating it.
+
+pub mod annotations;
+pub mod covers;
+mod format;
+mod schema;
+
+pub(crate) use annotations::{clear_tombstone, record_tombstone};
+pub(crate) use format::{sniff_format, SUPPORTED};
+
+use crate::organize::{self, Tree};
+use format::{name_parts, safe_file_name, UNTITLED};
+use rusqlite::{params, Connection, OptionalExtension, Row};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    borrow::Cow,
+    fs,
+    path::{Path, PathBuf},
+    sync::{Mutex, MutexGuard},
+    time::{SystemTime, UNIX_EPOCH},
+};
+use tauri::{
+    ipc::{InvokeBody, Request, Response},
+    State,
+};
+
+pub struct Library {
+    pub(crate) db: Mutex<Connection>,
+    pub(crate) root: PathBuf,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Book {
+    id: String,
+    title: String,
+    author: String,
+    format: String,
+    /// Absolute path of the cover image, if there is one.
+    cover_path: Option<String>,
+    added_at: i64,
+    last_read_at: Option<i64>,
+    /// foliate CFI of the last reading position.
+    location: Option<String>,
+    /// 0..1 through the book.
+    progress: f64,
+    page: Option<i64>,
+    total_pages: Option<i64>,
+    /// Whether this device keeps the book in sync (false: it stays on this device only).
+    sync_enabled: bool,
+    /// When the book was last confirmed to be in the sync store; none if not yet.
+    synced_at: Option<i64>,
+    /// The folder the book is in; none at the top level.
+    folder_id: Option<String>,
+    tags: Vec<String>,
+    /// Marked read (true) or unread (false) by the reader; none if never, when how far they got decides.
+    read: Option<bool>,
+    details: BookDetails,
+}
+
+/// What a book says about itself besides title and author, as edited in the app (BookDetailsDialog). Empty fields are
+/// unknown.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct BookDetails {
+    pub series: String,
+    /// The book's number in its series: "2", "2.5".
+    pub series_index: String,
+    pub publisher: String,
+    /// A language tag: "ru", "en-GB".
+    pub language: String,
+    /// When it was published, as written: "1869", "2004-05-12".
+    pub published: String,
+    pub isbn: String,
+    pub description: String,
+}
+
+impl BookDetails {
+    pub(crate) fn from_json(json: Option<String>) -> Self {
+        json.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default()
+    }
+
+    pub(crate) fn to_json(&self) -> Option<String> {
+        (*self != Self::default()).then(|| serde_json::to_string(self).unwrap_or_default())
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportResult {
+    book: Book,
+    /// False when the file was already in the library.
+    is_new: bool,
+}
+
+pub(crate) fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+pub(crate) fn err(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+
+/// An error with the errors under it ("error sending request: connect error: dns error: ..."): the top message alone often hides the reason.
+pub(crate) fn chain(e: &dyn std::error::Error) -> String {
+    let mut text = e.to_string();
+    let mut source = e.source();
+    while let Some(inner) = source {
+        text.push_str(": ");
+        text.push_str(&inner.to_string());
+        source = inner.source();
+    }
+    text
+}
+
+/// Write `bytes` to `path` via a sibling `.tmp` file so a crash never leaves a half-written file.
+pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(err)?;
+    }
+    let tmp = path.with_extension(format!(
+        "{}.tmp",
+        path.extension().and_then(|e| e.to_str()).unwrap_or("part")
+    ));
+    fs::write(&tmp, bytes).map_err(err)?;
+    fs::rename(&tmp, path).map_err(err)
+}
+
+/// The bytes of a binary request. Android's webview cannot send them raw: there they arrive as a JSON list of numbers.
+pub(crate) fn body_bytes(body: &InvokeBody) -> Result<Cow<'_, [u8]>, String> {
+    match body {
+        InvokeBody::Raw(bytes) => Ok(Cow::Borrowed(bytes)),
+        InvokeBody::Json(list) => Vec::<u8>::deserialize(list)
+            .map(Cow::Owned)
+            .map_err(|_| "Expected image bytes".into()),
+    }
+}
+
+impl Library {
+    pub fn open(root: PathBuf) -> Result<Self, Box<dyn std::error::Error>> {
+        fs::create_dir_all(root.join("books"))?;
+        fs::create_dir_all(root.join("covers"))?;
+        let db = schema::open_db(&root.join("library.db"))?;
+        Ok(Self { db: Mutex::new(db), root })
+    }
+
+    pub(crate) fn db(&self) -> Result<MutexGuard<'_, Connection>, String> {
+        self.db.lock().map_err(err)
+    }
+
+    pub(crate) fn book_file(&self, id: &str, format: &str) -> PathBuf {
+        self.root.join("books").join(format!("{id}.{format}"))
+    }
+
+    /// The book's file as it was before it was first edited in the app.
+    pub(crate) fn original_file(&self, id: &str, format: &str) -> PathBuf {
+        self.root.join("books").join(format!("{id}.original.{format}"))
+    }
+
+    /// Put the edited `bytes` in place of the book's file, keeping the file as it came the first time.
+    pub fn replace_file(&self, id: &str, bytes: &[u8]) -> Result<i64, String> {
+        if bytes.is_empty() {
+            return Err("The edited book is empty".into());
+        }
+        let format = self.format_of(id)?;
+        let file = self.book_file(id, &format);
+        let original = self.original_file(id, &format);
+        if !original.exists() {
+            fs::copy(&file, &original).map_err(err)?;
+        }
+        write_atomic(&file, bytes)?;
+        let at = now();
+        let db = self.db()?;
+        db.execute("UPDATE books SET file_at = ?2 WHERE id = ?1", params![id, at]).map_err(err)?;
+        Ok(at)
+    }
+
+    /// Back to the file as it came, before any edit.
+    pub fn restore_file(&self, id: &str) -> Result<(), String> {
+        let format = self.format_of(id)?;
+        let original = self.original_file(id, &format);
+        if !original.exists() {
+            return Ok(());
+        }
+        let bytes = fs::read(&original).map_err(err)?;
+        self.replace_file(id, &bytes)?;
+        fs::remove_file(&original).map_err(err)
+    }
+
+    /// A copy of a book's file in `dir`, named after the book rather than its id.
+    fn copy_for_sharing(&self, id: &str, dir: &Path) -> Result<PathBuf, String> {
+        let (title, format): (String, String) = self
+            .db()?
+            .query_row("SELECT title, format FROM books WHERE id = ?1", params![id], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .map_err(err)?;
+        fs::create_dir_all(dir).map_err(err)?;
+        let to = dir.join(format!("{}.{format}", safe_file_name(&title)));
+        fs::copy(self.book_file(id, &format), &to).map_err(err)?;
+        Ok(to)
+    }
+
+    fn row_to_book(&self, row: &Row) -> rusqlite::Result<Book> {
+        let cover: Option<String> = row.get("cover")?;
+        Ok(Book {
+            id: row.get("id")?,
+            title: row.get("title")?,
+            author: row.get("author")?,
+            format: row.get("format")?,
+            cover_path: cover.map(|c| self.root.join("covers").join(c).to_string_lossy().into_owned()),
+            added_at: row.get("added_at")?,
+            last_read_at: row.get("last_read_at")?,
+            location: row.get("location")?,
+            progress: row.get("progress")?,
+            page: row.get("page")?,
+            total_pages: row.get("total_pages")?,
+            sync_enabled: row.get::<_, i64>("sync_enabled")? != 0,
+            synced_at: row.get("synced_at")?,
+            folder_id: row.get("folder_id")?,
+            tags: Vec::new(),
+            read: row.get::<_, Option<i64>>("read")?.map(|r| r != 0),
+            details: BookDetails::from_json(row.get("details")?),
+        })
+    }
+
+    fn get(&self, db: &Connection, id: &str) -> rusqlite::Result<Option<Book>> {
+        let mut book = db
+            .query_row("SELECT * FROM books WHERE id = ?1", [id], |r| self.row_to_book(r))
+            .optional()?;
+        if let Some(book) = &mut book {
+            organise(db, std::slice::from_mut(book))?;
+        }
+        Ok(book)
+    }
+
+    fn format_of(&self, id: &str) -> Result<String, String> {
+        let db = self.db()?;
+        db.query_row("SELECT format FROM books WHERE id = ?1", [id], |r| r.get(0))
+            .optional()
+            .map_err(err)?
+            .ok_or_else(|| format!("No book with id {id}"))
+    }
+
+    /// Store the bytes as a new book (or find the existing one with the same content).
+    pub(crate) fn add_book(&self, bytes: &[u8], format: &str, title: &str) -> Result<ImportResult, String> {
+        let id = hex(&Sha256::digest(bytes))[..32].to_string();
+
+        {
+            let db = self.db()?;
+            if let Some(book) = self.get(&db, &id).map_err(err)? {
+                // Imported again with a name where it had none (Android used to lose them): take the name.
+                if book.title == UNTITLED && title != UNTITLED {
+                    db.execute("UPDATE books SET title = ?2 WHERE id = ?1", params![id, title]).map_err(err)?;
+                    let book = self.get(&db, &id).map_err(err)?.ok_or("Import failed")?;
+                    return Ok(ImportResult { book, is_new: false });
+                }
+                return Ok(ImportResult { book, is_new: false });
+            }
+        }
+
+        fs::write(self.book_file(&id, format), bytes).map_err(err)?;
+        let db = self.db()?;
+        db.execute(
+            "INSERT INTO books (id, title, format, added_at) VALUES (?1, ?2, ?3, ?4)",
+            params![id, title, format, now()],
+        )
+        .map_err(err)?;
+        // Imported again after being removed: it is wanted after all.
+        db.execute("DELETE FROM tombstones WHERE book_id = ?1 AND kind = 'book'", [&id]).map_err(err)?;
+        db.execute("DELETE FROM excluded WHERE book_id = ?1", [&id]).map_err(err)?;
+        let book = self.get(&db, &id).map_err(err)?.ok_or("Import failed")?;
+        Ok(ImportResult { book, is_new: true })
+    }
+
+    /// Delete a book with its files and notes; `why` says what syncing should make of it.
+    pub(crate) fn remove(&self, id: &str, why: Removal) -> Result<(), String> {
+        let format = self.format_of(id)?;
+        let cover: Option<String> = {
+            let db = self.db()?;
+            let cover = db
+                .query_row("SELECT cover FROM books WHERE id = ?1", [id], |r| r.get(0))
+                .optional()
+                .map_err(err)?
+                .flatten();
+            db.execute("DELETE FROM highlights WHERE book_id = ?1", [id]).map_err(err)?;
+            db.execute("DELETE FROM bookmarks WHERE book_id = ?1", [id]).map_err(err)?;
+            db.execute("DELETE FROM characters WHERE book_id = ?1", [id]).map_err(err)?;
+            db.execute("DELETE FROM book_tags WHERE book_id = ?1", [id]).map_err(err)?;
+            db.execute("DELETE FROM tombstones WHERE book_id = ?1", [id]).map_err(err)?;
+            db.execute("DELETE FROM books WHERE id = ?1", [id]).map_err(err)?;
+            match why {
+                Removal::Everywhere => db.execute(
+                    "INSERT INTO tombstones (book_id, kind, cfi, deleted_at) VALUES (?1, 'book', '', ?2)",
+                    params![id, now()],
+                ),
+                Removal::ThisDevice => db.execute("INSERT OR IGNORE INTO excluded (book_id) VALUES (?1)", [id]),
+                Removal::Follow => Ok(0),
+            }
+            .map_err(err)?;
+            cover
+        };
+        // Files are best-effort: the catalogue row is what matters.
+        let _ = fs::remove_file(self.book_file(id, &format));
+        let _ = fs::remove_file(self.original_file(id, &format));
+        if let Some(c) = cover {
+            let _ = fs::remove_file(self.root.join("covers").join(c));
+        }
+        Ok(())
+    }
+}
+
+/// Fill in each book's tags, and replace a folder that is gone by the one that took its contents.
+fn organise(db: &Connection, books: &mut [Book]) -> rusqlite::Result<()> {
+    let tree = Tree::load(db)?;
+    let mut tags = organize::all_tags(db)?;
+    for book in books {
+        book.folder_id = tree.resolve(book.folder_id.as_deref());
+        book.tags = tags.remove(&book.id).unwrap_or_default();
+    }
+    Ok(())
+}
+
+/// Copy a book file into the library and add it to the catalogue.
+/// The title starts as the file name; the frontend fills in real metadata.
+#[tauri::command]
+pub async fn import_book(lib: State<'_, Library>, path: String) -> Result<ImportResult, String> {
+    let src = Path::new(&path);
+    let format = src
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_lowercase)
+        .filter(|e| SUPPORTED.contains(&e.as_str()))
+        .ok_or_else(|| format!("Unsupported file type: {path}"))?;
+    let bytes = fs::read(src).map_err(|e| format!("Could not read {path}: {e}"))?;
+    let title = src
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| UNTITLED.into());
+    lib.add_book(&bytes, &format, &title)
+}
+
+/// Import a book from a content:// link, as Android's file picker hands out.
+#[tauri::command]
+pub async fn import_book_uri(
+    app: tauri::AppHandle,
+    lib: State<'_, Library>,
+    uri: String,
+    name: Option<String>,
+) -> Result<ImportResult, String> {
+    use tauri_plugin_fs::{FilePath, FsExt};
+    let path: FilePath = uri.parse().map_err(|_| format!("Bad file link: {uri}"))?;
+    let bytes = app.fs().read(path).map_err(|e| format!("Could not read the file: {e}"))?;
+    let (title, ext) = name_parts(name.as_deref().filter(|n| !n.trim().is_empty()).unwrap_or(&uri));
+    let format = if SUPPORTED.contains(&ext.as_str()) {
+        ext
+    } else {
+        sniff_format(&bytes).ok_or("That does not look like a supported book")?.to_string()
+    };
+    lib.add_book(&bytes, &format, &title)
+}
+
+#[tauri::command]
+pub async fn list_books(lib: State<'_, Library>) -> Result<Vec<Book>, String> {
+    let db = lib.db()?;
+    let mut stmt = db
+        .prepare("SELECT * FROM books ORDER BY COALESCE(last_read_at, added_at) DESC")
+        .map_err(err)?;
+    let mut books = stmt
+        .query_map([], |r| lib.row_to_book(r))
+        .map_err(err)?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(err)?;
+    organise(&db, &mut books).map_err(err)?;
+    Ok(books)
+}
+
+/// The book file's bytes, sent as a raw binary response.
+#[tauri::command]
+pub async fn read_library_book(lib: State<'_, Library>, id: String) -> Result<Response, String> {
+    let format = lib.format_of(&id)?;
+    fs::read(lib.book_file(&id, &format))
+        .map(Response::new)
+        .map_err(|e| format!("Could not read book file: {e}"))
+}
+
+/// The title and author read from the book's file when it was added. Not an edit: a later edit, or one from another
+/// device, is kept.
+#[tauri::command]
+pub async fn set_book_meta(
+    lib: State<'_, Library>,
+    id: String,
+    title: String,
+    author: String,
+) -> Result<(), String> {
+    let db = lib.db()?;
+    db.execute(
+        "UPDATE books SET title = ?2, author = ?3 WHERE id = ?1 AND meta_at = 0",
+        params![id, title, author],
+    )
+    .map_err(err)?;
+    Ok(())
+}
+
+/// The reader's edit of a book's title, author and details; the latest edit wins across devices.
+#[tauri::command]
+pub async fn set_book_details(
+    lib: State<'_, Library>,
+    id: String,
+    title: String,
+    author: String,
+    details: BookDetails,
+) -> Result<(), String> {
+    let title = title.trim();
+    if title.is_empty() {
+        return Err("A book needs a title".into());
+    }
+    let db = lib.db()?;
+    db.execute(
+        "UPDATE books SET title = ?2, author = ?3, details = ?4, meta_at = ?5 WHERE id = ?1",
+        params![id, title, author.trim(), details.to_json(), now()],
+    )
+    .map_err(err)?;
+    Ok(())
+}
+
+/// For the phone's share sheet, which takes files from the app's cache only. Returns the copy's path.
+#[tauri::command]
+pub async fn share_copy(app: tauri::AppHandle, lib: State<'_, Library>, id: String) -> Result<String, String> {
+    use tauri::Manager;
+    let dir = app.path().app_cache_dir().map_err(err)?.join("share");
+    // Only the latest one is kept.
+    let _ = fs::remove_dir_all(&dir);
+    Ok(lib.copy_for_sharing(&id, &dir)?.to_string_lossy().into_owned())
+}
+
+/// Save an edited book file (BookEditor). Raw body = the file's bytes; header `x-book-id`. Returns when it was saved.
+#[tauri::command]
+pub async fn replace_book_file(lib: State<'_, Library>, request: Request<'_>) -> Result<i64, String> {
+    let bytes = body_bytes(request.body())?;
+    let id = request
+        .headers()
+        .get("x-book-id")
+        .and_then(|v| v.to_str().ok())
+        .ok_or("Missing x-book-id header")?;
+    lib.replace_file(id, &bytes)
+}
+
+/// Whether the book was edited in the app, so it can go back to how it came.
+#[tauri::command]
+pub async fn book_was_edited(lib: State<'_, Library>, id: String) -> Result<bool, String> {
+    let format = lib.format_of(&id)?;
+    Ok(lib.original_file(&id, &format).exists())
+}
+
+#[tauri::command]
+pub async fn restore_book_file(lib: State<'_, Library>, id: String) -> Result<(), String> {
+    lib.restore_file(&id)
+}
+
+#[tauri::command]
+pub async fn save_progress(
+    lib: State<'_, Library>,
+    id: String,
+    location: String,
+    progress: f64,
+    page: Option<i64>,
+    total_pages: Option<i64>,
+) -> Result<(), String> {
+    let db = lib.db()?;
+    db.execute(
+        "UPDATE books SET location = ?2, progress = ?3, page = ?4, total_pages = ?5,
+         last_read_at = ?6 WHERE id = ?1",
+        params![id, location, progress.clamp(0.0, 1.0), page, total_pages, now()],
+    )
+    .map_err(err)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn remove_book(lib: State<'_, Library>, id: String, everywhere: bool) -> Result<(), String> {
+    lib.remove(&id, if everywhere { Removal::Everywhere } else { Removal::ThisDevice })
+}
+
+/// Why a book is being deleted, which decides what syncing does about it.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Removal {
+    /// The user deleted it: syncing removes it from every device and the store.
+    Everywhere,
+    /// The user deleted it from this device only: it stays elsewhere, and syncing
+    /// must not download it here again.
+    ThisDevice,
+    /// Another device removed it and syncing follows: no trace is left, so the
+    /// book can come back here if it is added again.
+    Follow,
+}
+
+/// Keep a book in sync (or stop: it then stays on this device only). Nothing in the
+/// store or on other devices is touched either way.
+#[tauri::command]
+pub async fn set_book_sync(lib: State<'_, Library>, id: String, enabled: bool) -> Result<(), String> {
+    let db = lib.db()?;
+    if enabled {
+        // It counts as added now, so a removal made elsewhere meanwhile doesn't take it away.
+        db.execute(
+            "UPDATE books SET sync_enabled = 1, synced_at = NULL, sync_since = ?2 WHERE id = ?1",
+            params![id, now()],
+        )
+    } else {
+        db.execute("UPDATE books SET sync_enabled = 0 WHERE id = ?1", [&id])
+    }
+    .map_err(err)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn importing_again_names_a_book_that_had_no_name() {
+        let root = std::env::temp_dir().join(format!("readahead-name-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let lib = Library::open(root).unwrap();
+        let first = lib.add_book(b"%PDF-1.7 same bytes", "pdf", UNTITLED).unwrap();
+        assert_eq!(first.book.title, "Untitled");
+        let again = lib.add_book(b"%PDF-1.7 same bytes", "pdf", "Solaris").unwrap();
+        assert!(!again.is_new);
+        assert_eq!(again.book.title, "Solaris");
+        // A name it has already is kept.
+        assert_eq!(lib.add_book(b"%PDF-1.7 same bytes", "pdf", "Other").unwrap().book.title, "Solaris");
+    }
+
+    #[test]
+    fn an_edited_file_keeps_the_original_and_can_go_back() {
+        let root = std::env::temp_dir().join(format!("readahead-edit-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let lib = Library::open(root.clone()).unwrap();
+        let book = lib.add_book(b"first", "txt", "A book").unwrap().book;
+        lib.replace_file(&book.id, b"second").unwrap();
+        lib.replace_file(&book.id, b"third").unwrap();
+        assert_eq!(fs::read(lib.book_file(&book.id, "txt")).unwrap(), b"third");
+        assert_eq!(fs::read(lib.original_file(&book.id, "txt")).unwrap(), b"first");
+        lib.restore_file(&book.id).unwrap();
+        assert_eq!(fs::read(lib.book_file(&book.id, "txt")).unwrap(), b"first");
+        assert!(!lib.original_file(&book.id, "txt").exists());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_book_is_shared_under_its_title() {
+        assert_eq!(safe_file_name("Dune: Part 1/2?"), "Dune Part 1 2");
+        assert_eq!(safe_file_name("../.."), "book");
+        assert_eq!(safe_file_name(&"Ж".repeat(200)).chars().count(), 80);
+        let root = std::env::temp_dir().join(format!("readahead-share-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let lib = Library::open(root.clone()).unwrap();
+        let book = lib.add_book(b"%PDF-1.7 to share", "pdf", "Solaris").unwrap().book;
+        let copy = lib.copy_for_sharing(&book.id, &root.join("share")).unwrap();
+        assert_eq!(copy.file_name().unwrap(), "Solaris.pdf");
+        assert_eq!(std::fs::read(copy).unwrap(), b"%PDF-1.7 to share");
+    }
+
+    #[test]
+    fn binary_requests_are_read_raw_or_as_android_sends_them() {
+        let raw = InvokeBody::Raw(vec![255, 216, 0]);
+        assert_eq!(body_bytes(&raw).unwrap().as_ref(), [255, 216, 0]);
+        let list = InvokeBody::Json(serde_json::json!([255, 216, 0]));
+        assert_eq!(body_bytes(&list).unwrap().as_ref(), [255, 216, 0]);
+        assert!(body_bytes(&InvokeBody::Json(serde_json::json!({ "no": 1 }))).is_err());
+        assert!(body_bytes(&InvokeBody::Json(serde_json::json!([256]))).is_err());
+    }
+}

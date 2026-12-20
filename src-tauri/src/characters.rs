@@ -4,7 +4,7 @@ use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
-use crate::library::{err, now, Library};
+use crate::library::{clear_tombstone, err, now, record_tombstone, Library};
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -35,7 +35,7 @@ pub struct Character {
 
 #[tauri::command]
 pub async fn list_characters(lib: State<'_, Library>, book_id: String) -> Result<Vec<Character>, String> {
-    let db = lib.db.lock().map_err(err)?;
+    let db = lib.db()?;
     let mut stmt = db
         .prepare(
             "SELECT id, name, aliases, about, quotes, cfi, progress, created_at, updated_at FROM characters
@@ -71,8 +71,9 @@ pub async fn save_character(lib: State<'_, Library>, book_id: String, character:
         return Err("A character needs a name".into());
     }
     let at = now();
-    let db = lib.db.lock().map_err(err)?;
-    db.execute(
+    let mut db = lib.db()?;
+    let tx = db.transaction().map_err(err)?;
+    tx.execute(
         "INSERT INTO characters (book_id, id, name, aliases, about, quotes, cfi, progress, created_at, updated_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
          ON CONFLICT(book_id, id) DO UPDATE SET
@@ -92,23 +93,16 @@ pub async fn save_character(lib: State<'_, Library>, book_id: String, character:
         ],
     )
     .map_err(err)?;
-    db.execute(
-        "DELETE FROM tombstones WHERE book_id = ?1 AND kind = 'character' AND cfi = ?2",
-        params![book_id, c.id],
-    )
-    .map_err(err)?;
-    Ok(())
+    clear_tombstone(&tx, &book_id, "character", &c.id).map_err(err)?;
+    tx.commit().map_err(err)
 }
 
 #[tauri::command]
 pub async fn delete_character(lib: State<'_, Library>, book_id: String, id: String) -> Result<(), String> {
-    let db = lib.db.lock().map_err(err)?;
-    db.execute("DELETE FROM characters WHERE book_id = ?1 AND id = ?2", params![book_id, id]).map_err(err)?;
+    let mut db = lib.db()?;
+    let tx = db.transaction().map_err(err)?;
+    tx.execute("DELETE FROM characters WHERE book_id = ?1 AND id = ?2", params![book_id, id]).map_err(err)?;
     // A tombstone's address column holds the character's id.
-    db.execute(
-        "INSERT OR REPLACE INTO tombstones (book_id, kind, cfi, deleted_at) VALUES (?1, 'character', ?2, ?3)",
-        params![book_id, id, now()],
-    )
-    .map_err(err)?;
-    Ok(())
+    record_tombstone(&tx, &book_id, "character", &id).map_err(err)?;
+    tx.commit().map_err(err)
 }
