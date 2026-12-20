@@ -461,6 +461,8 @@
   /** Where the player starts when it opens from selected text; else at the page. */
   let aloudFrom = $state.raw<Range | null>(null)
   let player = $state<{ readFrom(range: Range): void } | null>(null)
+  /** The same, for the recorded narration of a narrated book (Narration.svelte). */
+  let narrator = $state<{ readFrom(range: Range): void } | null>(null)
   const openView = () => view
   let listOpen = $state(false)
   let searchQuery = $state('')
@@ -623,7 +625,7 @@
     closeToolbar()
     if (!range) return
     range.collapse(true)
-    if (aloud && player) player.readFrom(range)
+    if (aloud && (synthetic ? player : narrator ?? player)) (synthetic ? player : narrator ?? player)!.readFrom(range)
     else {
       aloudFrom = range
       aloud = true
@@ -2418,14 +2420,20 @@
   {#if aloud && openView()}
     <div class="aloud-slot" class:hidden={controlsVisible}>
       {#if openView()!.mediaOverlay && !synthetic}
-        <Narration view={openView()!} onClose={() => ((aloud = false), (aloudFrom = null))} onSwitch={() => (synthetic = true)} />
+        <Narration
+          bind:this={narrator}
+          view={openView()!}
+          startAt={aloudFrom}
+          onClose={() => ((aloud = false), (aloudFrom = null))}
+          onSwitch={(from) => ((aloudFrom = from), (synthetic = true))}
+        />
       {:else}
         <ReadAloud
           bind:this={player}
           view={openView()!}
           startAt={aloudFrom}
           onClose={() => ((aloud = false), (aloudFrom = null))}
-          onSwitch={openView()!.mediaOverlay ? () => ((synthetic = false), (aloudFrom = null)) : undefined}
+          onSwitch={openView()!.mediaOverlay ? (from) => ((aloudFrom = from), (synthetic = false)) : undefined}
         />
       {/if}
     </div>

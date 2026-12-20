@@ -39,30 +39,47 @@ function holdLibrary(): Promise<boolean> {
   })
 }
 
-/** The files can still be held for a moment by the page that was there before, even once its lock is let go. */
+/**
+ * The files can still be held for a moment by the page that was there before, even once its lock is let go. It is
+ * tried often and briefly (about three seconds in all): a reload should lose a few hundredths of a second to this,
+ * not a third of a second for each time it is still held.
+ */
 async function openPool(sqlite3: Awaited<ReturnType<typeof sqlite3InitModule>>) {
-  for (let left = 10; ; left--) {
+  for (let left = 75; ; left--) {
     try {
       // `preserveOnInitFailure`: a failure to open must never clear a library that is there.
       return await sqlite3.installOpfsSAHPoolVfs({ name: 'readahead', directory: '/readahead-db', preserveOnInitFailure: true })
     } catch (e) {
       if (left === 0) throw e
-      await sleep(300)
+      await sleep(40)
     }
   }
 }
 
 async function open(): Promise<{ ctx: Ctx; info: StorageInfo }> {
+  // How long each step took, for the console: a slow start can be looked into without guessing.
+  const marks: [string, number][] = []
+  let last = performance.now()
+  const mark = (step: string) => {
+    const now = performance.now()
+    marks.push([step, Math.round(now - last)])
+    last = now
+  }
+  const began = last
   const sqlite3 = await sqlite3InitModule()
+  mark('sqlite')
   let raw
   let blobs: Blobs | undefined
   let info: StorageInfo = { persistent: true, problem: null, detail: null }
 
   if (!(await holdLibrary())) {
+    mark('lock (gave up)')
     info = { persistent: false, problem: 'another-tab', detail: null }
   } else {
+    mark('lock')
     try {
       const pool = await openPool(sqlite3)
+      mark('files')
       raw = new pool.OpfsSAHPoolDb('/library.db')
       blobs = await OpfsBlobs.open()
     } catch (e) {
@@ -76,6 +93,8 @@ async function open(): Promise<{ ctx: Ctx; info: StorageInfo }> {
   }
   const db = new Db(raw)
   migrate(db)
+  mark('tables')
+  console.info(`[readahead] library open in ${Math.round(performance.now() - began)} ms: ${marks.map(([n, ms]) => `${n} ${ms}`).join(', ')}`)
   return { ctx: { db, blobs, covers: new Covers(blobs) }, info }
 }
 

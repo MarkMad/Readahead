@@ -9,7 +9,19 @@
   // The narration of an EPUB 3 book that has a recording synced to its text (media overlays): a person's voice, not a
   // synthetic one. foliate's player (vendor/foliate-js/epub.js) plays the clips and marks the sentence being said;
   // this is its controls. It starts from the page on screen and goes on into the next chapter by itself.
-  let { view, onClose, onSwitch }: { view: FoliateView; onClose: () => void; onSwitch: () => void } = $props()
+  let {
+    view,
+    startAt = null,
+    onClose,
+    onSwitch,
+  }: {
+    view: FoliateView
+    /** Where to start (text picked on the page, or where the synthetic voice was); else the page on screen. */
+    startAt?: Range | null
+    onClose: () => void
+    /** Hand over to the synthetic voice, from the sentence being said. */
+    onSwitch: (from: Range | null) => void
+  } = $props()
 
   const overlay = view.mediaOverlay!
   let playing = $state(false)
@@ -18,13 +30,31 @@
   let note = $state('')
   /** Something was said since the last start. */
   let heard = false
+  /** The reader went somewhere else while it was playing: the page stays where they put it (see `follow`). */
+  let away = $state(false)
+  /** The link of the sentence being said, and when it was last moved to, to tell the player's own page turns from the reader's. */
+  let current = ''
+  let movedAt = 0
 
   const fmtRate = (r: number) => `${Number(r.toFixed(2))}×`
   const rate = () => Math.min(SPEECH_RATE.max, Math.max(SPEECH_RATE.min, settings.speechRate))
 
-  /** The first narrated passage at or after the top of the page on screen. */
-  async function fromPage() {
-    const range = view.lastLocation?.range
+  /** A node of the book's page. It is in a frame of its own, so `instanceof Node` does not hold for it. */
+  const isNode = (x: unknown): x is Node => typeof (x as Node | null)?.nodeType === 'number'
+
+  /** Follow the narration again: the page goes where it goes. */
+  const follow = (on: boolean) => {
+    ;(view as unknown as { followMediaOverlay?: boolean }).followMediaOverlay = on
+    away = !on
+  }
+
+  /**
+   * The first narrated passage at or after `range`; the top of the page on screen when there is none. From a place
+   * that was named (picked text, where the other voice was) a passage that is partway through is begun again, as the
+   * recording is in paragraphs; from the top of a page it is left, so the page is not turned back for it.
+   */
+  async function startFrom(from: Range | null) {
+    const range = from ?? view.lastLocation?.range ?? null
     const content = view.renderer.getContents?.() ?? []
     const here = content.find((c) => c.doc === range?.startContainer.ownerDocument) ?? content[0]
     if (!here) return
@@ -33,11 +63,13 @@
       try {
         const target = view.resolveNavigation(item.text) as { anchor?: (doc: Document) => unknown } | null
         const el = target?.anchor?.(here.doc)
-        return el instanceof Node ? range.comparePoint(el, 0) >= 0 : true
+        if (!isNode(el)) return true
+        return from ? range.comparePoint(el, el.childNodes.length) >= 0 : range.comparePoint(el, 0) >= 0
       } catch {
         return true
       }
     }
+    follow(true)
     started = true
     heard = false
     overlay.setRate(rate())
@@ -45,11 +77,41 @@
     await overlay.start(here.index ?? 0, filter)
   }
 
+  /** Start from `range` (text picked on the page), whatever was being said. */
+  export function readFrom(range: Range) {
+    note = ''
+    playing = true
+    void startFrom(range).catch((e) => fail(e))
+  }
+
+  /** The sentence being said, as a range, for the other voice to carry on from. */
+  function sentence(): Range | null {
+    if (!current) return null
+    try {
+      const target = view.resolveNavigation(current) as { index?: number; anchor?: (doc: Document) => unknown } | null
+      const content = view.renderer.getContents?.().find((c) => c.index === target?.index)
+      const el = content && target?.anchor?.(content.doc)
+      if (!content || !isNode(el)) return null
+      const range = content.doc.createRange()
+      range.selectNodeContents(el)
+      return range
+    } catch {
+      return null
+    }
+  }
+
+  /** Back to where the narration is. */
+  function back() {
+    follow(true)
+    if (current) void view.goTo(current)
+  }
+
   function play() {
     note = ''
     playing = true
-    if (started) overlay.resume()
-    else void fromPage().catch((e) => fail(e))
+    // Moved away since it was paused: the page in front of the reader is where it goes on from, not the old place.
+    if (started && !away) overlay.resume()
+    else void startFrom(null).catch((e) => fail(e))
   }
 
   function pause() {
@@ -79,9 +141,16 @@
     setRate(SPEECH_RATE_PRESETS.find((r) => r > settings.speechRate + 0.001) ?? SPEECH_RATE_PRESETS[0]!)
   }
 
-  const onHighlight = () => {
+  const onHighlight = (e: Event) => {
     heard = true
+    current = (e as CustomEvent<{ text: string }>).detail?.text ?? current
+    movedAt = performance.now()
     userActive()
+  }
+  // A page the player did not turn to (after it has begun to speak: before, pages are still settling): the reader went
+  // there. It stops following, and says how to come back.
+  const onRelocate = () => {
+    if (started && heard && !away && performance.now() - movedAt > 600) follow(false)
   }
   // Nothing more to say: the narration is over, or the book has none from this page on.
   const onEnd = () => {
@@ -95,17 +164,30 @@
     overlay.addEventListener('highlight', onHighlight)
     overlay.addEventListener('end', onEnd)
     overlay.addEventListener('error', onError)
-    play()
+    view.addEventListener('relocate', onRelocate)
+    if (startAt) readFrom(startAt)
+    else play()
   })
   onDestroy(() => {
     overlay.removeEventListener('highlight', onHighlight)
     overlay.removeEventListener('end', onEnd)
     overlay.removeEventListener('error', onError)
+    view.removeEventListener('relocate', onRelocate)
+    follow(true)
     overlay.stop()
   })
 </script>
 
 <div class="aloud" role="toolbar" aria-label={t('narration.label')}>
+  {#if away}
+    <div class="msg away" role="status">
+      <span>{t('narration.away')}</span>
+      <span class="actions">
+        <button onclick={() => play()}>{t('narration.playHere')}</button>
+        <button onclick={back}>{t('narration.back')}</button>
+      </span>
+    </div>
+  {/if}
   {#if note}<p class="msg" role="status">{note}</p>{/if}
   <div class="pill">
     <button onclick={() => overlay.prev()} title={t('aloud.prev')} aria-label={t('aloud.prev')}><Icon name="back" size={18} /></button>
@@ -114,7 +196,7 @@
     </button>
     <button onclick={() => overlay.next()} title={t('aloud.next')} aria-label={t('aloud.next')}><Icon name="chevron" size={18} /></button>
     <button class="rate" onclick={nextPreset} title={t('aloud.speedTap')}>{fmtRate(settings.speechRate)}</button>
-    <button onclick={onSwitch} title={t('narration.toSynthetic')} aria-label={t('narration.toSynthetic')}><Icon name="swap" size={16} /></button>
+    <button onclick={() => onSwitch(sentence())} title={t('narration.toSynthetic')} aria-label={t('narration.toSynthetic')}><Icon name="swap" size={16} /></button>
     <button onclick={close} title={t('narration.stop')} aria-label={t('narration.stop')}><Icon name="close" size={16} /></button>
   </div>
 </div>
@@ -150,4 +232,7 @@
     animation: rise 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   :global(html.no-motion) .msg { animation: none; }
+  .msg.away { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
+  .msg.away .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem; }
+  .msg.away button { height: auto; min-width: 0; padding: 0.35rem 0.8rem; color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--accent) 10%, transparent); }
 </style>

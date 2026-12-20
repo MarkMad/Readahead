@@ -806,6 +806,9 @@ const en = {
   "narration.stop": "Stop the narration",
   "narration.stopped": "The narration stopped: {reason}",
   "narration.none": "No narration from this page on.",
+  "narration.away": "You moved away from the narration.",
+  "narration.playHere": "Play from this page",
+  "narration.back": "Back to the narration",
   "narration.toSynthetic": "Switch to a synthetic voice",
   "narration.toRecorded": "Switch to the recorded narration",
   // The reader: its bars and buttons

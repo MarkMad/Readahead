@@ -801,6 +801,9 @@ const ro: Messages = {
   "narration.stop": "Oprește narațiunea",
   "narration.stopped": "Narațiunea s-a oprit: {reason}",
   "narration.none": "Nu există narațiune de la această pagină încolo.",
+  "narration.away": "Te-ai îndepărtat de narațiune.",
+  "narration.playHere": "Redă de la această pagină",
+  "narration.back": "Înapoi la narațiune",
   "narration.toSynthetic": "Treci la o voce sintetică",
   "narration.toRecorded": "Treci la narațiunea înregistrată",
   // The reader: its bars and buttons

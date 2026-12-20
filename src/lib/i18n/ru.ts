@@ -801,6 +801,9 @@ const ru: Messages = {
   "narration.stop": "Остановить озвучку",
   "narration.stopped": "Озвучка остановилась: {reason}",
   "narration.none": "С этой страницы озвучки нет.",
+  "narration.away": "Вы ушли от озвучки.",
+  "narration.playHere": "Играть с этой страницы",
+  "narration.back": "Вернуться к озвучке",
   "narration.toSynthetic": "Переключить на синтезированный голос",
   "narration.toRecorded": "Переключить на записанную озвучку",
   // The reader: its bars and buttons
