@@ -9,6 +9,8 @@ each with a list.
 
 ## Unreleased
 
+## 0.13.1 — 2026-12-20
+
 ### New
 
 - In a narrated book, select text and tap "Read aloud from here" to start the recording at that paragraph.
