@@ -1,0 +1,16 @@
+---
+import Base from '../../layouts/Base.astro'
+import Versions from '../../components/Versions.astro'
+import { langPaths, strings, type Lang } from '../../lib/site'
+
+export const getStaticPaths = langPaths
+const lang = Astro.params.lang as Lang
+const t = strings(lang)
+---
+<Base lang={lang} page="whats-new" title={t.whatsNew.title} description={t.whatsNew.description} footer={t.privacy.footer}>
+  <main class="legal">
+    <h1>{t.whatsNew.heading}</h1>
+    <Versions lang={lang} />
+    <p class="small" set:html={t.whatsNew.link} />
+  </main>
+</Base>

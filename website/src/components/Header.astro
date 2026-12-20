@@ -1,0 +1,59 @@
+---
+import { LANGS, LANG_NAMES, REPO, WEB_APP, file, strings, type Lang, type Page } from '../lib/site'
+import Icon from './Icon.astro'
+
+interface Props {
+  lang: Lang
+  page: Page
+}
+const { lang, page } = Astro.props
+const t = strings(lang)
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
+const home = page === 'index'
+// The front page's sections; the other pages link home.
+const sections = ['changes', 'formats', 'reading', 'notes', 'sync', 'faq'] as const
+---
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href={home ? '#top' : './'}>
+      <img src={`${base}logo.svg`} alt="" width="26" height="26"> Readahead
+    </a>
+    <nav class="sections">
+      {home ? sections.map((id) => <a href={`#${id}`}>{t.nav[id]}</a>) : <a href="./">{t.homeLink}</a>}
+    </nav>
+    <div class="top-end">
+      <a class="top-web" href={WEB_APP}>{t.web.short}<Icon name="arrow-up-right" /></a>
+      <a class="top-gh" href={REPO} aria-label="GitHub" title="GitHub"><Icon name="github" /><span>GitHub</span></a>
+      <details class="langs">
+        <summary aria-label={t.languageLabel}><Icon name="globe" />{lang.toUpperCase()}</summary>
+        <div>
+          {LANGS.map((l) => (
+            <a href={`../${l}/${file(page)}`} hreflang={l} lang={l} aria-current={l === lang ? 'page' : undefined}>
+              {LANG_NAMES[l]}
+            </a>
+          ))}
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
+
+<script>
+  // The language picked is remembered, so the site's own address (go.js) opens in it next time. The menu closes on a
+  // click anywhere else.
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('.langs a'))
+    a.addEventListener('click', () => {
+      try {
+        localStorage.setItem('lang', a.hreflang)
+      } catch {}
+    })
+  document.addEventListener('click', (e) => {
+    const open = document.querySelector<HTMLDetailsElement>('.langs[open]')
+    if (open && !open.contains(e.target as Node)) open.open = false
+  })
+  // The bar gets a line under it once the page has scrolled.
+  const top = document.querySelector('.top')!
+  const mark = () => top.classList.toggle('scrolled', scrollY > 8)
+  addEventListener('scroll', mark, { passive: true })
+  mark()
+</script>

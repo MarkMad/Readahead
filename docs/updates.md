@@ -13,7 +13,8 @@ to learn about new versions.
   job adds the APK, the Android link and the notes to `latest.json`, the last job un-drafts it).
 - `.github/workflows/ci.yml` type-checks, builds the frontend and runs the Rust tests on every push and pull request,
   and approves release pull requests once that passes.
-- `.github/workflows/pages.yml` publishes `website/` to GitHub Pages.
+- `.github/workflows/pages.yml` builds the Astro site in `website/` and publishes it to GitHub Pages, also when
+  `CHANGELOG.md` changes (the site shows the versions from it).
 - `src-tauri/src/updater.rs`, `src/lib/updater.svelte.ts`, `UpdateSection.svelte` (Settings) and
   `UpdateBanner.svelte` (library) are the in-app side.
 

@@ -59,7 +59,7 @@ accepted and what other Windows apps use.
 
 ## Before submitting
 
-- **Update the privacy policy** (`website/privacy.html`): it doesn't yet say that Search and Translate send the selected
+- **Update the privacy policy** (`website/src/fragments/*/privacy.html`): it doesn't yet say that Search and Translate send the selected
   words to Wikipedia, the chosen search engine or the translator, or that characters are synced. Both stores ask
   about data that leaves the device, and the answers must match the policy.
 - **Microsoft Store package:** an MSIX, which the store signs, built by `npm run msix` and by CI on every release

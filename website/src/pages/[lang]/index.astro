@@ -1,0 +1,60 @@
+---
+import Base from '../../layouts/Base.astro'
+import Get from '../../components/Get.astro'
+import Icon from '../../components/Icon.astro'
+import Versions from '../../components/Versions.astro'
+import { day, versions } from '../../lib/changelog'
+import { fragment } from '../../lib/fragments'
+import { langPaths, strings, type Lang } from '../../lib/site'
+
+export const getStaticPaths = langPaths
+const lang = Astro.params.lang as Lang
+const t = strings(lang)
+const latest = versions()[0]
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
+---
+<Base
+  lang={lang}
+  page="index"
+  title={t.home.title}
+  description={t.home.description}
+  social={{ title: t.home.ogTitle, description: t.home.ogDescription, imageAlt: t.home.ogImageAlt, locale: t.home.ogLocale }}
+  ld={t.home.ld}
+>
+  <main id="top">
+    <section class="hero">
+      {latest && (
+        <a class="release" href="#changes">
+          <span class="pulse" aria-hidden="true"></span>
+          <strong>{t.changelog.version} {latest.version}</strong>
+          <span class="release-date">{day(latest.date, lang)}</span>
+          <Icon name="arrow-right" />
+        </a>
+      )}
+      <h1 set:html={t.hero.title} />
+      <p class="lead" set:html={t.hero.lead} />
+      <Get lang={lang} />
+      <p class="note" set:html={t.hero.note} />
+
+      <figure class="shots">
+        <img class="shot-desktop" src={`${base}shots/desktop-library.webp`} alt="" width="1600" height="900" fetchpriority="high">
+        <img class="shot-phone" src={`${base}shots/phone-reading.webp`} alt="" width="720" height="1280" loading="lazy">
+      </figure>
+    </section>
+
+    <section id="changes">
+      <h2>{t.changes.title}</h2>
+      <Versions lang={lang} shown={3} />
+      <p class="small"><a href="whats-new.html">{t.changes.older}</a></p>
+    </section>
+
+    <Fragment set:html={fragment(lang, 'home')} />
+
+    <section id="get" class="get">
+      <h2>{t.get.title}</h2>
+      <p class="sub" set:html={t.get.sub} />
+      <Get lang={lang} />
+      <p class="small" set:html={t.get.links} />
+    </section>
+  </main>
+</Base>

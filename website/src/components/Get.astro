@@ -1,0 +1,45 @@
+---
+// Trying it in the browser first, then the downloads. The download buttons point at the latest release's page; the
+// script below points them straight at its files, and adds their size.
+import { REPO, WEB_APP, strings, type Lang } from '../lib/site'
+import Icon from './Icon.astro'
+
+interface Props {
+  lang: Lang
+}
+const { lang } = Astro.props
+const t = strings(lang)
+const platforms = ['windows', 'android'] as const
+---
+<div class="get-actions">
+  <a class="try" href={WEB_APP}>
+    <span class="try-text"><strong>{t.web.label}</strong><small>{t.web.note}</small></span>
+    <Icon name="arrow-right" />
+  </a>
+  <p class="or">{t.or}</p>
+  <div class="downloads">
+    {platforms.map((p) => (
+      <a class="dl" data-download={p} href={`${REPO}/releases/latest`}>
+        <Icon name={p} />
+        <span><strong>{t.download[p].label}</strong><small>{t.download[p].note}</small></span>
+      </a>
+    ))}
+  </div>
+</div>
+
+<script>
+  const MB = ({ ru: 'МБ', fr: 'Mo' } as Record<string, string>)[document.documentElement.lang] ?? 'MB'
+  const FILES: Record<string, RegExp> = { windows: /-setup\.exe$/, android: /\.apk$/ }
+  fetch('https://api.github.com/repos/TimurCravtov/Readahead/releases/latest')
+    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then(({ assets }: { assets: { name: string; size: number; browser_download_url: string }[] }) => {
+      for (const button of document.querySelectorAll<HTMLAnchorElement>('[data-download]')) {
+        const asset = assets.find((a) => FILES[button.dataset.download!].test(a.name))
+        if (!asset) continue
+        button.href = asset.browser_download_url
+        const note = button.querySelector('small')!
+        note.textContent += ` · ${Math.round(asset.size / 1048576)} ${MB}`
+      }
+    })
+    .catch(() => {})
+</script>

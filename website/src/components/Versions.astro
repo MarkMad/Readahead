@@ -1,0 +1,32 @@
+---
+// The versions in CHANGELOG.md, each unfolding to its changes, a sentence apiece. The newest is open.
+import { day, short, versions } from '../lib/changelog'
+import { strings, type Lang } from '../lib/site'
+
+interface Props {
+  lang: Lang
+  shown?: number
+}
+const { lang, shown } = Astro.props
+const words = strings(lang).changelog as Record<string, string>
+const list = versions().slice(0, shown)
+---
+<div class="versions">
+  {list.map(({ version, date, groups }, i) => (
+    <details open={i === 0}>
+      <summary>
+        <strong>{words.version} {version}</strong>
+        <span class="date">{day(date, lang)}</span>
+      </summary>
+      <div class="version-body">
+        {groups.map((g) => (
+          <>
+            <h3>{words[g.title] ?? g.title}</h3>
+            <ul>{g.items.map((item) => <li>{short(item)}</li>)}</ul>
+          </>
+        ))}
+      </div>
+    </details>
+  ))}
+  {words.note && <p class="small">{words.note}</p>}
+</div>

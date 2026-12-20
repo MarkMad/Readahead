@@ -1,4 +1,5 @@
-# Publishes the static site in website/ to GitHub Pages.
+# Builds the Astro site in website/ and publishes it to GitHub Pages. It is rebuilt when CHANGELOG.md changes too:
+# the site's "What's new" and its version are read from it.
 # One-time setup: Settings > Pages > Build and deployment > Source: "GitHub Actions".
 name: Publish website
 
@@ -7,6 +8,7 @@ on:
     branches: [main]
     paths:
       - 'website/**'
+      - 'CHANGELOG.md'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -27,10 +29,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - run: npm ci
+        working-directory: website
+      - run: npm run build
+        working-directory: website
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: website
+          path: website/dist
 
   deploy:
     needs: build

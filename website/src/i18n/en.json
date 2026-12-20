@@ -1,0 +1,150 @@
+{
+  "home": {
+    "title": "Readahead: free EPUB and PDF reader for Windows and Android",
+    "description": "Readahead is a free, open source ebook reader for Windows and Android. Read EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT and Markdown with highlights, notes, bookmarks, themes and sync between devices.",
+    "ogTitle": "Readahead: free EPUB and PDF reader for Windows and Android",
+    "ogDescription": "A free ebook reader for Windows and Android: EPUB, PDF, MOBI and more, with highlights, bookmarks and sync.",
+    "ogImageAlt": "Readahead on two phones: a library of classic novels, and a page with highlights",
+    "ogLocale": "en_US",
+    "ld": [
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Readahead",
+        "description": "A free, open source ebook reader for Windows and Android that opens EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT and Markdown, with highlights, bookmarks, themes and sync between devices.",
+        "url": "https://timurcravtov.github.io/Readahead/",
+        "image": "https://timurcravtov.github.io/Readahead/og.jpg",
+        "applicationCategory": "ReferenceApplication",
+        "operatingSystem": "Windows 10, Windows 11, Android",
+        "downloadUrl": "https://github.com/TimurCravtov/Readahead/releases/latest",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+        "codeRepository": "https://github.com/TimurCravtov/Readahead"
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Is Readahead free?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Readahead is free and open source, with no ads, no account and no subscription."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which ebook formats can it open?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "EPUB, PDF, MOBI, AZW3, FB2, CBZ comics, plain text and Markdown, as well as Word documents, PowerPoint slides and spreadsheets. Books sold with copy protection (DRM), such as Kindle store books, can only be opened by the store's own app."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does it work offline?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Your books are on your device, so reading needs no internet. Only sync and the online catalogs go online."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I read on my phone and my computer and keep my place?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Turn on sync with Google Drive or with a folder that Dropbox, OneDrive or Syncthing keeps in step, and your books, reading position, highlights and bookmarks follow you between Windows and Android."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Where can I find free ebooks?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Readahead has free online catalogs built in, such as Project Gutenberg. Search them and download a book straight into your library."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is there a version for iPhone, Mac or Linux?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Not yet. Readahead is made for Windows 10 and 11 and for Android phones."
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "nav": {
+    "changes": "What's new",
+    "formats": "Formats",
+    "reading": "Reading",
+    "notes": "Notes",
+    "sync": "Sync",
+    "faq": "FAQ",
+    "get": "Download"
+  },
+  "languageLabel": "Language: English",
+  "hero": {
+    "title": "A light, fast ebook reader.",
+    "lead": "Readahead is a free ebook reader for Windows and Android. It opens the EPUB, PDF and other books you already have, keeps your place, highlights and bookmarks, and follows you between devices. It starts quickly, stays out of the way and keeps your library on your own machine.",
+    "logoAlt": "Readahead logo: an open book with two watching eyes",
+    "note": "Free and open source. <a href=\"https://github.com/TimurCravtov/Readahead\">Source on GitHub</a>"
+  },
+  "download": {
+    "windows": {
+      "label": "Download for Windows",
+      "note": "Windows 10 and 11"
+    },
+    "android": {
+      "label": "Download for Android",
+      "note": "APK, 64-bit phones"
+    }
+  },
+  "changes": {
+    "title": "What's new",
+    "older": "Older versions"
+  },
+  "get": {
+    "title": "Get Readahead",
+    "sub": "The latest version for Windows and Android. On Android, open the downloaded file and allow your browser to install apps if asked.",
+    "links": "<a href=\"https://github.com/TimurCravtov/Readahead/releases\">All releases</a> · <a href=\"https://github.com/TimurCravtov/Readahead#readme\">Build it yourself</a> · <a href=\"https://github.com/sponsors/TimurCravtov\">Support Readahead</a>"
+  },
+  "footer": "Readahead, an ebook reader. <a href=\"privacy.html\">Privacy Policy</a> · <a href=\"terms.html\">Terms of Service</a> · <a href=\"https://github.com/TimurCravtov/Readahead\">GitHub</a> · <a href=\"https://github.com/sponsors/TimurCravtov\">Sponsor</a>",
+  "privacy": {
+    "title": "Privacy Policy · Readahead",
+    "description": "What the Readahead ebook reader does with your data.",
+    "footer": "Readahead, an ebook reader. <a href=\"privacy.html\">Privacy</a> · <a href=\"terms.html\">Terms</a> · <a href=\"https://github.com/TimurCravtov/Readahead\">GitHub</a> · <a href=\"https://github.com/sponsors/TimurCravtov\">Sponsor</a>"
+  },
+  "homeLink": "Home",
+  "terms": {
+    "title": "Terms of Service · Readahead",
+    "description": "The terms for using the Readahead ebook reader.",
+    "footer": "Readahead, an ebook reader. <a href=\"privacy.html\">Privacy</a> · <a href=\"terms.html\">Terms</a> · <a href=\"https://github.com/TimurCravtov/Readahead\">GitHub</a> · <a href=\"https://github.com/sponsors/TimurCravtov\">Sponsor</a>"
+  },
+  "whatsNew": {
+    "title": "What's new · Readahead",
+    "description": "What changed in each version of the Readahead ebook reader.",
+    "heading": "What's new",
+    "link": "<a href=\"https://github.com/TimurCravtov/Readahead/releases\">Downloads and full notes on GitHub</a>"
+  },
+  "web": {
+    "label": "Try it in your browser",
+    "short": "Web version",
+    "note": "Nothing to install. Your library stays in the browser."
+  },
+  "or": "or download the app",
+  "changelog": {
+    "version": "Version",
+    "New": "New",
+    "Improved": "Improved",
+    "Fixed": "Fixed",
+    "note": ""
+  }
+}

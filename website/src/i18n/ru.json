@@ -1,0 +1,152 @@
+{
+  "home": {
+    "title": "Readahead: бесплатная читалка EPUB, FB2 и PDF для Windows и Android",
+    "description": "Readahead — бесплатная читалка электронных книг с открытым кодом для Windows и Android. EPUB, FB2, PDF, MOBI, AZW3, CBZ, TXT и Markdown, с выделениями, заметками, закладками, темами и синхронизацией между устройствами.",
+    "ogTitle": "Readahead: бесплатная читалка EPUB, FB2 и PDF для Windows и Android",
+    "ogDescription": "Бесплатная читалка для Windows и Android: EPUB, FB2, PDF, MOBI и другие форматы, с выделениями, закладками и синхронизацией.",
+    "ogImageAlt": "Readahead на двух телефонах: библиотека классических романов и страница с выделениями",
+    "ogLocale": "ru_RU",
+    "ld": [
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Readahead",
+        "inLanguage": "ru",
+        "description": "Бесплатная читалка электронных книг с открытым кодом для Windows и Android: EPUB, FB2, PDF, MOBI, AZW3, CBZ, TXT и Markdown, с выделениями, закладками, темами и синхронизацией между устройствами.",
+        "url": "https://timurcravtov.github.io/Readahead/",
+        "image": "https://timurcravtov.github.io/Readahead/og.jpg",
+        "applicationCategory": "ReferenceApplication",
+        "operatingSystem": "Windows 10, Windows 11, Android",
+        "downloadUrl": "https://github.com/TimurCravtov/Readahead/releases/latest",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+        "codeRepository": "https://github.com/TimurCravtov/Readahead"
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "inLanguage": "ru",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Readahead бесплатный?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Да. Readahead бесплатный и с открытым кодом: без рекламы, без аккаунта и без подписки."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Какие форматы он открывает?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "EPUB, FB2, PDF, MOBI, AZW3, комиксы CBZ, обычный текст и Markdown, а также документы Word, презентации PowerPoint и таблицы. Книги с защитой от копирования (DRM), например купленные в магазине Kindle, открывает только приложение самого магазина."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Работает ли он без интернета?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Да. Книги хранятся на вашем устройстве, поэтому для чтения интернет не нужен. В сеть выходят только синхронизация и онлайн-каталоги."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Можно читать на телефоне и на компьютере и не терять место?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Да. Включите синхронизацию через Google Диск или через папку, которую синхронизирует Dropbox, OneDrive или Syncthing, и книги, место чтения, выделения и закладки будут у вас и на Windows, и на Android."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Где взять бесплатные книги?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "В Readahead встроены бесплатные онлайн-каталоги, например Project Gutenberg. Найдите книгу и скачайте её прямо в библиотеку."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Есть ли версия для iPhone, Mac или Linux?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Пока нет. Readahead сделан для Windows 10 и 11 и для телефонов на Android."
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "nav": {
+    "changes": "Что нового",
+    "formats": "Форматы",
+    "reading": "Чтение",
+    "notes": "Заметки",
+    "sync": "Синхронизация",
+    "faq": "Вопросы",
+    "get": "Скачать"
+  },
+  "languageLabel": "Язык: Русский",
+  "hero": {
+    "title": "Лёгкая и быстрая читалка.",
+    "lead": "Readahead — бесплатная читалка электронных книг для Windows и Android. Она открывает книги EPUB, FB2, PDF и другие, которые у вас уже есть, помнит, где вы остановились, хранит выделения и закладки и переходит с вами с устройства на устройство. Быстро запускается, не мешает читать, а библиотека остаётся у вас.",
+    "logoAlt": "Логотип Readahead: открытая книга с двумя глазами",
+    "note": "Бесплатно, с открытым кодом. <a href=\"https://github.com/TimurCravtov/Readahead\">Код на GitHub</a>"
+  },
+  "download": {
+    "windows": {
+      "label": "Скачать для Windows",
+      "note": "Windows 10 и 11"
+    },
+    "android": {
+      "label": "Скачать для Android",
+      "note": "APK, 64-битные телефоны"
+    }
+  },
+  "changes": {
+    "title": "Что нового",
+    "older": "Прошлые версии"
+  },
+  "get": {
+    "title": "Скачать Readahead",
+    "sub": "Последняя версия для Windows и Android. На Android откройте скачанный файл и, если телефон спросит, разрешите браузеру устанавливать приложения.",
+    "links": "<a href=\"https://github.com/TimurCravtov/Readahead/releases\">Все версии</a> · <a href=\"https://github.com/TimurCravtov/Readahead#readme\">Собрать самому</a> · <a href=\"https://github.com/sponsors/TimurCravtov\">Поддержать Readahead</a>"
+  },
+  "footer": "Readahead, читалка электронных книг. <a href=\"privacy.html\">Политика конфиденциальности</a> · <a href=\"terms.html\">Условия использования</a> · <a href=\"https://github.com/TimurCravtov/Readahead\">GitHub</a> · <a href=\"https://github.com/sponsors/TimurCravtov\">Поддержать</a>",
+  "privacy": {
+    "title": "Политика конфиденциальности · Readahead",
+    "description": "Что читалка Readahead делает с вашими данными.",
+    "footer": "Readahead, читалка электронных книг. <a href=\"privacy.html\">Конфиденциальность</a> · <a href=\"terms.html\">Условия</a> · <a href=\"https://github.com/TimurCravtov/Readahead\">GitHub</a> · <a href=\"https://github.com/sponsors/TimurCravtov\">Поддержать</a>"
+  },
+  "homeLink": "Главная",
+  "terms": {
+    "title": "Условия использования · Readahead",
+    "description": "Условия использования читалки Readahead.",
+    "footer": "Readahead, читалка электронных книг. <a href=\"privacy.html\">Конфиденциальность</a> · <a href=\"terms.html\">Условия</a> · <a href=\"https://github.com/TimurCravtov/Readahead\">GitHub</a> · <a href=\"https://github.com/sponsors/TimurCravtov\">Поддержать</a>"
+  },
+  "whatsNew": {
+    "title": "Что нового · Readahead",
+    "description": "Что менялось в каждой версии читалки Readahead.",
+    "heading": "Что нового",
+    "link": "<a href=\"https://github.com/TimurCravtov/Readahead/releases\">Файлы и полные списки изменений на GitHub</a>"
+  },
+  "web": {
+    "label": "Попробовать в браузере",
+    "short": "Веб-версия",
+    "note": "Ничего не нужно устанавливать: библиотека хранится в браузере."
+  },
+  "or": "или скачайте приложение",
+  "changelog": {
+    "version": "Версия",
+    "New": "Новое",
+    "Improved": "Улучшено",
+    "Fixed": "Исправлено",
+    "note": "Список изменений пока только на английском."
+  }
+}

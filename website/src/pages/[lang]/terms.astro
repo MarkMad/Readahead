@@ -1,0 +1,12 @@
+---
+import Base from '../../layouts/Base.astro'
+import { fragment } from '../../lib/fragments'
+import { langPaths, strings, type Lang } from '../../lib/site'
+
+export const getStaticPaths = langPaths
+const lang = Astro.params.lang as Lang
+const t = strings(lang)
+---
+<Base lang={lang} page="terms" title={t.terms.title} description={t.terms.description} footer={t.terms.footer}>
+  <main class="legal" set:html={fragment(lang, 'terms')} />
+</Base>
