@@ -9,6 +9,18 @@ each with a list.
 
 ## Unreleased
 
+### New
+
+- Share a quote as a picture: select text and tap the share button, or use it on a highlight in the book's notes. The
+  card has the book's cover, title and author, ready to send.
+- Footnotes show at the bottom of the page by themselves, and more footnotes in more books are recognised.
+- Books with a recorded narration (EPUB 3 with audio synced to the text) can be listened to: the headphones button plays
+  the recording and marks each sentence. Switch to the app's synthetic voice, and back, whenever you like.
+
+### Fixed
+
+- Pinching or zooming a picture with the mouse wheel no longer zooms the book behind it.
+
 ## 0.12.0 — 2026-12-15
 
 ### New
