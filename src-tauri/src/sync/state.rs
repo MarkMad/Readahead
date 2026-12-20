@@ -253,22 +253,38 @@ fn merge_tags(a: &[TagState], b: &[TagState], now: i64) -> Vec<TagState> {
     out.into_values().filter(|t| !t.removed || now - t.updated_at < TOMBSTONE_TTL_MS).cloned().collect()
 }
 
+/// Merge two keyed maps by rank, dropping deleted/removed entries older than `TOMBSTONE_TTL_MS`.
+fn merge_records<V: Clone, R: Ord>(
+    a: &BTreeMap<String, V>,
+    b: &BTreeMap<String, V>,
+    now: i64,
+    rank: impl Fn(&V) -> R,
+    tombstone_at: impl Fn(&V) -> Option<i64>,
+) -> BTreeMap<String, V> {
+    let mut out = a.clone();
+    for (id, item) in b {
+        let have = out.entry(id.clone()).or_insert_with(|| item.clone());
+        if rank(item) > rank(have) {
+            *have = item.clone();
+        }
+    }
+    out.retain(|_, v| tombstone_at(v).is_none_or(|at| now - at < TOMBSTONE_TTL_MS));
+    out
+}
+
 /// Per folder, the latest change wins.
 fn merge_folders(
     a: &BTreeMap<String, FolderState>,
     b: &BTreeMap<String, FolderState>,
     now: i64,
 ) -> BTreeMap<String, FolderState> {
-    let mut out = a.clone();
-    let rank = |f: &FolderState| (f.updated_at, f.deleted, f.name.clone(), f.parent_id.clone());
-    for (id, folder) in b {
-        let have = out.entry(id.clone()).or_insert_with(|| folder.clone());
-        if rank(folder) > rank(have) {
-            *have = folder.clone();
-        }
-    }
-    out.retain(|_, f| !f.deleted || now - f.updated_at < TOMBSTONE_TTL_MS);
-    out
+    merge_records(
+        a,
+        b,
+        now,
+        |f| (f.updated_at, f.deleted, f.name.clone(), f.parent_id.clone()),
+        |f| f.deleted.then_some(f.updated_at),
+    )
 }
 
 pub fn merge_book(a: &BookState, b: &BookState, now: i64) -> BookState {
@@ -366,16 +382,13 @@ fn merge_catalogs(
     b: &BTreeMap<String, CatalogState>,
     now: i64,
 ) -> BTreeMap<String, CatalogState> {
-    let mut out = a.clone();
-    let rank = |c: &CatalogState| (c.updated_at, c.removed, c.name.clone());
-    for (url, catalog) in b {
-        let have = out.entry(url.clone()).or_insert_with(|| catalog.clone());
-        if rank(catalog) > rank(have) {
-            *have = catalog.clone();
-        }
-    }
-    out.retain(|_, c| !c.removed || now - c.updated_at < TOMBSTONE_TTL_MS);
-    out
+    merge_records(
+        a,
+        b,
+        now,
+        |c| (c.updated_at, c.removed, c.name.clone()),
+        |c| c.removed.then_some(c.updated_at),
+    )
 }
 
 /// Merge two documents. Books known to only one side are kept as they are, so

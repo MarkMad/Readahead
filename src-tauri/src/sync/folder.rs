@@ -3,13 +3,9 @@
 //! share... and whatever keeps that folder in step carries the data between devices.
 
 use super::{Provider, FILE_NAME};
-use crate::library::err;
+use crate::library::{err, write_atomic};
 use async_trait::async_trait;
-use std::{
-    fs,
-    io::ErrorKind,
-    path::{Path, PathBuf},
-};
+use std::{fs, io::ErrorKind, path::PathBuf};
 
 const BLOBS: &str = "readahead-books";
 
@@ -29,13 +25,6 @@ impl Folder {
         }
         Ok(self.dir.join(BLOBS).join(name))
     }
-}
-
-/// Write beside the file and rename, so another device never sees half a file.
-fn write_atomic(path: &Path, data: &[u8]) -> Result<(), String> {
-    let tmp = path.with_extension("tmp");
-    fs::write(&tmp, data).map_err(|e| format!("Could not write to the sync folder: {e}"))?;
-    fs::rename(&tmp, path).map_err(err)
 }
 
 #[async_trait]
