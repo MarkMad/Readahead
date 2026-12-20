@@ -95,17 +95,22 @@
 
     /**
      * The held book goes into the folder it was let go over: the free right half of a book turned folder (see
-     * BookCard.svelte), or the icon of a folder in the bar, which then gives a little bump. `done` runs once it is in.
+     * BookCard.svelte), the middle of a folder's tile, among the covers it shows (FolderBar.svelte), or the icon of a
+     * folder chip, which then gives a little bump. `done` runs once it is in.
      */
     function land(ghost: HTMLElement, target: HTMLElement, done: () => void) {
       const intoBook = !!target.dataset.book
-      const box = (intoBook ? target.querySelector('.cover') : (target.querySelector('svg') ?? target))?.getBoundingClientRect()
+      const tile = target.hasAttribute('data-folder-tile')
+      const box = (
+        intoBook ? target.querySelector('.cover') : tile ? target.querySelector('.box') : (target.querySelector('svg') ?? target)
+      )?.getBoundingClientRect()
       if (!settings.animations || !box) {
         ghost.remove()
         return done()
       }
       // The book picture in the folder is 0.42 of the cover (scaled up with it by 1.06), its middle 23% right of centre.
-      const width = box.width * (intoBook ? 0.42 : 0.9)
+      // A tile's covers are about 0.35 of it.
+      const width = box.width * (intoBook ? 0.42 : tile ? 0.35 : 0.9)
       const x = box.left + box.width / 2 + (intoBook ? box.width * 0.23 : 0)
       const y = box.top + box.height / 2
       const scale = width / ghost.offsetWidth
@@ -118,7 +123,7 @@
         ],
         { duration: 300, easing: 'cubic-bezier(0.3, 0.7, 0.3, 1)', fill: 'forwards' },
       )
-      if (!intoBook) {
+      if (!intoBook && !tile) {
         target.animate([{ scale: '1' }, { scale: '1.08', offset: 0.75 }, { scale: '1' }], { duration: 360, easing: 'ease-out' })
       }
       flight.finished.catch(() => {}).finally(() => {

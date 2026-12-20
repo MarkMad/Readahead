@@ -88,6 +88,7 @@ const fr: Messages = {
   "lib.newFolder": "Nouveau dossier",
   "lib.asList": "Afficher en liste",
   "lib.asGrid": "Afficher en grille",
+  "lib.folderTiles": "Afficher les dossiers avec leurs couvertures",
   "lib.folderName": "Nom du dossier",
   "lib.continueReading": "Reprendre la lecture",
   "lib.continueLabel": "Reprendre la lecture : {book} ({percent} %)",

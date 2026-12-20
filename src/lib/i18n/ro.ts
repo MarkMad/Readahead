@@ -88,6 +88,7 @@ const ro: Messages = {
   "lib.newFolder": "Dosar nou",
   "lib.asList": "Afișează ca listă",
   "lib.asGrid": "Afișează ca grilă",
+  "lib.folderTiles": "Afișează dosarele cu copertele lor",
   "lib.folderName": "Numele dosarului",
   "lib.continueReading": "Continuă lectura",
   "lib.continueLabel": "Continuă lectura: {book} ({percent}%)",

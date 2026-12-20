@@ -13,6 +13,8 @@ each with a list.
 
 - A Book theme: warm, grained paper and a serif font across the app, and in the reader the page lies on a desk.
 - A Book style for quote cards, like a printed page.
+- Show folders with the covers of their books, as the first items on the shelf: the folder button beside the grid and list
+  switch turns it on.
 
 ### Improved
 

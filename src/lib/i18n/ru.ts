@@ -88,6 +88,7 @@ const ru: Messages = {
   "lib.newFolder": "Новая папка",
   "lib.asList": "Показать списком",
   "lib.asGrid": "Показать сеткой",
+  "lib.folderTiles": "Показывать папки с обложками",
   "lib.folderName": "Название папки",
   "lib.continueReading": "Продолжить чтение",
   "lib.continueLabel": "Продолжить чтение: {book} ({percent}%)",

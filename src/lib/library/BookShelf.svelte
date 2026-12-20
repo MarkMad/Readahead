@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '../i18n'
-  import { onMount } from 'svelte'
+  import { onMount, type Snippet } from 'svelte'
   import { flip } from 'svelte/animate'
   import { cubicOut } from 'svelte/easing'
   import BookCard from './BookCard.svelte'
@@ -24,6 +24,7 @@
     onShare,
     onMarkRead,
     onAdd,
+    lead,
   }: {
     books: Book[]
     layout: Layout
@@ -40,6 +41,8 @@
     /** Mark it read or unread. */
     onMarkRead: (b: Book, read: boolean) => void
     onAdd: (e: MouseEvent) => void
+    /** What comes first on the shelf, in its grid or list: the folders, when they are shown as tiles. */
+    lead?: Snippet
   } = $props()
 
   // Sorting, filtering, searching, adding or removing a book: the covers glide to their new places, a book that goes
@@ -68,8 +71,9 @@
   })
 </script>
 
-{#if books.length || canAdd}
+{#if books.length || canAdd || lead}
   <div class="books {layout}">
+    {@render lead?.()}
     {#each books as book (book.id)}
       <div class="slot" animate:move in:appear out:appear>
         <BookCard

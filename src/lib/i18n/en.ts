@@ -93,6 +93,7 @@ const en = {
   "lib.newFolder": "New folder",
   "lib.asList": "Show as a list",
   "lib.asGrid": "Show as a grid",
+  "lib.folderTiles": "Show folders with their covers",
   "lib.folderName": "Folder name",
   "lib.continueReading": "Continue reading",
   "lib.continueLabel": "Continue reading {book} ({percent}%)",

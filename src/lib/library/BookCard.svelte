@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '../i18n'
-  import { coverUrl, type Book } from './library'
+  import { coverUrl, titleHue, type Book } from './library'
   import { isFinished } from './libraryView'
   import Icon, { type IconName } from '../ui/Icon.svelte'
   import { ago } from '../sync/sync.svelte'
@@ -61,7 +61,7 @@
   )
 
   // Placeholder cover: a stable hue from the title.
-  const hue = $derived([...book.title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7))
+  const hue = $derived(titleHue(book.title))
 
   // Where the book stands with sync.
   const sync = $derived<{ icon: IconName; short: string; long: string }>(

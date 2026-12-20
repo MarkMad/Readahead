@@ -118,6 +118,9 @@ export const progressSaved = () => Promise.allSettled([...saving])
 export const coverUrl = (book: Book) =>
   book.coverPath ? convertFileSrc(book.coverPath) : null
 
+/** The hue of the made-up cover of a book that has none: the same for a title every time. */
+export const titleHue = (title: string) => [...title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)
+
 /**
  * Import a file: Rust copies it into the library, which is quick. The book is in the library from then on;
  * its real title, author and cover are read afterwards by `readMetadata`.

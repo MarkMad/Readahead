@@ -10,6 +10,8 @@
     query = $bindable(),
     sort = $bindable(),
     layout = $bindable(),
+    folderTiles = $bindable(false),
+    hasFolders = false,
     onNewFolder,
     onSelect,
     selecting = false,
@@ -17,6 +19,10 @@
     query: string
     sort: Sort
     layout: Layout
+    /** Folders as tiles with their books' covers, not as chips (FolderBar.svelte). */
+    folderTiles?: boolean
+    /** There are folders here to show either way: only then is the choice offered. */
+    hasFolders?: boolean
     /** Left out where no folder can be made: in the deepest folder, and while searching or filtering. */
     onNewFolder?: () => void
     /** Start picking books to act on together. */
@@ -56,6 +62,9 @@
   {#snippet tools()}
     {#if onSelect}<IconButton icon="select" size={19} label={selecting ? t('lib.stopSelecting') : t('lib.selectBooks')} pressed={selecting} onclick={onSelect} />{/if}
     {#if onNewFolder}<IconButton icon="folderPlus" size={19} label={t('lib.newFolder')} onclick={onNewFolder} />{/if}
+    {#if hasFolders}
+      <IconButton icon="folderTiles" size={19} label={t('lib.folderTiles')} pressed={folderTiles} onclick={() => (folderTiles = !folderTiles)} />
+    {/if}
     <!-- One button, showing the layout a press switches to. -->
     <IconButton
       icon={layout === 'grid' ? 'list' : 'grid'}

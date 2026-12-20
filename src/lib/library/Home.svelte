@@ -107,6 +107,8 @@
   let query = $state('')
   let sort = $state<Sort>((localStorage.getItem('rh.sort') as Sort) || 'recent')
   let layout = $state<Layout>((localStorage.getItem('rh.layout') as Layout) || 'grid')
+  /** Folders as tiles with their books' covers, among the books, not as chips above them. */
+  let folderTiles = $state(localStorage.getItem('rh.folderTiles') === '1')
   let dragging = $state(false)
   // A page slides in when it is switched to, but not when the library first shows (at start, or back from a book).
   const firstPage = untrack(() => page)
@@ -180,6 +182,7 @@
 
   $effect(() => localStorage.setItem('rh.sort', sort))
   $effect(() => localStorage.setItem('rh.layout', layout))
+  $effect(() => localStorage.setItem('rh.folderTiles', folderTiles ? '1' : '0'))
 
   // The books of the folder being looked at, subfolders included, narrowed to the picked tags.
   const within = $derived(booksWithin(books, folders, libraryNav.folder))
@@ -696,6 +699,8 @@
           bind:query
           bind:sort
           bind:layout
+          bind:folderTiles
+          hasFolders={!narrowed && childFolders(folders, libraryNav.folder).length > 0}
           selecting={selecting}
           onSelect={selecting ? clearSelection : shown.length ? startSelecting : undefined}
           onNewFolder={!narrowed && folderPath(folders, libraryNav.folder).length < MAX_DEPTH
@@ -703,18 +708,27 @@
             : undefined}
         />
         <TagFilter tags={tagChoices} bind:picked={pickedTags} canMerge={tagsOf(books).length > 1} onAct={tagAction} />
-        <FolderBar
-          {folders}
-          {books}
-          current={libraryNav.folder}
-          showFolders={!narrowed}
-          onGo={goTo}
-          onNew={(parent) => (dialog = { kind: 'new', parent })}
-          onRename={(folder) => (dialog = { kind: 'rename', folder })}
-          onMove={(folder) => (dialog = { kind: 'moveFolder', folder })}
-          onFlatten={flattenFolder}
-          onDelete={removeFolder}
-        />
+        <!-- With tiles, the folders are the shelf's first items, and only the path stays above it. -->
+        {#snippet folderBar(part: 'all' | 'bar' | 'tiles')}
+          <FolderBar
+            {folders}
+            {books}
+            current={libraryNav.folder}
+            showFolders={!narrowed}
+            tiles={folderTiles}
+            {layout}
+            {sort}
+            {part}
+            onGo={goTo}
+            onNew={(parent) => (dialog = { kind: 'new', parent })}
+            onRename={(folder) => (dialog = { kind: 'rename', folder })}
+            onMove={(folder) => (dialog = { kind: 'moveFolder', folder })}
+            onFlatten={flattenFolder}
+            onDelete={removeFolder}
+          />
+        {/snippet}
+        {#snippet folderTilesLead()}{@render folderBar('tiles')}{/snippet}
+        {@render folderBar(folderTiles ? 'bar' : 'all')}
         <BookShelf
           books={shown}
           {layout}
@@ -729,6 +743,7 @@
           onShare={share}
           onMarkRead={markRead}
           onAdd={addBooks}
+          lead={folderTiles && !narrowed ? folderTilesLead : undefined}
         />
       {/if}
     </div>
