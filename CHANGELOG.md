@@ -9,6 +9,10 @@ each with a list.
 
 ## Unreleased
 
+### Improved
+
+- Books with thousands of chapters, like long web novels, open in about a second; they used to freeze for up to 20 seconds.
+
 ## 0.13.2 — 2026-12-20
 
 ### New
