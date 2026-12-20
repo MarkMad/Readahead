@@ -106,6 +106,7 @@
 </script>
 
 <div class="aloud" role="toolbar" aria-label={t('narration.label')}>
+  {#if note}<p class="msg" role="status">{note}</p>{/if}
   <div class="pill">
     <button onclick={() => overlay.prev()} title={t('aloud.prev')} aria-label={t('aloud.prev')}><Icon name="back" size={18} /></button>
     <button class="main" onclick={() => (playing ? pause() : play())} title={playing ? t('aloud.pause') : t('aloud.play')} aria-label={playing ? t('aloud.pause') : t('aloud.play')}>
@@ -114,7 +115,6 @@
     <button onclick={() => overlay.next()} title={t('aloud.next')} aria-label={t('aloud.next')}><Icon name="chevron" size={18} /></button>
     <button class="rate" onclick={nextPreset} title={t('aloud.speedTap')}>{fmtRate(settings.speechRate)}</button>
     <button onclick={onSwitch} title={t('narration.toSynthetic')} aria-label={t('narration.toSynthetic')}><Icon name="swap" size={16} /></button>
-    {#if note}<span class="note">{note}</span>{/if}
     <button onclick={close} title={t('narration.stop')} aria-label={t('narration.stop')}><Icon name="close" size={16} /></button>
   </div>
 </div>
@@ -141,5 +141,13 @@
   .main { background: var(--accent); color: #fff; width: 40px; height: 40px; }
   .main:hover { background: color-mix(in srgb, var(--accent) 85%, #000); }
   .rate { min-width: 52px; font-weight: 600; }
-  .note { padding: 0 0.6rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Why nothing is playing: on its own line over the controls, so a narrow screen can wrap it instead of cutting it. */
+  .msg {
+    margin: 0; box-sizing: border-box; max-width: min(21rem, calc(100vw - 1.5rem)); padding: 0.5rem 0.9rem; border-radius: 14px;
+    text-align: center; line-height: 1.35; color: var(--muted);
+    background: var(--bg); border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
+    box-shadow: 0 8px 30px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.12);
+    animation: rise 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  :global(html.no-motion) .msg { animation: none; }
 </style>
