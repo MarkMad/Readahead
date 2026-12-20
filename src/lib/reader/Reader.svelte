@@ -1541,7 +1541,7 @@
   }
 
   /** Push the theme, font and layout settings into the open book. */
-  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'bookWindows' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys' | 'pdfInvert' | 'pdfLayout' | 'keepAwake' | 'speechRate' | 'speechPitch' | 'speechVoices' | 'speechEngine' | 'brightness' | 'searchEngine' | 'searchCustom' | 'searchPreview' | 'translator' | 'translateApp' | 'translateCustom' | 'translateTo' | 'characters' | 'detailsToFile'>) {
+  function applySettings(s: Omit<ReaderSettings, 'lightTheme' | 'darkTheme' | 'highlightStyle' | 'fullscreenInfo' | 'showContinue' | 'bookWindows' | 'marginsChosen' | 'customTheme' | 'appCss' | 'highlightColors' | 'volumeKeys' | 'pdfInvert' | 'pdfLayout' | 'keepAwake' | 'speechRate' | 'speechPitch' | 'speechVoices' | 'aloudColor' | 'speechEngine' | 'brightness' | 'searchEngine' | 'searchCustom' | 'searchPreview' | 'translator' | 'translateApp' | 'translateCustom' | 'translateTo' | 'characters' | 'detailsToFile'>) {
     const r = view?.renderer
     if (!view || !r) return
     r.setStyles?.(bookCSS(s))

@@ -2,6 +2,7 @@ import { t } from '../i18n'
 /** Reader preferences, saved in localStorage and shared by the whole app. */
 
 import { isMobile } from '../platform/platform'
+import { ALOUD_COLOR } from '../reader/aloudMark'
 
 export type ThemeName =
   | 'system' | 'light' | 'dark' | 'sepia' | 'paper' | 'mint' | 'solarized-light'
@@ -71,6 +72,8 @@ export interface ReaderSettings {
   speechPitch: number
   /** Reading aloud: the voice picked for each language ("ru", "en"), by its id. */
   speechVoices: Record<string, string>
+  /** The colour of the sentence being read aloud or narrated, as #rrggbb. */
+  aloudColor: string
   /** Phones: chosen Android TTS engine package name ("" for the system default). */
   speechEngine: string
   /** How bright the screen is while a book is open, 0.05..1; null leaves it to the system. See BRIGHTNESS. */
@@ -302,6 +305,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   speechRate: 1,
   speechPitch: 1,
   speechVoices: {},
+  aloudColor: ALOUD_COLOR,
   speechEngine: '',
   brightness: null,
   searchEngine: 'google',
@@ -353,6 +357,7 @@ function load(): ReaderSettings {
     const picked = saved.speechVoices
     if (picked && typeof picked === 'object')
       s.speechVoices = Object.fromEntries(Object.entries(picked).filter(([k, v]) => typeof k === 'string' && typeof v === 'string'))
+    if (typeof saved.aloudColor === 'string' && /^#[0-9a-f]{6}$/i.test(saved.aloudColor)) s.aloudColor = saved.aloudColor
     if (typeof saved.speechEngine === 'string') s.speechEngine = saved.speechEngine.slice(0, 200)
     for (const key of ['searchEngine', 'searchCustom', 'translator', 'translateApp', 'translateCustom', 'translateTo'] as const)
       if (typeof saved[key] === 'string') s[key] = saved[key].slice(0, 500)

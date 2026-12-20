@@ -471,6 +471,8 @@ const ru: Messages = {
   "set.highlightColours": "Цвета выделения",
   "set.tapColour": "Или нажмите на цвет, чтобы изменить его. Уже сделанные выделения тоже изменятся.",
   "set.highlightColour": "Цвет выделения {n}",
+  "set.aloudColour": "Цвет читаемой строки",
+  "set.aloudNote": "Предложение, которое отмечается, пока приложение читает вслух или играет озвученную книгу.",
   "set.search": "Поиск",
   "set.searchAddress": "Адрес поиска",
   "set.searchAddressNote": "Адрес, начинающийся с https://, с %s на месте слов.",

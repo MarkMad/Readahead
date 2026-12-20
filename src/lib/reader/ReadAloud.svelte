@@ -11,6 +11,7 @@
   import { settings, updateSettings, SPEECH_RATE, SPEECH_RATE_PRESETS, SPEECH_PITCH } from '../settings/settings.svelte'
   import { isMobile } from '../platform/platform'
   import { userActive } from '../platform/keepAwake'
+  import { ALOUD_MARK, ALOUD_STRENGTH, paintAloud } from './aloudMark'
   import type { FoliateView } from '../formats/foliate'
 
   // Reading the book aloud from the page that is open: a paragraph at a time, the sentence being said marked and kept
@@ -30,7 +31,7 @@
   } = $props()
 
   const voice = speaker()
-  const MARK = 'readahead-aloud'
+  const MARK = ALOUD_MARK
   const XML_NS = 'http://www.w3.org/XML/1998/namespace'
 
   let playing = $state(false)
@@ -78,15 +79,53 @@
     if (!win?.CSS?.highlights) return
     if (marked && marked !== win) (marked as Window & typeof globalThis).CSS.highlights.delete(MARK)
     marked = win
-    const d = win.document
-    if (!d.getElementById(MARK)) {
-      const style = d.createElement('style')
-      style.id = MARK
-      style.textContent = `::highlight(${MARK}) { background-color: rgb(255 196 0 / 0.38); }`
-      d.head?.append(style)
+    paintAloud(win.document, settings.aloudColor)
+    if (waiting) pulseStart(range, win)
+    else {
+      pulseStop()
+      win.CSS.highlights.set(MARK, new win.Highlight(range))
     }
-    win.CSS.highlights.set(MARK, new win.Highlight(range))
     follow(range, win)
+  }
+
+  // The voice is getting ready (a natural voice takes a moment to make its first sentence): the sentence it is about to
+  // say is marked and its mark breathes, slowly and not by much, until the voice starts, so something shows that it is
+  // working. The page's highlights cannot be animated with CSS, so the mark's colour is rewritten a few times a second.
+  let waiting = false
+  let pulse: ReturnType<typeof setInterval> | undefined
+  let pulsing: { range: Range; win: Window & typeof globalThis } | null = null
+  const PERIOD = 2800
+  function setStrength(win: Window, strength: number) {
+    paintAloud(win.document, settings.aloudColor, strength)
+  }
+  // The colour was changed in the settings while it is on the page.
+  $effect(() => {
+    const color = settings.aloudColor
+    if (marked && !pulsing) paintAloud((marked as Window).document, color)
+  })
+  function pulseStart(range: Range, win: Window & typeof globalThis) {
+    pulseStop(false)
+    pulsing = { range, win }
+    win.CSS.highlights.set(MARK, new win.Highlight(range))
+    const t0 = performance.now()
+    const tick = () => {
+      // Between about half and the whole of the mark's colour, easing at both ends.
+      const wave = (1 - Math.cos(((performance.now() - t0) / PERIOD) * 2 * Math.PI)) / 2
+      setStrength(win, ALOUD_STRENGTH * (0.5 + 0.5 * wave))
+    }
+    tick()
+    pulse = setInterval(tick, 90)
+  }
+  /** Stop pulsing; the sentence stays marked, in the full colour, unless `keep` is false. */
+  function pulseStop(keep = true) {
+    clearInterval(pulse)
+    pulse = undefined
+    if (!pulsing) return
+    const { range, win } = pulsing
+    pulsing = null
+    setStrength(win, ALOUD_STRENGTH)
+    if (!keep) win.CSS.highlights.delete(MARK)
+    else win.CSS.highlights.set(MARK, new win.Highlight(range))
   }
 
   function follow(range: Range, win: Window) {
@@ -106,6 +145,8 @@
   }
 
   function unmark() {
+    waiting = false
+    pulseStop(false)
     ;(marked as (Window & typeof globalThis) | null)?.CSS?.highlights?.delete(MARK)
     marked = null
   }
@@ -179,6 +220,8 @@
     if (!lines.length) return say(tts?.next())
     at = 0
     voice.speak(lines, options())
+    waiting = true
+    if (lines[0]?.mark) tts?.setMark(lines[0].mark)
   }
 
   async function nextChapter() {
@@ -221,6 +264,8 @@
   }
 
   function pause() {
+    waiting = false
+    pulseStop()
     playing = false
     round++
     voice?.stop()
@@ -358,6 +403,8 @@
     voice.onStart = (id) => {
       const i = lines.findIndex((l) => l.id === id)
       if (i < 0) return
+      waiting = false
+      pulseStop()
       at = i
       if (lines[i]!.mark) tts?.setMark(lines[i]!.mark!)
       userActive()

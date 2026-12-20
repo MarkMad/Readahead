@@ -476,6 +476,8 @@ const en = {
   "set.highlightColours": "Highlight colours",
   "set.tapColour": "Or tap a colour to change it. Highlights you already made follow.",
   "set.highlightColour": "Highlight colour {n}",
+  "set.aloudColour": "The line being read",
+  "set.aloudNote": "The sentence marked while the app reads aloud or plays a narrated book.",
   "set.search": "Search",
   "set.searchAddress": "Search address",
   "set.searchAddressNote": "An address starting with https:// with %s where the words go.",

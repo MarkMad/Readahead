@@ -471,6 +471,8 @@ const fr: Messages = {
   "set.highlightColours": "Couleurs de surlignage",
   "set.tapColour": "Ou touchez une couleur pour la changer. Les surlignages déjà faits suivent.",
   "set.highlightColour": "Couleur de surlignage {n}",
+  "set.aloudColour": "La ligne lue",
+  "set.aloudNote": "La phrase repérée pendant que l’application lit à voix haute ou joue un livre narré.",
   "set.search": "Recherche",
   "set.searchAddress": "Adresse de recherche",
   "set.searchAddressNote": "Une adresse commençant par https://, avec %s à la place des mots.",

@@ -60,6 +60,9 @@
     | 'library' | 'reminder' | 'lookup' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'update' | 'about'
     | 'language' | 'voices'
   interface TabInfo { id: Tab; label: string; icon: IconName; about?: string; sections: Section[] }
+  /** Colours offered for the sentence being read aloud; the picker next to them takes any. */
+  const ALOUD_COLORS = ['#ffc400', '#4fb866', '#4a95ee', '#ec5f95', '#ff8a3d', '#9a78e8']
+
   const PANEL_TABS: TabInfo[] = [
     { id: 'theme', label: t('set.tabTheme'), icon: 'palette', sections: ['theme', 'css'] },
     { id: 'text', label: t('set.tabText'), icon: 'font', sections: ['font', 'spacing'] },
@@ -376,6 +379,14 @@
           />
         {/each}
       </div>
+      <h3 class="sub">{t('set.aloudColour')}</h3>
+      <div class="shades aloud">
+        {#each ALOUD_COLORS as c}
+          <button class="dot" class:active={settings.aloudColor.toLowerCase() === c} style="background: {c}" aria-label={c} aria-pressed={settings.aloudColor.toLowerCase() === c} onclick={() => updateSettings({ aloudColor: c })}></button>
+        {/each}
+        <input type="color" aria-label={t('set.aloudColour')} value={settings.aloudColor} oninput={(e) => updateSettings({ aloudColor: e.currentTarget.value })} />
+      </div>
+      <p class="note">{t('set.aloudNote')}</p>
     </section>
   {/if}
 
@@ -739,6 +750,11 @@
   .dots { display: flex; gap: 3px; }
   .dots i { width: 13px; height: 13px; border-radius: 50%; }
   .shades { display: flex; justify-content: space-between; gap: 0.4rem; }
+  h3.sub { margin-top: 1.1rem; }
+  .shades.aloud { align-items: center; justify-content: flex-start; gap: 0.6rem; }
+  .shades.aloud input { flex: 0 0 44px; }
+  .dot { width: 30px; height: 30px; flex: none; border-radius: 50%; border: 2px solid transparent; outline: 2px solid transparent; outline-offset: 2px; cursor: pointer; padding: 0; }
+  .dot.active { outline-color: var(--accent); }
   .shades input { flex: 1; min-width: 0; height: 36px; padding: 2px; border: none; border-radius: 8px; background: transparent; cursor: pointer; }
 
   /* A panel of one fixed height (it does not grow or shrink from tab to tab) with tabs along its top, an icon over

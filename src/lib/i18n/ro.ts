@@ -471,6 +471,8 @@ const ro: Messages = {
   "set.highlightColours": "Culorile evidențierii",
   "set.tapColour": "Sau atinge o culoare ca s-o schimbi. Evidențierile făcute deja o urmează.",
   "set.highlightColour": "Culoarea de evidențiere {n}",
+  "set.aloudColour": "Culoarea rândului citit",
+  "set.aloudNote": "Propoziția marcată cât timp aplicația citește cu voce tare sau redă o carte narată.",
   "set.search": "Căutare",
   "set.searchAddress": "Adresa de căutare",
   "set.searchAddressNote": "O adresă care începe cu https://, cu %s în locul cuvintelor.",
