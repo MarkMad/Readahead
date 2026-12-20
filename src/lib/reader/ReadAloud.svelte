@@ -25,8 +25,8 @@
     view: FoliateView
     startAt?: Range | null
     onClose: () => void
-    /** A narrated book (EPUB 3 media overlays): go back to its recording. */
-    onSwitch?: () => void
+    /** A narrated book (EPUB 3 media overlays): go back to its recording, from the sentence being said. */
+    onSwitch?: (from: Range | null) => void
   } = $props()
 
   const voice = speaker()
@@ -47,6 +47,8 @@
   let at = 0
   let round = 0
   let marked: Window | null = null
+  /** The sentence being said, for the recording to carry on from if the reader switches to it. */
+  let saying: Range | null = null
 
   const bookLang = () => {
     const l = (view.book.metadata as { language?: string | string[] } | undefined)?.language
@@ -71,6 +73,7 @@
 
   /** Mark the sentence being said, and bring it into view when the voice has gone past the page. */
   function highlight(range: Range) {
+    saying = range
     const win = range.startContainer.ownerDocument?.defaultView as (Window & typeof globalThis) | null
     if (!win?.CSS?.highlights) return
     if (marked && marked !== win) (marked as Window & typeof globalThis).CSS.highlights.delete(MARK)
@@ -461,7 +464,7 @@
         <Icon name="sliders" size={16} />
       </button>
       {#if onSwitch}
-        <button onclick={onSwitch} title={t('narration.toRecorded')} aria-label={t('narration.toRecorded')}><Icon name="swap" size={16} /></button>
+        <button onclick={() => onSwitch(saying)} title={t('narration.toRecorded')} aria-label={t('narration.toRecorded')}><Icon name="swap" size={16} /></button>
       {/if}
       {#if failed}<span class="note">{t('aloud.stopped', { reason: failed })}</span>{/if}
     {/if}
