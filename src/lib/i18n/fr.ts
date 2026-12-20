@@ -801,6 +801,9 @@ const fr: Messages = {
   "narration.stop": "Arrêter la narration",
   "narration.stopped": "La narration s'est arrêtée : {reason}",
   "narration.none": "Pas de narration à partir de cette page.",
+  "narration.away": "Vous avez quitté la narration.",
+  "narration.playHere": "Lire depuis cette page",
+  "narration.back": "Retour à la narration",
   "narration.toSynthetic": "Passer à une voix de synthèse",
   "narration.toRecorded": "Passer à la narration enregistrée",
   // The reader: its bars and buttons
