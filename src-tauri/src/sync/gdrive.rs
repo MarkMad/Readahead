@@ -6,6 +6,7 @@ pub use super::gdrive_oauth::{authorize, cancel_sign_in};
 
 use super::{
     gdrive_oauth::{failure, http, TokenResponse, TOKEN_URL},
+    layout::{Area, LEGACY_STATE_FILE, STATE_FILE, VERSION_FILE},
     Provider, FILE_NAME,
 };
 use crate::library::{chain, err};
@@ -27,10 +28,12 @@ pub struct Drive {
     http: Client,
     /// Access token for this sync (they last an hour; a sync is one Drive object).
     token: Mutex<Option<String>>,
-    /// File ids by name, from the last listing.
-    ids: Mutex<HashMap<String, String>>,
+    /// File ids by `(parent_area, name)`, from the last listing of each folder.
+    ids: Mutex<HashMap<(Option<Area>, String), String>>,
     /// The id of the "Readahead" folder, once found or created.
     folder: Mutex<Option<String>>,
+    /// Ids of the v2 subfolders (`books`, `covers`, `edits`), once found or created.
+    areas: Mutex<HashMap<Area, String>>,
 }
 
 impl Drive {
@@ -43,6 +46,7 @@ impl Drive {
             token: Mutex::new(None),
             ids: Mutex::new(HashMap::new()),
             folder: Mutex::new(None),
+            areas: Mutex::new(HashMap::new()),
         }
     }
 
@@ -119,17 +123,71 @@ impl Drive {
         Ok(id)
     }
 
-    /// Every file in the Readahead folder, as (name, id).
-    async fn list(&self) -> Result<Vec<(String, String)>, String> {
-        let Some(folder) = self.folder_id(false).await? else {
-            self.ids.lock().map_err(err)?.clear();
+    /// A v2 subfolder (`books`, `covers`, `edits`) inside the "Readahead" folder.
+    async fn area_folder_id(&self, area: Area, create: bool) -> Result<Option<String>, String> {
+        if let Some(id) = self.areas.lock().map_err(err)?.get(&area).cloned() {
+            return Ok(Some(id));
+        }
+        let Some(root) = self.folder_id(create).await? else {
+            return Ok(None);
+        };
+        let dir = area.dir_name();
+        let res = self
+            .send(
+                &format!("Looking for the {dir} folder"),
+                self.http.get(FILES_URL).query(&[
+                    (
+                        "q",
+                        format!("name = '{dir}' and '{root}' in parents and mimeType = '{FOLDER_MIME}' and trashed = false"),
+                    ),
+                    ("fields", "files(id)".to_string()),
+                    ("orderBy", "createdTime".to_string()),
+                    ("pageSize", "1".to_string()),
+                ]),
+                false,
+            )
+            .await?;
+        let v: serde_json::Value = res.json().await.map_err(err)?;
+        let mut id = v["files"][0]["id"].as_str().map(str::to_string);
+        if id.is_none() && create {
+            let res = self
+                .send(
+                    &format!("Creating the {dir} folder"),
+                    self.http.post(FILES_URL).json(&serde_json::json!({
+                        "name": dir,
+                        "mimeType": FOLDER_MIME,
+                        "parents": [root],
+                    })),
+                    false,
+                )
+                .await?;
+            let v: serde_json::Value = res.json().await.map_err(err)?;
+            id = v["id"].as_str().map(str::to_string);
+        }
+        if let Some(ref found) = id {
+            self.areas.lock().map_err(err)?.insert(area, found.clone());
+        }
+        Ok(id)
+    }
+
+    async fn parent_id(&self, area: Option<Area>, create: bool) -> Result<Option<String>, String> {
+        match area {
+            None => self.folder_id(create).await,
+            Some(a) => self.area_folder_id(a, create).await,
+        }
+    }
+
+    /// Every non-folder file in the root or in an area subfolder, as `(name, id)`.
+    async fn list_in(&self, area: Option<Area>) -> Result<Vec<(String, String)>, String> {
+        let Some(folder) = self.parent_id(area, false).await? else {
+            self.ids.lock().map_err(err)?.retain(|(a, _), _| *a != area);
             return Ok(vec![]);
         };
         let mut out = vec![];
         let mut page: Option<String> = None;
         loop {
             let mut query = vec![
-                ("q", format!("'{folder}' in parents and trashed = false")),
+                ("q", format!("'{folder}' in parents and mimeType != '{FOLDER_MIME}' and trashed = false")),
                 ("fields", "nextPageToken, files(id, name)".to_string()),
                 ("pageSize", "1000".to_string()),
             ];
@@ -151,21 +209,23 @@ impl Drive {
             }
         }
         let mut ids = self.ids.lock().map_err(err)?;
-        ids.clear();
-        ids.extend(out.iter().cloned());
+        ids.retain(|(a, _), _| *a != area);
+        for (name, id) in &out {
+            ids.insert((area, name.clone()), id.clone());
+        }
         Ok(out)
     }
 
-    /// The id of a file, listing the folder if it isn't known yet.
-    async fn id_of(&self, name: &str) -> Result<Option<String>, String> {
-        if let Some(id) = self.ids.lock().map_err(err)?.get(name) {
+    /// The id of a file in `area`, listing that folder if it isn't known yet.
+    async fn id_of(&self, area: Option<Area>, name: &str) -> Result<Option<String>, String> {
+        if let Some(id) = self.ids.lock().map_err(err)?.get(&(area, name.to_string())) {
             return Ok(Some(id.clone()));
         }
-        Ok(self.list().await?.into_iter().find(|(n, _)| n == name).map(|(_, id)| id))
+        Ok(self.list_in(area).await?.into_iter().find(|(n, _)| n == name).map(|(_, id)| id))
     }
 
-    async fn download(&self, name: &str) -> Result<Option<Vec<u8>>, String> {
-        let Some(id) = self.id_of(name).await? else { return Ok(None) };
+    pub(super) async fn download_in(&self, area: Option<Area>, name: &str) -> Result<Option<Vec<u8>>, String> {
+        let Some(id) = self.id_of(area, name).await? else { return Ok(None) };
         let res = self
             .send(
                 &format!("Downloading {name}"),
@@ -180,11 +240,12 @@ impl Drive {
     }
 
     /// Create or replace a file via resumable upload (works for any file size).
-    async fn upload(&self, name: &str, mime: &str, data: Vec<u8>) -> Result<(), String> {
-        let start = match self.id_of(name).await? {
+    pub(super) async fn upload_in(&self, area: Option<Area>, name: &str, data: Vec<u8>) -> Result<(), String> {
+        let mime = mime_of(name);
+        let start = match self.id_of(area, name).await? {
             Some(id) => self.http.patch(format!("{UPLOAD_URL}/{id}")).json(&serde_json::json!({})),
             None => {
-                let folder = self.folder_id(true).await?.ok_or("Could not create the Readahead folder")?;
+                let folder = self.parent_id(area, true).await?.ok_or("Could not create the Readahead folder")?;
                 self.http
                     .post(UPLOAD_URL)
                     .json(&serde_json::json!({ "name": name, "parents": [folder] }))
@@ -220,8 +281,63 @@ impl Drive {
             .ok()
             .and_then(|v| v["id"].as_str().map(str::to_string))
         {
-            self.ids.lock().map_err(err)?.insert(name.to_string(), id);
+            self.ids.lock().map_err(err)?.insert((area, name.to_string()), id);
         }
+        Ok(())
+    }
+
+    pub(super) async fn delete_in(&self, area: Option<Area>, name: &str) -> Result<(), String> {
+        let Some(id) = self.id_of(area, name).await? else { return Ok(()) };
+        self.send(&format!("Deleting {name}"), self.http.delete(format!("{FILES_URL}/{id}")), true)
+            .await?;
+        self.ids.lock().map_err(err)?.remove(&(area, name.to_string()));
+        Ok(())
+    }
+
+    /// List legacy v1 blobs stored flat in the root `Readahead/` folder.
+    pub(super) async fn list_legacy(&self) -> Result<Vec<String>, String> {
+        Ok(self
+            .list_in(None)
+            .await?
+            .into_iter()
+            .map(|(n, _)| n)
+            .filter(|n| n != LEGACY_STATE_FILE && n != STATE_FILE && n != VERSION_FILE)
+            .collect())
+    }
+
+    #[allow(dead_code)]
+    pub(super) async fn list_area_files(&self, area: Area) -> Result<Vec<String>, String> {
+        Ok(self.list_in(Some(area)).await?.into_iter().map(|(n, _)| n).collect())
+    }
+
+    /// Move & rename a legacy v1 file from the root `Readahead/` folder into a v2 subfolder
+    /// using a metadata-only Drive PATCH (zero bytes downloaded or re-uploaded).
+    #[allow(dead_code)]
+    pub(super) async fn move_legacy_file(&self, legacy_name: &str, area: Area, new_name: &str) -> Result<(), String> {
+        let file_id = self
+            .id_of(None, legacy_name)
+            .await?
+            .ok_or_else(|| format!("{legacy_name} is not in Google Drive"))?;
+        let root = self
+            .folder_id(false)
+            .await?
+            .ok_or("Could not find the Readahead folder")?;
+        let dest = self
+            .area_folder_id(area, true)
+            .await?
+            .ok_or_else(|| format!("Could not create the {} folder", area.dir_name()))?;
+        self.send(
+            &format!("Moving {legacy_name}"),
+            self.http
+                .patch(format!("{FILES_URL}/{file_id}"))
+                .query(&[("addParents", dest.as_str()), ("removeParents", root.as_str())])
+                .json(&serde_json::json!({ "name": new_name })),
+            false,
+        )
+        .await?;
+        let mut ids = self.ids.lock().map_err(err)?;
+        ids.remove(&(None, legacy_name.to_string()));
+        ids.insert((Some(area), new_name.to_string()), file_id);
         Ok(())
     }
 }
@@ -229,6 +345,7 @@ impl Drive {
 /// A content type from the file name, so Drive can preview what it can.
 fn mime_of(name: &str) -> &'static str {
     match name.rsplit('.').next().unwrap_or("") {
+        "json" => "application/json",
         "epub" => "application/epub+zip",
         "pdf" => "application/pdf",
         "txt" => "text/plain",
@@ -250,30 +367,28 @@ fn mime_of(name: &str) -> &'static str {
 #[async_trait]
 impl Provider for Drive {
     async fn read(&self) -> Result<Option<Vec<u8>>, String> {
-        self.download(FILE_NAME).await
+        self.download_in(None, FILE_NAME).await
     }
 
     async fn write(&self, data: Vec<u8>) -> Result<(), String> {
-        self.upload(FILE_NAME, "application/json", data).await
+        self.upload_in(None, FILE_NAME, data).await
     }
 
     async fn list_blobs(&self) -> Result<Vec<String>, String> {
-        Ok(self.list().await?.into_iter().map(|(n, _)| n).filter(|n| n != FILE_NAME).collect())
+        self.list_legacy().await
     }
 
     async fn read_blob(&self, name: &str) -> Result<Vec<u8>, String> {
-        self.download(name).await?.ok_or_else(|| format!("{name} is not in Google Drive"))
+        self.download_in(None, name)
+            .await?
+            .ok_or_else(|| format!("{name} is not in Google Drive"))
     }
 
     async fn write_blob(&self, name: &str, data: Vec<u8>) -> Result<(), String> {
-        self.upload(name, mime_of(name), data).await
+        self.upload_in(None, name, data).await
     }
 
     async fn delete_blob(&self, name: &str) -> Result<(), String> {
-        let Some(id) = self.id_of(name).await? else { return Ok(()) };
-        self.send(&format!("Deleting {name}"), self.http.delete(format!("{FILES_URL}/{id}")), true)
-            .await?;
-        self.ids.lock().map_err(err)?.remove(name);
-        Ok(())
+        self.delete_in(None, name).await
     }
 }
