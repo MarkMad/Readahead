@@ -691,4 +691,153 @@ mod tests {
             Some(&b"not json"[..])
         );
     }
+
+    fn sync_dir(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("readahead-sync-dir-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn fresh_folder_uses_v2_layout_and_stable_readable_book_names() {
+        let (a, b) = (device("v2-a"), device("v2-b"));
+        let dir = sync_dir("fresh");
+        let cloud = folder::Folder::new(dir.clone());
+        let id = "a1b2c3d4e5f60718293a4b5c6d7e8f90";
+
+        std::fs::write(a.book_file(id, "epub"), b"dune bytes").unwrap();
+        std::fs::write(a.root.join("covers").join(format!("{id}.jpg")), b"cover bytes").unwrap();
+        a.db.lock().unwrap().execute(
+            "INSERT INTO books (id, title, author, format, cover, added_at) VALUES (?1, 'Dune', 'Frank Herbert', 'epub', ?2, 1)",
+            params![id, format!("{id}.jpg")],
+        ).unwrap();
+
+        block_on(run(&a, &cloud)).unwrap();
+        assert_eq!(std::fs::read_to_string(dir.join("version.txt")).unwrap(), "v2\n");
+        assert!(dir.join("state.json").is_file());
+        assert!(dir.join("books").join("Dune - Frank Herbert [a1b2c3d4].epub").is_file());
+        assert!(dir.join("covers").join(format!("{id}.jpg")).is_file());
+        assert!(!dir.join("edits").exists(), "edits/ is created lazily");
+
+        // Second device downloads the book and cover cleanly.
+        block_on(run(&b, &cloud)).unwrap();
+        assert_eq!(std::fs::read(b.book_file(id, "epub")).unwrap(), b"dune bytes");
+        assert_eq!(std::fs::read(b.root.join("covers").join(format!("{id}.jpg"))).unwrap(), b"cover bytes");
+
+        // Editing the title updates state.json without duplicating the file in books/.
+        a.db.lock().unwrap().execute(
+            "UPDATE books SET title = 'Dune Messiah', meta_at = 500 WHERE id = ?1",
+            [id],
+        ).unwrap();
+        block_on(run(&a, &cloud)).unwrap();
+        let book_files: Vec<_> = std::fs::read_dir(dir.join("books"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        assert_eq!(book_files, ["Dune - Frank Herbert [a1b2c3d4].epub"]);
+    }
+
+    #[test]
+    fn legacy_v1_folder_auto_migrates_to_v2_and_blocks_old_clients() {
+        let (a, b) = (device("mig-a"), device("mig-b"));
+        let dir = sync_dir("migrate-v1");
+        let cloud = folder::Folder::new(dir.clone());
+        let id = "11223344556677889900aabbccddeeff";
+
+        // Build a legacy v1 folder on disk as v0.14 wrote it.
+        let mut legacy = state::SyncState { version: 1, ..Default::default() };
+        legacy.books.insert(
+            id.into(),
+            state::BookState {
+                title: "The Hobbit".into(),
+                author: "J.R.R. Tolkien".into(),
+                format: "epub".into(),
+                added_at: 10,
+                file_at: 20,
+                cover: Some(format!("{id}.png")),
+                cover_at: 15,
+                ..Default::default()
+            },
+        );
+        std::fs::write(dir.join("readahead-sync.json"), serde_json::to_vec(&legacy).unwrap()).unwrap();
+        let legacy_dir = dir.join("readahead-books");
+        std::fs::create_dir_all(&legacy_dir).unwrap();
+        std::fs::write(legacy_dir.join(format!("book-{id}.epub")), b"original epub").unwrap();
+        std::fs::write(legacy_dir.join(format!("book-{id}.20.epub")), b"edited epub").unwrap();
+        std::fs::write(legacy_dir.join(format!("cover-{id}.png")), b"hobbit cover").unwrap();
+
+        // Syncing device A auto-migrates the folder to v2 and downloads the edited book + cover.
+        let report = block_on(run(&a, &cloud)).unwrap();
+        assert_eq!(report.books_downloaded, 1);
+        assert_eq!(std::fs::read_to_string(dir.join("version.txt")).unwrap(), "v2\n");
+        assert!(dir.join("state.json").is_file());
+        assert!(dir.join("books").join("The Hobbit - J.R.R. Tolkien [11223344].epub").is_file());
+        assert!(dir.join("edits").join(format!("{id}.20.epub")).is_file());
+        assert!(dir.join("covers").join(format!("{id}.png")).is_file());
+        assert!(!legacy_dir.exists(), "empty readahead-books/ is cleaned up");
+
+        // Legacy readahead-sync.json is now a plain-text notice so older clients refuse to overwrite it.
+        let notice = std::fs::read_to_string(dir.join("readahead-sync.json")).unwrap();
+        assert_eq!(notice, layout::UPGRADED_NOTICE);
+        assert!(serde_json::from_str::<state::SyncState>(&notice).is_err());
+
+        // Device A received the edited book and cover; device B also syncs cleanly from v2.
+        assert_eq!(std::fs::read(a.book_file(id, "epub")).unwrap(), b"edited epub");
+        assert_eq!(std::fs::read(a.root.join("covers").join(format!("{id}.png"))).unwrap(), b"hobbit cover");
+        block_on(run(&b, &cloud)).unwrap();
+        assert_eq!(std::fs::read(b.book_file(id, "epub")).unwrap(), b"edited epub");
+    }
+
+    #[test]
+    fn interrupted_v1_migration_resumes_and_preserves_unknown_files() {
+        let a = device("resume-a");
+        let dir = sync_dir("resume-v1");
+        let cloud = folder::Folder::new(dir.clone());
+        let id1 = "aaaa1111bbbb2222cccc3333dddd4444";
+        let id2 = "eeee5555ffff66667777888899990000";
+
+        let mut legacy = state::SyncState { version: 1, ..Default::default() };
+        legacy.books.insert(id1.into(), state::BookState { title: "One".into(), format: "epub".into(), added_at: 1, ..Default::default() });
+        legacy.books.insert(id2.into(), state::BookState { title: "Two".into(), format: "pdf".into(), added_at: 2, ..Default::default() });
+        let bytes = serde_json::to_vec(&legacy).unwrap();
+
+        // Simulate crash halfway: state.json + book 1 already migrated, version.txt not written yet,
+        // book 1 duplicate + book 2 + unrelated user file still in readahead-books/.
+        std::fs::write(dir.join("readahead-sync.json"), &bytes).unwrap();
+        std::fs::write(dir.join("state.json"), &bytes).unwrap();
+        std::fs::create_dir_all(dir.join("books")).unwrap();
+        std::fs::write(dir.join("books").join("One [aaaa1111].epub"), b"one").unwrap();
+        let legacy_dir = dir.join("readahead-books");
+        std::fs::create_dir_all(&legacy_dir).unwrap();
+        std::fs::write(legacy_dir.join(format!("book-{id1}.epub")), b"one").unwrap();
+        std::fs::write(legacy_dir.join(format!("book-{id2}.pdf")), b"two").unwrap();
+        std::fs::write(legacy_dir.join("personal-notes.txt"), b"keep me").unwrap();
+
+        block_on(run(&a, &cloud)).unwrap();
+        assert_eq!(std::fs::read_to_string(dir.join("version.txt")).unwrap(), "v2\n");
+        assert!(dir.join("books").join("One [aaaa1111].epub").is_file());
+        assert!(dir.join("books").join("Two [eeee5555].pdf").is_file());
+        assert!(!legacy_dir.join(format!("book-{id1}.epub")).exists());
+        assert!(!legacy_dir.join(format!("book-{id2}.pdf")).exists());
+        assert_eq!(std::fs::read(legacy_dir.join("personal-notes.txt")).unwrap(), b"keep me");
+    }
+
+    #[test]
+    fn future_or_invalid_version_file_aborts_without_writing() {
+        let a = device("ver-a");
+        add_book(&a, "novel");
+
+        let future = Memory::default();
+        future.root.lock().unwrap().insert(layout::VERSION_FILE.into(), b"v3\n".to_vec());
+        let err = block_on(run(&a, &future)).err().expect("future version should fail");
+        assert!(err.contains("v3"), "got: {err}");
+        assert!(future.areas.lock().unwrap().is_empty());
+        assert!(!future.root.lock().unwrap().contains_key(layout::STATE_FILE));
+
+        let bad = Memory::default();
+        bad.root.lock().unwrap().insert(layout::VERSION_FILE.into(), b"garbage".to_vec());
+        assert!(block_on(run(&a, &bad)).is_err());
+        assert!(bad.areas.lock().unwrap().is_empty());
+    }
 }
