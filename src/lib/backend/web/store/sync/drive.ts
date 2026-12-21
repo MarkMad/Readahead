@@ -2,7 +2,7 @@
 // (src-tauri/src/sync/gdrive.rs). The page never holds the sign-in: ReadaheadServer does, and hands out access tokens
 // that last an hour (POST /auth/token). The Drive API itself is called from here, which Google allows from a page.
 
-import { FILE_NAME, type Provider } from './engine'
+import type { Provider } from './engine'
 import { type Area, LEGACY_STATE_FILE, STATE_FILE, VERSION_FILE } from './layout'
 
 const FILES_URL = 'https://www.googleapis.com/drive/v3/files'
@@ -258,12 +258,4 @@ export class Drive implements Provider {
     this.ids.delete(cacheKey(null, legacyName))
     this.ids.set(cacheKey(area, newName), fileId)
   }
-
-  // Legacy v1 Provider aliases (removed once engine.ts switches to v2).
-  read = () => this.readRoot(FILE_NAME)
-  write = (data: Uint8Array) => this.writeRoot(FILE_NAME, data)
-  listBlobs = () => this.listLegacyBlobs()
-  readBlob = (name: string) => this.readLegacyBlob(name)
-  writeBlob = (name: string, data: Uint8Array) => this.uploadIn(null, name, data)
-  deleteBlob = (name: string) => this.deleteLegacyBlob(name)
 }

@@ -1,32 +1,46 @@
-// Syncing reading data between devices (src-tauri/src/sync/mod.rs): "read the shared document, merge it with this
-// device's data, write both sides back". The document and the merge rules are in state.ts; this moves data between the
-// database and the document, and the book files and covers between the library and the provider.
+// Syncing reading data between devices (src-tauri/src/sync/engine.rs): v2 layout (`version.txt`, `state.json`,
+// `books/`, `covers/`, `edits/`) with crash-safe v1 -> v2 auto-migration.
 
 import type { Ctx } from '../context'
 import type { Db } from '../db'
 import { removeBook } from '../library'
 import {
+  type Area,
+  CURRENT_VERSION,
+  LEGACY_STATE_FILE,
+  STATE_FILE,
+  UPGRADED_NOTICE,
+  VERSION_FILE,
+  bookFileName,
+  coverBookId,
+  editFileName,
+  findBookBlob,
+  formatVersion,
+  idTag,
+  parseBookFile,
+  parseEditFile,
+  parseLegacyBlob,
+  parseVersion,
+} from './layout'
+import {
   type BookState, type SyncState, emptyBook as emptyBookState, emptyState, isRemoved, merge, parseState, same, sameBook, serialize,
 } from './state'
 
-/** The file every provider stores. */
-export const FILE_NAME = 'readahead-sync.json'
-
 /**
- * Somewhere to keep the sync document and the book files ("blobs", named like `book-<id>.epub` and `cover-<id>.jpg`).
- * All calls are whole-file: there is no locking, so two devices syncing at the very same moment can overwrite each
- * other's document, but because merging is idempotent the next sync repairs it. Blobs are named by content hash, so they
- * never conflict.
+ * Somewhere to keep the sync root files (`version.txt`, `state.json`), v2 area subfolders (`books/`, `covers/`,
+ * `edits/`), and legacy v1 blobs for automatic migration.
  */
 export interface Provider {
-  /** The stored document, or null if nothing has been uploaded yet. */
-  read(): Promise<Uint8Array | null>
-  write(data: Uint8Array): Promise<void>
-  /** Names of all stored blobs. */
-  listBlobs(): Promise<string[]>
-  readBlob(name: string): Promise<Uint8Array>
-  writeBlob(name: string, data: Uint8Array): Promise<void>
-  deleteBlob(name: string): Promise<void>
+  readRoot(name: string): Promise<Uint8Array | null>
+  writeRoot(name: string, data: Uint8Array): Promise<void>
+  listArea(area: Area): Promise<string[]>
+  readArea(area: Area, name: string): Promise<Uint8Array>
+  writeArea(area: Area, name: string, data: Uint8Array): Promise<void>
+  deleteArea(area: Area, name: string): Promise<void>
+  listLegacyBlobs(): Promise<string[]>
+  readLegacyBlob(name: string): Promise<Uint8Array>
+  deleteLegacyBlob(name: string): Promise<void>
+  moveLegacyBlob(legacyName: string, area: Area, newName: string): Promise<void>
 }
 
 export interface SyncReport {
@@ -40,6 +54,7 @@ export interface SyncReport {
 }
 
 const now = () => Date.now()
+const text = (e: unknown) => (typeof e === 'string' ? e : e instanceof Error ? e.message : String(e))
 
 // ----- settings ---------------------------------------------------------------
 
@@ -149,7 +164,10 @@ export function apply(db: Db, local: SyncState, merged: SyncState): number {
       }
       const p = book.progress
       if (p) {
-        db.run('UPDATE books SET location = ?2, progress = ?3, page = ?4, total_pages = ?5, last_read_at = ?6 WHERE id = ?1', id, p.location, p.progress, p.page, p.totalPages, p.lastReadAt)
+        db.run(
+          'UPDATE books SET location = ?2, progress = ?3, page = ?4, total_pages = ?5, last_read_at = ?6 WHERE id = ?1 AND (last_read_at IS NULL OR last_read_at <= ?6)',
+          id, p.location, p.progress, p.page, p.totalPages, p.lastReadAt,
+        )
       }
 
       db.run('DELETE FROM highlights WHERE book_id = ?1', id)
@@ -185,14 +203,98 @@ export function apply(db: Db, local: SyncState, merged: SyncState): number {
   })
 }
 
+// ----- v2 version detection & v1 -> v2 auto-migration -------------------------
+
+function parseRemoteState(bytes: Uint8Array): SyncState {
+  try {
+    return parseState(new TextDecoder().decode(bytes))
+  } catch (e) {
+    // Never overwrite a file we can't read: it may come from a newer version of the app.
+    throw `The synced file could not be read (${text(e)}). Nothing was changed.`
+  }
+}
+
+async function migrateV1ToV2(
+  provider: Provider,
+  local: SyncState,
+  legacyState: SyncState,
+  legacyBytes: Uint8Array,
+): Promise<void> {
+  if ((await provider.readRoot(STATE_FILE)) === null) {
+    await provider.writeRoot(STATE_FILE, legacyBytes)
+  }
+
+  const legacyBlobs = await provider.listLegacyBlobs()
+  if (legacyBlobs.length > 0) {
+    const books = await provider.listArea('books')
+    const covers = await provider.listArea('covers')
+    const edits = await provider.listArea('edits')
+
+    for (const name of legacyBlobs) {
+      const parsed = parseLegacyBlob(name)
+      if (!parsed) continue // Unrelated user file: leave untouched.
+      if (parsed.kind === 'book') {
+        if (findBookBlob(books, parsed.id, parsed.format)) {
+          await provider.deleteLegacyBlob(name)
+        } else {
+          const meta = legacyState.books[parsed.id] ?? local.books[parsed.id]
+          const target = bookFileName(parsed.id, meta?.title ?? '', meta?.author ?? '', parsed.format)
+          await provider.moveLegacyBlob(name, 'books', target)
+          books.push(target)
+        }
+      } else if (parsed.kind === 'edit') {
+        const target = editFileName(parsed.id, parsed.fileAt, parsed.format)
+        if (edits.includes(target)) {
+          await provider.deleteLegacyBlob(name)
+        } else {
+          await provider.moveLegacyBlob(name, 'edits', target)
+          edits.push(target)
+        }
+      } else {
+        if (covers.includes(parsed.file)) {
+          await provider.deleteLegacyBlob(name)
+        } else {
+          await provider.moveLegacyBlob(name, 'covers', parsed.file)
+          covers.push(parsed.file)
+        }
+      }
+    }
+  }
+
+  await provider.writeRoot(VERSION_FILE, formatVersion(CURRENT_VERSION))
+  await provider.writeRoot(LEGACY_STATE_FILE, new TextEncoder().encode(UPGRADED_NOTICE))
+}
+
+async function prepareV2(provider: Provider, local: SyncState): Promise<[Uint8Array | null, boolean]> {
+  const versionBytes = await provider.readRoot(VERSION_FILE)
+  if (versionBytes) {
+    const version = parseVersion(versionBytes)
+    if (version > CURRENT_VERSION) {
+      throw `This sync folder uses storage format v${version}. Please update Readahead to sync with it.`
+    }
+    if (version === CURRENT_VERSION) {
+      return [await provider.readRoot(STATE_FILE), false]
+    }
+    const legacyBytes = await provider.readRoot(LEGACY_STATE_FILE)
+    if (legacyBytes) {
+      const legacyState = parseRemoteState(legacyBytes)
+      await migrateV1ToV2(provider, local, legacyState, legacyBytes)
+      return [await provider.readRoot(STATE_FILE), false]
+    }
+    return [await provider.readRoot(STATE_FILE), true]
+  }
+
+  const legacyBytes = await provider.readRoot(LEGACY_STATE_FILE)
+  if (legacyBytes) {
+    const legacyState = parseRemoteState(legacyBytes)
+    await migrateV1ToV2(provider, local, legacyState, legacyBytes)
+    return [await provider.readRoot(STATE_FILE), false]
+  }
+
+  return [await provider.readRoot(STATE_FILE), true]
+}
+
 // ----- files -------------------------------------------------------------------
-
-const bookBlob = (id: string, format: string) => `book-${id}.${format}`
-
-/** The stored copy of a book's file as edited at `at`; the file as it first came when never edited. */
-const editedBlob = (id: string, format: string, at: number) => (at > 0 ? `book-${id}.${at}.${format}` : bookBlob(id, format))
-
-const text = (e: unknown) => (typeof e === 'string' ? e : e instanceof Error ? e.message : String(e))
 
 /** Put a file another device edited in place of this one's, keeping the file as it came the first time. */
 async function takeEditedFile(c: Ctx, id: string, format: string, bytes: Uint8Array, at: number) {
@@ -207,20 +309,29 @@ async function takeEditedFile(c: Ctx, id: string, format: string, bytes: Uint8Ar
 }
 
 /** Fetch a book (and its cover) that another device added, and put it in the catalogue. */
-async function downloadBook(c: Ctx, provider: Provider, id: string, book: BookState, blobs: string[]) {
-  // The book as last edited, if it was and that is stored; else as it came.
-  const edited = editedBlob(id, book.format, book.fileAt)
-  const [name, at] = book.fileAt > 0 && blobs.includes(edited) ? [edited, book.fileAt] : [bookBlob(id, book.format), 0]
-  await c.blobs.write('books', `${id}.${book.format}`, await provider.readBlob(name))
-  const prefix = `cover-${id}.`
+async function downloadBook(
+  c: Ctx,
+  provider: Provider,
+  id: string,
+  book: BookState,
+  origName: string,
+  covers: string[],
+  edits: string[],
+) {
+  const edited = editFileName(id, book.fileAt, book.format)
+  const [bytes, at] = book.fileAt > 0 && edits.includes(edited)
+    ? [await provider.readArea('edits', edited), book.fileAt]
+    : [await provider.readArea('books', origName), 0]
+  await c.blobs.write('books', `${id}.${book.format}`, bytes)
+
+  const preferredCover = book.cover && covers.includes(book.cover) ? book.cover : null
+  const prefix = `${id}.`
+  const coverFile = preferredCover ?? covers.find((n) => n.startsWith(prefix)) ?? null
   let cover: string | null = null
-  const coverBlob = blobs.find((n) => n.startsWith(prefix))
-  if (coverBlob) {
-    // A missing cover is no reason to fail the book.
+  if (coverFile) {
     try {
-      const file = coverBlob.slice('cover-'.length)
-      await c.blobs.write('covers', file, await provider.readBlob(coverBlob))
-      cover = file
+      await c.blobs.write('covers', coverFile, await provider.readArea('covers', coverFile))
+      cover = coverFile
     } catch {
       /* the book is more than its cover */
     }
@@ -234,6 +345,8 @@ async function downloadBook(c: Ctx, provider: Provider, id: string, book: BookSt
 }
 
 interface LocalBook {
+  title: string
+  author: string
   format: string
   cover: string | null
   /** Kept in sync (otherwise it stays on this device and sync leaves it alone). */
@@ -241,7 +354,13 @@ interface LocalBook {
 }
 
 function localBooks(db: Db): Map<string, LocalBook> {
-  return new Map(db.all<{ id: string; format: string; cover: string | null; sync_enabled: number }>('SELECT id, format, cover, sync_enabled FROM books').map((r) => [r.id, { format: r.format, cover: r.cover, enabled: r.sync_enabled !== 0 }]))
+  return new Map(
+    db
+      .all<{ id: string; title: string; author: string; format: string; cover: string | null; sync_enabled: number }>(
+        'SELECT id, title, author, format, cover, sync_enabled FROM books',
+      )
+      .map((r) => [r.id, { title: r.title, author: r.author, format: r.format, cover: r.cover, enabled: r.sync_enabled !== 0 }]),
+  )
 }
 
 /**
@@ -251,35 +370,32 @@ function localBooks(db: Db): Map<string, LocalBook> {
 export async function run(c: Ctx, provider: Provider): Promise<SyncReport> {
   const db = c.db
   const local = readLocal(db)
-  const stored = await provider.read()
-  let remote: SyncState
-  try {
-    remote = stored ? parseState(new TextDecoder().decode(stored)) : emptyState()
-  } catch (e) {
-    // Never overwrite a file we can't read: it may come from a newer version of the app.
-    throw `The synced file could not be read (${text(e)}). Nothing was changed.`
-  }
+  const [stored, needsVersionFile] = await prepareV2(provider, local)
+  const remote = stored ? parseRemoteState(stored) : emptyState()
   const at = now()
   const merged = merge(local, remote, at)
-  let blobs = await provider.listBlobs()
+  const booksBlobs = await provider.listArea('books')
+  const coversBlobs = await provider.listArea('covers')
+  let editsBlobs = await provider.listArea('edits')
   const report: SyncReport = { at, booksUpdated: 0, booksDownloaded: 0, booksUploaded: 0, booksRemoved: 0, uploaded: false }
   const problems: string[] = []
 
-  // Books another device added that this one lacks (and that weren't deleted from here on purpose).
+  // 1. Books another device added that this one lacks (and that weren't deleted from here on purpose).
   const have = localBooks(db)
   const excluded = new Set(db.all<{ book_id: string }>('SELECT book_id FROM excluded').map((r) => r.book_id))
   for (const [id, book] of Object.entries(merged.books)) {
     if (isRemoved(book) || have.has(id) || excluded.has(id) || !book.format) continue
-    if (!blobs.includes(bookBlob(id, book.format))) continue // its device hasn't uploaded it yet
+    const origName = findBookBlob(booksBlobs, id, book.format)
+    if (!origName) continue // its device hasn't uploaded it yet
     try {
-      await downloadBook(c, provider, id, book, blobs)
+      await downloadBook(c, provider, id, book, origName, coversBlobs, editsBlobs)
       report.booksDownloaded++
     } catch (e) {
       problems.push(`“${book.title}”: ${text(e)}`)
     }
   }
 
-  // Books another device removed (unless this one keeps that book to itself).
+  // 2. Books another device removed (unless this one keeps that book to itself).
   for (const [id, book] of Object.entries(merged.books)) {
     if (isRemoved(book) && have.get(id)?.enabled) {
       try {
@@ -291,36 +407,38 @@ export async function run(c: Ctx, provider: Provider): Promise<SyncReport> {
     }
   }
 
-  // Book files edited here: stored before the sync document tells other devices about them.
+  // 3. Book files edited here: stored before the sync document tells other devices about them.
   const edits = db.all<{ id: string; format: string; file_at: number }>('SELECT id, format, file_at FROM books WHERE sync_enabled = 1 AND file_at > file_stored_at')
+  let uploadedEdits = false
   for (const { id, format, file_at } of edits) {
     const b = merged.books[id]
-    if (!b || isRemoved(b) || b.fileAt > file_at) continue // removed, or edited later elsewhere: that edit wins below
+    if (!b || isRemoved(b) || b.fileAt > file_at) continue
     const bytes = await c.blobs.read('books', `${id}.${format}`)
     if (!bytes) {
       problems.push('Could not read the edited book')
       continue
     }
     try {
-      await provider.writeBlob(editedBlob(id, format, file_at), bytes)
+      await provider.writeArea('edits', editFileName(id, file_at, format), bytes)
       db.run('UPDATE books SET file_stored_at = ?2 WHERE id = ?1', id, file_at)
       b.fileAt = Math.max(b.fileAt, file_at)
       report.booksUploaded++
+      uploadedEdits = true
     } catch (e) {
       problems.push(text(e))
     }
   }
-  blobs = await provider.listBlobs()
+  if (uploadedEdits) editsBlobs = await provider.listArea('edits')
 
-  // Book files and covers another device changed later than this one did.
+  // 4. Book files and covers another device changed later than this one did.
   for (const [id, book] of Object.entries(merged.books)) {
     if (isRemoved(book) || !have.get(id)?.enabled || (book.fileAt === 0 && book.coverAt === 0)) continue
     const row = db.one<{ file_at: number; cover_at: number }>('SELECT file_at, cover_at FROM books WHERE id = ?1', id)
     if (!row) continue
-    const name = editedBlob(id, book.format, book.fileAt)
-    if (book.fileAt > row.file_at && blobs.includes(name)) {
+    const editName = editFileName(id, book.fileAt, book.format)
+    if (book.fileAt > row.file_at && editsBlobs.includes(editName)) {
       try {
-        await takeEditedFile(c, id, book.format, await provider.readBlob(name), book.fileAt)
+        await takeEditedFile(c, id, book.format, await provider.readArea('edits', editName), book.fileAt)
         report.booksUpdated++
       } catch (e) {
         problems.push(text(e))
@@ -330,36 +448,38 @@ export async function run(c: Ctx, provider: Provider): Promise<SyncReport> {
       const cover = book.cover || null
       try {
         if (cover) {
-          await c.blobs.write('covers', cover, await provider.readBlob(`cover-${cover}`))
+          await c.blobs.write('covers', cover, await provider.readArea('covers', cover))
           c.covers.forget(cover)
         }
+        const old = db.one<{ cover: string | null }>('SELECT cover FROM books WHERE id = ?1', id)?.cover ?? null
         db.run('UPDATE books SET cover = ?2, cover_at = ?3 WHERE id = ?1', id, cover, book.coverAt)
+        if (old && old !== cover) await c.blobs.remove('covers', old).catch(() => {})
       } catch (e) {
-        // Not stored yet by the device that chose it: the next sync tries again.
         problems.push(text(e))
       }
     }
   }
 
-  // Reading positions and notes.
+  // 5. Reading positions, notes, and v2 version marker.
   const changed = apply(db, local, merged)
   metaSet(db, 'sync.last', String(at))
-  report.booksUpdated = changed + report.booksRemoved
+  report.booksUpdated += changed + report.booksRemoved
   report.uploaded = !same(merged, remote)
-  if (report.uploaded) await provider.write(new TextEncoder().encode(serialize(merged)))
+  if (needsVersionFile) await provider.writeRoot(VERSION_FILE, formatVersion(CURRENT_VERSION))
+  if (report.uploaded) await provider.writeRoot(STATE_FILE, new TextEncoder().encode(serialize(merged)))
 
-  // This device's books that aren't stored yet, and stored files of removed books.
+  // 6. Upload missing local books/covers and prune removed or superseded files.
   for (const [id, b] of localBooks(db)) {
-    if (!b.enabled || (merged.books[id] && isRemoved(merged.books[id]))) continue
-    const name = bookBlob(id, b.format)
-    let isStored = blobs.includes(name)
+    if (!b.enabled || (merged.books[id] && isRemoved(merged.books[id]!))) continue
+    let isStored = findBookBlob(booksBlobs, id, b.format) !== null
     if (!isStored) {
+      const name = bookFileName(id, b.title, b.author, b.format)
       const bytes = await c.blobs.read('books', `${id}.${b.format}`)
       if (!bytes) {
         problems.push(`Could not read ${name}`)
       } else {
         try {
-          await provider.writeBlob(name, bytes)
+          await provider.writeArea('books', name, bytes)
           report.booksUploaded++
           isStored = true
         } catch (e) {
@@ -368,33 +488,57 @@ export async function run(c: Ctx, provider: Provider): Promise<SyncReport> {
       }
     }
     if (isStored) db.run('UPDATE books SET synced_at = ?2 WHERE id = ?1', id, now())
-    if (b.cover) {
-      const coverName = `cover-${b.cover}`
-      if (!blobs.includes(coverName)) {
-        const bytes = await c.blobs.read('covers', b.cover)
-        if (bytes) {
-          try {
-            await provider.writeBlob(coverName, bytes)
-          } catch (e) {
-            problems.push(text(e))
-          }
+    if (b.cover && !coversBlobs.includes(b.cover)) {
+      const bytes = await c.blobs.read('covers', b.cover)
+      if (bytes) {
+        try {
+          await provider.writeArea('covers', b.cover, bytes)
+        } catch (e) {
+          problems.push(text(e))
         }
       }
     }
   }
-  for (const name of blobs) {
-    const id = name.includes('-') ? (name.slice(name.indexOf('-') + 1).split('.')[0] ?? '') : ''
-    const book = merged.books[id]
-    // An edited file older than the latest edit, once that is stored.
-    const parts = name.split('.')
-    if (book && name.startsWith('book-') && parts.length === 3) {
-      const edit = Number.parseInt(parts[1]!, 10)
-      if ((Number.isNaN(edit) ? Number.MAX_SAFE_INTEGER : edit) < book.fileAt && blobs.includes(editedBlob(id, book.format, book.fileAt))) {
-        await provider.deleteBlob(name).catch((e) => problems.push(text(e)))
-        continue
+
+  // Prune books whose IDs are marked removed.
+  const mergedEntries = Object.entries(merged.books)
+  for (const name of booksBlobs) {
+    const parsed = parseBookFile(name)
+    if (!parsed) continue
+    const [tag] = parsed
+    const anyActive = mergedEntries.some(([id, b]) => idTag(id) === tag && !isRemoved(b))
+    const anyRemoved = mergedEntries.some(([id, b]) => idTag(id) === tag && isRemoved(b))
+    if (!anyActive && anyRemoved) {
+      await provider.deleteArea('books', name).catch((e) => problems.push(text(e)))
+    }
+  }
+
+  // Prune covers of removed books and superseded covers once the newer cover is stored.
+  for (const name of coversBlobs) {
+    const book = merged.books[coverBookId(name)]
+    if (!book) continue
+    if (isRemoved(book)) {
+      await provider.deleteArea('covers', name).catch((e) => problems.push(text(e)))
+      continue
+    }
+    if (book.coverAt > 0 && book.cover !== name) {
+      const replacementReady = !book.cover || coversBlobs.includes(book.cover)
+      if (replacementReady) {
+        await provider.deleteArea('covers', name).catch((e) => problems.push(text(e)))
       }
     }
-    if (book && isRemoved(book)) await provider.deleteBlob(name).catch((e) => problems.push(text(e)))
+  }
+
+  // Prune edits of removed books and edits older than the latest stored edit.
+  for (const name of editsBlobs) {
+    const parsed = parseEditFile(name)
+    if (!parsed) continue
+    const [id, fileAt] = parsed
+    const book = merged.books[id]
+    if (!book) continue
+    if (isRemoved(book) || (fileAt < book.fileAt && editsBlobs.includes(editFileName(id, book.fileAt, book.format)))) {
+      await provider.deleteArea('edits', name).catch((e) => problems.push(text(e)))
+    }
   }
 
   if (problems.length) {
