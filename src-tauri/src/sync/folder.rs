@@ -1,13 +1,15 @@
-//! Sync through a plain folder: the document is a file in it and the books sit in
-//! a subfolder. Point the folder at Dropbox, OneDrive, Syncthing, a network
-//! share... and whatever keeps that folder in step carries the data between devices.
+//! Sync through a plain folder: the layout files live at the root and books, covers, and
+//! edits live in dedicated subfolders (`books/`, `covers/`, `edits/`). Point the folder at
+//! Dropbox, OneDrive, Syncthing, a network share... and whatever keeps that folder in step
+//! carries the data between devices.
 
-use super::{Provider, FILE_NAME};
+use super::{
+    layout::{validate_file_name, Area, LEGACY_BLOBS_DIR},
+    Provider, FILE_NAME,
+};
 use crate::library::{err, write_atomic};
 use async_trait::async_trait;
 use std::{fs, io::ErrorKind, path::PathBuf};
-
-const BLOBS: &str = "readahead-books";
 
 pub struct Folder {
     dir: PathBuf,
@@ -18,53 +20,147 @@ impl Folder {
         Self { dir }
     }
 
-    fn blob(&self, name: &str) -> Result<PathBuf, String> {
-        // Names come from the sync code, but never let one point outside the folder.
-        if name.contains(['/', '\\']) || name.starts_with('.') {
-            return Err(format!("Bad file name: {name}"));
-        }
-        Ok(self.dir.join(BLOBS).join(name))
-    }
-}
-
-#[async_trait]
-impl Provider for Folder {
-    async fn read(&self) -> Result<Option<Vec<u8>>, String> {
-        match fs::read(self.dir.join(FILE_NAME)) {
-            Ok(bytes) => Ok(Some(bytes)),
-            Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(format!("Could not read the sync folder: {e}")),
-        }
+    fn root_path(&self, name: &str) -> Result<PathBuf, String> {
+        validate_file_name(name)?;
+        Ok(self.dir.join(name))
     }
 
-    async fn write(&self, data: Vec<u8>) -> Result<(), String> {
-        write_atomic(&self.dir.join(FILE_NAME), &data)
+    fn area_dir(&self, area: Area) -> PathBuf {
+        self.dir.join(area.dir_name())
     }
 
-    async fn list_blobs(&self) -> Result<Vec<String>, String> {
-        match fs::read_dir(self.dir.join(BLOBS)) {
+    fn area_path(&self, area: Area, name: &str) -> Result<PathBuf, String> {
+        validate_file_name(name)?;
+        Ok(self.area_dir(area).join(name))
+    }
+
+    fn legacy_path(&self, name: &str) -> Result<PathBuf, String> {
+        validate_file_name(name)?;
+        Ok(self.dir.join(LEGACY_BLOBS_DIR).join(name))
+    }
+
+    fn list_dir(path: &PathBuf) -> Result<Vec<String>, String> {
+        match fs::read_dir(path) {
             Ok(entries) => Ok(entries
-                .filter_map(|e| e.ok()?.file_name().into_string().ok())
-                .filter(|n| !n.ends_with(".tmp"))
+                .filter_map(|e| {
+                    let e = e.ok()?;
+                    // Only list regular files, never subdirectories or atomic write temp files.
+                    if e.file_type().ok()?.is_dir() {
+                        return None;
+                    }
+                    let name = e.file_name().into_string().ok()?;
+                    (!name.ends_with(".tmp")).then_some(name)
+                })
                 .collect()),
             Err(e) if e.kind() == ErrorKind::NotFound => Ok(vec![]),
             Err(e) => Err(format!("Could not read the sync folder: {e}")),
         }
     }
 
-    async fn read_blob(&self, name: &str) -> Result<Vec<u8>, String> {
-        fs::read(self.blob(name)?).map_err(|e| format!("Could not read {name} from the sync folder: {e}"))
+    pub(super) fn read_root_sync(&self, name: &str) -> Result<Option<Vec<u8>>, String> {
+        match fs::read(self.root_path(name)?) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(format!("Could not read {name} from the sync folder: {e}")),
+        }
     }
 
-    async fn write_blob(&self, name: &str, data: Vec<u8>) -> Result<(), String> {
-        fs::create_dir_all(self.dir.join(BLOBS)).map_err(err)?;
-        write_atomic(&self.blob(name)?, &data)
+    pub(super) fn write_root_sync(&self, name: &str, data: &[u8]) -> Result<(), String> {
+        write_atomic(&self.root_path(name)?, data)
     }
 
-    async fn delete_blob(&self, name: &str) -> Result<(), String> {
-        match fs::remove_file(self.blob(name)?) {
+    #[allow(dead_code)]
+    pub(super) fn list_area_sync(&self, area: Area) -> Result<Vec<String>, String> {
+        Self::list_dir(&self.area_dir(area))
+    }
+
+    #[allow(dead_code)]
+    pub(super) fn read_area_sync(&self, area: Area, name: &str) -> Result<Vec<u8>, String> {
+        fs::read(self.area_path(area, name)?)
+            .map_err(|e| format!("Could not read {name} from the sync folder: {e}"))
+    }
+
+    #[allow(dead_code)]
+    pub(super) fn write_area_sync(&self, area: Area, name: &str, data: &[u8]) -> Result<(), String> {
+        fs::create_dir_all(self.area_dir(area)).map_err(err)?;
+        write_atomic(&self.area_path(area, name)?, data)
+    }
+
+    #[allow(dead_code)]
+    pub(super) fn delete_area_sync(&self, area: Area, name: &str) -> Result<(), String> {
+        match fs::remove_file(self.area_path(area, name)?) {
             Err(e) if e.kind() != ErrorKind::NotFound => Err(err(e)),
             _ => Ok(()),
         }
+    }
+
+    pub(super) fn list_legacy_sync(&self) -> Result<Vec<String>, String> {
+        Self::list_dir(&self.dir.join(LEGACY_BLOBS_DIR))
+    }
+
+    pub(super) fn read_legacy_sync(&self, name: &str) -> Result<Vec<u8>, String> {
+        fs::read(self.legacy_path(name)?)
+            .map_err(|e| format!("Could not read {name} from the sync folder: {e}"))
+    }
+
+    pub(super) fn delete_legacy_sync(&self, name: &str) -> Result<(), String> {
+        match fs::remove_file(self.legacy_path(name)?) {
+            Err(e) if e.kind() != ErrorKind::NotFound => Err(err(e)),
+            _ => Ok(()),
+        }
+    }
+
+    /// Move a v1 blob from `readahead-books/` into a v2 subfolder without copying bytes when on the same filesystem.
+    #[allow(dead_code)]
+    pub(super) fn move_legacy_sync(&self, legacy_name: &str, area: Area, new_name: &str) -> Result<(), String> {
+        let from = self.legacy_path(legacy_name)?;
+        let to = self.area_path(area, new_name)?;
+        fs::create_dir_all(self.area_dir(area)).map_err(err)?;
+        match fs::rename(&from, &to) {
+            Ok(()) => Ok(()),
+            Err(_) => {
+                // Fallback if rename fails across mounts or Windows locks.
+                let bytes = fs::read(&from).map_err(|e| format!("Could not read {legacy_name}: {e}"))?;
+                write_atomic(&to, &bytes)?;
+                match fs::remove_file(&from) {
+                    Err(e) if e.kind() != ErrorKind::NotFound => Err(err(e)),
+                    _ => Ok(()),
+                }
+            }
+        }
+    }
+
+    /// Remove the old `readahead-books/` directory once empty after migration.
+    #[allow(dead_code)]
+    pub(super) fn cleanup_legacy_sync(&self) {
+        let _ = fs::remove_dir(self.dir.join(LEGACY_BLOBS_DIR));
+    }
+}
+
+#[async_trait]
+impl Provider for Folder {
+    async fn read(&self) -> Result<Option<Vec<u8>>, String> {
+        self.read_root_sync(FILE_NAME)
+    }
+
+    async fn write(&self, data: Vec<u8>) -> Result<(), String> {
+        self.write_root_sync(FILE_NAME, &data)
+    }
+
+    async fn list_blobs(&self) -> Result<Vec<String>, String> {
+        self.list_legacy_sync()
+    }
+
+    async fn read_blob(&self, name: &str) -> Result<Vec<u8>, String> {
+        self.read_legacy_sync(name)
+    }
+
+    async fn write_blob(&self, name: &str, data: Vec<u8>) -> Result<(), String> {
+        fs::create_dir_all(self.dir.join(LEGACY_BLOBS_DIR)).map_err(err)?;
+        write_atomic(&self.legacy_path(name)?, &data)
+    }
+
+    async fn delete_blob(&self, name: &str) -> Result<(), String> {
+        self.delete_legacy_sync(name)
     }
 }
