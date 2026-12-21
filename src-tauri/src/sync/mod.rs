@@ -15,6 +15,8 @@ mod engine;
 mod folder;
 pub(crate) mod gdrive;
 mod gdrive_oauth;
+#[allow(dead_code)]
+pub mod layout;
 pub mod state;
 mod store;
 
