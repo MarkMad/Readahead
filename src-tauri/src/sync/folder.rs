@@ -5,7 +5,7 @@
 
 use super::{
     layout::{validate_file_name, Area, LEGACY_BLOBS_DIR},
-    Provider, FILE_NAME,
+    Provider,
 };
 use crate::library::{err, write_atomic};
 use async_trait::async_trait;
@@ -69,24 +69,20 @@ impl Folder {
         write_atomic(&self.root_path(name)?, data)
     }
 
-    #[allow(dead_code)]
     pub(super) fn list_area_sync(&self, area: Area) -> Result<Vec<String>, String> {
         Self::list_dir(&self.area_dir(area))
     }
 
-    #[allow(dead_code)]
     pub(super) fn read_area_sync(&self, area: Area, name: &str) -> Result<Vec<u8>, String> {
         fs::read(self.area_path(area, name)?)
             .map_err(|e| format!("Could not read {name} from the sync folder: {e}"))
     }
 
-    #[allow(dead_code)]
     pub(super) fn write_area_sync(&self, area: Area, name: &str, data: &[u8]) -> Result<(), String> {
         fs::create_dir_all(self.area_dir(area)).map_err(err)?;
         write_atomic(&self.area_path(area, name)?, data)
     }
 
-    #[allow(dead_code)]
     pub(super) fn delete_area_sync(&self, area: Area, name: &str) -> Result<(), String> {
         match fs::remove_file(self.area_path(area, name)?) {
             Err(e) if e.kind() != ErrorKind::NotFound => Err(err(e)),
@@ -111,7 +107,6 @@ impl Folder {
     }
 
     /// Move a v1 blob from `readahead-books/` into a v2 subfolder without copying bytes when on the same filesystem.
-    #[allow(dead_code)]
     pub(super) fn move_legacy_sync(&self, legacy_name: &str, area: Area, new_name: &str) -> Result<(), String> {
         let from = self.legacy_path(legacy_name)?;
         let to = self.area_path(area, new_name)?;
@@ -131,7 +126,6 @@ impl Folder {
     }
 
     /// Remove the old `readahead-books/` directory once empty after migration.
-    #[allow(dead_code)]
     pub(super) fn cleanup_legacy_sync(&self) {
         let _ = fs::remove_dir(self.dir.join(LEGACY_BLOBS_DIR));
     }
@@ -139,28 +133,47 @@ impl Folder {
 
 #[async_trait]
 impl Provider for Folder {
-    async fn read(&self) -> Result<Option<Vec<u8>>, String> {
-        self.read_root_sync(FILE_NAME)
+    async fn read_root(&self, name: &str) -> Result<Option<Vec<u8>>, String> {
+        self.read_root_sync(name)
     }
 
-    async fn write(&self, data: Vec<u8>) -> Result<(), String> {
-        self.write_root_sync(FILE_NAME, &data)
+    async fn write_root(&self, name: &str, data: Vec<u8>) -> Result<(), String> {
+        self.write_root_sync(name, &data)
     }
 
-    async fn list_blobs(&self) -> Result<Vec<String>, String> {
+    async fn list_area(&self, area: Area) -> Result<Vec<String>, String> {
+        self.list_area_sync(area)
+    }
+
+    async fn read_area(&self, area: Area, name: &str) -> Result<Vec<u8>, String> {
+        self.read_area_sync(area, name)
+    }
+
+    async fn write_area(&self, area: Area, name: &str, data: Vec<u8>) -> Result<(), String> {
+        self.write_area_sync(area, name, &data)
+    }
+
+    async fn delete_area(&self, area: Area, name: &str) -> Result<(), String> {
+        self.delete_area_sync(area, name)
+    }
+
+    async fn list_legacy_blobs(&self) -> Result<Vec<String>, String> {
         self.list_legacy_sync()
     }
 
-    async fn read_blob(&self, name: &str) -> Result<Vec<u8>, String> {
+    async fn read_legacy_blob(&self, name: &str) -> Result<Vec<u8>, String> {
         self.read_legacy_sync(name)
     }
 
-    async fn write_blob(&self, name: &str, data: Vec<u8>) -> Result<(), String> {
-        fs::create_dir_all(self.dir.join(LEGACY_BLOBS_DIR)).map_err(err)?;
-        write_atomic(&self.legacy_path(name)?, &data)
+    async fn delete_legacy_blob(&self, name: &str) -> Result<(), String> {
+        self.delete_legacy_sync(name)
     }
 
-    async fn delete_blob(&self, name: &str) -> Result<(), String> {
-        self.delete_legacy_sync(name)
+    async fn move_legacy_blob(&self, legacy_name: &str, area: Area, new_name: &str) -> Result<(), String> {
+        self.move_legacy_sync(legacy_name, area, new_name)
+    }
+
+    async fn cleanup_legacy(&self) {
+        self.cleanup_legacy_sync();
     }
 }

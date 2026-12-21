@@ -15,7 +15,6 @@ mod engine;
 mod folder;
 pub(crate) mod gdrive;
 mod gdrive_oauth;
-#[allow(dead_code)]
 pub mod layout;
 pub mod state;
 mod store;
@@ -25,28 +24,42 @@ use async_trait::async_trait;
 use config::{builtin_client, meta_get, meta_set, provider, secret_clear, secret_set, CLIENT_SECRET, REFRESH_TOKEN};
 pub use engine::SyncReport;
 use engine::run;
+use layout::Area;
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::State;
 
-/// The file every provider stores.
-pub const FILE_NAME: &str = "readahead-sync.json";
-
-/// Somewhere to keep the sync document and the book files ("blobs", named like
-/// `book-<id>.epub` and `cover-<id>.jpg`). All calls are whole-file: there is no
-/// locking, so two devices syncing at the very same moment can overwrite each
-/// other's document, but because merging is idempotent the next sync repairs it.
-/// Blobs are named by content hash, so they never conflict.
+/// Somewhere to keep the sync root files (`version.txt`, `state.json`) and the v2 area
+/// subfolders (`books/`, `covers/`, `edits/`), plus legacy v1 blob helpers for automatic
+/// migration. All calls are whole-file: there is no locking, so two devices syncing at the
+/// exact same moment can overwrite each other's state, but because merging is idempotent
+/// the next sync repairs it.
 #[async_trait]
 pub trait Provider: Send + Sync {
-    /// The stored document, or `None` if nothing has been uploaded yet.
-    async fn read(&self) -> Result<Option<Vec<u8>>, String>;
-    async fn write(&self, data: Vec<u8>) -> Result<(), String>;
-    /// Names of all stored blobs.
-    async fn list_blobs(&self) -> Result<Vec<String>, String>;
-    async fn read_blob(&self, name: &str) -> Result<Vec<u8>, String>;
-    async fn write_blob(&self, name: &str, data: Vec<u8>) -> Result<(), String>;
-    async fn delete_blob(&self, name: &str) -> Result<(), String>;
+    /// Read a file in the sync root (`version.txt`, `state.json`, or legacy `readahead-sync.json`).
+    async fn read_root(&self, name: &str) -> Result<Option<Vec<u8>>, String>;
+    async fn write_root(&self, name: &str, data: Vec<u8>) -> Result<(), String>;
+
+    /// Files inside a v2 area subfolder (`books/`, `covers/`, `edits/`).
+    async fn list_area(&self, area: Area) -> Result<Vec<String>, String>;
+    async fn read_area(&self, area: Area, name: &str) -> Result<Vec<u8>, String>;
+    async fn write_area(&self, area: Area, name: &str, data: Vec<u8>) -> Result<(), String>;
+    async fn delete_area(&self, area: Area, name: &str) -> Result<(), String>;
+
+    /// Legacy v1 blobs (`readahead-books/` for Folder, root files for Drive), used only during auto-migration.
+    async fn list_legacy_blobs(&self) -> Result<Vec<String>, String>;
+    async fn read_legacy_blob(&self, name: &str) -> Result<Vec<u8>, String>;
+    async fn delete_legacy_blob(&self, name: &str) -> Result<(), String>;
+
+    /// Move a legacy v1 blob into a v2 area. Providers may override this to do a zero-copy rename/PATCH.
+    async fn move_legacy_blob(&self, legacy_name: &str, area: Area, new_name: &str) -> Result<(), String> {
+        let bytes = self.read_legacy_blob(legacy_name).await?;
+        self.write_area(area, new_name, bytes).await?;
+        self.delete_legacy_blob(legacy_name).await
+    }
+
+    /// Clean up any now-empty legacy directory after migration.
+    async fn cleanup_legacy(&self) {}
 }
 
 // ----- commands ---------------------------------------------------------------
@@ -189,31 +202,71 @@ mod tests {
     use rusqlite::params;
     use std::{collections::BTreeMap, sync::Mutex};
 
-    /// A provider that keeps the document in memory.
+    /// A provider that keeps root files, v2 areas, and optional legacy v1 blobs in memory.
     #[derive(Default)]
-    struct Memory(Mutex<Option<Vec<u8>>>, Mutex<BTreeMap<String, Vec<u8>>>);
+    struct Memory {
+        root: Mutex<BTreeMap<String, Vec<u8>>>,
+        areas: Mutex<BTreeMap<(u8, String), Vec<u8>>>,
+        legacy: Mutex<BTreeMap<String, Vec<u8>>>,
+    }
+
+    impl Memory {
+        fn area_key(area: Area) -> u8 {
+            match area {
+                Area::Books => 0,
+                Area::Covers => 1,
+                Area::Edits => 2,
+            }
+        }
+
+        fn area_names(&self, area: Area) -> Vec<String> {
+            let k = Self::area_key(area);
+            self.areas
+                .lock()
+                .unwrap()
+                .keys()
+                .filter(|(a, _)| *a == k)
+                .map(|(_, n)| n.clone())
+                .collect()
+        }
+    }
 
     #[async_trait]
     impl Provider for Memory {
-        async fn read(&self) -> Result<Option<Vec<u8>>, String> {
-            Ok(self.0.lock().unwrap().clone())
+        async fn read_root(&self, name: &str) -> Result<Option<Vec<u8>>, String> {
+            Ok(self.root.lock().unwrap().get(name).cloned())
         }
-        async fn write(&self, data: Vec<u8>) -> Result<(), String> {
-            *self.0.lock().unwrap() = Some(data);
+        async fn write_root(&self, name: &str, data: Vec<u8>) -> Result<(), String> {
+            self.root.lock().unwrap().insert(name.into(), data);
             Ok(())
         }
-        async fn list_blobs(&self) -> Result<Vec<String>, String> {
-            Ok(self.1.lock().unwrap().keys().cloned().collect())
+        async fn list_area(&self, area: Area) -> Result<Vec<String>, String> {
+            Ok(self.area_names(area))
         }
-        async fn read_blob(&self, name: &str) -> Result<Vec<u8>, String> {
-            self.1.lock().unwrap().get(name).cloned().ok_or_else(|| "missing".into())
+        async fn read_area(&self, area: Area, name: &str) -> Result<Vec<u8>, String> {
+            self.areas
+                .lock()
+                .unwrap()
+                .get(&(Self::area_key(area), name.into()))
+                .cloned()
+                .ok_or_else(|| "missing".into())
         }
-        async fn write_blob(&self, name: &str, data: Vec<u8>) -> Result<(), String> {
-            self.1.lock().unwrap().insert(name.into(), data);
+        async fn write_area(&self, area: Area, name: &str, data: Vec<u8>) -> Result<(), String> {
+            self.areas.lock().unwrap().insert((Self::area_key(area), name.into()), data);
             Ok(())
         }
-        async fn delete_blob(&self, name: &str) -> Result<(), String> {
-            self.1.lock().unwrap().remove(name);
+        async fn delete_area(&self, area: Area, name: &str) -> Result<(), String> {
+            self.areas.lock().unwrap().remove(&(Self::area_key(area), name.into()));
+            Ok(())
+        }
+        async fn list_legacy_blobs(&self) -> Result<Vec<String>, String> {
+            Ok(self.legacy.lock().unwrap().keys().cloned().collect())
+        }
+        async fn read_legacy_blob(&self, name: &str) -> Result<Vec<u8>, String> {
+            self.legacy.lock().unwrap().get(name).cloned().ok_or_else(|| "missing".into())
+        }
+        async fn delete_legacy_blob(&self, name: &str) -> Result<(), String> {
+            self.legacy.lock().unwrap().remove(name);
             Ok(())
         }
     }
@@ -353,9 +406,11 @@ mod tests {
         assert_eq!(std::fs::read(b.original_file("book", "epub")).unwrap(), b"contents of book");
         let cover: String = b.db.lock().unwrap().query_row("SELECT cover FROM books WHERE id = 'book'", [], |r| r.get(0)).unwrap();
         assert_eq!(std::fs::read(b.root.join("covers").join(&cover)).unwrap(), b"a picture");
-        // Only the latest edit is kept in the cloud, beside the file as it came.
-        let books: Vec<String> = cloud.1.lock().unwrap().keys().filter(|k| k.starts_with("book-")).cloned().collect();
-        assert_eq!(books.len(), 2, "{books:?}");
+        // Only the latest edit is kept in edits/, beside the original readable book in books/.
+        let books = cloud.area_names(Area::Books);
+        let edits = cloud.area_names(Area::Edits);
+        assert_eq!(books, ["T [book].epub"]);
+        assert_eq!(edits.len(), 1, "{edits:?}");
 
         // Edited back on the other device: the first gets that.
         b.replace_file("book", b"edited on b").unwrap();
@@ -448,7 +503,7 @@ mod tests {
             assert_eq!(r.books_removed, 1);
         });
         assert!(book_ids(&a).is_empty());
-        assert!(cloud.1.lock().unwrap().is_empty());
+        assert!(cloud.areas.lock().unwrap().is_empty());
 
         // Added again on A: it comes back to B.
         add_book(&a, "novel");
@@ -478,7 +533,7 @@ mod tests {
             run(&a, &cloud).await.unwrap();
             run(&b, &cloud).await.unwrap();
         });
-        assert!(cloud.1.lock().unwrap().is_empty(), "nothing is uploaded");
+        assert!(cloud.areas.lock().unwrap().is_empty(), "nothing is uploaded");
         assert!(book_ids(&b).is_empty());
         assert_eq!(synced_at(&a, "private"), None);
 
@@ -486,7 +541,7 @@ mod tests {
         set_enabled(&a, "private", true);
         block_on(run(&a, &cloud)).unwrap();
         assert!(synced_at(&a, "private").is_some());
-        assert_eq!(cloud.1.lock().unwrap().len(), 1);
+        assert_eq!(cloud.area_names(Area::Books).len(), 1);
     }
 
     #[test]
@@ -521,7 +576,7 @@ mod tests {
         });
         assert!(book_ids(&b).is_empty(), "not downloaded again");
         assert_eq!(book_ids(&a), ["novel"], "still on the other device");
-        assert_eq!(cloud.1.lock().unwrap().len(), 1, "still in the store");
+        assert_eq!(cloud.area_names(Area::Books).len(), 1, "still in the store");
 
         // Restoring lets the next sync bring it back.
         b.db.lock().unwrap().execute("DELETE FROM excluded", []).unwrap();
@@ -628,8 +683,12 @@ mod tests {
     #[test]
     fn an_unreadable_remote_file_is_never_overwritten() {
         let (a, cloud) = (device("c"), Memory::default());
-        *cloud.0.lock().unwrap() = Some(b"not json".to_vec());
+        cloud.root.lock().unwrap().insert(layout::VERSION_FILE.into(), b"v2\n".to_vec());
+        cloud.root.lock().unwrap().insert(layout::STATE_FILE.into(), b"not json".to_vec());
         assert!(block_on(run(&a, &cloud)).is_err());
-        assert_eq!(cloud.0.lock().unwrap().as_deref(), Some(&b"not json"[..]));
+        assert_eq!(
+            cloud.root.lock().unwrap().get(layout::STATE_FILE).map(Vec::as_slice),
+            Some(&b"not json"[..])
+        );
     }
 }

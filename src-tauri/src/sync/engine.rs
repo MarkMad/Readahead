@@ -1,7 +1,12 @@
-//! Sync orchestration engine: downloads, removals, file/cover updates, state merge, and blob pruning.
+//! Sync orchestration engine (v2 layout + crash-safe v1 -> v2 auto-migration).
 
 use super::{
     config::meta_set,
+    layout::{
+        book_file_name, cover_book_id, edit_file_name, find_book_blob, format_version, id_tag, parse_book_file,
+        parse_edit_file, parse_legacy_blob, parse_version, Area, LegacyBlob, CURRENT_VERSION, LEGACY_STATE_FILE,
+        STATE_FILE, UPGRADED_NOTICE, VERSION_FILE,
+    },
     state::{merge, BookState, SyncState},
     store::{apply, local_books, read_local},
     Provider,
@@ -22,17 +27,110 @@ pub struct SyncReport {
     pub(super) at: i64,
 }
 
-fn book_blob(id: &str, format: &str) -> String {
-    format!("book-{id}.{format}")
+fn parse_remote_state(bytes: &[u8]) -> Result<SyncState, String> {
+    serde_json::from_slice::<SyncState>(bytes)
+        // Never overwrite a file we can't read: it may come from a newer version of the app.
+        .map_err(|e| format!("The synced file could not be read ({e}). Nothing was changed."))
 }
 
-/// The stored copy of a book's file as edited at `at`; the file as it first came when never edited.
-fn edited_blob(id: &str, format: &str, at: i64) -> String {
-    if at > 0 {
-        format!("book-{id}.{at}.{format}")
-    } else {
-        book_blob(id, format)
+/// Migrate a legacy v1 sync folder (`readahead-sync.json` + flat/legacy blobs) into layout v2.
+/// Resumable if interrupted mid-way: writes `state.json`, moves remaining legacy blobs into
+/// `books/` / `covers/` / `edits/`, writes `version.txt` (`v2`) as the commit marker, and
+/// replaces `readahead-sync.json` with a plain-text notice so older clients refuse to overwrite it.
+async fn migrate_v1_to_v2(
+    provider: &dyn Provider,
+    local: &SyncState,
+    legacy_state: &SyncState,
+    legacy_bytes: &[u8],
+) -> Result<(), String> {
+    if provider.read_root(STATE_FILE).await?.is_none() {
+        provider.write_root(STATE_FILE, legacy_bytes.to_vec()).await?;
     }
+
+    let legacy_blobs = provider.list_legacy_blobs().await?;
+    if !legacy_blobs.is_empty() {
+        let mut books = provider.list_area(Area::Books).await?;
+        let mut covers = provider.list_area(Area::Covers).await?;
+        let mut edits = provider.list_area(Area::Edits).await?;
+
+        for name in &legacy_blobs {
+            match parse_legacy_blob(name) {
+                Some(LegacyBlob::Book { id, format }) => {
+                    if find_book_blob(&books, id, format).is_some() {
+                        provider.delete_legacy_blob(name).await?;
+                    } else {
+                        let meta = legacy_state.books.get(id).or_else(|| local.books.get(id));
+                        let title = meta.map_or("", |b| b.title.as_str());
+                        let author = meta.map_or("", |b| b.author.as_str());
+                        let target = book_file_name(id, title, author, format);
+                        provider.move_legacy_blob(name, Area::Books, &target).await?;
+                        books.push(target);
+                    }
+                }
+                Some(LegacyBlob::Edit { id, file_at, format }) => {
+                    let target = edit_file_name(id, file_at, format);
+                    if edits.contains(&target) {
+                        provider.delete_legacy_blob(name).await?;
+                    } else {
+                        provider.move_legacy_blob(name, Area::Edits, &target).await?;
+                        edits.push(target);
+                    }
+                }
+                Some(LegacyBlob::Cover { file }) => {
+                    if covers.iter().any(|c| c == file) {
+                        provider.delete_legacy_blob(name).await?;
+                    } else {
+                        provider.move_legacy_blob(name, Area::Covers, file).await?;
+                        covers.push(file.to_string());
+                    }
+                }
+                // Unrelated user file sitting in the sync folder: leave it alone.
+                None => {}
+            }
+        }
+    }
+
+    provider
+        .write_root(VERSION_FILE, format_version(CURRENT_VERSION))
+        .await?;
+    provider
+        .write_root(LEGACY_STATE_FILE, UPGRADED_NOTICE.as_bytes().to_vec())
+        .await?;
+    provider.cleanup_legacy().await;
+    Ok(())
+}
+
+/// Inspect `version.txt`, reject newer unknown versions, auto-migrate v1 if present,
+/// and return `(remote_state_bytes, needs_version_file)`.
+async fn prepare_v2(provider: &dyn Provider, local: &SyncState) -> Result<(Option<Vec<u8>>, bool), String> {
+    if let Some(bytes) = provider.read_root(VERSION_FILE).await? {
+        let version = parse_version(&bytes)?;
+        if version > CURRENT_VERSION {
+            return Err(format!(
+                "This sync folder uses storage format v{version}. Please update Readahead to sync with it."
+            ));
+        }
+        if version == CURRENT_VERSION {
+            return Ok((provider.read_root(STATE_FILE).await?, false));
+        }
+        // Explicitly marked v1: migrate below if `readahead-sync.json` exists.
+        if let Some(legacy_bytes) = provider.read_root(LEGACY_STATE_FILE).await? {
+            let legacy_state = parse_remote_state(&legacy_bytes)?;
+            migrate_v1_to_v2(provider, local, &legacy_state, &legacy_bytes).await?;
+            return Ok((provider.read_root(STATE_FILE).await?, false));
+        }
+        return Ok((provider.read_root(STATE_FILE).await?, true));
+    }
+
+    // No version.txt yet: check for a legacy v1 folder first.
+    if let Some(legacy_bytes) = provider.read_root(LEGACY_STATE_FILE).await? {
+        let legacy_state = parse_remote_state(&legacy_bytes)?;
+        migrate_v1_to_v2(provider, local, &legacy_state, &legacy_bytes).await?;
+        return Ok((provider.read_root(STATE_FILE).await?, false));
+    }
+
+    // Fresh sync folder (or partially initialized v2 without version.txt).
+    Ok((provider.read_root(STATE_FILE).await?, true))
 }
 
 /// Put a file another device edited in place of this one's, keeping the file as it came the first time.
@@ -55,28 +153,29 @@ async fn download_book(
     provider: &dyn Provider,
     id: &str,
     book: &BookState,
-    blobs: &[String],
+    orig_name: &str,
+    covers: &[String],
+    edits: &[String],
 ) -> Result<(), String> {
-    let edited = edited_blob(id, &book.format, book.file_at);
-    let (name, at) = if book.file_at > 0 && blobs.contains(&edited) {
-        (edited, book.file_at)
+    let edited = edit_file_name(id, book.file_at, &book.format);
+    let (bytes, at) = if book.file_at > 0 && edits.contains(&edited) {
+        (provider.read_area(Area::Edits, &edited).await?, book.file_at)
     } else {
-        (book_blob(id, &book.format), 0)
+        (provider.read_area(Area::Books, orig_name).await?, 0)
     };
-    let bytes = provider.read_blob(&name).await?;
     write_atomic(&lib.book_file(id, &book.format), &bytes)?;
+
     let preferred_cover = book
         .cover
         .as_deref()
         .filter(|c| !c.is_empty())
-        .map(|c| format!("cover-{c}"))
-        .filter(|n| blobs.contains(n));
-    let cover_prefix = format!("cover-{id}.");
-    let cover_blob = preferred_cover.or_else(|| blobs.iter().find(|n| n.starts_with(&cover_prefix)).cloned());
+        .filter(|c| covers.iter().any(|x| x == c))
+        .map(str::to_string);
+    let cover_prefix = format!("{id}.");
+    let cover_file = preferred_cover.or_else(|| covers.iter().find(|n| n.starts_with(&cover_prefix)).cloned());
     let mut cover = None;
-    if let Some(name) = cover_blob {
-        if let Ok(bytes) = provider.read_blob(&name).await {
-            let file = name["cover-".len()..].to_string();
+    if let Some(file) = cover_file {
+        if let Ok(bytes) = provider.read_area(Area::Covers, &file).await {
             if std::fs::write(lib.root.join("covers").join(&file), bytes).is_ok() {
                 cover = Some(file);
             }
@@ -113,15 +212,16 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
         let db = lib.db()?;
         read_local(&db)?
     };
-    let remote = match provider.read().await? {
-        Some(bytes) => serde_json::from_slice::<SyncState>(&bytes)
-            // Never overwrite a file we can't read: it may come from a newer version of the app.
-            .map_err(|e| format!("The synced file could not be read ({e}). Nothing was changed."))?,
+    let (remote_bytes, needs_version_file) = prepare_v2(provider, &local).await?;
+    let remote = match remote_bytes {
+        Some(bytes) => parse_remote_state(&bytes)?,
         None => SyncState::default(),
     };
     let at = now();
     let mut merged = merge(&local, &remote, at);
-    let blobs = provider.list_blobs().await?;
+    let books_blobs = provider.list_area(Area::Books).await?;
+    let covers_blobs = provider.list_area(Area::Covers).await?;
+    let mut edits_blobs = provider.list_area(Area::Edits).await?;
     let mut report = SyncReport { at, ..Default::default() };
     let mut problems: Vec<String> = vec![];
 
@@ -140,10 +240,10 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
         if book.is_removed() || have.contains_key(id) || excluded.contains(id) || book.format.is_empty() {
             continue;
         }
-        if !blobs.contains(&book_blob(id, &book.format)) {
+        let Some(orig_name) = find_book_blob(&books_blobs, id, &book.format) else {
             continue;
-        }
-        match download_book(lib, provider, id, book, &blobs).await {
+        };
+        match download_book(lib, provider, id, book, orig_name, &covers_blobs, &edits_blobs).await {
             Ok(()) => report.books_downloaded += 1,
             Err(e) => problems.push(format!("“{}”: {e}", book.title)),
         }
@@ -172,12 +272,14 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
             .map_err(err)?;
         rows
     };
+    let mut uploaded_edits = false;
     for (id, format, edit_at) in edits {
         if merged.books.get(&id).is_none_or(|b| b.is_removed() || b.file_at > edit_at) {
             continue;
         }
+        let edit_name = edit_file_name(&id, edit_at, &format);
         match std::fs::read(lib.book_file(&id, &format)) {
-            Ok(bytes) => match provider.write_blob(&edited_blob(&id, &format, edit_at), bytes).await {
+            Ok(bytes) => match provider.write_area(Area::Edits, &edit_name, bytes).await {
                 Ok(()) => {
                     let db = lib.db()?;
                     db.execute("UPDATE books SET file_stored_at = ?2 WHERE id = ?1", params![id, edit_at])
@@ -186,13 +288,16 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
                         b.file_at = b.file_at.max(edit_at);
                     }
                     report.books_uploaded += 1;
+                    uploaded_edits = true;
                 }
                 Err(e) => problems.push(e),
             },
             Err(e) => problems.push(format!("Could not read the edited book: {e}")),
         }
     }
-    let blobs = provider.list_blobs().await?;
+    if uploaded_edits {
+        edits_blobs = provider.list_area(Area::Edits).await?;
+    }
 
     // 4. Book files and covers another device changed later than this one did.
     for (id, book) in &merged.books {
@@ -206,9 +311,9 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
             })
             .map_err(err)?
         };
-        let name = edited_blob(id, &book.format, book.file_at);
-        if book.file_at > local_at && blobs.contains(&name) {
-            match provider.read_blob(&name).await {
+        let edit_name = edit_file_name(id, book.file_at, &book.format);
+        if book.file_at > local_at && edits_blobs.contains(&edit_name) {
+            match provider.read_area(Area::Edits, &edit_name).await {
                 Ok(bytes) => match take_edited_file(lib, id, &book.format, &bytes, book.file_at) {
                     Ok(()) => report.books_updated += 1,
                     Err(e) => problems.push(e),
@@ -219,7 +324,7 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
         if book.cover_at > cover_at {
             let cover = book.cover.clone().filter(|c| !c.is_empty());
             let fetched = match &cover {
-                Some(c) => match provider.read_blob(&format!("cover-{c}")).await {
+                Some(c) => match provider.read_area(Area::Covers, c).await {
                     Ok(bytes) => std::fs::write(lib.root.join("covers").join(c), bytes).map_err(err),
                     Err(e) => Err(e),
                 },
@@ -243,7 +348,7 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
         }
     }
 
-    // 5. Reading positions and notes.
+    // 5. Reading positions, notes, and v2 version marker.
     let changed = {
         let mut db = lib.db()?;
         let n = apply(&mut db, &local, &merged)?;
@@ -252,11 +357,18 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
     };
     report.books_updated += changed + report.books_removed;
     report.uploaded = merged != remote;
+    if needs_version_file {
+        provider
+            .write_root(VERSION_FILE, format_version(CURRENT_VERSION))
+            .await?;
+    }
     if report.uploaded {
-        provider.write(serde_json::to_vec(&merged).map_err(err)?).await?;
+        provider
+            .write_root(STATE_FILE, serde_json::to_vec(&merged).map_err(err)?)
+            .await?;
     }
 
-    // 6. Upload missing local books/covers and prune removed or superseded blobs.
+    // 6. Upload missing local books/covers and prune removed or superseded files.
     let current = {
         let db = lib.db()?;
         local_books(&db)?
@@ -265,11 +377,11 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
         if !b.enabled || merged.books.get(id).is_some_and(BookState::is_removed) {
             continue;
         }
-        let name = book_blob(id, &b.format);
-        let mut stored = blobs.contains(&name);
+        let mut stored = find_book_blob(&books_blobs, id, &b.format).is_some();
         if !stored {
+            let name = book_file_name(id, &b.title, &b.author, &b.format);
             match std::fs::read(lib.book_file(id, &b.format)) {
-                Ok(bytes) => match provider.write_blob(&name, bytes).await {
+                Ok(bytes) => match provider.write_area(Area::Books, &name, bytes).await {
                     Ok(()) => {
                         report.books_uploaded += 1;
                         stored = true;
@@ -285,31 +397,59 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
                 .map_err(err)?;
         }
         if let Some(cover) = &b.cover {
-            let name = format!("cover-{cover}");
-            if !blobs.contains(&name) {
+            if !covers_blobs.contains(cover) {
                 if let Ok(bytes) = std::fs::read(lib.root.join("covers").join(cover)) {
-                    if let Err(e) = provider.write_blob(&name, bytes).await {
+                    if let Err(e) = provider.write_area(Area::Covers, cover, bytes).await {
                         problems.push(e);
                     }
                 }
             }
         }
     }
-    for name in &blobs {
-        let id = name.split_once('-').and_then(|(_, rest)| rest.split('.').next()).unwrap_or("");
-        // An edited file older than the latest edit, once that is stored.
-        let parts: Vec<&str> = name.split('.').collect();
-        if let (Some(book), true) = (merged.books.get(id), name.starts_with("book-") && parts.len() == 3) {
-            let file_at: i64 = parts[1].parse().unwrap_or(i64::MAX);
-            if file_at < book.file_at && blobs.contains(&edited_blob(id, &book.format, book.file_at)) {
-                if let Err(e) = provider.delete_blob(name).await {
-                    problems.push(e);
-                }
-                continue;
+
+    // Prune books whose IDs are marked removed.
+    for name in &books_blobs {
+        let Some((tag, _)) = parse_book_file(name) else { continue };
+        let any_active = merged.books.iter().any(|(id, b)| id_tag(id) == tag && !b.is_removed());
+        let any_removed = merged.books.iter().any(|(id, b)| id_tag(id) == tag && b.is_removed());
+        if !any_active && any_removed {
+            if let Err(e) = provider.delete_area(Area::Books, name).await {
+                problems.push(e);
             }
         }
-        if merged.books.get(id).is_some_and(BookState::is_removed) {
-            if let Err(e) = provider.delete_blob(name).await {
+    }
+
+    // Prune covers of removed books and superseded covers once the newer cover is stored.
+    for name in &covers_blobs {
+        let id = cover_book_id(name);
+        let Some(book) = merged.books.get(id) else { continue };
+        if book.is_removed() {
+            if let Err(e) = provider.delete_area(Area::Covers, name).await {
+                problems.push(e);
+            }
+            continue;
+        }
+        if book.cover_at > 0 && book.cover.as_deref() != Some(name.as_str()) {
+            let replacement_ready = book
+                .cover
+                .as_deref()
+                .is_none_or(|c| c.is_empty() || covers_blobs.iter().any(|x| x == c));
+            if replacement_ready {
+                if let Err(e) = provider.delete_area(Area::Covers, name).await {
+                    problems.push(e);
+                }
+            }
+        }
+    }
+
+    // Prune edits of removed books and edits older than the latest stored edit.
+    for name in &edits_blobs {
+        let Some((id, file_at, _)) = parse_edit_file(name) else { continue };
+        let Some(book) = merged.books.get(id) else { continue };
+        if book.is_removed()
+            || (file_at < book.file_at && edits_blobs.contains(&edit_file_name(id, book.file_at, &book.format)))
+        {
+            if let Err(e) = provider.delete_area(Area::Edits, name).await {
                 problems.push(e);
             }
         }

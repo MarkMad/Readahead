@@ -7,7 +7,7 @@ pub use super::gdrive_oauth::{authorize, cancel_sign_in};
 use super::{
     gdrive_oauth::{failure, http, TokenResponse, TOKEN_URL},
     layout::{Area, LEGACY_STATE_FILE, STATE_FILE, VERSION_FILE},
-    Provider, FILE_NAME,
+    Provider,
 };
 use crate::library::{chain, err};
 use async_trait::async_trait;
@@ -305,14 +305,12 @@ impl Drive {
             .collect())
     }
 
-    #[allow(dead_code)]
     pub(super) async fn list_area_files(&self, area: Area) -> Result<Vec<String>, String> {
         Ok(self.list_in(Some(area)).await?.into_iter().map(|(n, _)| n).collect())
     }
 
     /// Move & rename a legacy v1 file from the root `Readahead/` folder into a v2 subfolder
     /// using a metadata-only Drive PATCH (zero bytes downloaded or re-uploaded).
-    #[allow(dead_code)]
     pub(super) async fn move_legacy_file(&self, legacy_name: &str, area: Area, new_name: &str) -> Result<(), String> {
         let file_id = self
             .id_of(None, legacy_name)
@@ -366,29 +364,47 @@ fn mime_of(name: &str) -> &'static str {
 
 #[async_trait]
 impl Provider for Drive {
-    async fn read(&self) -> Result<Option<Vec<u8>>, String> {
-        self.download_in(None, FILE_NAME).await
+    async fn read_root(&self, name: &str) -> Result<Option<Vec<u8>>, String> {
+        self.download_in(None, name).await
     }
 
-    async fn write(&self, data: Vec<u8>) -> Result<(), String> {
-        self.upload_in(None, FILE_NAME, data).await
+    async fn write_root(&self, name: &str, data: Vec<u8>) -> Result<(), String> {
+        self.upload_in(None, name, data).await
     }
 
-    async fn list_blobs(&self) -> Result<Vec<String>, String> {
+    async fn list_area(&self, area: Area) -> Result<Vec<String>, String> {
+        self.list_area_files(area).await
+    }
+
+    async fn read_area(&self, area: Area, name: &str) -> Result<Vec<u8>, String> {
+        self.download_in(Some(area), name)
+            .await?
+            .ok_or_else(|| format!("{name} is not in Google Drive"))
+    }
+
+    async fn write_area(&self, area: Area, name: &str, data: Vec<u8>) -> Result<(), String> {
+        self.upload_in(Some(area), name, data).await
+    }
+
+    async fn delete_area(&self, area: Area, name: &str) -> Result<(), String> {
+        self.delete_in(Some(area), name).await
+    }
+
+    async fn list_legacy_blobs(&self) -> Result<Vec<String>, String> {
         self.list_legacy().await
     }
 
-    async fn read_blob(&self, name: &str) -> Result<Vec<u8>, String> {
+    async fn read_legacy_blob(&self, name: &str) -> Result<Vec<u8>, String> {
         self.download_in(None, name)
             .await?
             .ok_or_else(|| format!("{name} is not in Google Drive"))
     }
 
-    async fn write_blob(&self, name: &str, data: Vec<u8>) -> Result<(), String> {
-        self.upload_in(None, name, data).await
+    async fn delete_legacy_blob(&self, name: &str) -> Result<(), String> {
+        self.delete_in(None, name).await
     }
 
-    async fn delete_blob(&self, name: &str) -> Result<(), String> {
-        self.delete_in(None, name).await
+    async fn move_legacy_blob(&self, legacy_name: &str, area: Area, new_name: &str) -> Result<(), String> {
+        self.move_legacy_file(legacy_name, area, new_name).await
     }
 }

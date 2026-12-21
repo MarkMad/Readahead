@@ -10,6 +10,8 @@ use std::collections::{BTreeMap, HashMap};
 
 /// A book this device has, as it is on disk.
 pub(super) struct LocalBook {
+    pub title: String,
+    pub author: String,
     pub format: String,
     pub cover: Option<String>,
     /// Kept in sync (otherwise it stays on this device and sync leaves it alone).
@@ -17,15 +19,19 @@ pub(super) struct LocalBook {
 }
 
 pub(super) fn local_books(db: &Connection) -> Result<BTreeMap<String, LocalBook>, String> {
-    let mut q = db.prepare("SELECT id, format, cover, sync_enabled FROM books").map_err(err)?;
+    let mut q = db
+        .prepare("SELECT id, title, author, format, cover, sync_enabled FROM books")
+        .map_err(err)?;
     let rows = q
         .query_map([], |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 LocalBook {
-                    format: r.get(1)?,
-                    cover: r.get(2)?,
-                    enabled: r.get::<_, i64>(3)? != 0,
+                    title: r.get(1)?,
+                    author: r.get(2)?,
+                    format: r.get(3)?,
+                    cover: r.get(4)?,
+                    enabled: r.get::<_, i64>(5)? != 0,
                 },
             ))
         })
