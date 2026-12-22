@@ -14,7 +14,7 @@
       { "title": "Readahead", "width": 1000, "height": 750, "minWidth": 480, "minHeight": 400 }
     ],
     "security": {
-      "csp": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'",
+      "csp": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; frame-src 'self' blob: readahead-plugin: http://readahead-plugin.localhost",
       "dangerousDisableAssetCspModification": ["style-src"],
       "assetProtocol": { "enable": true, "scope": ["$APPDATA/covers/*"] }
     }

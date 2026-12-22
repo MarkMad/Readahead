@@ -1,0 +1,76 @@
+/* What a plugin draws looks like the rest of the app: its colours come from the app (runtime.js, applyLook), and plain
+   controls and the ra- classes copy what the app's own screens use (src/style.css). The classes are described in the
+   plugin store's README: changing what one means changes other people's plugins. */
+:root {
+  --bg: #fbfaf7; --fg: #1d1d1b; --muted: #77756e; --accent: #a4202a; --danger: #e5484d;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation: none !important; transition: none !important; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--fg); font-size: 0.9rem; line-height: 1.45; overflow: hidden; }
+a { color: var(--accent); }
+h1, h2, h3 { margin: 0; line-height: 1.3; }
+h1 { font-size: 1.15rem; }
+h2 { font-size: 1rem; }
+h3 { font-size: 0.9rem; }
+p { margin: 0; }
+
+button {
+  font: inherit; color: inherit; background: transparent; cursor: pointer; user-select: none; -webkit-user-select: none;
+  border: 1px solid color-mix(in srgb, var(--muted) 60%, transparent); border-radius: 8px; padding: 0.4rem 0.85rem;
+}
+button:hover { border-color: var(--accent); color: var(--accent); }
+button:disabled { opacity: 0.4; cursor: default; }
+button.ghost { display: inline-flex; align-items: center; gap: 0.4rem; height: 30px; padding: 0 0.7rem; font-size: 0.85rem; border: none; }
+button.ghost:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
+button.ghost.nav { width: 36px; padding: 0; justify-content: center; }
+button.ra-danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+button.ra-danger:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+
+input:not([type]), input[type='text'], input[type='search'], input[type='number'], input[type='url'], textarea, select {
+  width: 100%; padding: 0.5rem 0.65rem; border-radius: 10px; font: inherit; color: var(--fg);
+  background: color-mix(in srgb, var(--fg) 6%, transparent); border: 1px solid transparent; outline: none;
+}
+input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+textarea { resize: vertical; min-height: 5rem; }
+::placeholder { color: var(--muted); }
+select option { background: var(--bg); }
+
+input[type='checkbox'][role='switch'] {
+  --w: 2.5rem; --h: 1.4rem; --pad: 3px;
+  appearance: none; position: relative; flex-shrink: 0; width: var(--w); height: var(--h); margin: 0;
+  border: none; border-radius: 999px; background: color-mix(in srgb, var(--fg) 22%, transparent); cursor: pointer;
+  transition: background-color 180ms ease;
+}
+input[type='checkbox'][role='switch']::before {
+  content: ''; position: absolute; top: var(--pad); left: var(--pad);
+  width: calc(var(--h) - 2 * var(--pad)); height: calc(var(--h) - 2 * var(--pad)); border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.35); transition: transform 180ms ease;
+}
+input[type='checkbox'][role='switch']:checked { background: var(--accent); }
+input[type='checkbox'][role='switch']:checked::before { transform: translateX(calc(var(--w) - var(--h))); }
+input[type='range'] { width: 100%; accent-color: var(--accent); }
+
+/* A panel fills the space the app gives it, and scrolls. */
+.ra-panel { height: 100%; overflow-y: auto; padding: 0.2rem 1rem 1.2rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.ra-panel > * { flex-shrink: 0; }
+.ra-field { display: flex; flex-direction: column; gap: 0.3rem; }
+.ra-field-label { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
+.ra-row {
+  display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.55rem 0.7rem; border: none; border-radius: 10px; text-align: left;
+}
+.ra-row:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); color: var(--fg); }
+.ra-row > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ra-chip {
+  display: inline-flex; align-items: center; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.75rem;
+  background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);
+}
+.ra-empty { margin: auto; padding: 2rem 1rem; text-align: center; color: var(--muted); }
+.ra-quiet { color: var(--muted); font-size: 0.82rem; }
+
+html.mobile body { font-size: 1rem; }
+html.mobile button { min-height: 44px; }
+html.mobile button.ghost { height: 44px; font-size: 1rem; }
+html.mobile button.ghost.nav { width: 44px; }
+html.mobile input[type='checkbox'][role='switch'] { --w: 3.2rem; --h: 1.8rem; }

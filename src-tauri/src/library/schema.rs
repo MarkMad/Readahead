@@ -90,6 +90,18 @@ CREATE TABLE IF NOT EXISTS book_tags (
     updated_at INTEGER NOT NULL,
     PRIMARY KEY (book_id, key)
 );
+-- Plugins on this device (see plugins/). `granted`: the permissions the reader agreed to, as JSON; `settings` and
+-- `data`: what they chose for it and what it keeps, as JSON; `dev_path`: loaded from its author's folder, not installed.
+CREATE TABLE IF NOT EXISTS plugins (
+    id        TEXT PRIMARY KEY,
+    enabled   INTEGER NOT NULL DEFAULT 1,
+    granted   TEXT NOT NULL DEFAULT '[]',
+    settings  TEXT NOT NULL DEFAULT '{}',
+    data      TEXT NOT NULL DEFAULT 'null',
+    folder    TEXT,
+    dev_path  TEXT,
+    added_at  INTEGER NOT NULL
+);
 ";
 
 /// Add a column to an existing table if it isn't there yet.

@@ -53,6 +53,11 @@ const TAURI_IN_THE_BROWSER = [
   ['@tauri-apps/plugin-dialog', 'dialog'],
 ] as const
 
+const framePolicy = (JSON.parse(readFileSync(resolve('src-tauri/tauri.conf.json'), 'utf8')).app.security.csp as string)
+  .split(';')
+  .find((part) => part.trim().startsWith('frame-src'))!
+  .trim()
+
 const version = JSON.parse(readFileSync(resolve('package.json'), 'utf8')).version as string
 
 // What a link to the web version shows when it is pasted into a chat or a post: a title, a line and a picture. Only the
@@ -149,6 +154,9 @@ export default defineConfig(({ mode }) => {
       port: web ? 1421 : 1420,
       strictPort: true,
       watch: { ignored: ['**/src-tauri/**'] },
+      // Tauri adds its content policy only to pages it serves itself, so the dev app would run without the part that
+      // keeps a plugin's frame from going to a website. This is that part of the one in tauri.conf.json.
+      headers: web ? {} : { 'Content-Security-Policy': `object-src 'none'; ${framePolicy}` },
     },
     // The web library runs in a worker (src/lib/backend/web/store), which loads SQLite's WebAssembly: as a module so it
     // can import, and left out of pre-bundling, which would lose where the .wasm file is.
