@@ -311,7 +311,10 @@ impl Library {
                     params![id, now()],
                 ),
                 Removal::ThisDevice => db.execute("INSERT OR IGNORE INTO excluded (book_id) VALUES (?1)", [id]),
-                Removal::Follow => Ok(0),
+                Removal::Follow(at) => db.execute(
+                    "INSERT INTO tombstones (book_id, kind, cfi, deleted_at) VALUES (?1, 'book', '', ?2)",
+                    params![id, at],
+                ),
             }
             .map_err(err)?;
             cover
@@ -506,9 +509,9 @@ pub(crate) enum Removal {
     /// The user deleted it from this device only: it stays elsewhere, and syncing
     /// must not download it here again.
     ThisDevice,
-    /// Another device removed it and syncing follows: no trace is left, so the
-    /// book can come back here if it is added again.
-    Follow,
+    /// Another device removed it at this time and syncing follows. The time is kept, to tell
+    /// the other places this device syncs with; a book added again later still comes back.
+    Follow(i64),
 }
 
 /// Keep a book in sync (or stop: it then stays on this device only). Nothing in the

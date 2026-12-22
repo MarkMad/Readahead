@@ -5,10 +5,10 @@
 //! holds the provider interface, the engine that moves data between the database
 //! and the document, and the commands the UI calls.
 //!
-//! A provider only has to store one small JSON file, so adding another service
-//! (WebDAV, Dropbox, ...) means implementing `Provider` and teaching `provider()`
-//! about it. Two exist: a plain folder (point it at Dropbox, Syncthing, a NAS...)
-//! and a "Readahead" folder in Google Drive.
+//! A provider only has to store files by name, so adding another service means
+//! implementing `Provider` and teaching `places` about it. Three exist: a plain
+//! folder (point it at Dropbox, Syncthing, a NAS...), and a "Readahead" folder in
+//! Google Drive or on a WebDAV server. A device can sync with several at once.
 
 mod config;
 mod engine;
@@ -16,15 +16,19 @@ mod folder;
 pub(crate) mod gdrive;
 mod gdrive_oauth;
 pub mod layout;
+mod places;
 pub mod state;
 mod store;
+mod webdav;
 
 use crate::library::{err, Library};
 use async_trait::async_trait;
-use config::{builtin_client, meta_get, meta_set, provider, secret_clear, secret_set, CLIENT_SECRET, REFRESH_TOKEN};
+use config::{builtin_client, secret_clear, secret_set, CLIENT_SECRET, REFRESH_TOKEN};
 pub use engine::SyncReport;
-use engine::run;
+use engine::{run_all, Outcome};
+use gdrive_oauth::random;
 use layout::Area;
+use places::{Kind, Place, GDRIVE_ID};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::State;
@@ -67,39 +71,30 @@ pub trait Provider: Send + Sync {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncStatus {
-    /// "folder", "gdrive" or none.
-    provider: Option<String>,
-    folder: Option<String>,
-    /// The user's own Google client, if they use one.
-    gdrive_client_id: Option<String>,
+    places: Vec<Place>,
     /// Whether this build has a Google client of its own, so signing in needs no setup.
     gdrive_builtin: bool,
     /// Books deleted from this device only, which syncing therefore skips.
     excluded: i64,
-    last_sync: Option<i64>,
-    /// Turned off for now: still set up (signed in, folder kept), but nothing syncs until it is turned on again.
-    paused: bool,
 }
 
 #[tauri::command]
 pub async fn sync_status(lib: State<'_, Library>) -> Result<SyncStatus, String> {
-    let db = lib.db.lock().map_err(err)?;
+    let db = lib.db()?;
     Ok(SyncStatus {
-        provider: meta_get(&db, "sync.provider"),
-        folder: meta_get(&db, "sync.folder"),
-        gdrive_client_id: meta_get(&db, "sync.gdrive.client_id"),
+        places: places::load(&db)?,
         gdrive_builtin: builtin_client().is_some(),
         excluded: db.query_row("SELECT COUNT(*) FROM excluded", [], |r| r.get(0)).unwrap_or(0),
-        last_sync: meta_get(&db, "sync.last").and_then(|s| s.parse().ok()),
-        paused: meta_get(&db, "sync.paused").is_some(),
     })
 }
 
-/// Turn syncing off for now, or on again. Unlike disconnecting, the sign-in and the folder are kept.
+/// Stop syncing with a place for now, or go on. Unlike disconnecting, the sign-in and the folder are kept.
 #[tauri::command]
-pub async fn sync_set_paused(lib: State<'_, Library>, paused: bool) -> Result<(), String> {
-    let db = lib.db.lock().map_err(err)?;
-    meta_set(&db, "sync.paused", paused.then_some("1"))
+pub async fn sync_set_paused(lib: State<'_, Library>, id: String, paused: bool) -> Result<(), String> {
+    places::update(&*lib.db()?, &id, |place| {
+        place.paused = paused;
+        place.error = None;
+    })
 }
 
 /// Sync through a folder (for example one that Dropbox, OneDrive or Syncthing keeps in step).
@@ -108,13 +103,13 @@ pub async fn sync_use_folder(lib: State<'_, Library>, path: String) -> Result<()
     if !std::path::Path::new(&path).is_dir() {
         return Err("That folder does not exist".into());
     }
-    let db = lib.db.lock().map_err(err)?;
-    meta_set(&db, "sync.provider", Some("folder"))?;
-    meta_set(&db, "sync.folder", Some(&path))?;
-    meta_set(&db, "sync.last", None)
+    let db = lib.db()?;
+    let kind = Kind::Folder { path };
+    let have = places::load(&db)?.into_iter().find(|p| p.kind == kind).map(|p| p.id);
+    places::put(&db, Place::new(have.unwrap_or_else(|| random(8)), kind))
 }
 
-/// Sign in to Google in the browser and keep Drive as the sync target. With no client
+/// Sign in to Google in the browser and sync with Drive. With no client
 /// given, the one built into the app is used.
 #[tauri::command]
 pub async fn sync_connect_gdrive(
@@ -141,10 +136,31 @@ pub async fn sync_connect_gdrive(
     } else {
         secret_clear(&lib, CLIENT_SECRET);
     }
-    let db = lib.db.lock().map_err(err)?;
-    meta_set(&db, "sync.provider", Some("gdrive"))?;
-    meta_set(&db, "sync.gdrive.client_id", own.as_ref().map(|(id, _)| id.as_str()))?;
-    meta_set(&db, "sync.last", None)
+    let kind = Kind::Gdrive { client_id: own.map(|(id, _)| id) };
+    places::put(&*lib.db()?, Place::new(GDRIVE_ID.into(), kind))
+}
+
+/// Sync with a WebDAV server, once it has answered and taken the name and password. Connecting to one that is
+/// set up already gives it a new password.
+#[tauri::command]
+pub async fn sync_connect_webdav(
+    lib: State<'_, Library>,
+    url: String,
+    user: String,
+    password: String,
+) -> Result<(), String> {
+    let user = user.trim().to_string();
+    let url = webdav::connect(&url, &user, &password).await?.to_string();
+    let kind = Kind::Webdav { url, user };
+    let have = places::load(&*lib.db()?)?.into_iter().find(|p| p.kind == kind).map(|p| p.id);
+    let id = have.unwrap_or_else(|| random(8));
+    let secret = places::webdav_password(&id);
+    if password.is_empty() {
+        secret_clear(&lib, &secret);
+    } else {
+        secret_set(&lib, &secret, &password)?;
+    }
+    places::put(&*lib.db()?, Place::new(id, kind))
 }
 
 /// Let syncing download the books that were deleted from this device only.
@@ -161,16 +177,10 @@ pub fn sync_cancel_sign_in() {
     gdrive::cancel_sign_in();
 }
 
-/// Stop syncing. The data already on this device and in the cloud is left alone.
+/// Stop syncing with a place. The data on this device and in that place is left alone.
 #[tauri::command]
-pub async fn sync_disconnect(lib: State<'_, Library>) -> Result<(), String> {
-    secret_clear(&lib, REFRESH_TOKEN);
-    secret_clear(&lib, CLIENT_SECRET);
-    let db = lib.db.lock().map_err(err)?;
-    for key in ["sync.provider", "sync.folder", "sync.gdrive.client_id", "sync.last", "sync.paused"] {
-        meta_set(&db, key, None)?;
-    }
-    Ok(())
+pub async fn sync_disconnect(lib: State<'_, Library>, id: String) -> Result<(), String> {
+    places::forget(&lib, &id)
 }
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
@@ -182,22 +192,48 @@ impl Drop for Running {
     }
 }
 
+/// Sync with every place that is turned on. How each went is in `sync_status`.
 #[tauri::command]
 pub async fn sync_now(lib: State<'_, Library>) -> Result<SyncReport, String> {
     if RUNNING.swap(true, Ordering::SeqCst) {
         return Err("A sync is already running".into());
     }
     let _running = Running;
-    if meta_get(&*lib.db.lock().map_err(err)?, "sync.paused").is_some() {
+    let set_up = places::load(&*lib.db()?)?;
+    if set_up.is_empty() {
+        return Err("Sync is not set up".into());
+    }
+    let mut due: Vec<Place> = set_up.into_iter().filter(|p| !p.paused).collect();
+    if due.is_empty() {
         return Err("Sync is turned off".into());
     }
-    let provider = provider(&lib)?;
-    run(&lib, provider.as_ref()).await
+    // One that could not be reached last time (a home server, away from home) is not waited for first.
+    due.sort_by_key(|p| p.error.is_some());
+
+    let mut opened = vec![];
+    let mut outcomes = vec![];
+    for place in due {
+        match places::open(&lib, &place) {
+            Ok(provider) => opened.push((place.id, provider)),
+            Err(e) => outcomes.push(Outcome { id: place.id, at: None, error: Some(e) }),
+        }
+    }
+    let ready: Vec<(String, &dyn Provider)> = opened.iter().map(|(id, p)| (id.clone(), p.as_ref())).collect();
+    let (report, synced) = run_all(&lib, &ready).await?;
+    outcomes.extend(synced);
+    let db = lib.db()?;
+    for outcome in outcomes {
+        places::update(&db, &outcome.id, |place| {
+            place.last_sync = outcome.at.or(place.last_sync);
+            place.error = outcome.error;
+        })?;
+    }
+    Ok(report)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{engine::run, *};
     use crate::library::{now, Removal};
     use rusqlite::params;
     use std::{collections::BTreeMap, sync::Mutex};
@@ -271,13 +307,13 @@ mod tests {
         }
     }
 
-    fn device(name: &str) -> Library {
+    pub(super) fn device(name: &str) -> Library {
         let root = std::env::temp_dir().join(format!("readahead-sync-test-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         Library::open(root).unwrap()
     }
 
-    fn add_book(lib: &Library, id: &str) {
+    pub(super) fn add_book(lib: &Library, id: &str) {
         std::fs::write(lib.book_file(id, "epub"), format!("contents of {id}")).unwrap();
         lib.db
             .lock()
@@ -289,13 +325,13 @@ mod tests {
             .unwrap();
     }
 
-    fn highlights(lib: &Library, id: &str) -> Vec<String> {
+    pub(super) fn highlights(lib: &Library, id: &str) -> Vec<String> {
         let db = lib.db.lock().unwrap();
         let mut q = db.prepare("SELECT cfi FROM highlights WHERE book_id = ?1 ORDER BY cfi").unwrap();
         q.query_map([id], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect()
     }
 
-    fn block_on<F: std::future::Future>(f: F) -> F::Output {
+    pub(super) fn block_on<F: std::future::Future>(f: F) -> F::Output {
         tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(f)
     }
 
@@ -347,7 +383,119 @@ mod tests {
         assert!(!report.uploaded);
     }
 
-    /** Each character on a device: name, description and quotes. */
+    pub(super) fn highlight(lib: &Library, id: &str, cfi: &str) {
+        let sql = "INSERT INTO highlights (book_id, cfi, section, color, style, text, created_at, updated_at)
+                   VALUES (?1, ?2, 0, 'yellow', 'highlight', 't', ?3, ?3)";
+        lib.db().unwrap().execute(sql, params![id, cfi, now()]).unwrap();
+    }
+
+    /// The book's file as it is on this device.
+    pub(super) fn edited(lib: &Library, id: &str) -> Vec<u8> {
+        std::fs::read(lib.book_file(id, "epub")).unwrap()
+    }
+
+    /// One device with two places, between two devices with one each: in both orders, all end up the same.
+    #[test]
+    fn a_device_with_two_places_carries_everything_between_them() {
+        for order in [[0, 1], [1, 0]] {
+            let name = |n: &str| format!("bridge-{n}-{}", order[0]);
+            let (left, right, both) = (device(&name("left")), device(&name("right")), device(&name("both")));
+            let clouds = [Memory::default(), Memory::default()];
+            let sync = |lib: &Library, which: &[usize]| {
+                let places: Vec<(String, &dyn Provider)> =
+                    which.iter().map(|&i| (i.to_string(), &clouds[i] as &dyn Provider)).collect();
+                let (report, outcomes) = block_on(run_all(lib, &places)).unwrap();
+                assert!(outcomes.iter().all(|o| o.at.is_some() && o.error.is_none()));
+                report
+            };
+            add_book(&left, "from-left");
+            add_book(&right, "from-right");
+            highlight(&left, "from-left", "one");
+            left.replace_file("from-left", b"edited on the left").unwrap();
+            sync(&left, &[0]);
+            sync(&right, &[1]);
+
+            // One sync of the device in the middle is enough for both places.
+            let report = sync(&both, &order);
+            assert_eq!((report.books_downloaded, report.books_uploaded), (2, 2));
+            assert_eq!(book_ids(&both), ["from-left", "from-right"]);
+            assert_eq!(clouds[0].area_names(Area::Books).len(), 2);
+            assert_eq!(clouds[1].area_names(Area::Books).len(), 2);
+            sync(&left, &[0]);
+            sync(&right, &[1]);
+            assert_eq!(book_ids(&left), ["from-left", "from-right"]);
+            assert_eq!(book_ids(&right), ["from-left", "from-right"]);
+            assert_eq!(highlights(&right, "from-left"), ["one"]);
+            assert_eq!(edited(&right, "from-left"), b"edited on the left");
+
+            // An edit made in the middle goes to both, though it is stored once it is in the first.
+            both.replace_file("from-right", b"edited in the middle").unwrap();
+            assert_eq!(sync(&both, &order).books_uploaded, 1);
+            sync(&left, &[0]);
+            sync(&right, &[1]);
+            assert_eq!(edited(&left, "from-right"), b"edited in the middle");
+            assert_eq!(edited(&right, "from-right"), b"edited in the middle");
+            assert!(!sync(&both, &order).uploaded, "nothing left to send");
+
+            // Removed on the left: gone everywhere, and the other place does not bring it back.
+            left.remove("from-right", Removal::Everywhere).unwrap();
+            sync(&left, &[0]);
+            sync(&both, &order);
+            sync(&right, &[1]);
+            assert_eq!(book_ids(&both), ["from-left"]);
+            assert_eq!(book_ids(&right), ["from-left"]);
+            assert_eq!(clouds[1].area_names(Area::Books).len(), 1);
+            sync(&both, &order);
+            assert_eq!(book_ids(&both), ["from-left"]);
+
+            // Added again on the right, later: it comes back to all of them.
+            add_book(&right, "from-right");
+            {
+                let db = right.db().unwrap();
+                db.execute("UPDATE books SET added_at = ?1 WHERE id = 'from-right'", [now() + 10]).unwrap();
+                db.execute("DELETE FROM tombstones WHERE kind = 'book'", []).unwrap();
+            }
+            sync(&right, &[1]);
+            sync(&both, &order);
+            sync(&left, &[0]);
+            assert_eq!(book_ids(&left), ["from-left", "from-right"]);
+        }
+    }
+
+    #[test]
+    fn a_removal_is_told_to_a_place_that_was_off_when_it_was_followed() {
+        let (a, both) = (device("off-a"), device("off-both"));
+        let (one, two) = (Memory::default(), Memory::default());
+        add_book(&a, "novel");
+        block_on(async {
+            run(&a, &one).await.unwrap();
+            run_all(&both, &[("1".into(), &one), ("2".into(), &two)]).await.unwrap();
+            assert_eq!(two.area_names(Area::Books).len(), 1);
+            a.remove("novel", Removal::Everywhere).unwrap();
+            run(&a, &one).await.unwrap();
+            // The second place is turned off for a while, then alone.
+            run_all(&both, &[("1".into(), &one)]).await.unwrap();
+            run_all(&both, &[("2".into(), &two)]).await.unwrap();
+        });
+        assert!(book_ids(&both).is_empty(), "not brought back");
+        assert!(two.area_names(Area::Books).is_empty());
+    }
+
+    #[test]
+    fn a_place_that_fails_does_not_hold_up_the_others() {
+        let (a, b) = (device("fail-a"), device("fail-b"));
+        let (broken, good) = (Memory::default(), Memory::default());
+        broken.root.lock().unwrap().insert(layout::VERSION_FILE.into(), b"v9".to_vec());
+        add_book(&a, "novel");
+        let (report, outcomes) =
+            block_on(run_all(&a, &[("broken".into(), &broken), ("good".into(), &good)])).unwrap();
+        assert_eq!(report.books_uploaded, 1);
+        assert!(outcomes[0].at.is_none() && outcomes[0].error.as_deref().unwrap().contains("v9"));
+        assert!(outcomes[1].at.is_some() && outcomes[1].error.is_none());
+        block_on(run(&b, &good)).unwrap();
+        assert_eq!(book_ids(&b), ["novel"]);
+    }
+
     #[test]
     fn edited_details_travel_and_the_latest_edit_wins() {
         let (a, b, cloud) = (device("details-a"), device("details-b"), Memory::default());
@@ -421,6 +569,7 @@ mod tests {
         assert_eq!(std::fs::read(a.book_file("book", "epub")).unwrap(), b"edited on b");
     }
 
+    /// Each character on a device: name, description and quotes.
     fn characters(lib: &Library) -> Vec<(String, String, String)> {
         let db = lib.db.lock().unwrap();
         let mut q = db.prepare("SELECT name, about, quotes FROM characters WHERE book_id = 'book' ORDER BY name").unwrap();

@@ -1,6 +1,5 @@
 //! Sync provider settings and credential storage.
 
-use super::{folder, gdrive, Provider};
 use crate::library::{err, Library};
 use rusqlite::{params, Connection, OptionalExtension};
 
@@ -35,7 +34,7 @@ pub(super) fn meta_set(db: &Connection, key: &str, value: Option<&str>) -> Resul
     .map_err(err)
 }
 
-/// Secrets (the Google refresh token and client secret) go to the OS credential store on a
+/// Secrets (the Google refresh token and client secret, WebDAV passwords) go to the OS credential store on a
 /// computer. Phones have no such store the app can reach, so there they are kept in the
 /// app's private database (which other apps cannot read).
 #[cfg(desktop)]
@@ -82,28 +81,4 @@ pub(super) fn builtin_client() -> Option<(String, String)> {
     let id = option_env!("READAHEAD_GOOGLE_CLIENT_ID")?;
     let secret = option_env!("READAHEAD_GOOGLE_CLIENT_SECRET")?;
     (!id.is_empty() && !secret.is_empty()).then(|| (id.to_string(), secret.to_string()))
-}
-
-pub(super) fn provider(lib: &Library) -> Result<Box<dyn Provider>, String> {
-    let (kind, folder, client_id) = {
-        let db = lib.db()?;
-        (
-            meta_get(&db, "sync.provider"),
-            meta_get(&db, "sync.folder"),
-            meta_get(&db, "sync.gdrive.client_id"),
-        )
-    };
-    match kind.as_deref() {
-        Some("folder") => Ok(Box::new(folder::Folder::new(folder.ok_or("No sync folder is set")?.into()))),
-        Some("gdrive") => {
-            // A client of the user's own (set under Advanced) takes precedence over the built-in one.
-            let (id, secret) = match client_id {
-                Some(id) => (id, secret_get(lib, CLIENT_SECRET).ok_or("Google Drive is not connected")?),
-                None => builtin_client().ok_or("Google Drive is not set up")?,
-            };
-            let token = secret_get(lib, REFRESH_TOKEN).ok_or("Google Drive is not connected")?;
-            Ok(Box::new(gdrive::Drive::new(id, secret, token)))
-        }
-        _ => Err("Sync is not set up".into()),
-    }
 }

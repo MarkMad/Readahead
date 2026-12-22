@@ -1,7 +1,6 @@
 //! Sync orchestration engine (v2 layout + crash-safe v1 -> v2 auto-migration).
 
 use super::{
-    config::meta_set,
     layout::{
         book_file_name, cover_book_id, edit_file_name, find_book_blob, format_version, id_tag, parse_book_file,
         parse_edit_file, parse_legacy_blob, parse_version, Area, LegacyBlob, CURRENT_VERSION, LEGACY_STATE_FILE,
@@ -14,6 +13,7 @@ use super::{
 use crate::library::{err, now, write_atomic, Library, Removal};
 use rusqlite::params;
 use serde::Serialize;
+use std::collections::HashSet;
 
 #[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -25,6 +25,60 @@ pub struct SyncReport {
     pub(super) books_removed: usize,
     pub(super) uploaded: bool,
     pub(super) at: i64,
+    /// The books behind `books_uploaded`: one that went to two places is still one book.
+    #[serde(skip)]
+    pub(super) sent: HashSet<String>,
+    /// What went wrong with single files, though the rest synced.
+    #[serde(skip)]
+    pub(super) problem: Option<String>,
+}
+
+/// How the last sync with one place went.
+pub(super) struct Outcome {
+    pub(super) id: String,
+    /// When it synced, if it did.
+    pub(super) at: Option<i64>,
+    pub(super) error: Option<String>,
+}
+
+/// Sync with each place in turn. What a later one brought is then taken to those before it, so all of them end up the
+/// same. One that fails holds nothing up: the others sync without it.
+pub(super) async fn run_all(lib: &Library, places: &[(String, &dyn Provider)]) -> Result<(SyncReport, Vec<Outcome>), String> {
+    let snapshot = || read_local(&*lib.db()?);
+    let mut total = SyncReport { at: now(), ..Default::default() };
+    let mut outcomes = vec![];
+    // The places before this one lack something that came after them.
+    let mut behind = 0;
+    let mut before = snapshot()?;
+    for (i, (id, provider)) in places.iter().enumerate() {
+        outcomes.push(run_one(lib, id, *provider, &mut total).await);
+        let after = snapshot()?;
+        if after != before {
+            behind = i;
+        }
+        before = after;
+    }
+    for i in 0..behind {
+        if outcomes[i].at.is_some() {
+            outcomes[i] = run_one(lib, &places[i].0, places[i].1, &mut total).await;
+        }
+    }
+    total.books_uploaded = total.sent.len();
+    Ok((total, outcomes))
+}
+
+async fn run_one(lib: &Library, id: &str, provider: &dyn Provider, total: &mut SyncReport) -> Outcome {
+    match run(lib, provider).await {
+        Ok(report) => {
+            total.books_updated += report.books_updated;
+            total.books_downloaded += report.books_downloaded;
+            total.books_removed += report.books_removed;
+            total.uploaded |= report.uploaded;
+            total.sent.extend(report.sent);
+            Outcome { id: id.into(), at: Some(report.at), error: report.problem }
+        }
+        Err(e) => Outcome { id: id.into(), at: None, error: Some(e) },
+    }
 }
 
 fn parse_remote_state(bytes: &[u8]) -> Result<SyncState, String> {
@@ -206,9 +260,9 @@ async fn download_book(
 }
 
 /// One full sync through `provider`. Problems with single book files are collected
-/// and reported at the end, so one bad file doesn't stop the rest from syncing.
+/// and told in the report, so one bad file doesn't stop the rest from syncing.
 pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncReport, String> {
-    let local = {
+    let mut local = {
         let db = lib.db()?;
         read_local(&db)?
     };
@@ -218,10 +272,16 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
         None => SyncState::default(),
     };
     let at = now();
-    let mut merged = merge(&local, &remote, at);
     let books_blobs = provider.list_area(Area::Books).await?;
     let covers_blobs = provider.list_area(Area::Covers).await?;
     let mut edits_blobs = provider.list_area(Area::Edits).await?;
+    // An edited book may be stored in another place only. This one is told once the file is here to fetch (step 3).
+    for (id, book) in &mut local.books {
+        if book.file_at > 0 && !edits_blobs.contains(&edit_file_name(id, book.file_at, &book.format)) {
+            book.file_at = 0;
+        }
+    }
+    let mut merged = merge(&local, &remote, at);
     let mut report = SyncReport { at, ..Default::default() };
     let mut problems: Vec<String> = vec![];
 
@@ -252,18 +312,18 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
     // 2. Books another device removed (unless this one keeps that book to itself).
     for (id, book) in &merged.books {
         if book.is_removed() && have.get(id).is_some_and(|b| b.enabled) {
-            match lib.remove(id, Removal::Follow) {
+            match lib.remove(id, Removal::Follow(book.removed_at.unwrap_or(at))) {
                 Ok(()) => report.books_removed += 1,
                 Err(e) => problems.push(e),
             }
         }
     }
 
-    // 3. Book files edited here: stored before the sync document tells other devices about them.
+    // 3. Edited book files that this place lacks: stored before the sync document tells other devices about them.
     let edits: Vec<(String, String, i64)> = {
         let db = lib.db()?;
         let mut q = db
-            .prepare("SELECT id, format, file_at FROM books WHERE sync_enabled = 1 AND file_at > file_stored_at")
+            .prepare("SELECT id, format, file_at FROM books WHERE sync_enabled = 1 AND file_at > 0")
             .map_err(err)?;
         let rows = q
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
@@ -278,6 +338,9 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
             continue;
         }
         let edit_name = edit_file_name(&id, edit_at, &format);
+        if edits_blobs.contains(&edit_name) {
+            continue;
+        }
         match std::fs::read(lib.book_file(&id, &format)) {
             Ok(bytes) => match provider.write_area(Area::Edits, &edit_name, bytes).await {
                 Ok(()) => {
@@ -287,7 +350,7 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
                     if let Some(b) = merged.books.get_mut(&id) {
                         b.file_at = b.file_at.max(edit_at);
                     }
-                    report.books_uploaded += 1;
+                    report.sent.insert(id);
                     uploaded_edits = true;
                 }
                 Err(e) => problems.push(e),
@@ -351,9 +414,7 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
     // 5. Reading positions, notes, and v2 version marker.
     let changed = {
         let mut db = lib.db()?;
-        let n = apply(&mut db, &local, &merged)?;
-        meta_set(&db, "sync.last", Some(&at.to_string()))?;
-        n
+        apply(&mut db, &local, &merged)?
     };
     report.books_updated += changed + report.books_removed;
     report.uploaded = merged != remote;
@@ -383,7 +444,7 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
             match std::fs::read(lib.book_file(id, &b.format)) {
                 Ok(bytes) => match provider.write_area(Area::Books, &name, bytes).await {
                     Ok(()) => {
-                        report.books_uploaded += 1;
+                        report.sent.insert(id.clone());
                         stored = true;
                     }
                     Err(e) => problems.push(e),
@@ -461,7 +522,8 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
         } else {
             String::new()
         };
-        return Err(format!("Synced, but: {}{more}", problems[0]));
+        report.problem = Some(format!("Synced, but: {}{more}", problems[0]));
     }
+    report.books_uploaded = report.sent.len();
     Ok(report)
 }

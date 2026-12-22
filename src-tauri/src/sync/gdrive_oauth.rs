@@ -45,7 +45,7 @@ pub(super) struct TokenResponse {
     pub refresh_token: Option<String>,
 }
 
-fn random(n: usize) -> String {
+pub(super) fn random(n: usize) -> String {
     rand::rng().sample_iter(Alphanumeric).take(n).map(char::from).collect()
 }
 
