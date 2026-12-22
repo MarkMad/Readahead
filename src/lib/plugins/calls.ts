@@ -1,0 +1,326 @@
+import { invoke } from '@tauri-apps/api/core'
+import { emit } from '@tauri-apps/api/event'
+import { listCharacters, deleteCharacter, newCharacter, quotesOf, saveCharacter, type Character } from '../characters/characters'
+import { listBooks, type Book } from '../library/library'
+import { deleteBookmark, listBookmarks, saveBookmark } from '../reader/bookmarks'
+import { deleteHighlight, HIGHLIGHT_COLORS, listHighlights, saveHighlight, type HighlightColor } from '../reader/highlights'
+import { fits, savePluginSettings, valuesOf, type Plugin } from './plugins'
+import { reading, type Kind } from './reading'
+
+/**
+ * Everything a plugin can ask the app for, and the permission each takes. This is the only door out of a plugin's frame:
+ * what comes through it was written by someone else, so every call checks what it is given.
+ */
+
+/** What the store (plugins.svelte.ts) does for a plugin. */
+export interface Host {
+  add(kind: 'command' | 'action' | 'panel', about: { id: string; name: string; icon: string; hotkey: string; inBook: boolean }): void
+  remove(kind: 'command' | 'action' | 'panel', id: string): void
+  showPanel(id: string, on: boolean): void
+  decorate(id: string, styles: Record<string, unknown>[]): void
+  undecorate(id: string): void
+  refresh(id: string): void
+  setCss(css: string): void
+  notice(message: string): void
+  openLink(url: string): void
+}
+
+type Call = [permission: string | null, run: (p: Plugin, host: Host, ...args: never[]) => unknown]
+
+/** The permission each event takes (frame/runtime.js knows the same, to say so early). */
+export const EVENTS: Record<string, string> = {
+  'book-open': 'library:read',
+  'book-close': 'library:read',
+  page: 'library:read',
+  section: 'reader:content',
+  highlights: 'highlights:read',
+  bookmarks: 'bookmarks:read',
+  characters: 'characters:read',
+}
+
+// ---- Checking what is given
+
+const text = (v: unknown, what: string, most = 200): string => {
+  if (typeof v !== 'string') throw new TypeError(`${what} must be text`)
+  if (v.length > most) throw new RangeError(`${what} is longer than ${most} characters`)
+  return v
+}
+const filled = (v: unknown, what: string, most = 200): string => {
+  const s = text(v, what, most).trim()
+  if (!s) throw new TypeError(`${what} is empty`)
+  return s
+}
+const optional = (v: unknown, what: string, most?: number) => (v == null ? '' : text(v, what, most))
+const share = (v: unknown, what: string): number | null => {
+  if (v == null) return null
+  if (typeof v !== 'number' || !(v >= 0 && v <= 1)) throw new TypeError(`${what} must be from 0 to 1`)
+  return v
+}
+const record = (v: unknown, what: string): Record<string, unknown> => {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) throw new TypeError(`${what} must be an object`)
+  return v as Record<string, unknown>
+}
+const place = (v: unknown): string => {
+  const cfi = filled(v, 'cfi', 4000)
+  if (!/^epubcfi\(.+\)$/.test(cfi)) throw new TypeError('cfi must be a place in the book, like epubcfi(…)')
+  return cfi
+}
+const section = (v: unknown): number => {
+  if (!Number.isInteger(v) || (v as number) < 0) throw new TypeError('section must be the number of the chapter the passage is in')
+  return v as number
+}
+
+async function bookOf(id: unknown): Promise<Book> {
+  const book = (await listBooks()).find((b) => b.id === id)
+  if (!book) throw new Error(`There is no book ${JSON.stringify(id)}`)
+  return book
+}
+
+/** Keys the app has for itself, and those the system or a text field needs. */
+const TAKEN = new Set(['ctrl+a', 'ctrl+c', 'ctrl+d', 'ctrl+f', 'ctrl+p', 'ctrl+s', 'ctrl+v', 'ctrl+x', 'ctrl+y', 'ctrl+z', 'ctrl+0', 'ctrl+-', 'ctrl+=', 'alt+arrowleft', 'alt+arrowright', 'alt+f4'])
+
+/** 'Ctrl+Shift+B' in one form, to compare a key press with. */
+export function hotkey(v: string): string {
+  const parts = v.toLowerCase().split('+').map((s) => s.trim())
+  const key = parts.pop() ?? ''
+  const mods = ['ctrl', 'alt', 'shift'].filter((m) => parts.includes(m))
+  if (!/^([a-z0-9]|f\d{1,2}|arrow(up|down|left|right)|enter|space)$/.test(key) || mods.length !== parts.length || !mods.some((m) => m !== 'shift'))
+    throw new Error(`${JSON.stringify(v)} is not a hotkey: use Ctrl or Alt and a letter, digit or arrow, like Ctrl+Shift+B`)
+  const whole = [...mods, key].join('+')
+  if (TAKEN.has(whole)) throw new Error(`${v} is a key of the app's own`)
+  return whole
+}
+
+/** The same for a key press; '' if it has no Ctrl or Alt. A letter goes by its place on a non-Latin keyboard. */
+export function pressed(e: KeyboardEventInit): string {
+  const ctrl = e.ctrlKey || e.metaKey
+  if (!ctrl && !e.altKey) return ''
+  const place = /^(?:Key|Digit)(.)$/.exec(e.code ?? '')?.[1]
+  const typed = (e.key ?? '').toLowerCase()
+  const key = /^[a-z0-9]$/.test(typed) ? typed : (place?.toLowerCase() ?? (typed === ' ' ? 'space' : typed))
+  return [ctrl && 'ctrl', e.altKey && 'alt', e.shiftKey && 'shift', key].filter(Boolean).join('+')
+}
+
+const thing = (v: unknown) => {
+  const a = record(v, 'What is added')
+  return {
+    id: filled(a.id, 'id', 60),
+    name: filled(a.name, 'name', 80),
+    icon: optional(a.icon, 'icon', 40),
+    hotkey: a.hotkey == null ? '' : hotkey(text(a.hotkey, 'hotkey', 40)),
+    inBook: a.where === 'book',
+  }
+}
+
+// ---- What a plugin sees of the app's things: only fields that are described in the store's README
+
+const bookFor = (b: Book) => ({
+  id: b.id,
+  title: b.title,
+  author: b.author,
+  format: b.format,
+  addedAt: b.addedAt,
+  lastReadAt: b.lastReadAt,
+  location: b.location,
+  progress: b.progress,
+  page: b.page,
+  totalPages: b.totalPages,
+  read: b.read,
+  tags: [...b.tags],
+  ...b.details,
+})
+export type PluginBook = ReturnType<typeof bookFor>
+export { bookFor }
+
+const lines = (v: string) => v.split('\n').map((s) => s.trim()).filter(Boolean)
+const characterFor = (c: Character) => ({ ...c, aliases: lines(c.aliases), quotes: quotesOf(c) })
+
+/** A list of a book changed: every window that shows it reads it again, and every plugin that listens hears of it. */
+const wrote = (kind: Kind, bookId: string) => emit('plugin-wrote', { kind, bookId })
+
+const open = () => {
+  const book = reading()
+  if (!book) throw new Error('No book is open')
+  return book
+}
+
+/**
+ * CSS a plugin adds to the book's pages, as rules the browser has understood. A picture or a font in it would be fetched
+ * from anywhere, telling that place what is read, so nothing with an address in it is taken.
+ */
+export function pageCss(css: string): string {
+  const sheet = new CSSStyleSheet()
+  sheet.replaceSync(text(css, 'The CSS', 50_000))
+  const rules = [...sheet.cssRules].map((r) => r.cssText).join('\n')
+  // What is written with escapes is spelled out by now, except where the browser keeps it as it was: there it is refused.
+  if (/\\|url\s*\(|src\s*\(|image\s*\(|image-set|@import|@font-face|@namespace/i.test(rules))
+    throw new Error('A plugin cannot use url(), @import, @font-face or backslashes in the CSS of a book')
+  return rules
+}
+
+const calls: Record<string, Call> = {
+  // ---- The plugin's own things
+  'command.add': [null, (_, host, about) => host.add('command', thing(about))],
+  'command.remove': [null, (_, host, id: string) => host.remove('command', id)],
+  'panel.add': [null, (_, host, about) => host.add('panel', thing(about))],
+  'panel.remove': [null, (_, host, id: string) => host.remove('panel', id)],
+  'panel.show': [null, (_, host, id: string) => host.showPanel(id, true)],
+  'panel.hide': [null, (_, host, id: string) => host.showPanel(id, false)],
+  'action.add': ['reader:selection', (_, host, about) => host.add('action', thing(about))],
+  'action.remove': ['reader:selection', (_, host, id: string) => host.remove('action', id)],
+  notice: [null, (_, host, message) => host.notice(filled(message, 'The notice', 300))],
+  'link.open': [
+    null,
+    (_, host, url) => {
+      if (!/^https?:\/\//i.test(text(url, 'The link', 4000))) throw new Error('Only links to websites can be opened')
+      host.openLink(url)
+    },
+  ],
+  'settings.set': [
+    null,
+    (p, _, key: string, value) => {
+      const s = p.manifest!.settings.find((x) => x.key === key)
+      if (!s || !fits(s, value)) throw new Error(`${JSON.stringify(value)} cannot be the value of the setting ${key}`)
+      p.settings = { ...valuesOf(p), [key]: value } // here at once, so the next one adds to it
+      return savePluginSettings(p.id, p.settings)
+    },
+  ],
+  'data.load': [null, (p) => invoke('plugin_data', { id: p.id })],
+  'data.save': [null, (p, _, data) => invoke('plugin_save_data', { id: p.id, data })],
+
+  // ---- The library
+  'library.books': ['library:read', async () => (await listBooks()).map(bookFor)],
+  'library.book': ['library:read', async (_p, _h, id) => bookFor(await bookOf(id))],
+
+  'highlights.list': ['highlights:read', async (_p, _h, id) => listHighlights((await bookOf(id)).id)],
+  'highlights.save': [
+    'highlights:write',
+    async (_p, _h, id, given) => {
+      const h = record(given, 'The highlight')
+      const color = h.color ?? HIGHLIGHT_COLORS[0].id
+      const style = h.style ?? 'highlight'
+      if (!HIGHLIGHT_COLORS.some((c) => c.id === color)) throw new Error(`color must be one of ${HIGHLIGHT_COLORS.map((c) => c.id).join(', ')}`)
+      if (style !== 'highlight' && style !== 'underline') throw new Error('style must be highlight or underline')
+      const { id: bookId } = await bookOf(id)
+      await saveHighlight(bookId, {
+        cfi: place(h.cfi),
+        section: section(h.section),
+        color: color as HighlightColor,
+        style,
+        text: filled(h.text, 'text', 20_000),
+        progress: share(h.progress, 'progress'),
+        note: optional(h.note, 'note', 20_000),
+      })
+      await wrote('highlights', bookId)
+    },
+  ],
+  'highlights.remove': [
+    'highlights:write',
+    async (_p, _h, id, cfi) => {
+      const { id: bookId } = await bookOf(id)
+      await deleteHighlight(bookId, place(cfi))
+      await wrote('highlights', bookId)
+    },
+  ],
+
+  'bookmarks.list': ['bookmarks:read', async (_p, _h, id) => listBookmarks((await bookOf(id)).id)],
+  'bookmarks.save': [
+    'bookmarks:write',
+    async (_p, _h, id, given) => {
+      const b = record(given, 'The bookmark')
+      const { id: bookId } = await bookOf(id)
+      await saveBookmark(bookId, {
+        cfi: place(b.cfi),
+        name: filled(b.name, 'name', 300),
+        section: section(b.section),
+        label: optional(b.label, 'label', 300),
+        excerpt: optional(b.excerpt, 'excerpt', 500),
+        progress: share(b.progress, 'progress') ?? 0,
+      })
+      await wrote('bookmarks', bookId)
+    },
+  ],
+  'bookmarks.remove': [
+    'bookmarks:write',
+    async (_p, _h, id, cfi) => {
+      const { id: bookId } = await bookOf(id)
+      await deleteBookmark(bookId, place(cfi))
+      await wrote('bookmarks', bookId)
+    },
+  ],
+
+  'characters.list': ['characters:read', async (_p, _h, id) => (await listCharacters((await bookOf(id)).id)).map(characterFor)],
+  'characters.save': [
+    'characters:write',
+    async (_p, _h, id, given) => {
+      const c = record(given, 'The character')
+      const { id: bookId } = await bookOf(id)
+      const all = await listCharacters(bookId)
+      const old = c.id == null ? undefined : all.find((x) => x.id === c.id)
+      if (c.id != null && !old) throw new Error(`There is no character ${JSON.stringify(c.id)}. Leave the id out to add one`)
+      const next: Character = { ...(old ?? newCharacter('')), name: filled(c.name ?? old?.name, 'name', 200), updatedAt: Date.now() }
+      if (c.about != null) next.about = text(c.about, 'about', 20_000)
+      if (c.cfi != null) next.cfi = place(c.cfi)
+      if (c.progress != null) next.progress = share(c.progress, 'progress')
+      if (c.aliases != null) {
+        if (!Array.isArray(c.aliases)) throw new TypeError('aliases must be a list')
+        next.aliases = c.aliases.map((a) => filled(a, 'An alias').replace(/\n/g, ' ')).join('\n')
+      }
+      if (c.quotes != null) {
+        if (!Array.isArray(c.quotes)) throw new TypeError('quotes must be a list')
+        const quotes = c.quotes.map((v) => {
+          const q = record(v, 'A quote')
+          return { cfi: place(q.cfi), text: filled(q.text, 'text', 20_000), progress: share(q.progress, 'progress') }
+        })
+        next.quotes = quotes.length ? JSON.stringify(quotes) : ''
+      }
+      await saveCharacter(bookId, next)
+      await wrote('characters', bookId)
+      return characterFor(next)
+    },
+  ],
+  'characters.remove': [
+    'characters:write',
+    async (_p, _h, id, character) => {
+      const { id: bookId } = await bookOf(id)
+      await deleteCharacter(bookId, filled(character, 'id', 100))
+      await wrote('characters', bookId)
+    },
+  ],
+
+  // ---- The open book
+  'reader.book': ['library:read', () => (reading() ? bookFor(reading()!.book) : null)],
+  'reader.position': ['library:read', () => reading()?.position() ?? null],
+  'reader.goTo': [null, (_p, _h, cfi) => open().goTo(place(cfi))],
+  'reader.next': [null, () => open().next()],
+  'reader.previous': [null, () => open().previous()],
+  'reader.text': ['reader:content', () => open().pageText().slice(0, 200_000)],
+  'reader.style': ['reader:content', (_, host, css: string) => host.setCss(pageCss(css))],
+  'decoration.add': [
+    'reader:content',
+    (_, host, about) => {
+      const a = record(about, 'The decoration')
+      if (!Array.isArray(a.styles) || !a.styles.length || a.styles.length > 20) throw new TypeError('A decoration has from 1 to 20 styles')
+      host.decorate(filled(a.id, 'id', 60), a.styles.map((s) => record(s, 'A style')))
+    },
+  ],
+  'decoration.remove': ['reader:content', (_, host, id: string) => host.undecorate(id)],
+  'decoration.refresh': ['reader:content', (_, host, id: string) => host.refresh(id)],
+
+  // ---- Outside the app: Rust checks these two again (plugins/net.rs, plugins/folder.rs)
+  fetch: [null, (p, _, ask) => invoke('plugin_fetch', { id: p.id, ask })],
+  'folder.path': ['fs:folder', (p) => p.folder],
+  'folder.choose': ['fs:folder', (p) => invoke('plugin_choose_folder', { id: p.id })],
+  'folder.list': ['fs:folder', (p, _, path) => invoke('plugin_folder_list', { id: p.id, path: text(path, 'The path', 1000) })],
+  'folder.read': ['fs:folder', (p, _, path) => invoke('plugin_folder_read', { id: p.id, path: text(path, 'The path', 1000) })],
+  'folder.write': ['fs:folder', (p, _, path, content) => invoke('plugin_folder_write', { id: p.id, path: text(path, 'The path', 1000), text: content })],
+}
+
+/** Do what a plugin asks for, if it is something it may. */
+export function answer(p: Plugin, host: Host, name: string, args: unknown[]): unknown {
+  const call = Object.hasOwn(calls, name) ? calls[name] : undefined
+  if (!call) throw new Error(`There is no ${name}`)
+  const [permission, run] = call
+  if (permission && !p.granted.includes(permission)) throw new Error(`${p.id} needs the permission ${permission} in manifest.json for this`)
+  return run(p, host, ...(args as never[]))
+}

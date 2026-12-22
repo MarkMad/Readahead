@@ -1,0 +1,385 @@
+import { listen } from '@tauri-apps/api/event'
+import { getVersion } from '@tauri-apps/api/app'
+import { untrack } from 'svelte'
+import { lang } from '../i18n'
+import { isMobile } from '../platform/platform'
+import { isDark, settings } from '../settings/settings.svelte'
+import { answer, bookFor, EVENTS, pressed, type Host } from './calls'
+import { addDecoration, decorationCss, refreshDecoration, removeDecoration } from './decorations'
+import { hasIcon, type IconName } from '../ui/Icon.svelte'
+import { listPlugins, missing, pluginsHere, pluginStamp, savePluginSettings, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
+import { onReading, reading, type Kind } from './reading'
+import { openRealm, type Realm } from './realm'
+
+/** Something a plugin added: a command, a button over selected text, or a panel. */
+export interface Added {
+  plugin: string
+  /** The plugin's name, as people know it. */
+  from: string
+  id: string
+  name: string
+  icon: string
+  hotkey: string
+  /** Of use only while a book is open. */
+  inBook: boolean
+}
+
+export type Status = 'starting' | 'on' | 'failed'
+
+/** The words a plugin's button over a selection is given. */
+export interface Selected {
+  bookId: string
+  text: string
+  cfi: string
+  section: number
+  progress: number | null
+}
+
+export const plugins = $state({
+  list: [] as Plugin[],
+  loaded: false,
+  status: {} as Record<string, Status | undefined>,
+  /** What went wrong in each lately, newest last. */
+  errors: {} as Record<string, string[] | undefined>,
+  commands: [] as Added[],
+  actions: [] as Added[],
+  panels: [] as Added[],
+  /** The panel on show. */
+  panel: null as Added | null,
+  /** The list of commands is open. */
+  palette: false,
+  notice: null as { from: string; message: string } | null,
+  /** A link a plugin wants opened, until the reader says yes or no. */
+  link: null as { from: string; url: string } | null,
+  /** The CSS plugins give the book's pages, by plugin. */
+  css: {} as Record<string, string>,
+})
+
+const KINDS = { command: 'commands', action: 'actions', panel: 'panels' } as const
+
+/** The commands and panels that can be used now. */
+export const usable = () => [...plugins.panels, ...plugins.commands].filter((x) => !x.inBook || bookOpen.now)
+/** Whether a book is open, for the screen (reading.ts is for the code). */
+const bookOpen = $state({ now: false })
+
+interface Run {
+  /** What it was started with: anything else means starting again. */
+  key: string
+  plugin: Plugin
+  realm: Realm
+}
+const runs = new Map<string, Run>()
+/** Where the frames are (PluginHost.svelte). */
+let place: HTMLElement | null = null
+let version = ''
+
+const MOST_ERRORS = 20
+function failed(id: string, message: string) {
+  console.error(`[plugin ${id}]`, message)
+  plugins.errors[id] = [...(plugins.errors[id] ?? []), message].slice(-MOST_ERRORS)
+}
+
+let noticeTimer: ReturnType<typeof setTimeout> | undefined
+function notify(from: string, message: string) {
+  plugins.notice = { from, message }
+  clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => (plugins.notice = null), 5000)
+}
+
+// ---- What a plugin sees of the app's look
+
+function look() {
+  const css = getComputedStyle(document.documentElement)
+  const vars = Object.fromEntries(['--bg', '--fg', '--muted', '--accent', '--danger'].map((v) => [v, css.getPropertyValue(v).trim()]))
+  return { vars, dark: isDark(vars['--bg']!), theme: settings.theme, motion: settings.animations, mobile: isMobile, language: lang }
+}
+
+// ---- Starting and stopping
+
+function hostFor(p: Plugin, realm: () => Realm): Host {
+  const from = p.manifest!.name
+  const key = (id: string) => `${p.id}/${id}`
+  const find = (kind: keyof typeof KINDS, id: string) => plugins[KINDS[kind]].find((x) => x.plugin === p.id && x.id === id)
+  return {
+    add(kind, about) {
+      const list = plugins[KINDS[kind]]
+      if (list.filter((x) => x.plugin === p.id).length >= 50) throw new Error(`A plugin can add up to 50 of these`)
+      if (find(kind, about.id)) throw new Error(`There is already a ${kind} called ${about.id}`)
+      const other = about.hotkey && plugins.commands.find((c) => c.hotkey === about.hotkey)
+      if (other) {
+        failed(p.id, `The hotkey ${about.hotkey} is already used by ${other.from}`)
+        about = { ...about, hotkey: '' }
+      }
+      list.push({ ...about, plugin: p.id, from })
+    },
+    remove(kind, id) {
+      if (kind === 'panel' && plugins.panel?.plugin === p.id && plugins.panel.id === id) closePanel()
+      plugins[KINDS[kind]] = plugins[KINDS[kind]].filter((x) => x.plugin !== p.id || x.id !== id)
+    },
+    showPanel(id, on) {
+      const panel = find('panel', id)
+      if (!panel) throw new Error(`There is no panel called ${id}`)
+      if (on) openPanel(panel)
+      else if (plugins.panel?.plugin === p.id && plugins.panel.id === id) closePanel()
+    },
+    decorate: (id, styles) =>
+      addDecoration({
+        key: key(id),
+        css: styles.map((s) => decorationCss(s)),
+        find: (blocks) => realm().ask('decorate', id, blocks),
+        failed: (message) => failed(p.id, message),
+      }),
+    undecorate: (id) => removeDecoration(key(id)),
+    refresh: (id) => refreshDecoration(key(id)),
+    setCss(css) {
+      if (css) plugins.css[p.id] = css
+      else delete plugins.css[p.id]
+    },
+    notice: (message) => notify(from, message),
+    openLink: (url) => (plugins.link = { from, url }),
+  }
+}
+
+/** Take away everything a plugin added: it may have been stopped without a chance to do so. */
+function forget(id: string) {
+  if (plugins.panel?.plugin === id) plugins.panel = null
+  for (const list of Object.values(KINDS)) plugins[list] = plugins[list].filter((x) => x.plugin !== id)
+  removeDecoration(id, true)
+  delete plugins.css[id]
+}
+
+function stop(id: string) {
+  const run = runs.get(id)
+  if (!run) return
+  runs.delete(id)
+  forget(id)
+  delete plugins.status[id]
+  void run.realm.stop()
+}
+
+function start(p: Plugin, key: string) {
+  if (!place || !p.manifest) return
+  const { id, manifest } = p
+  plugins.status[id] = 'starting'
+  plugins.errors[id] = []
+  const mine = () => runs.get(id)?.realm === realm
+  const realm: Realm = openRealm({
+    id,
+    name: manifest.name,
+    parent: place,
+    start: {
+      manifest: $state.snapshot(manifest),
+      granted: [...p.granted],
+      app: { version, language: lang, platform: /Windows/i.test(navigator.userAgent) ? 'windows' : /Mac/i.test(navigator.userAgent) ? 'macos' : 'linux', mobile: isMobile },
+      settings: valuesOf(p),
+      look: look(),
+    },
+    // The settings and the folder may have changed since it started: go by the plugin as it is now.
+    onCall: (name, args) => {
+      if (!mine()) throw new Error('The plugin has stopped')
+      return answer(runs.get(id)!.plugin, host, name, args)
+    },
+    onReady() {
+      if (!mine()) return
+      plugins.status[id] = 'on'
+      if (reading()) send(runs.get(id)!, 'book-open', bookFor(reading()!.book))
+    },
+    onBroken(message) {
+      if (!mine()) return
+      stop(id)
+      plugins.status[id] = 'failed'
+      failed(id, message)
+      // Not again until its files change or it is turned off and on.
+      broken.set(id, key)
+    },
+    onLeft() {
+      if (!mine()) return
+      stop(id)
+      failed(id, 'It tried to leave its page, so it was turned off')
+      void setPluginEnabled(id, false).catch(console.error)
+    },
+    onError: (message) => failed(id, message),
+    onKey: (init) => {
+      const e = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true })
+      window.dispatchEvent(e)
+    },
+  })
+  const host = hostFor(p, () => realm)
+  runs.set(id, { key, plugin: p, realm })
+}
+
+const broken = new Map<string, string>()
+/** Goes up when a plugin's files changed: its version may be the same. */
+const files = new Map<string, number>()
+
+/** Start what should be running, stop what should not, and start again what has changed. */
+function reconcile() {
+  const wanted = new Map<string, Plugin>()
+  if (pluginsHere && place && settings.pluginDeveloper)
+    for (const p of plugins.list) if (p.enabled && p.manifest && !missing(p).length) wanted.set(p.id, p)
+  const keyOf = (p: Plugin) => JSON.stringify([p.manifest!.version, p.granted, p.devPath, files.get(p.id) ?? 0])
+  for (const [id, run] of runs) {
+    const p = wanted.get(id)
+    if (!p || keyOf(p) !== run.key) stop(id)
+  }
+  for (const id of Object.keys(plugins.status)) if (!wanted.has(id)) (delete plugins.status[id], broken.delete(id))
+  for (const [id, p] of wanted) {
+    const run = runs.get(id)
+    if (run) {
+      run.plugin = p
+      run.realm.tell('settings', valuesOf(p))
+    } else if (broken.get(id) !== keyOf(p)) start(p, keyOf(p))
+  }
+}
+
+async function load() {
+  plugins.list = await listPlugins()
+  plugins.loaded = true
+  reconcile()
+}
+
+// ---- Events
+
+function send(run: Run, event: string, detail: unknown) {
+  if (run.plugin.granted.includes(EVENTS[event]!)) run.realm.tell('event', event, detail)
+}
+
+/** Tell the plugins that listen (and may) that something happened. */
+export function tellPlugins(event: string, detail: unknown) {
+  for (const run of runs.values()) if (plugins.status[run.plugin.id] === 'on') send(run, event, detail)
+}
+
+// ---- What the screens do
+
+/** The picture of a command or panel: one of the app's own by name, or a piece of a puzzle. */
+export const iconOf = (x: Added): IconName => (hasIcon(x.icon) ? x.icon : 'puzzle')
+
+/** A plugin that stopped working, tried again. */
+export function restartPlugin(id: string) {
+  broken.delete(id)
+  reconcile()
+}
+
+export function setSetting(p: Plugin, key: string, value: SettingValue) {
+  p.settings = { ...valuesOf(p), [key]: value }
+  void savePluginSettings(p.id, $state.snapshot(p.settings)).catch(console.error)
+}
+
+export function runCommand(c: Added) {
+  plugins.palette = false
+  if (plugins.panels.includes(c)) openPanel(c)
+  else runs.get(c.plugin)?.realm.tell('command', c.id)
+}
+
+export function runAction(a: Added, selected: Selected) {
+  runs.get(a.plugin)?.realm.tell('action', a.id, selected)
+}
+
+export function openPanel(p: Added) {
+  if (plugins.panel === p) return
+  if (plugins.panel) runs.get(plugins.panel.plugin)?.realm.tell('closePanel')
+  plugins.panel = p
+  runs.get(p.plugin)?.realm.tell('openPanel', p.id)
+}
+
+export function closePanel() {
+  const was = plugins.panel
+  plugins.panel = null
+  if (was) runs.get(was.plugin)?.realm.tell('closePanel')
+}
+
+/** The frame of the plugin whose panel is on show, among all of them. */
+export const frameOf = (plugin: string) => runs.get(plugin)?.realm.frame
+
+/** A key press anywhere in the app, the book's pages and the plugins' panels included. True if it was a plugin's. */
+export function pluginKey(e: KeyboardEvent): boolean {
+  if (e.defaultPrevented) return false
+  const keys = pressed(e)
+  if (!keys) return false
+  if (keys === 'ctrl+p' && usable().length) plugins.palette = !plugins.palette
+  else {
+    const c = plugins.commands.find((x) => x.hotkey === keys && (!x.inBook || bookOpen.now))
+    if (!c) return false
+    runCommand(c)
+  }
+  e.preventDefault()
+  return true
+}
+
+const POLL_MS = 1000
+
+/** Run the plugins in this window, their frames in `into`, until the function given back is called. */
+export function runPlugins(into: HTMLElement): () => void {
+  place = into
+  const offs: (() => void)[] = []
+  let over = false
+  const keep = (off: Promise<() => void>) => void off.then((f) => (over ? f() : offs.push(f)))
+  const seen = new Map<string, string>()
+
+  void (async () => {
+    version = await getVersion().catch(() => '')
+    if (!over) await load().catch((e) => console.error('No plugins', e))
+  })()
+
+  keep(
+    listen<{ id: string; files: boolean }>('plugins-changed', ({ payload }) => {
+      if (payload.files) files.set(payload.id, (files.get(payload.id) ?? 0) + 1)
+      void load().catch(console.error)
+    }),
+  )
+  // A plugin changed a book's list, here or in another window.
+  keep(listen<{ kind: Kind; bookId: string }>('plugin-wrote', ({ payload }) => {
+    if (reading()?.book.id === payload.bookId) reading()!.changed(payload.kind)
+    else tellPlugins(payload.kind, { bookId: payload.bookId })
+  }))
+
+  offs.push(
+    onReading((book, before) => {
+      bookOpen.now = !!book
+      if (before) tellPlugins('book-close', bookFor(before.book))
+      if (book) tellPlugins('book-open', bookFor(book.book))
+      if (plugins.panel?.inBook && !book) closePanel()
+    }),
+  )
+
+  // A plugin loaded from its author's folder starts again whenever a file in it is saved.
+  const poll = setInterval(async () => {
+    if (document.hidden || !settings.pluginDeveloper) return
+    for (const p of plugins.list) {
+      if (!p.devPath || !p.enabled) continue
+      const stamp = await pluginStamp(p.id).catch(() => '')
+      const old = seen.get(p.id)
+      seen.set(p.id, stamp)
+      if (stamp && old && stamp !== old) {
+        files.set(p.id, (files.get(p.id) ?? 0) + 1)
+        await load().catch(console.error)
+      }
+    }
+  }, POLL_MS)
+
+  offs.push(
+    $effect.root(() => {
+      $effect(() => {
+        void settings.pluginDeveloper
+        untrack(reconcile)
+      })
+      $effect(() => {
+        void [settings.theme, settings.animations, settings.customTheme?.bg, settings.customTheme?.fg, settings.customTheme?.accent]
+        // The theme's colours are on the page by the next frame.
+        requestAnimationFrame(() => runs.forEach((r) => r.realm.tell('look', look())))
+      })
+    }),
+  )
+  const system = matchMedia('(prefers-color-scheme: dark)')
+  const onSystem = () => runs.forEach((r) => r.realm.tell('look', look()))
+  system.addEventListener('change', onSystem)
+
+  return () => {
+    over = true
+    clearInterval(poll)
+    system.removeEventListener('change', onSystem)
+    for (const off of offs) off()
+    for (const id of [...runs.keys()]) stop(id)
+    place = null
+  }
+}

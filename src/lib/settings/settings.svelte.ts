@@ -101,6 +101,8 @@ export interface ReaderSettings {
   translateTo: string
   /** Keeping track of a book's characters: their button over a selection and their tab. Of no use outside fiction. */
   characters: boolean
+  /** Developer mode for plugins: the ones added by hand, which nobody has reviewed, run only while it is on. */
+  pluginDeveloper: boolean
   /** Edited details and a chosen cover of an EPUB or FB2 written into the book's file too, for other apps: ask each
    *  time, always, or never (only in the library). */
   detailsToFile: DetailsToFile
@@ -328,6 +330,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   translateCustom: '',
   translateTo: '',
   characters: true,
+  pluginDeveloper: false,
   detailsToFile: 'ask',
   // A system set to reduce motion starts with them off.
   animations: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
@@ -377,6 +380,7 @@ function load(): ReaderSettings {
       if (typeof saved[key] === 'string') s[key] = saved[key].slice(0, 500)
     if (typeof saved.searchPreview === 'boolean') s.searchPreview = saved.searchPreview
     if (typeof saved.characters === 'boolean') s.characters = saved.characters
+    s.pluginDeveloper = saved.pluginDeveloper === true
     if (DETAILS_TO_FILE.includes(saved.detailsToFile!)) s.detailsToFile = saved.detailsToFile!
     s.lineHeight = clampOrNull(saved.lineHeight, LINE_HEIGHT)
     s.paragraphSpacing = clampOrNull(saved.paragraphSpacing, PARAGRAPH_SPACING)

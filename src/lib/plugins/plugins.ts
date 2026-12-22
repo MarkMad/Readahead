@@ -1,0 +1,104 @@
+import { convertFileSrc, invoke } from '@tauri-apps/api/core'
+import { isMobile, isWeb } from '../platform/platform'
+
+/**
+ * Whether this version of the app has plugins (docs/plugins.md). The web version has no address to serve them from.
+ * Android's not yet: its webview hands the app's own helpers (MainActivity.kt) to every frame, plugins' included.
+ */
+export const pluginsHere = !isWeb && !isMobile
+
+/** A setting a plugin offers, from its manifest: the app draws it and keeps its value. */
+export type Setting = { key: string; name: string; description: string } & (
+  | { type: 'toggle'; default: boolean }
+  | { type: 'text'; default: string }
+  | { type: 'number'; default: number; min: number; max: number; step: number }
+  | { type: 'select'; default: string; options: { value: string; name: string }[] }
+  | { type: 'color'; default: string }
+)
+
+export type SettingValue = string | number | boolean
+export type Values = Record<string, SettingValue>
+
+/** What a plugin says about itself (src-tauri/src/plugins/manifest.rs, which has checked it). */
+export interface Manifest {
+  id: string
+  name: string
+  version: string
+  author: string
+  minAppVersion?: string
+  permissions: string[]
+  settings: Setting[]
+}
+
+/** A plugin on this device. */
+export interface Plugin {
+  id: string
+  /** null when its files are gone or broken; `error` says how. */
+  manifest: Manifest | null
+  error: string | null
+  enabled: boolean
+  /** The permissions the reader agreed to. */
+  granted: string[]
+  settings: Values
+  readme: string
+  banner: boolean
+  /** The folder picked for it (`fs:folder`). */
+  folder: string | null
+  /** Loaded from a folder its author is working in. */
+  devPath: string | null
+}
+
+/** Where a plugin is added from. */
+export type Source = { kind: 'zip'; path: string } | { kind: 'folder'; path: string }
+
+/** A plugin that is about to be added. */
+export interface Offer {
+  manifest: Manifest
+  readme: string
+  banner: string | null
+  /** The version it would replace. */
+  installed: string | null
+  /** What the reader allowed that version. */
+  granted: string[]
+}
+
+export const listPlugins = () => invoke<Plugin[]>('plugins_list')
+export const inspectPlugin = (source: Source) => invoke<Offer>('plugin_inspect', { source })
+export const installPlugin = (source: Source, permissions: string[]) => invoke<string>('plugin_install', { source, permissions })
+export const agreeToPlugin = (id: string, permissions: string[]) => invoke<void>('plugin_agree', { id, permissions })
+export const removePlugin = (id: string) => invoke<void>('plugin_remove', { id })
+export const setPluginEnabled = (id: string, enabled: boolean) => invoke<void>('plugin_set_enabled', { id, enabled })
+export const savePluginSettings = (id: string, settings: Values) => invoke<void>('plugin_save_settings', { id, settings })
+export const pluginStamp = (id: string) => invoke<string>('plugin_stamp', { id })
+
+/** The address of a plugin's file; '' is the page it runs in. */
+export const pluginUrl = (id: string, file = '') => `${convertFileSrc('', 'readahead-plugin').replace(/\/$/, '')}/${id}/${file}`
+
+/** The permissions a plugin asks for that the reader has not agreed to: it does not run until they do. */
+export const missing = (p: Plugin) => (p.manifest?.permissions ?? []).filter((x) => !p.granted.includes(x))
+
+/** Whether `value` can be the value of a setting. */
+export function fits(s: Setting, value: unknown): value is SettingValue {
+  switch (s.type) {
+    case 'toggle':
+      return typeof value === 'boolean'
+    case 'text':
+      return typeof value === 'string' && value.length <= 10_000
+    case 'number':
+      return typeof value === 'number' && value >= s.min && value <= s.max
+    case 'select':
+      return s.options.some((o) => o.value === value)
+    case 'color':
+      return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
+  }
+}
+
+/** The value of every setting of a plugin: the one chosen, or the plugin's own. */
+export const valuesOf = (p: Plugin): Values =>
+  Object.fromEntries((p.manifest?.settings ?? []).map((s) => [s.key, fits(s, p.settings[s.key]) ? p.settings[s.key]! : s.default]))
+
+/** The first of a README's two sections, which says what the plugin does (the store's README has the format). */
+export function shortDescription(readme: string): string {
+  const found = /^##\s+Short description\s*$([\s\S]*?)(?=^##\s|(?![\s\S]))/im.exec(readme)
+  return (found?.[1] ?? '').replace(/\s+/g, ' ').replace(/[*_`]/g, '').trim().slice(0, 400)
+}

@@ -1,0 +1,106 @@
+import { pluginUrl } from './plugins'
+
+/** A plugin that is running, in a frame of its own. */
+export interface Realm {
+  /** Ask it for something and wait: 'command', 'decorate' and so on (frame/runtime.js, `asked`). */
+  ask(what: string, ...args: unknown[]): Promise<unknown>
+  /** The same, without an answer. */
+  tell(what: string, ...args: unknown[]): void
+  frame: HTMLIFrameElement
+  /** Let it put its things away, and take it down. */
+  stop(): Promise<void>
+}
+
+const START_MS = 10_000
+const STOP_MS = 1000
+
+/**
+ * Run a plugin: `parent` is where its frame goes, and has to stay (a frame that is moved starts again).
+ *
+ * The frame has no origin (`sandbox` without allow-same-origin), so it cannot touch the page, the app's storage or its
+ * commands; all it has is the port given to it here. That is the wall between a plugin and the reader's books: see
+ * src-tauri/src/plugins/serve.rs.
+ */
+export function openRealm(opts: {
+  id: string
+  name: string
+  parent: HTMLElement
+  /** What the plugin starts with (frame/runtime.js, `run`). */
+  start: Record<string, unknown>
+  /** It asks for something: what this gives back goes to it, and what it throws. */
+  onCall(name: string, args: unknown[]): unknown
+  onReady(): void
+  /** It could not start: it has to be stopped. */
+  onBroken(message: string): void
+  /** It tried to go somewhere from its page, which it has no honest reason to: it has to be stopped for good. */
+  onLeft(): void
+  /** Something in it went wrong; it goes on. */
+  onError(message: string): void
+  onKey(key: KeyboardEventInit): void
+}): Realm {
+  const frame = document.createElement('iframe')
+  frame.setAttribute('sandbox', 'allow-scripts allow-forms')
+  frame.referrerPolicy = 'no-referrer'
+  frame.title = opts.name
+  frame.src = pluginUrl(opts.id)
+
+  const { port1: port, port2 } = new MessageChannel()
+  const waiting = new Map<number, { resolve(v: unknown): void; reject(e: Error): void }>()
+  let last = 0
+  let over = false
+  const slow = setTimeout(() => opts.onBroken('It did not start in 10 seconds'), START_MS)
+
+  let loads = 0
+  frame.addEventListener('load', () => {
+    if (over) return
+    // Only the first page is the plugin's. The page's policy (frame-src in tauri.conf.json) lets no website into the
+    // frame, but trying may still have looked up the website's name.
+    if (++loads > 1) return opts.onLeft()
+    frame.contentWindow?.postMessage(opts.start, '*', [port2])
+  })
+
+  const text = (v: unknown) => String(v).slice(0, 2000)
+  port.onmessage = async ({ data }) => {
+    if (over || typeof data !== 'object' || !data) return
+    if (data.reply) {
+      waiting.get(data.reply)?.resolve(data.value)
+      waiting.delete(data.reply)
+    } else if (data.call) {
+      const answer = { reply: data.id }
+      try {
+        const value = await opts.onCall(String(data.call), Array.isArray(data.args) ? data.args : [])
+        if (!over) port.postMessage({ ...answer, value })
+      } catch (e) {
+        if (!over) port.postMessage({ ...answer, error: e instanceof Error ? e.message : String(e) })
+      }
+    } else if (data.ready) {
+      clearTimeout(slow)
+      opts.onReady()
+    } else if (data.broken) opts.onBroken(text(data.broken))
+    else if (data.failed) opts.onError(text(data.failed))
+    else if (data.key) opts.onKey(data.key)
+  }
+  opts.parent.append(frame)
+
+  const ask = (what: string, ...args: unknown[]) =>
+    new Promise<unknown>((resolve, reject) => {
+      if (over) return reject(new Error('The plugin has stopped'))
+      waiting.set(++last, { resolve, reject })
+      port.postMessage({ id: last, ask: what, args })
+    })
+
+  return {
+    frame,
+    ask,
+    tell: (what, ...args) => !over && port.postMessage({ ask: what, args }),
+    async stop() {
+      if (over) return
+      clearTimeout(slow)
+      await Promise.race([ask('unload'), new Promise((done) => setTimeout(done, STOP_MS))]).catch(() => {})
+      over = true
+      for (const w of waiting.values()) w.reject(new Error('The plugin has stopped'))
+      port.close()
+      frame.remove()
+    },
+  }
+}
