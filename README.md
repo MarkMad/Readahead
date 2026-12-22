@@ -16,7 +16,7 @@
 [![license](https://img.shields.io/badge/license-GPL--3.0-2d2d2d?style=flat-square&logo=gnu&logoColor=white)](LICENSE)
 [![sponsor](https://img.shields.io/badge/sponsor-%E2%9D%A4-a4202a?style=flat-square&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/TimurCravtov)
 
-Opens the books you have · keeps your place and notes · syncs through Google Drive or a folder
+Opens the books you have · keeps your place and notes · syncs through Google Drive, WebDAV or a folder
 <br>**[Try it live in your browser](https://readahead.someshelf.com)** · [Website](https://timurcravtov.github.io/Readahead/) · [Download](https://github.com/TimurCravtov/Readahead/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9P5XVC570V1F) · [Sponsor](https://github.com/sponsors/TimurCravtov)
 
 <a href="https://apps.microsoft.com/detail/9P5XVC570V1F"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get it from Microsoft" width="180" /></a>
@@ -73,7 +73,7 @@ own machine unless you turn sync on.
 - **Notes:** highlights and underlines in several colours, named bookmarks, and one page with the highlights from all books.
   PDFs and comics can be bookmarked but not highlighted.
 - **Phones:** swipe to turn pages, pinch to zoom, pull a page down to bookmark it, and share a book to a messenger.
-- **Sync:** Google Drive, or any folder that is already kept in sync.
+- **Sync:** Google Drive, a WebDAV server (Nextcloud, a NAS...), or any folder that is already kept in sync; several at once if you like.
 
 ## Download
 
@@ -87,7 +87,7 @@ The app tells you when there is a newer version.
 
 ## Sync
 
-Books, folders, tags, reading position, highlights and bookmarks can be kept in step across devices, through Google Drive (a "Readahead" folder in My Drive; it counts towards your Drive storage and Readahead can only see files it created itself) or any folder that something else keeps in sync (Dropbox, Syncthing, Google Drive for desktop...). Removing a book removes it on every device; importing it again brings it back.
+Books, folders, tags, reading position, highlights and bookmarks can be kept in step across devices, through Google Drive (a "Readahead" folder in My Drive; it counts towards your Drive storage and Readahead can only see files it created itself), a WebDAV server of your own (a "Readahead" folder at the address you give; not in the web version, as servers do not let web pages in) or any folder that something else keeps in sync (Dropbox, Syncthing, Google Drive for desktop...). Several can be connected at once: each holds a full copy, and a device connected to two carries changes from one to the other. Removing a book removes it on every device; importing it again brings it back.
 
 ## Developing
 

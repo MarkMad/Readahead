@@ -14,6 +14,8 @@ each with a list.
 - Choose what the line under the page shows: pages or time left in the chapter or the book, the page, the percent or a
   clock, and a thin progress line. It is in Settings → Pages, and the time left learns how fast you read.
 - While a book is read aloud, the time left to listen, in the chapter and in the book, shows under the player.
+- Sync through your own WebDAV server, such as Nextcloud or a NAS: Settings → Sync.
+- Sync with several places at once, like Google Drive, a server and a folder. Each keeps a full copy of your library.
 
 ## 0.14.0 — 2026-12-20
 
