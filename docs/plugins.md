@@ -1,0 +1,73 @@
+# Plugins
+
+How plugins work inside the app, and why. What a plugin's author needs is in the store's repository
+([ReadaheadPluginStore](https://github.com/TimurCravtov/ReadaheadPluginStore)): the README, `readahead.d.ts` with the
+whole API, and `examples/SamplePlugin`.
+
+## The idea
+
+As in Obsidian, a plugin is a folder with a `manifest.json` and plain JavaScript, whose `onload(api)` adds commands,
+panels, buttons and settings to the app. Unlike there, a plugin does not run in the app's page: it is in a sandbox, and
+gets only what the reader agreed to when adding it.
+
+## Where things are
+
+| | |
+| --- | --- |
+| `src-tauri/src/plugins/` | The files: checking a manifest and a `.zip`, the `plugins` table, serving a plugin its files, and its website requests and folder |
+| `src/lib/plugins/frame/` | The app's side inside a plugin's frame: `runtime.js` builds `api`, `look.css` is the app's look for panels |
+| `src/lib/plugins/realm.ts` | One running plugin: its frame and the port to it |
+| `src/lib/plugins/calls.ts` | Everything a plugin can ask for, with the permission for each |
+| `src/lib/plugins/plugins.svelte.ts` | What runs, what the plugins added, starting and stopping |
+| `src/lib/plugins/decorations.ts` | Marking words in the book |
+| `src/lib/plugins/reading.ts` | What the reader (`Reader.svelte`) lets plugins do with the open book |
+
+## The wall around a plugin
+
+A page from one of the app's own addresses can call every command the app has, so what keeps a plugin away from them
+matters most. Each of these is tested, in `serve.rs`, `net.rs` and `lib.rs`:
+
+1. **No origin.** A plugin's page is served with `Content-Security-Policy: sandbox allow-scripts`, and its frame has the
+   same. It cannot reach the app's page, storage or commands. All it has is a message port.
+2. **No network.** The policy has `default-src 'none'`. `api.fetch` goes through Rust, which checks the website against
+   what was agreed, for every redirect too.
+3. **No page inside its page.** Trusted types and `runtime.js` refuse HTML as text, frames, links and scripts, because
+   a frame inside would have WebRTC back, which no policy covers.
+4. **No leaving.** `frame-src` in `tauri.conf.json` lets no website into a frame. A plugin that tries to go elsewhere is
+   stopped and turned off.
+5. **A site of its own.** The browser keeps frames of one site in one process, so one plugin stuck in a loop would hold
+   up the others. Each gets one of 16 addresses (`readahead-plugin.a.localhost` and on). With more than 16 plugins some
+   share one, which costs only this.
+
+**What is left.** A plugin that tries to leave its page may make the browser look up the name of the website before
+it is refused, so a few letters could get out that way, once.
+
+Permissions are checked in `calls.ts`, and again in Rust for the network and the folder. What was agreed is kept in the
+database. A version that asks for more does not run until the reader agrees again.
+
+## Marking words
+
+A plugin never touches the pages of a book. It is given the text, a paragraph at a time, and says where a style goes.
+The app paints that with CSS highlights, so the page's structure stays the same. It has to: the places of highlights,
+bookmarks and the reading position count its elements. Bold is drawn as a thin shadow of the letters, because a highlight
+cannot change their width.
+
+## Panels and dialogs
+
+A frame that is moved in the page starts again. So the frames all stay in one place (`PluginHost.svelte`) and are laid
+over the panel or the dialog, whose edges and title are the app's own: a plugin cannot pass its window off as one of the
+app's.
+
+## Windows
+
+Plugins run once in every window. Lists they change, settings and data are announced to the other windows
+(`plugin-wrote`, `plugins-changed`, `plugin-data`).
+
+## Not there yet
+
+- **Android.** Its webview gives the app's own helpers (`addJavascriptInterface` in `MainActivity.kt`) to every frame,
+  plugins' included. They have to be kept to the app's page first.
+- **The web version** has nowhere to serve plugins from.
+- **The store**: browsing it in the app, signing reviewed plugins and updating them. Until then plugins are added by
+  hand, in developer mode.
+- **Signing in to a website** (OAuth): there is no window for it. A plugin can ask for a key.
