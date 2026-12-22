@@ -1,5 +1,5 @@
 import { listen } from '@tauri-apps/api/event'
-import { getVersion } from '@tauri-apps/api/app'
+import { invoke } from '@tauri-apps/api/core'
 import { untrack } from 'svelte'
 import type { Book } from '../library/library'
 import { selection } from '../library/selection.svelte'
@@ -352,7 +352,7 @@ export function runPlugins(into: HTMLElement): () => void {
   const seen = new Map<string, string>()
 
   void (async () => {
-    version = await getVersion().catch(() => '')
+    version = await invoke<string>('update_current_version').catch(() => '')
     if (!over) await load().catch((e) => console.error('No plugins', e))
   })()
 
