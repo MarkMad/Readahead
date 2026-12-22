@@ -111,7 +111,7 @@ export const DETAILS_TO_FILE: DetailsToFile[] = ['ask', 'always', 'never']
 
 /** How fast reading aloud may go, and the speeds offered with one tap. */
 export const SPEECH_RATE = { min: 0.5, max: 3, step: 0.05 }
-export const SPEECH_RATE_PRESETS = [0.8, 1, 1.25, 1.5, 2]
+export const SPEECH_RATE_PRESETS = [0.8, 1, 1.25, 1.5, 2, 2.5, 3]
 export const SPEECH_PITCH = { min: 0.5, max: 1.5, step: 0.05 }
 export const BRIGHTNESS = { min: 0.05, max: 1, step: 0.01 }
 
