@@ -17,6 +17,10 @@ each with a list.
 - Sync through your own WebDAV server, such as Nextcloud or a NAS: Settings → Sync.
 - Sync with several places at once, like Google Drive, a server and a folder. Each keeps a full copy of your library.
 
+### Improved
+
+- On Android, reading aloud goes on to the next paragraph without a pause, which helps most at high speeds.
+
 ## 0.14.0 — 2026-12-20
 
 ### New

@@ -49,6 +49,8 @@ export interface Speaker {
   speak(lines: Line[], options: SpeakOptions): void
   /** Warm up the next paragraph's audio while the current one plays (optional). */
   prefetch?(lines: Line[], options: SpeakOptions): void
+  /** Prefetching only adds to the engine's queue, so it may be done as soon as a paragraph starts. */
+  queues?: boolean
   stop(): void
   onStart: (id: string) => void
   onDone: (id: string) => void
@@ -71,6 +73,7 @@ interface AndroidSpeech {
   setEngine?(pkg: string): void
   openSettings?(): void
   speak(lines: string, rate: number, pitch: number, voice: string, lang: string): void
+  enqueue?(lines: string, rate: number, pitch: number, voice: string, lang: string): void
   stop(): void
 }
 
@@ -105,7 +108,18 @@ function android(bridge: AndroidSpeech): Speaker {
   // Apply saved Android engine preference on startup (no-op if default "").
   if (settings.speechEngine && bridge.setEngine) bridge.setEngine(settings.speechEngine)
 
+  // The next paragraph waits in the engine's queue while this one is said, so there is no pause between them. It is
+  // queued under ids of its own; when speak() is asked for it, those stand for the ids it is asked with.
+  let queued: { key: string; ids: string[] } | null = null
+  let batch = 0
+  const asked = new Map<string, string>()
+  /** The last line speak() was given, and whether it has been said: only then is the queued paragraph the one playing. */
+  let last = ''
+  let finished = false
+  const keyOf = (lines: Line[], o: SpeakOptions) => JSON.stringify([lines.map((l) => l.text), o.rate, o.pitch, o.voice, o.lang])
+
   const speaker: Speaker = {
+    queues: !!bridge.enqueue,
     async voices() {
       // The engine starts in the background: ask again until it is ready.
       for (let i = 0; i < 40; i++) {
@@ -115,18 +129,43 @@ function android(bridge: AndroidSpeech): Speaker {
       }
       return []
     },
-    speak(lines, { rate, pitch, voice, lang }) {
-      bridge.speak(JSON.stringify(lines), rate, pitch, voice ?? '', lang ?? '')
+    prefetch(lines, options) {
+      if (!bridge.enqueue || queued || finished || !last || !lines.length) return
+      const { rate, pitch, voice, lang } = options
+      const ids = lines.map((_, i) => `queued-${batch}:${i}`)
+      batch++
+      queued = { key: keyOf(lines, options), ids }
+      bridge.enqueue(JSON.stringify(lines.map((l, i) => ({ id: ids[i], text: l.text }))), rate, pitch, voice ?? '', lang ?? '')
     },
-    stop: () => bridge.stop(),
+    speak(lines, options) {
+      const { rate, pitch, voice, lang } = options
+      const waiting = finished && queued?.key === keyOf(lines, options) ? queued : null
+      queued = null
+      finished = false
+      last = lines.at(-1)?.id ?? ''
+      asked.clear()
+      if (waiting) waiting.ids.forEach((id, i) => asked.set(id, lines[i]!.id))
+      else bridge.speak(JSON.stringify(lines), rate, pitch, voice ?? '', lang ?? '')
+    },
+    stop() {
+      queued = null
+      finished = false
+      last = ''
+      asked.clear()
+      bridge.stop()
+    },
     onStart: () => {},
     onDone: () => {},
     onError: () => {},
   }
   addEventListener('readahead-speech', (e) => {
-    const { type, id, message } = (e as CustomEvent<{ type: string; id?: string; message?: string }>).detail
+    const { type, id: said, message } = (e as CustomEvent<{ type: string; id?: string; message?: string }>).detail
+    const id = asked.get(said!) ?? said
     if (type === 'start') speaker.onStart(id!)
-    else if (type === 'done') speaker.onDone(id!)
+    else if (type === 'done') {
+      if (id === last) finished = true
+      speaker.onDone(id!)
+    }
     else if (type === 'error') speaker.onError(message ?? 'The voice stopped')
   })
   return speaker
