@@ -3,6 +3,7 @@ import { t } from '../i18n'
 
 import { isMobile } from '../platform/platform'
 import { ALOUD_COLOR } from '../reader/aloudMark'
+import { FOOTER_ITEMS, FOOTER_LINES, type FooterItem, type FooterLine } from '../reader/footerItems'
 
 export type ThemeName =
   | 'system' | 'light' | 'dark' | 'sepia' | 'book' | 'paper' | 'mint' | 'solarized-light'
@@ -50,6 +51,12 @@ export interface ReaderSettings {
   highlightStyle: HighlightStyleName
   /** Show the time and battery level while in full screen. */
   fullscreenInfo: boolean
+  /** What the line under the page shows at its left, middle and right. A phone has no middle. */
+  footerLeft: FooterItem
+  footerMiddle: FooterItem
+  footerRight: FooterItem
+  /** The thin progress line along the bottom of the page. */
+  footerLine: FooterLine
   /** Show the "Continue reading" card at the top of the library. */
   showContinue: boolean
   /** A computer: a book opens in a window of its own, and the library stays in its window. */
@@ -296,6 +303,10 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   align: 'book',
   highlightStyle: 'highlight',
   fullscreenInfo: true,
+  footerLeft: 'chapterPages',
+  footerMiddle: 'none',
+  footerRight: 'pagePercent',
+  footerLine: 'off',
   showContinue: true,
   bookWindows: false,
   pageTurn: 'normal',
@@ -344,6 +355,8 @@ function load(): ReaderSettings {
     if (Array.isArray(shades) && shades.length === 5 && shades.every((c) => /^#[0-9a-f]{6}$/i.test(c))) s.highlightColors = shades
     if (saved.highlightStyle === 'highlight' || saved.highlightStyle === 'underline') s.highlightStyle = saved.highlightStyle
     if (typeof saved.fullscreenInfo === 'boolean') s.fullscreenInfo = saved.fullscreenInfo
+    for (const place of ['footerLeft', 'footerMiddle', 'footerRight'] as const) if (FOOTER_ITEMS.includes(saved[place]!)) s[place] = saved[place]!
+    if (FOOTER_LINES.includes(saved.footerLine!)) s.footerLine = saved.footerLine!
     if (typeof saved.showContinue === 'boolean') s.showContinue = saved.showContinue
     if (typeof saved.bookWindows === 'boolean') s.bookWindows = saved.bookWindows
     if (typeof saved.animations === 'boolean') s.animations = saved.animations
