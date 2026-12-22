@@ -38,6 +38,7 @@
   import SyncSection from '../sync/SyncSection.svelte'
   import UpdateSection from '../updates/UpdateSection.svelte'
   import ReminderSection from './ReminderSection.svelte'
+  import FooterSection from './FooterSection.svelte'
   import VoicesSection from './VoicesSection.svelte'
   import { voicesHere } from '../reader/voices.svelte'
   import { hasAndroidEngines } from '../reader/speech'
@@ -58,7 +59,7 @@
   type Section =
     | 'pdf' | 'theme' | 'highlights' | 'css' | 'font' | 'spacing' | 'layout' | 'buttons' | 'turn' | 'margins'
     | 'library' | 'reminder' | 'lookup' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'update' | 'about'
-    | 'language' | 'voices'
+    | 'language' | 'voices' | 'footer'
   interface TabInfo { id: Tab; label: string; icon: IconName; about?: string; sections: Section[] }
   /** Colours offered for the sentence being read aloud; the picker next to them takes any. */
   const ALOUD_COLORS = ['#ffc400', '#4fb866', '#4a95ee', '#ec5f95', '#ff8a3d', '#9a78e8']
@@ -66,14 +67,14 @@
   const PANEL_TABS: TabInfo[] = [
     { id: 'theme', label: t('set.tabTheme'), icon: 'palette', sections: ['theme', 'css'] },
     { id: 'text', label: t('set.tabText'), icon: 'font', sections: ['font', 'spacing'] },
-    { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', sections: ['pdf', 'layout', 'turn', 'margins', 'buttons'] },
+    { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', sections: ['pdf', 'layout', 'turn', 'margins', 'footer', 'buttons'] },
     { id: 'highlights', label: t('set.tabSelection'), icon: 'marker', sections: ['highlights', 'lookup'] },
     { id: 'screen', label: t('set.tabScreen'), icon: 'screen', sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
   ]
   const PAGE_TABS: TabInfo[] = [
     { id: 'theme', label: t('set.tabAppearance'), icon: 'palette', about: t('set.aboutAppearance'), sections: ['language', 'theme', 'highlights'] },
     { id: 'text', label: t('set.tabText'), icon: 'font', about: t('set.aboutText'), sections: ['font', 'spacing'] },
-    { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', about: t('set.aboutPages'), sections: ['layout', 'turn', 'margins', 'buttons', 'pdf'] },
+    { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', about: t('set.aboutPages'), sections: ['layout', 'turn', 'margins', 'footer', 'buttons', 'pdf'] },
     { id: 'lookup', label: t('set.tabSelection'), icon: 'search', about: t('set.aboutSelection'), sections: ['lookup'] },
     { id: 'library', label: t('set.tabLibrary'), icon: 'book', about: t('set.aboutLibrary'), sections: ['library', 'reminder'] },
     ...(voicesHere || hasAndroidEngines
@@ -532,12 +533,13 @@
       />
     </section>
     {/if}
-    {#if show('buttons') && isMobile}
-      <section>
-        <h3>{t('set.buttons')}</h3>
-        {@render toggle(t('set.volumeKeys'), settings.volumeKeys, (volumeKeys) => updateSettings({ volumeKeys }))}
-      </section>
-    {/if}
+  {/if}
+  {#if show('footer')}<FooterSection />{/if}
+  {#if !fixedLayout && show('buttons') && isMobile}
+    <section>
+      <h3>{t('set.buttons')}</h3>
+      {@render toggle(t('set.volumeKeys'), settings.volumeKeys, (volumeKeys) => updateSettings({ volumeKeys }))}
+    </section>
   {/if}
   {#if page && show('pdf')}{@render pdfPages()}{/if}
 

@@ -9,6 +9,12 @@ each with a list.
 
 ## Unreleased
 
+### New
+
+- Choose what the line under the page shows: pages or time left in the chapter or the book, the page, the percent or a
+  clock, and a thin progress line. It is in Settings → Pages, and the time left learns how fast you read.
+- While a book is read aloud, the time left to listen, in the chapter and in the book, shows under the player.
+
 ## 0.14.0 — 2026-12-20
 
 ### New
