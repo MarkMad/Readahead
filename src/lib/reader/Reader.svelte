@@ -7,7 +7,9 @@
   import '../../../vendor/foliate-js/view.js'
   import { Overlayer } from '../../../vendor/foliate-js/overlayer.js'
   import type { FoliateView, FoliateRelocate, PageInfo, TocItem } from '../formats/foliate'
-  import { ScreenPages, pageInfoFrom, formatPage, formatPercent } from './pageinfo'
+  import { ScreenPages, pageInfoFrom } from './pageinfo'
+  import { createReadingLeft } from './readingLeft.svelte'
+  import PageFooter from './PageFooter.svelte'
   import { onText, sleep, toWindowPoint } from './domGeom'
   import { computeTicks, computeTocPages, placeToc, type TocPlace } from './tocMetrics'
   import { createPanGesture } from './panGesture'
@@ -67,6 +69,8 @@
   let screens: ScreenPages | null = null
   let chapter = $state('')
   let page = $state<PageInfo | null>(null)
+  /** How much is left of the chapter and the book, for the line under the page. */
+  const left = createReadingLeft({ getView: () => view, getPage: () => page, getScreens: () => screens })
   let error = $state('')
   let settingsOpen = $state(false)
   /** Where the pointer last was, in window coordinates. */
@@ -134,6 +138,10 @@
 
   /** The read aloud player is up (ReadAloud.svelte). */
   let aloud = $state(false)
+  $effect(() => {
+    if (aloud) left.interrupt()
+    else left.stopListening()
+  })
   /** A narrated book (EPUB 3 media overlays): read it with the synthetic voice instead of its recording. */
   let synthetic = $state(false)
   /** Where the player starts when it opens from selected text; else at the page. */
@@ -452,6 +460,7 @@
     chapter = detail.tocItem?.label ?? ''
     tocHref = detail.tocItem?.href ?? ''
     here = { cfi: detail.cfi }
+    left.update(detail)
     queueSave({
       location: detail.cfi,
       progress: page && page.total > 0 ? (page.current + 1) / page.total : detail.fraction,
@@ -656,6 +665,7 @@
       relocatedAt = detail.cfi
       userActive() // the book's own frame does not pass touches up to the page
       settle(detail)
+      if (!aloud) left.turned(detail)
       fnLayout.arrangePage()
       if (selCtrl.handles) selCtrl.placeHandles()
     })
@@ -693,6 +703,7 @@
     // selection) go to the iframe, not the window, so forward them.
     v.addEventListener('load', (e) => {
       const { doc, index } = (e as CustomEvent<{ doc: Document; index: number }>).detail
+      left.loaded(doc, index)
       doc.addEventListener('keydown', onKey)
       darkenPage(doc, settings.pdfInvert)
       // Events inside the book's frame don't reach the window; its coordinates are the frame's own. A fixed page
@@ -783,6 +794,7 @@
     toc = v.book.toc ?? null
     applySettings(settings)
     screens = new ScreenPages(v.book.sections)
+    left.open(v)
     await hlCtrl.load()
     await bookmarkCtrl.load()
     await charCtrl.load()
@@ -907,6 +919,7 @@
   }
 </script>
 
+<svelte:document onvisibilitychange={() => left.interrupt()} />
 <!-- Mouse side buttons (3 = back, 4 = forward) navigate like Alt+Left / Alt+Right. -->
 <svelte:window
   onkeydown={onKey}
@@ -1149,6 +1162,7 @@
           startAt={aloudFrom}
           onClose={() => ((aloud = false), (aloudFrom = null))}
           onSwitch={(from) => ((aloudFrom = from), (synthetic = true))}
+          onPlace={left.listen}
         />
       {:else}
         <ReadAloud
@@ -1157,6 +1171,7 @@
           startAt={aloudFrom}
           onClose={() => ((aloud = false), (aloudFrom = null))}
           onSwitch={view.mediaOverlay ? (from) => ((aloudFrom = from), (synthetic = false)) : undefined}
+          onPlace={left.listen}
         />
       {/if}
     </div>
@@ -1168,15 +1183,14 @@
     onGoTo={(href) => view?.goTo(href)}
     onExternalLink={openOutside}
   />
-  <footer class:faded={controlsVisible}>
+  {#snippet foldedNotes()}
     {#if fnLayout.pageNotes.length && fnLayout.collapsed && !noteOpen && !fnLayout.notesInPage}
       <button type="button" class="fn-pill" onclick={() => (fnLayout.collapsed = false)}>
         {fnLayout.pageNotes.map((n) => `[${n.marker}]`).join(' ')}
       </button>
     {/if}
-    <span class="num">{formatPage(page)}</span>
-    <span class="num pct">{formatPercent(page)}</span>
-  </footer>
+  {/snippet}
+  <PageFooter {page} {left} faded={controlsVisible} lead={foldedNotes} />
 
   <ReaderControls
     {book}
@@ -1357,12 +1371,12 @@
   /* The read aloud player gets a strip of its own under the page, so it never covers the line being read. */
   .reader.aloud { margin-bottom: 52px; }
   .reader.settling { transition: transform 0.2s ease-out; }
-  footer .fn-pill {
-    margin-right: auto; min-height: 0; padding: 0.05rem 0.45rem; border: none; border-radius: 999px;
+  .fn-pill {
+    flex-shrink: 0; min-height: 0; padding: 0.05rem 0.45rem; border: none; border-radius: 999px;
     background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);
     font: inherit; font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer;
   }
-  footer .fn-pill:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+  .fn-pill:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
   /* What a pull down on the page will do, in the space it opens above the page. */
   .pull {
     position: absolute; top: var(--footer-h); left: 0; right: 0; z-index: 2; overflow: hidden;
@@ -1373,10 +1387,6 @@
   .pull.ready { color: var(--accent); }
   .pull-tag { display: flex; transition: transform 0.15s; }
   .pull.ready .pull-tag { transform: scale(1.2); }
-  footer { display: flex; align-items: center; justify-content: flex-end; gap: 1rem; height: var(--footer-h); flex-shrink: 0; padding: 0 1rem; font-size: 0.8rem; color: var(--muted); transition: opacity 150ms ease; }
-  footer.faded { opacity: 0; }
-  .num { font-variant-numeric: tabular-nums; }
-  .pct { min-width: 3.5em; text-align: right; }
   .error { position: absolute; top: 0.5rem; left: 1rem; right: 1rem; z-index: 5; margin: 0; color: var(--danger); }
   /* The read aloud player floats above the page numbers, and hides while the bottom bar is up. */
   .aloud-slot { position: absolute; left: 0; right: 0; bottom: calc(var(--footer-h) - 4px); z-index: 30; pointer-events: none; transition: opacity 160ms ease; }
