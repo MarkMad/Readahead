@@ -66,6 +66,9 @@ pub enum SettingKind {
     Text {
         #[serde(default)]
         default: String,
+        /// A key or a password: shown as dots.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        secret: bool,
     },
     Number {
         default: f64,

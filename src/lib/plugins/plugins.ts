@@ -10,7 +10,8 @@ export const pluginsHere = !isWeb && !isMobile
 /** A setting a plugin offers, from its manifest: the app draws it and keeps its value. */
 export type Setting = { key: string; name: string; description: string } & (
   | { type: 'toggle'; default: boolean }
-  | { type: 'text'; default: string }
+  /** `secret`: a key or a password, shown as dots. */
+  | { type: 'text'; default: string; secret?: boolean }
   | { type: 'number'; default: number; min: number; max: number; step: number }
   | { type: 'select'; default: string; options: { value: string; name: string }[] }
   | { type: 'color'; default: string }
