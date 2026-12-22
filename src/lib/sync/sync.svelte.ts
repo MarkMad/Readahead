@@ -4,17 +4,26 @@ import { t as tr, locale } from '../i18n'
 /** "5 min ago" in the reader's language. */
 const since = new Intl.RelativeTimeFormat(locale, { style: 'short', numeric: 'auto' })
 
+/** Somewhere the library syncs with (Place in src-tauri/src/sync/places.rs). There can be several. */
+export type SyncPlace = {
+  id: string
+  lastSync: number | null
+  /** Turned off for now, still set up: nothing syncs with it until it is turned on again. */
+  paused: boolean
+  /** What went wrong in the last sync with it. */
+  error: string | null
+} & (
+  | { kind: 'folder'; path: string }
+  | { kind: 'gdrive'; clientId: string | null }
+  | { kind: 'webdav'; url: string; user: string }
+)
+
 export interface SyncStatus {
-  provider: 'folder' | 'gdrive' | null
-  folder: string | null
-  gdriveClientId: string | null
+  places: SyncPlace[]
   /** This build has a Google client of its own, so signing in needs no setup. */
   gdriveBuiltin: boolean
   /** Books deleted from this device only, which syncing skips. */
   excluded: number
-  lastSync: number | null
-  /** Turned off for now, still signed in: nothing syncs until it is turned on again. */
-  paused: boolean
 }
 
 export interface SyncReport {
@@ -31,6 +40,7 @@ export const sync = $state({
   /** What the last sync did, in words ("2 books downloaded"). */
   summary: '',
   busy: false,
+  /** Why the last thing asked for failed. What is wrong with a place is in its `error`; `syncProblem` has both. */
   error: '',
   /** Bumped whenever a sync changed this device's books, so the library can reload. */
   changes: 0,
@@ -73,11 +83,31 @@ function summarize(r: SyncReport): string {
     .join(', ')
 }
 
-/** Set up and turned on: the books sync. */
-export const syncActive = () => !!sync.status?.provider && !sync.status.paused
+/** Set up, turned on or not. */
+export const syncSetUp = () => !!sync.status?.places.length
+/** The places that are turned on. */
+export const activePlaces = () => sync.status?.places.filter((p) => !p.paused) ?? []
 
+/** What a place is called: the service, the folder's own name, or the server. */
+export function placeName(p: SyncPlace): string {
+  if (p.kind === 'gdrive') return 'Google Drive'
+  if (p.kind === 'folder') return p.path.split(/[\\/]/).filter(Boolean).pop() ?? p.path
+  return p.url.split('/')[2] ?? p.url
+}
+
+/** What is wrong with syncing, if anything: each place by name when there are several. */
+export function syncProblem(): string {
+  const several = (sync.status?.places.length ?? 0) > 1
+  if (sync.error) return sync.error
+  return activePlaces()
+    .filter((p) => p.error)
+    .map((p) => (several ? `${placeName(p)}: ${p.error}` : p.error))
+    .join('\n')
+}
+
+/** Sync with every place that is turned on. */
 export async function syncNow() {
-  if (sync.status?.paused) return
+  if (sync.status && !activePlaces().length) return
   const report = await guarded(() => invoke<SyncReport>('sync_now'))
   await loadSyncStatus()
   // Even a sync that ended in an error may have fetched books, so the library reloads either way.
@@ -86,15 +116,22 @@ export async function syncNow() {
   return report
 }
 
-export const connectFolder = (path: string) =>
-  guarded(async () => {
-    await invoke('sync_use_folder', { path })
+/** Set up a place, and start syncing with it. Whether it was set up: the first sync may take long, and is not waited for. */
+async function connect(action: () => Promise<unknown>): Promise<boolean> {
+  const connected = await guarded(async () => {
+    await action()
     await loadSyncStatus()
-  }).then(() => (sync.error ? undefined : syncNow()))
+    return true
+  })
+  if (connected) void syncNow()
+  return !!connected
+}
+
+export const connectFolder = (path: string) => connect(() => invoke('sync_use_folder', { path }))
 
 /** With no client given, the one built into the app is used. */
-export async function connectGoogleDrive(clientId?: string, clientSecret?: string) {
-  if (sync.busy) return
+export async function connectGoogleDrive(clientId?: string, clientSecret?: string): Promise<boolean> {
+  if (sync.busy) return false
   let giveUp: ReturnType<typeof setTimeout> | undefined
   const tooLong = new Promise<never>((_, reject) => {
     giveUp = setTimeout(() => {
@@ -104,19 +141,21 @@ export async function connectGoogleDrive(clientId?: string, clientSecret?: strin
   })
   sync.signInUntil = Date.now() + SIGN_IN_MS
   try {
-    await guarded(async () => {
-      await Promise.race([
+    return await connect(() =>
+      Promise.race([
         invoke('sync_connect_gdrive', { clientId: clientId || null, clientSecret: clientSecret || null }),
         tooLong,
-      ])
-      await loadSyncStatus()
-    })
+      ]),
+    )
   } finally {
     clearTimeout(giveUp)
     sync.signInUntil = null
   }
-  if (!sync.error) return syncNow()
 }
+
+/** Checks the server and the password first: nothing is kept if they are wrong. */
+export const connectWebdav = (url: string, user: string, password: string) =>
+  connect(() => invoke('sync_connect_webdav', { url, user, password }))
 
 /** Stop waiting for the browser during a Google sign-in. */
 export const cancelSignIn = () => invoke('sync_cancel_sign_in')
@@ -137,18 +176,18 @@ export function ago(t: number, now = Date.now()) {
   return new Date(t).toLocaleDateString(locale)
 }
 
-/** Turn syncing off for now (signed in still), or on again, which syncs at once. */
-export async function setSyncPaused(paused: boolean) {
+/** Turn syncing with a place off for now (signed in still), or on again, which syncs at once. */
+export async function setSyncPaused(id: string, paused: boolean) {
   await guarded(async () => {
-    await invoke('sync_set_paused', { paused })
+    await invoke('sync_set_paused', { id, paused })
     await loadSyncStatus()
   })
   if (!paused && !sync.error) await syncNow()
 }
 
-export const disconnectSync = () =>
+export const disconnectSync = (id: string) =>
   guarded(async () => {
-    await invoke('sync_disconnect')
+    await invoke('sync_disconnect', { id })
     await loadSyncStatus()
   })
 
@@ -158,5 +197,5 @@ export async function autoSync() {
   if (Date.now() - last < 30_000) return
   last = Date.now()
   await loadSyncStatus().catch(() => {})
-  if (syncActive()) await syncNow()
+  if (activePlaces().length) await syncNow()
 }

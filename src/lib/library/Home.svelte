@@ -46,7 +46,7 @@
   import { currentBook, isFinished, visibleBooks, type Sort, type Layout } from './libraryView'
   import { remindAbout } from '../settings/reminder'
   import PullToSync from '../sync/PullToSync.svelte'
-  import { sync, autoSync, syncNow, loadSyncStatus } from '../sync/sync.svelte'
+  import { sync, autoSync, syncNow, syncSetUp, loadSyncStatus } from '../sync/sync.svelte'
   import { settings, updateSettings } from '../settings/settings.svelte'
   import { pins, isPinned, togglePin } from './pins.svelte'
   import { selection, clearSelection, isSelected, startSelecting } from './selection.svelte'
@@ -510,7 +510,7 @@
   }
 
   /** Whether a sync service is set up: books then have a sync status and sync actions. */
-  const syncOn = $derived(!!sync.status?.provider)
+  const syncOn = $derived(syncSetUp())
 
   /** Ask how a book goes (in a dialog of the app's own); a synced book may be removed from here only, or everywhere. */
   function remove(book: Book, everywhere?: boolean) {

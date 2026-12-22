@@ -2,9 +2,9 @@
   import { t } from '../i18n'
   import { onMount } from 'svelte'
   import Icon from '../ui/Icon.svelte'
-  import { sync, syncNow, ago } from './sync.svelte'
+  import { sync, syncNow, syncProblem, activePlaces, placeName, ago } from './sync.svelte'
 
-  // Shown in the title bar while Google Drive is the sync target: one glance says
+  // Shown in the title bar while syncing over the internet (Google Drive or a WebDAV server): one glance says
   // whether everything is up to date, and a click syncs now.
   let now = $state(Date.now())
   onMount(() => {
@@ -12,20 +12,24 @@
     return () => clearInterval(timer)
   })
 
-  const phase = $derived(sync.busy ? 'busy' : sync.error ? 'error' : 'ok')
+  const places = $derived(activePlaces())
+  const names = $derived(places.map(placeName).join(', '))
+  /** The place that has waited longest says how fresh it all is; none if one hasn't synced yet. */
+  const oldest = $derived(places.every((p) => p.lastSync) ? Math.min(...places.map((p) => p.lastSync!)) : null)
+  const phase = $derived(sync.busy ? 'busy' : syncProblem() ? 'error' : 'ok')
 
   const label = $derived(
     phase === 'busy'
-      ? t('sync.withDrive')
+      ? t('sync.syncing')
       : phase === 'error'
-        ? t('sync.problemRetry', { error: sync.error })
-        : sync.status?.lastSync
-          ? t('sync.driveSynced', { ago: ago(sync.status.lastSync, now), summary: sync.summary ? ` (${sync.summary})` : '' })
-          : t('sync.driveNotYet'),
+        ? t('sync.problemRetry', { error: syncProblem() })
+        : oldest
+          ? t('sync.placeSynced', { place: names, ago: ago(oldest, now), summary: sync.summary ? ` (${sync.summary})` : '' })
+          : t('sync.placeNotYet', { place: names }),
   )
 </script>
 
-{#if sync.status?.provider === 'gdrive' && !sync.status.paused}
+{#if places.some((p) => p.kind !== 'folder')}
   <button
     class="ghost nav sync"
     class:error={phase === 'error'}

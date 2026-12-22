@@ -11,15 +11,20 @@ const KEYS = ['sync.provider', 'sync.folder', 'sync.gdrive.client_id', 'sync.las
 
 const commands: Record<string, Handler> = {
   sync_status(c) {
+    // The browser syncs with Google Drive only: it can't reach a folder, and WebDAV servers don't let web pages in.
+    const drive = {
+      id: 'gdrive',
+      kind: 'gdrive',
+      clientId: null,
+      lastSync: Number(metaGet(c.db, 'sync.last')) || null,
+      paused: metaGet(c.db, 'sync.paused') !== null,
+      error: null,
+    }
     return {
-      provider: metaGet(c.db, 'sync.provider'),
-      folder: null,
-      gdriveClientId: null,
+      places: metaGet(c.db, 'sync.provider') === 'gdrive' ? [drive] : [],
       // The server holds the Google client, so signing in needs no setup.
       gdriveBuiltin: true,
       excluded: c.db.one<{ n: number }>('SELECT COUNT(*) AS n FROM excluded')?.n ?? 0,
-      lastSync: Number(metaGet(c.db, 'sync.last')) || null,
-      paused: metaGet(c.db, 'sync.paused') !== null,
     }
   },
 

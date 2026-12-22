@@ -3,7 +3,7 @@
   import { onMount } from 'svelte'
   import Icon from '../ui/Icon.svelte'
   import { bookDrag } from '../library/bookDrag'
-  import { sync, syncNow } from './sync.svelte'
+  import { sync, syncNow, syncProblem, syncSetUp, activePlaces } from './sync.svelte'
 
   // Pull the library down from its top to sync (phones). It sits first in the scrolling page and listens on it.
   let { say }: { say: (message: string, done?: boolean) => void } = $props()
@@ -65,14 +65,14 @@
   })
 
   async function run() {
-    if (!sync.status?.provider) return say(t('sync.notSetUp'))
-    if (sync.status.paused) return say(t('sync.offPull'))
+    if (!syncSetUp()) return say(t('sync.notSetUp'))
+    if (!activePlaces().length) return say(t('sync.offPull'))
     working = true
     // One may be running already (the app syncs by itself): wait for that one.
     if (sync.busy) while (sync.busy) await new Promise((r) => setTimeout(r, 200))
     else await syncNow()
     working = false
-    if (sync.error) say(t('sync.problem', { error: sync.error }))
+    if (syncProblem()) say(t('sync.problem', { error: syncProblem() }))
     else say(sync.summary ? t('sync.syncedSummary', { summary: sync.summary }) : t('sync.upToDate'), true)
   }
 </script>
