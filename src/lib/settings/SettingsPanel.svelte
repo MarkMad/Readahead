@@ -48,6 +48,8 @@
   import { isMobile, isWeb } from '../platform/platform'
   import { pluginsHere } from '../plugins/plugins'
   import PluginsSection from '../plugins/PluginsSection.svelte'
+  import PluginsInBook from '../plugins/PluginsInBook.svelte'
+  import { inBook } from '../plugins/plugins.svelte'
   import { canOpenWindows } from '../platform/bookWindows'
   import { LANGUAGES, SEARCH_ENGINES, TRANSLATORS, phoneTranslator, textApps, usableAddress } from '../lookup/lookup'
 
@@ -92,7 +94,12 @@
   const page = $derived(placement === 'page')
   /** Fixed-layout books (PDFs, comics) have no text to reflow: no Text tab, and Pages only for a PDF's own choices. */
   const tabs = $derived(
-    page ? PAGE_TABS : PANEL_TABS.filter((t) => !fixedLayout || (t.id === 'pages' ? pdf : t.id !== 'text')),
+    page
+      ? PAGE_TABS
+      : [
+          ...PANEL_TABS.filter((t) => !fixedLayout || (t.id === 'pages' ? pdf : t.id !== 'text')),
+          ...(inBook().length ? [{ id: 'plugins', label: t('plug.tab'), icon: 'puzzle', sections: ['plugins'] } satisfies TabInfo] : []),
+        ],
   )
   // svelte-ignore state_referenced_locally (a panel never changes its placement)
   let tab = $state<Tab>(lastTab[placement])
@@ -562,7 +569,7 @@
   {#if show('reminder') && reminders}<ReminderSection />{/if}
   {#if show('voices')}<VoicesSection />{/if}
   {#if show('sync')}<SyncSection />{/if}
-  {#if show('plugins')}<PluginsSection />{/if}
+  {#if show('plugins')}{#if page}<PluginsSection />{:else}<PluginsInBook />{/if}{/if}
 
   {#if show('brightness')}
   <section>

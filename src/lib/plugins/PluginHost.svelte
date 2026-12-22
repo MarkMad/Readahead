@@ -1,51 +1,97 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { fade } from 'svelte/transition'
   import { t } from '../i18n'
   import { openLink } from '../platform/links'
   import ConfirmDialog from '../ui/ConfirmDialog.svelte'
   import Icon from '../ui/Icon.svelte'
+  import { animDuration } from '../ui/motion'
   import { settings } from '../settings/settings.svelte'
   import CommandPalette from './CommandPalette.svelte'
-  import { closePanel, frameOf, pluginKey, plugins, runPlugins } from './plugins.svelte'
+  import { closeDialog, closePanel, frameOf, pluginKey, plugins, runPlugins } from './plugins.svelte'
   import { reading } from './reading'
 
-  // Where a window's plugins live, for as long as the window does: their frames, all in the one panel at the right that
-  // shows one of them at a time (a frame that is moved in the page starts again, so they never are), and what they put
-  // over the app: a notice, the list of commands, a link to open.
+  // Where a window's plugins live, for as long as the window does, and what they put over the app: a panel, a dialog, a
+  // notice, the list of commands, a link to open. A frame that is moved in the page starts again, so the plugins' frames
+  // stay where they are and are only laid over the panel or the dialog, whose edges and titles are the app's own.
   let place: HTMLElement
   onMount(() => runPlugins(place))
 
-  const open = $derived(plugins.panel)
+  const panel = $derived(plugins.panel)
+  const dialog = $derived(plugins.dialog)
   /** The title stays while the panel slides out. */
   let last = $state({ name: '', from: '' })
   $effect(() => {
-    if (open) last = { name: open.name, from: open.from }
+    if (panel) last = { name: panel.name, from: panel.from }
   })
+
+  let win = $state({ width: innerWidth, height: innerHeight })
+  const HEAD = 52
+  /** Where the dialog is: in the middle, as tall as what is in it, up to most of the window. */
+  const card = $derived.by(() => {
+    if (!dialog) return null
+    const width = Math.min(dialog.width, win.width - 32)
+    const height = Math.min(Math.max(dialog.height, 60), win.height * 0.85 - HEAD)
+    return { width, height, left: (win.width - width) / 2, top: (win.height - height - HEAD) / 2 }
+  })
+
   $effect(() => {
-    const shown = open ? frameOf(open.plugin) : null
-    for (const frame of place.querySelectorAll('iframe')) frame.classList.toggle('shown', frame === shown)
-    shown?.focus()
+    const inPanel = panel && frameOf(panel.plugin)
+    const inDialog = dialog && frameOf(dialog.plugin)
+    for (const frame of place.querySelectorAll('iframe')) {
+      frame.classList.toggle('dialog', frame === inDialog)
+      frame.classList.toggle('panel', frame === inPanel && frame !== inDialog)
+      frame.style.cssText =
+        frame === inDialog && card
+          ? `left: ${card.left}px; top: ${card.top + HEAD}px; width: ${card.width}px; height: ${card.height}px`
+          : ''
+    }
+  })
+  // The keyboard goes with what has just opened.
+  $effect(() => {
+    if (dialog) frameOf(dialog.plugin)?.focus()
+    else if (panel) frameOf(panel.plugin)?.focus()
   })
 
   function keydown(e: KeyboardEvent) {
-    // With a book open the reader's own Escape closes it, as it does the notes.
-    if (e.key === 'Escape' && open && !reading() && !plugins.palette && !document.querySelector('[aria-modal="true"]')) {
-      e.stopImmediatePropagation()
-      closePanel()
-    }
+    if (e.key !== 'Escape' || plugins.link) return
+    // With a book open the reader's own Escape closes the panel, as it does the notes.
+    if (dialog) closeDialog()
+    else if (panel && !reading() && !plugins.palette && !document.querySelector('[aria-modal="true"]')) closePanel()
+    else return
+    e.stopImmediatePropagation()
   }
 </script>
 
-<svelte:window onkeydowncapture={keydown} onkeydown={pluginKey} />
+<svelte:window onkeydowncapture={keydown} onkeydown={pluginKey} onresize={() => (win = { width: innerWidth, height: innerHeight })} />
 
-<aside class:open={!!open} class:still={!settings.animations} inert={!open} aria-label={last.name}>
+<div class="frames" class:still={!settings.animations} bind:this={place}></div>
+
+<aside class:open={!!panel} class:still={!settings.animations} inert={!panel} aria-label={last.name}>
   <header>
     <h2>{last.name}</h2>
     {#if last.from !== last.name}<span>{last.from}</span>{/if}
     <button class="ghost nav" onclick={closePanel} title={t('ui.close')} aria-label={t('ui.close')}><Icon name="close" size={18} /></button>
   </header>
-  <div class="frames" bind:this={place}></div>
 </aside>
+
+{#if dialog && card}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="backdrop" onclick={closeDialog} transition:fade={{ duration: animDuration(150) }}></div>
+  <div
+    class="card"
+    role="dialog"
+    aria-modal="true"
+    aria-label={dialog.title}
+    style="left: {card.left}px; top: {card.top}px; width: {card.width}px; height: {card.height + HEAD}px"
+  >
+    <header>
+      <h2>{dialog.title}</h2>
+      <span>{dialog.from}</span>
+      <button class="ghost nav" onclick={closeDialog} title="{t('ui.close')} (Esc)" aria-label={t('ui.close')}><Icon name="close" size={18} /></button>
+    </header>
+  </div>
+{/if}
 
 {#if plugins.palette}<CommandPalette />{/if}
 
@@ -76,13 +122,25 @@
   }
   aside.open { transform: none; visibility: visible; transition-delay: 0s; }
   aside.still { transition: none; }
-  header { display: flex; align-items: baseline; gap: 0.5rem; padding: 0.6rem 0.4rem 0.4rem 1rem; }
+  header { display: flex; align-items: center; gap: 0.5rem; height: 44px; flex-shrink: 0; padding: 0 0.4rem 0 1rem; }
   h2 { margin: 0; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   header span { flex: 1; min-width: 0; color: var(--muted); font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  header button { margin-left: auto; align-self: center; flex-shrink: 0; }
-  .frames { flex: 1; min-height: 0; position: relative; }
-  .frames > :global(iframe) { position: absolute; inset: 0; width: 100%; height: 100%; border: none; visibility: hidden; }
-  aside.open .frames > :global(iframe.shown) { visibility: visible; }
+  header button { margin-left: auto; flex-shrink: 0; }
+  /* The frames: out of sight, or over the panel (under its header) or the dialog's card (under its title). */
+  .frames { display: contents; }
+  .frames > :global(iframe) {
+    position: fixed; top: 90px; right: 0; z-index: 13; width: min(339px, 90%); height: calc(100% - 90px); border: none;
+    transform: translateX(100%); visibility: hidden; transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 220ms;
+  }
+  .frames > :global(iframe.panel) { transform: none; visibility: visible; transition-delay: 0s; }
+  .frames > :global(iframe.dialog) { right: auto; z-index: 98; transform: none; visibility: visible; transition: none; border-radius: 0 0 18px 18px; }
+  .frames.still > :global(iframe) { transition: none; }
+  .backdrop { position: fixed; inset: 0; z-index: 96; background: rgb(0 0 0 / 0.45); }
+  .card {
+    position: fixed; z-index: 97; overflow: hidden; border-radius: 18px; background: var(--bg); color: var(--fg);
+    box-shadow: 0 18px 50px rgb(0 0 0 / 0.35), 0 0 0 1px color-mix(in srgb, var(--muted) 25%, transparent);
+  }
+  .card header { height: 52px; padding: 0 0.6rem 0 1.25rem; }
   .notice {
     position: fixed; left: 1rem; right: 1rem; bottom: 2.6rem; z-index: 95; margin: 0 auto; width: fit-content; max-width: 28rem;
     padding: 0.45rem 0.9rem; border-radius: 18px; font-size: 0.82rem; line-height: 1.35; overflow-wrap: anywhere;

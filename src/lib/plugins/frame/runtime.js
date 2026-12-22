@@ -57,6 +57,7 @@ function run({ manifest, granted, app, settings, look }, port) {
   /** What the plugin gave to be called back: by kind, then by id. */
   const commands = new Map()
   const actions = new Map()
+  const bookActions = new Map()
   const panels = new Map()
   const decorations = new Map()
   const listeners = new Map()
@@ -64,6 +65,7 @@ function run({ manifest, granted, app, settings, look }, port) {
   let values = settings
   let plugin = null
   let shown = null
+  let dialog = null
 
   // ---- The port
 
@@ -110,6 +112,7 @@ function run({ manifest, granted, app, settings, look }, port) {
   const asked = {
     command: (id) => commands.get(id)?.(),
     action: (id, selection) => actions.get(id)?.(selection),
+    bookAction: (id, book) => bookActions.get(id)?.(book),
     event: (name, detail) => Promise.all([...(listeners.get(name) ?? [])].map((f) => guarded(() => f(detail)))),
     look: applyLook,
     settings(next) {
@@ -134,6 +137,16 @@ function run({ manifest, granted, app, settings, look }, port) {
       if (!was) return
       await guarded(() => was.panel.close?.())
       was.el.remove()
+    },
+    /** The reader closed the dialog, or it was closed from here. */
+    async closeDialog() {
+      const was = dialog
+      dialog = null
+      if (!was) return
+      was.size.disconnect()
+      await guarded(() => was.close?.())
+      was.box.remove()
+      shown?.el.removeAttribute('hidden')
     },
     /** Where in each piece of text a decoration goes: [piece, start, end, style, piece, start, …]. */
     async decorate(id, blocks) {
@@ -214,6 +227,36 @@ function run({ manifest, granted, app, settings, look }, port) {
     }
   }
 
+  /** A dialog over the app: `open` fills it. It is as tall as what is in it. */
+  function openDialog({ title, width, open, close }) {
+    fn(open, 'open')
+    if (dialog) asked.closeDialog()
+    const box = document.createElement('div')
+    const inside = document.createElement('div')
+    box.className = 'ra-dialog'
+    box.append(inside)
+    const size = new ResizeObserver(() => call('dialog.size', inside.offsetHeight).catch(() => {}))
+    const mine = { box, close, size }
+    dialog = mine
+    // One page, two places: a panel of this plugin waits while its dialog is up.
+    shown?.el.setAttribute('hidden', '')
+    document.body.append(box)
+    const end = () => {
+      if (dialog !== mine) return
+      call('dialog.close').catch(report)
+      asked.closeDialog()
+    }
+    call('dialog.open', { title, width })
+      .then(async () => {
+        await open(inside, end)
+        if (dialog !== mine) return
+        size.observe(inside)
+        inside.querySelector('[autofocus], input, textarea, select, button')?.focus()
+      })
+      .catch((e) => (end(), report(e)))
+    return { close: end }
+  }
+
   /** Make an element: `el('button', { class: 'ghost', onclick: save }, 'Save')`. HTML as text is not accepted here. */
   function el(tag, attributes, ...children) {
     const node = document.createElement(tag)
@@ -252,11 +295,13 @@ function run({ manifest, granted, app, settings, look }, port) {
 
     addCommand: ({ id, name, icon, hotkey, where, run }) => add('command', commands, id, fn(run, 'run'), { name, icon, hotkey, where }),
     addSelectionAction: ({ id, name, icon, run }) => add('action', actions, id, fn(run, 'run'), { name, icon }),
+    addBookAction: ({ id, name, icon, run }) => add('bookAction', bookActions, id, fn(run, 'run'), { name, icon }),
     addPanel: ({ id, name, icon, open, close }) => ({
       ...add('panel', panels, id, { open: fn(open, 'open'), close }, { name, icon }),
       show: () => call('panel.show', id),
       hide: () => call('panel.hide', id),
     }),
+    openDialog,
     notice: (message) => call('notice', String(message)),
 
     settings: {

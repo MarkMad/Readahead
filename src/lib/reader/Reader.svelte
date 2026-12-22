@@ -238,7 +238,10 @@
   $effect(() => {
     const on = !!plugins.panel
     untrack(() => {
-      if (on) drawer = 'plugin'
+      if (on) {
+        drawer = 'plugin'
+        closeSettings() // they would cover it
+      }
       else if (drawer === 'plugin') drawer = null
     })
   })

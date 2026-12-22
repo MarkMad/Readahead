@@ -1,17 +1,19 @@
 import { listen } from '@tauri-apps/api/event'
 import { getVersion } from '@tauri-apps/api/app'
 import { untrack } from 'svelte'
+import type { Book } from '../library/library'
+import { selection } from '../library/selection.svelte'
 import { lang } from '../i18n'
 import { isMobile } from '../platform/platform'
 import { isDark, settings } from '../settings/settings.svelte'
-import { answer, bookFor, EVENTS, pressed, type Host } from './calls'
+import { answer, bookFor, EVENTS, pressed, type AddedKind, type Host } from './calls'
 import { addDecoration, decorationCss, refreshDecoration, removeDecoration } from './decorations'
 import { hasIcon, type IconName } from '../ui/Icon.svelte'
 import { listPlugins, missing, pluginsHere, pluginStamp, savePluginSettings, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
 import { onReading, reading, type Kind } from './reading'
 import { openRealm, type Realm } from './realm'
 
-/** Something a plugin added: a command, a button over selected text, or a panel. */
+/** Something a plugin added (calls.ts, AddedKind). */
 export interface Added {
   plugin: string
   /** The plugin's name, as people know it. */
@@ -43,9 +45,12 @@ export const plugins = $state({
   errors: {} as Record<string, string[] | undefined>,
   commands: [] as Added[],
   actions: [] as Added[],
+  bookActions: [] as Added[],
   panels: [] as Added[],
   /** The panel on show. */
   panel: null as Added | null,
+  /** The dialog on show, and how tall what is in it is. */
+  dialog: null as { plugin: string; from: string; title: string; width: number; height: number } | null,
   /** The list of commands is open. */
   palette: false,
   notice: null as { from: string; message: string } | null,
@@ -55,7 +60,7 @@ export const plugins = $state({
   css: {} as Record<string, string>,
 })
 
-const KINDS = { command: 'commands', action: 'actions', panel: 'panels' } as const
+const KINDS = { command: 'commands', action: 'actions', bookAction: 'bookActions', panel: 'panels' } as const satisfies Record<AddedKind, string>
 
 /** The commands and panels that can be used now. */
 export const usable = () => [...plugins.panels, ...plugins.commands].filter((x) => !x.inBook || bookOpen.now)
@@ -122,6 +127,17 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
       if (on) openPanel(panel)
       else if (plugins.panel?.plugin === p.id && plugins.panel.id === id) closePanel()
     },
+    openDialog(title, width) {
+      if (plugins.dialog && plugins.dialog.plugin !== p.id) throw new Error('Another plugin has a dialog open')
+      plugins.palette = false
+      plugins.dialog = { plugin: p.id, from, title, width, height: 0 }
+    },
+    sizeDialog(height) {
+      if (plugins.dialog?.plugin === p.id) plugins.dialog.height = height
+    },
+    closeDialog() {
+      if (plugins.dialog?.plugin === p.id) plugins.dialog = null
+    },
     decorate: (id, styles) =>
       addDecoration({
         key: key(id),
@@ -143,6 +159,7 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
 /** Take away everything a plugin added: it may have been stopped without a chance to do so. */
 function forget(id: string) {
   if (plugins.panel?.plugin === id) plugins.panel = null
+  if (plugins.dialog?.plugin === id) plugins.dialog = null
   for (const list of Object.values(KINDS)) plugins[list] = plugins[list].filter((x) => x.plugin !== id)
   removeDecoration(id, true)
   delete plugins.css[id]
@@ -275,6 +292,23 @@ export function runAction(a: Added, selected: Selected) {
   runs.get(a.plugin)?.realm.tell('action', a.id, selected)
 }
 
+export function runBookAction(a: Added, book: Book) {
+  runs.get(a.plugin)?.realm.tell('bookAction', a.id, bookFor(book))
+}
+
+export function closeDialog() {
+  const was = plugins.dialog
+  plugins.dialog = null
+  if (was) runs.get(was.plugin)?.realm.tell('closeDialog')
+}
+
+/** The running plugins with something to set or do while reading, for the settings over a book. */
+export const inBook = () =>
+  plugins.list
+    .filter((p) => plugins.status[p.id] === 'on')
+    .map((p) => ({ plugin: p, things: usable().filter((x) => x.plugin === p.id) }))
+    .filter(({ plugin, things }) => things.length || plugin.manifest?.settings.length)
+
 export function openPanel(p: Added) {
   if (plugins.panel === p) return
   if (plugins.panel) runs.get(plugins.panel.plugin)?.realm.tell('closePanel')
@@ -288,7 +322,7 @@ export function closePanel() {
   if (was) runs.get(was.plugin)?.realm.tell('closePanel')
 }
 
-/** The frame of the plugin whose panel is on show, among all of them. */
+/** The frame a plugin runs in, among all of them. */
 export const frameOf = (plugin: string) => runs.get(plugin)?.realm.frame
 
 /** A key press anywhere in the app, the book's pages and the plugins' panels included. True if it was a plugin's. */
@@ -296,7 +330,8 @@ export function pluginKey(e: KeyboardEvent): boolean {
   if (e.defaultPrevented) return false
   const keys = pressed(e)
   if (!keys) return false
-  if (keys === 'ctrl+p' && usable().length) plugins.palette = !plugins.palette
+  // With books picked in the library, Ctrl+P pins them (SelectionBar).
+  if (keys === 'ctrl+p' && usable().length && !selection.ids.length) plugins.palette = !plugins.palette
   else {
     const c = plugins.commands.find((x) => x.hotkey === keys && (!x.inBook || bookOpen.now))
     if (!c) return false

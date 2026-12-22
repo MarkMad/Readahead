@@ -12,11 +12,17 @@ import { reading, type Kind } from './reading'
  * what comes through it was written by someone else, so every call checks what it is given.
  */
 
+/** What a plugin can add: a command, a button over selected words, a line in a book's menu, a panel. */
+export type AddedKind = 'command' | 'action' | 'bookAction' | 'panel'
+
 /** What the store (plugins.svelte.ts) does for a plugin. */
 export interface Host {
-  add(kind: 'command' | 'action' | 'panel', about: { id: string; name: string; icon: string; hotkey: string; inBook: boolean }): void
-  remove(kind: 'command' | 'action' | 'panel', id: string): void
+  add(kind: AddedKind, about: { id: string; name: string; icon: string; hotkey: string; inBook: boolean }): void
+  remove(kind: AddedKind, id: string): void
   showPanel(id: string, on: boolean): void
+  openDialog(title: string, width: number): void
+  sizeDialog(height: number): void
+  closeDialog(): void
   decorate(id: string, styles: Record<string, unknown>[]): void
   undecorate(id: string): void
   refresh(id: string): void
@@ -55,6 +61,10 @@ const share = (v: unknown, what: string): number | null => {
   if (v == null) return null
   if (typeof v !== 'number' || !(v >= 0 && v <= 1)) throw new TypeError(`${what} must be from 0 to 1`)
   return v
+}
+const clamp = (v: unknown, what: string, least: number, most: number): number => {
+  if (typeof v !== 'number' || !Number.isFinite(v)) throw new TypeError(`${what} must be a number`)
+  return Math.min(most, Math.max(least, v))
 }
 const record = (v: unknown, what: string): Record<string, unknown> => {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) throw new TypeError(`${what} must be an object`)
@@ -168,6 +178,17 @@ const calls: Record<string, Call> = {
   'panel.hide': [null, (_, host, id: string) => host.showPanel(id, false)],
   'action.add': ['reader:selection', (_, host, about) => host.add('action', thing(about))],
   'action.remove': ['reader:selection', (_, host, id: string) => host.remove('action', id)],
+  'bookAction.add': ['library:read', (_, host, about) => host.add('bookAction', thing(about))],
+  'bookAction.remove': ['library:read', (_, host, id: string) => host.remove('bookAction', id)],
+  'dialog.open': [
+    null,
+    (_, host, about) => {
+      const a = record(about, 'The dialog')
+      host.openDialog(filled(a.title, 'title', 120), clamp(a.width ?? 440, 'width', 280, 900))
+    },
+  ],
+  'dialog.size': [null, (_, host, height) => host.sizeDialog(clamp(height, 'height', 0, 4000))],
+  'dialog.close': [null, (_, host) => host.closeDialog()],
   notice: [null, (_, host, message) => host.notice(filled(message, 'The notice', 300))],
   'link.open': [
     null,
