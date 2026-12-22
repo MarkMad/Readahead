@@ -3,6 +3,7 @@
   import Icon from '../ui/Icon.svelte'
   import { isMobile } from '../platform/platform'
   import { HIGHLIGHT_COLORS, colorValue, type HighlightColor, type HighlightStyle } from './highlights'
+  import { iconOf, plugins, type Added } from '../plugins/plugins.svelte'
 
   let {
     anchor,
@@ -20,6 +21,7 @@
     onQuote,
     onCharacter,
     who = null,
+    onPlugin,
     onDelete,
   }: {
     /** The selected text's box, in window coordinates. */
@@ -45,6 +47,8 @@
     onCharacter?: () => void
     /** The character the selected words name, if they are one. */
     who?: { name: string; about: string } | null
+    /** One of the buttons plugins add. */
+    onPlugin?: (action: Added) => void
     onDelete?: () => void
   } = $props()
 
@@ -128,6 +132,9 @@
     {/if}
     {#if onSearch}<button class="tool" title={t('hl.search')} aria-label={t('hl.search')} onclick={onSearch}><Icon name="search" size={16} /></button>{/if}
     {#if onTranslate}<button class="tool" title={t('hl.translate')} aria-label={t('hl.translate')} onclick={onTranslate}><Icon name="translate" size={16} /></button>{/if}
+    {#each plugins.actions as a (`${a.plugin}/${a.id}`)}
+      <button class="tool" title="{a.name} ({a.from})" aria-label={a.name} onclick={() => onPlugin?.(a)}><Icon name={iconOf(a)} size={16} /></button>
+    {/each}
   {/snippet}
   <div class="actions">
     <button class="tool" title={note ? t('note.edit') : t('note.add')} aria-label={note ? t('note.edit') : t('note.add')} onclick={onNote}>

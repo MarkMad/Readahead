@@ -7,6 +7,8 @@
   import EmptyState from '../ui/EmptyState.svelte'
   import { listBooks, progressSaved, type Book } from '../library/library'
   import { ownBook, showLibrary } from '../platform/bookWindows'
+  import PluginHost from '../plugins/PluginHost.svelte'
+  import { pluginsHere } from '../plugins/plugins'
 
   // A book in a window of its own (book_window.rs): only the reader. Leaving the book closes the window and brings the
   // library forward.
@@ -67,6 +69,7 @@
       onAction={back}
     />
   {/if}
+  {#if pluginsHere}<PluginHost />{/if}
 </main>
 
 <style>

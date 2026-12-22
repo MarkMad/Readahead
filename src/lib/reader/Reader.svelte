@@ -56,6 +56,10 @@
   import { colorValue, type HighlightStyle } from './highlights'
   import { exitFullscreen, fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
   import { settings, toggleTheme, marginValues, PAGE_TURNS, KEEP_AWAKE, type ReaderSettings } from '../settings/settings.svelte'
+  import PluginButton from '../plugins/PluginButton.svelte'
+  import { decoratePage } from '../plugins/decorations'
+  import { closePanel, pluginKey, plugins, runAction, tellPlugins, type Added } from '../plugins/plugins.svelte'
+  import { reading, setReading, type Position } from '../plugins/reading'
 
   let { book, startAt = null, onBack }: { book: Book; startAt?: string | null; onBack: () => void } = $props()
 
@@ -100,7 +104,8 @@
     onCloseToolbar: hlCtrl.closeToolbar,
   })
 
-  let drawer = $state<PanelTab | null>(null)
+  /** Which panel is open at the right: one of the reader's, or a plugin's (drawn by plugins/PluginHost.svelte). */
+  let drawer = $state<PanelTab | 'plugin' | null>(null)
   /** What the book is laid out in. */
   let bookArea: HTMLDivElement
   // The table of contents is its own panel, on the left.
@@ -225,6 +230,75 @@
     getLastDetail: () => lastDetail,
     getHighlightAt: hlCtrl.find,
     onMarkPassage: hlCtrl.markPassage,
+  })
+
+  // ---- Plugins (docs/plugins.md)
+
+  // A plugin's panel takes the place of the reader's own, and goes when one of those opens or the page is pressed.
+  $effect(() => {
+    const on = !!plugins.panel
+    untrack(() => {
+      if (on) drawer = 'plugin'
+      else if (drawer === 'plugin') drawer = null
+    })
+  })
+  $effect(() => {
+    if (drawer !== 'plugin') untrack(closePanel)
+  })
+
+  const whereNow = (): Position | null =>
+    lastDetail && {
+      cfi: lastDetail.cfi,
+      progress: lastDetail.fraction,
+      chapter: lastDetail.tocItem?.label ?? '',
+      page: page ? page.current + 1 : null,
+      pages: page?.total ?? null,
+    }
+
+  /** The book is up: plugins can use it. */
+  function letPluginsIn(v: FoliateView) {
+    setReading({
+      book,
+      fixedLayout: v.isFixedLayout,
+      position: whereNow,
+      goTo: jumpTo,
+      next: () => v.next(),
+      previous: () => v.prev(),
+      docs: () => (v.renderer.getContents?.() ?? []).map((c) => c.doc).filter(Boolean),
+      pageText: () => lastDetail?.range?.toString() ?? '',
+      changed: (kind) => void { highlights: hlCtrl.reload, bookmarks: bookmarkCtrl.load, characters: charCtrl.load }[kind](),
+    })
+  }
+  // Each list as it changes, whoever changed it.
+  $effect(() => {
+    void hlCtrl.highlights
+    untrack(() => reading() && tellPlugins('highlights', { bookId: book.id }))
+  })
+  $effect(() => {
+    void bookmarkCtrl.bookmarks
+    untrack(() => reading() && tellPlugins('bookmarks', { bookId: book.id }))
+  })
+  $effect(() => {
+    void charCtrl.characters
+    untrack(() => reading() && tellPlugins('characters', { bookId: book.id }))
+  })
+
+  function pluginAction(a: Added) {
+    const words = hlCtrl.selected()
+    hlCtrl.takeWords() // the selection and its menu go
+    if (words) runAction(a, { bookId: book.id, ...words })
+  }
+
+  /** What the pages are styled with: the settings, and what plugins add. */
+  const pageStyles = (s: Parameters<typeof bookCSS>[0] = settings) =>
+    bookCSS(s, { sheet: onSheet, plugins: Object.values(plugins.css).join('\n') })
+  $effect(() => {
+    void JSON.stringify(plugins.css)
+    untrack(() => {
+      if (!reading()) return // it opens with them
+      view?.renderer.setStyles?.(pageStyles())
+      relayout()
+    })
   })
 
   // Jumping (footnote "Go to note", links) records where you were so you can come back.
@@ -529,7 +603,7 @@
   function applySettings(s: LayoutSettings) {
     const r = view?.renderer
     if (!view || !r) return
-    r.setStyles?.(bookCSS(s, { sheet: onSheet }))
+    r.setStyles?.(pageStyles(s))
     const ms = s.animations ? (PAGE_TURNS.find((p) => p.id === s.pageTurn)?.ms ?? 0) : 0
     if (ms) {
       r.setAttribute('animated', '')
@@ -610,18 +684,19 @@
     const colors = settings.customTheme && `${settings.customTheme.bg}${settings.customTheme.fg}${settings.customTheme.accent}`
     void colors
     void fixedLayout
-    untrack(() => view?.renderer.setStyles?.(bookCSS(settings, { sheet: onSheet })))
+    untrack(() => view?.renderer.setStyles?.(pageStyles()))
   })
 
   onMount(() => {
     // On the book's own area (not window), so pinching or wheel-zooming a panel or the picture viewer does not zoom the book behind it.
     const offZoom = attachZoom(bookArea, zoomCtrl.zoomSteps)
-    const offTheme = onThemeChange(() => view?.renderer.setStyles?.(bookCSS(settings, { sheet: onSheet })))
+    const offTheme = onThemeChange(() => view?.renderer.setStyles?.(pageStyles()))
     open().catch((e) => {
       error = String(e)
       bookShown()
     })
     return () => {
+      setReading(null)
       offZoom()
       panGesture.destroy()
       searchCtrl.destroy()
@@ -658,13 +733,15 @@
       // Readest also skips late relocates that carry no location.
       if (!detail.location && !v.isFixedLayout) return
       // A tap on a phone reports the same page again (it snaps into place): only a real move closes things.
-      if (detail.cfi !== relocatedAt) {
+      const moved = detail.cfi !== relocatedAt
+      if (moved) {
         if (noteOpen) notePopup?.close() // the page moved on
         hlCtrl.closeToolbar()
       }
       relocatedAt = detail.cfi
       userActive() // the book's own frame does not pass touches up to the page
       settle(detail)
+      if (moved) tellPlugins('page', whereNow())
       if (!aloud) left.turned(detail)
       fnLayout.arrangePage()
       if (selCtrl.handles) selCtrl.placeHandles()
@@ -705,6 +782,9 @@
       const { doc, index } = (e as CustomEvent<{ doc: Document; index: number }>).detail
       left.loaded(doc, index)
       doc.addEventListener('keydown', onKey)
+      doc.addEventListener('keydown', pluginKey)
+      decoratePage(doc)
+      tellPlugins('section', { section: index })
       darkenPage(doc, settings.pdfInvert)
       // Events inside the book's frame don't reach the window; its coordinates are the frame's own. A fixed page
       // (PDF) turns off the browser's own pinch in its CSS, so its listeners need not hold up scrolling.
@@ -803,6 +883,7 @@
     await v.init({ lastLocation: where, showTextStart: !where })
     bookShown() // the cover that grew over the screen can go
     hlCtrl.backfillProgress(v)
+    if (v.isConnected) letPluginsIn(v) // unless it was closed while opening
   }
 
   // The screen stays on while a book is open, as long as the setting says.
@@ -1020,6 +1101,7 @@
     >
       <Icon name="listen" />
     </button>
+    <PluginButton />
     <button
       class="ghost nav"
       class:open={drawer === 'notes'}
@@ -1132,7 +1214,7 @@
     />
   {/if}
 
-  {#if drawer}
+  {#if drawer && drawer !== 'plugin'}
     <AnnotationsPanel
       tab={drawer}
       bookmarks={bookmarkCtrl.sorted}
@@ -1247,6 +1329,7 @@
     onQuote={shareQuoteSelection}
     onCharacter={settings.characters ? charCtrl.addFromSelection : undefined}
     who={charCtrl.selectedWho}
+    onPlugin={pluginAction}
     onDelete={hlCtrl.removeCurrent}
   />
 {/if}
