@@ -18,6 +18,8 @@
   import { onJumpList } from './lib/platform/jumpList'
   import { message } from '@tauri-apps/plugin-dialog'
   import { openInWindow, opensInWindows } from './lib/platform/bookWindows'
+  import PluginHost from './lib/plugins/PluginHost.svelte'
+  import { pluginsHere } from './lib/plugins/plugins'
 
   // The book being read, or null for the library.
   let reading = $state<Book | null>(null)
@@ -110,6 +112,7 @@
   {#if whatsNew}
     <WhatsNewDialog title={t('upd.whatsNewIn', { version: whatsNew.version })} releases={whatsNew.releases} onClose={() => (whatsNew = null)} />
   {/if}
+  {#if pluginsHere}<PluginHost />{/if}
 </main>
 
 <style>

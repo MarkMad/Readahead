@@ -19,6 +19,7 @@
     type Book,
   } from './library'
   import TitleBar from '../ui/TitleBar.svelte'
+  import PluginButton from '../plugins/PluginButton.svelte'
   import BookDrag from './BookDrag.svelte'
   import BookPage from './BookPage.svelte'
   import { bookMenu, menuAction, toggleMenuAtButton } from '../ui/menuState.svelte'
@@ -624,6 +625,7 @@
     <button class="add-outline" aria-haspopup="menu" onclick={addBooks} title={t('add.title')} aria-label={t('add.title')}>
       <Icon name="plus" size={18} />
     </button>
+    <PluginButton />
     <SyncStatus />
     <button
       class="ghost nav"
