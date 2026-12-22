@@ -1,6 +1,6 @@
 [package]
 name = "readahead"
-version = "0.14.0"
+version = "0.15.0"
 description = "Readahead - a lightweight, fast, cross-platform ebook reader"
 edition = "2021"
 license = "GPL-3.0-or-later"
