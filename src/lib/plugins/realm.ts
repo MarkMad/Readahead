@@ -1,4 +1,3 @@
-import { pluginUrl } from './plugins'
 
 /** A plugin that is running, in a frame of its own. */
 export interface Realm {
@@ -13,6 +12,7 @@ export interface Realm {
 
 const START_MS = 10_000
 const STOP_MS = 1000
+const PING_MS = 5000
 
 /**
  * Run a plugin: `parent` is where its frame goes, and has to stay (a frame that is moved starts again).
@@ -22,7 +22,8 @@ const STOP_MS = 1000
  * src-tauri/src/plugins/serve.rs.
  */
 export function openRealm(opts: {
-  id: string
+  /** The address of its page. */
+  url: string
   name: string
   parent: HTMLElement
   /** What the plugin starts with (frame/runtime.js, `run`). */
@@ -30,7 +31,7 @@ export function openRealm(opts: {
   /** It asks for something: what this gives back goes to it, and what it throws. */
   onCall(name: string, args: unknown[]): unknown
   onReady(): void
-  /** It could not start: it has to be stopped. */
+  /** It could not start, or it stopped answering: it has to be stopped. */
   onBroken(message: string): void
   /** It tried to go somewhere from its page, which it has no honest reason to: it has to be stopped for good. */
   onLeft(): void
@@ -42,12 +43,14 @@ export function openRealm(opts: {
   frame.setAttribute('sandbox', 'allow-scripts allow-forms')
   frame.referrerPolicy = 'no-referrer'
   frame.title = opts.name
-  frame.src = pluginUrl(opts.id)
+  frame.src = opts.url
 
   const { port1: port, port2 } = new MessageChannel()
   const waiting = new Map<number, { resolve(v: unknown): void; reject(e: Error): void }>()
   let last = 0
   let over = false
+  let ready = false
+  let watching = false
   const slow = setTimeout(() => opts.onBroken('It did not start in 10 seconds'), START_MS)
 
   let loads = 0
@@ -75,6 +78,7 @@ export function openRealm(opts: {
       }
     } else if (data.ready) {
       clearTimeout(slow)
+      ready = true
       opts.onReady()
     } else if (data.broken) opts.onBroken(text(data.broken))
     else if (data.failed) opts.onError(text(data.failed))
@@ -87,12 +91,34 @@ export function openRealm(opts: {
       if (over) return reject(new Error('The plugin has stopped'))
       waiting.set(++last, { resolve, reject })
       port.postMessage({ id: last, ask: what, args })
+      void watch()
     })
+
+  /**
+   * A plugin stuck in a loop answers nothing ever again. It holds up only itself, but what it added would sit there
+   * dead. So whenever it is asked for something, see that it still listens. Twice: the computer may have been asleep.
+   */
+  async function watch() {
+    if (watching || !ready || over) return
+    watching = true
+    for (let missed = 0; missed < 2 && !over; missed++) {
+      const late = new Promise((done) => setTimeout(() => done(false), PING_MS))
+      if (await Promise.race([ask('ping').catch(() => false), late])) {
+        watching = false
+        return
+      }
+    }
+    if (!over) opts.onBroken('It stopped answering')
+  }
 
   return {
     frame,
     ask,
-    tell: (what, ...args) => !over && port.postMessage({ ask: what, args }),
+    tell(what, ...args) {
+      if (over) return
+      port.postMessage({ ask: what, args })
+      void watch()
+    },
     async stop() {
       if (over) return
       clearTimeout(slow)

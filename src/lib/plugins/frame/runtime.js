@@ -111,6 +111,7 @@ function run({ manifest, granted, app, settings, look }, port) {
   // ---- What the app asks for
 
   const asked = {
+    ping: () => true,
     command: (id) => commands.get(id)?.(),
     action: (id, selection) => actions.get(id)?.(selection),
     bookAction: (id, book) => bookActions.get(id)?.(book),

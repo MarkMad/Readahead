@@ -46,6 +46,8 @@ export interface Plugin {
   folder: string | null
   /** Loaded from a folder its author is working in. */
   devPath: string | null
+  /** Which of the plugins' addresses is its own (src-tauri/src/plugins/serve.rs). */
+  slot: string
 }
 
 /** Where a plugin is added from. */
@@ -71,8 +73,9 @@ export const setPluginEnabled = (id: string, enabled: boolean) => invoke<void>('
 export const savePluginSettings = (id: string, settings: Values) => invoke<void>('plugin_save_settings', { id, settings })
 export const pluginStamp = (id: string) => invoke<string>('plugin_stamp', { id })
 
-/** The address of a plugin's file; '' is the page it runs in. */
-export const pluginUrl = (id: string, file = '') => `${convertFileSrc('', 'readahead-plugin').replace(/\/$/, '')}/${id}/${file}`
+/** The address of a plugin's file; '' is the page it runs in. Each plugin has a site of its own (serve.rs). */
+export const pluginUrl = ({ id, slot }: Plugin, file = '') =>
+  `${convertFileSrc('', 'readahead-plugin').replace(/localhost\/?$/, `${slot}.localhost`)}/${id}/${file}`
 
 /** The permissions a plugin asks for that the reader has not agreed to: it does not run until they do. */
 export const missing = (p: Plugin) => (p.manifest?.permissions ?? []).filter((x) => !p.granted.includes(x))

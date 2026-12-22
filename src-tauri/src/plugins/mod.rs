@@ -33,6 +33,8 @@ use manifest::{is_id, Manifest};
 pub use net::*;
 use package::Package;
 pub use serve::{respond, SCHEME};
+#[cfg(test)]
+pub use serve::{slot, SLOTS};
 
 /// The most a plugin may keep for itself.
 const MAX_DATA: usize = 5 * 1024 * 1024;
@@ -50,9 +52,11 @@ struct Row {
     folder: Option<String>,
     /// Loaded from a folder its author is working in, not installed.
     dev_path: Option<String>,
+    /// Which of the plugins' addresses is its own (serve.rs).
+    slot: char,
 }
 
-const COLUMNS: &str = "id, enabled, granted, settings, folder, dev_path";
+const COLUMNS: &str = "id, enabled, granted, settings, folder, dev_path, rowid";
 
 fn to_row(r: &rusqlite::Row) -> rusqlite::Result<Row> {
     Ok(Row {
@@ -62,6 +66,7 @@ fn to_row(r: &rusqlite::Row) -> rusqlite::Result<Row> {
         settings: serde_json::from_str(&r.get::<_, String>(3)?).unwrap_or_else(|_| serde_json::json!({})),
         folder: r.get(4)?,
         dev_path: r.get(5)?,
+        slot: serve::slot(r.get(6)?),
     })
 }
 
@@ -104,6 +109,8 @@ pub struct Plugin {
     banner: bool,
     folder: Option<String>,
     dev_path: Option<String>,
+    /// Which of the plugins' addresses is its own (serve.rs).
+    slot: char,
 }
 
 fn describe(root: &Path, row: Row) -> Plugin {
@@ -127,6 +134,7 @@ fn describe(root: &Path, row: Row) -> Plugin {
         settings: row.settings,
         folder: row.folder,
         dev_path: row.dev_path,
+        slot: row.slot,
     }
 }
 

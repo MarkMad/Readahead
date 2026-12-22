@@ -14,7 +14,7 @@
       { "title": "Readahead", "width": 1000, "height": 750, "minWidth": 480, "minHeight": 400 }
     ],
     "security": {
-      "csp": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; frame-src 'self' blob: readahead-plugin: http://readahead-plugin.localhost",
+      "csp": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; frame-src 'self' blob: readahead-plugin: http://readahead-plugin.a.localhost http://readahead-plugin.b.localhost http://readahead-plugin.c.localhost http://readahead-plugin.d.localhost http://readahead-plugin.e.localhost http://readahead-plugin.f.localhost http://readahead-plugin.g.localhost http://readahead-plugin.h.localhost http://readahead-plugin.i.localhost http://readahead-plugin.j.localhost http://readahead-plugin.k.localhost http://readahead-plugin.l.localhost http://readahead-plugin.m.localhost http://readahead-plugin.n.localhost http://readahead-plugin.o.localhost http://readahead-plugin.p.localhost",
       "dangerousDisableAssetCspModification": ["style-src"],
       "assetProtocol": { "enable": true, "scope": ["$APPDATA/covers/*"] }
     }

@@ -25,7 +25,7 @@
 <div class="card" class:off={!p.enabled}>
   <div class="head">
     <span class="picture">
-      {#if p.banner}<img src={pluginUrl(p.id, `banner.png?${m?.version}`)} alt="" />{:else}<Icon name="puzzle" size={24} />{/if}
+      {#if p.banner}<img src={pluginUrl(p, `banner.png?${m?.version}`)} alt="" />{:else}<Icon name="puzzle" size={24} />{/if}
     </span>
     <span class="who">
       <strong>{m?.name ?? p.id}</strong>

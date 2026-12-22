@@ -1,7 +1,7 @@
-//! What a plugin runs in: a page of its own, served from an address of its own (`http://readahead-plugin.localhost` on
-//! Windows and Android), which the app shows in a frame.
+//! What a plugin runs in: a page of its own, served from an address of its own (`http://readahead-plugin.a.localhost`
+//! on Windows and Android), which the app shows in a frame.
 //!
-//! That address counts as the app's own for Tauri, so a page from it could call the app's commands. The policy sent
+//! Such an address can count as the app's own for Tauri, whose page could call the app's commands. The policy sent
 //! with every answer here is what prevents it: `sandbox` puts the page in an origin of its own that Tauri knows nothing
 //! of, however it was opened, and `connect-src` (none, by `default-src`) keeps it off the network, the app's own bridge
 //! included. Trusted types keep a plugin from making another page inside its own, which would have back all that
@@ -16,10 +16,19 @@ use crate::library::Library;
 
 pub const SCHEME: &str = "readahead-plugin";
 
-#[cfg(any(windows, target_os = "android"))]
-const BASE: &str = "http://readahead-plugin.localhost";
-#[cfg(not(any(windows, target_os = "android")))]
-const BASE: &str = "readahead-plugin://localhost";
+/// The browser keeps pages of one site in one process, where a plugin stuck in a loop would hold up all the others. So
+/// each has a site of its own, one of these: `readahead-plugin.a.localhost` and so on. They are few and named one by
+/// one in the app's policy (frame-src in tauri.conf.json), which cannot say "any of the plugins' addresses".
+pub const SLOTS: u8 = 16;
+
+/// The slot of the plugin in this row of the database. It is the same in every window for as long as it is installed.
+pub fn slot(row: i64) -> char {
+    (b'a' + row.rem_euclid(SLOTS.into()) as u8) as char
+}
+
+fn base(slot: char) -> String {
+    if cfg!(any(windows, target_os = "android")) { format!("http://{SCHEME}.{slot}.localhost") } else { format!("{SCHEME}://{slot}.localhost") }
+}
 
 /// The app's side of the frame (runtime.js speaks to the app and hands the plugin its API), and the app's look for what
 /// a plugin draws. A dev build reads them as they are now, so they can be worked on without building it again.
@@ -36,10 +45,11 @@ macro_rules! frame_file {
 /// Anything but the frame itself: never a page that can do something.
 const INERT: &str = "sandbox; default-src 'none'";
 
-fn frame_policy(id: &str) -> String {
-    let own = format!("{BASE}/{id}/");
+fn frame_policy(id: &str, slot: char) -> String {
+    let base = base(slot);
+    let own = format!("{base}/{id}/");
     format!(
-        "sandbox allow-scripts allow-forms; default-src 'none'; script-src {BASE}/_/runtime.js {own}; \
+        "sandbox allow-scripts allow-forms; default-src 'none'; script-src {base}/_/runtime.js {own}; \
          require-trusted-types-for 'script'; trusted-types 'none'; style-src {own} 'unsafe-inline'; img-src {own} data: blob:; font-src {own} data:; \
          media-src {own} data: blob:; base-uri 'none'; form-action 'none'"
     )
@@ -107,7 +117,7 @@ pub fn respond(lib: &Library, path: &str) -> Response<Vec<u8>> {
     }
     let Some(row) = lib.db().ok().and_then(|db| row(&db, id).ok()) else { return nothing() };
     if file.is_empty() {
-        return if row.enabled { answer(StatusCode::OK, "text/html", &frame_policy(id), frame(id).into()) } else { nothing() };
+        return if row.enabled { answer(StatusCode::OK, "text/html", &frame_policy(id, row.slot), frame(id).into()) } else { nothing() };
     }
     let Some(kind) = kind_of(file).filter(|_| is_safe_path(file)) else { return nothing() };
     // The picture is shown in the settings whether the plugin is on or not; its code only runs when it is.
@@ -165,6 +175,16 @@ mod tests {
         assert!(policy(&frame).contains("require-trusted-types-for 'script'; trusted-types 'none'"));
         let html = String::from_utf8(frame.into_body()).unwrap();
         assert!(html.contains("--accent") && !html.contains("<link"), "the look is in the page, not linked");
+    }
+
+    #[test]
+    fn plugins_have_sites_of_their_own() {
+        let lib = setup("sites", true);
+        lib.db().unwrap().execute("INSERT INTO plugins (id, enabled, added_at) VALUES ('Another', 1, 0)", []).unwrap();
+        let [one, two] = ["/MyPlugin/", "/Another/"].map(|p| policy(&respond(&lib, p)));
+        let site = |policy: &str| policy.split("/_/runtime.js").next().unwrap().rsplit(' ').next().unwrap().to_string();
+        assert_ne!(site(&one), site(&two));
+        assert!((0..100).map(slot).all(|s| ('a'..='p').contains(&s)));
     }
 
     #[test]

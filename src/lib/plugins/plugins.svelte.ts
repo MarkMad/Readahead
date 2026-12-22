@@ -10,7 +10,7 @@ import { ownBook } from '../platform/bookWindows'
 import { answer, bookFor, EVENTS, here, pressed, type AddedKind, type Host } from './calls'
 import { addDecoration, decorationCss, refreshDecoration, removeDecoration } from './decorations'
 import { hasIcon, type IconName } from '../ui/Icon.svelte'
-import { listPlugins, missing, pluginsHere, pluginStamp, savePluginSettings, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
+import { listPlugins, missing, pluginsHere, pluginStamp, pluginUrl, savePluginSettings, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
 import { onReading, reading, type Kind } from './reading'
 import { openRealm, type Realm } from './realm'
 
@@ -182,7 +182,7 @@ function start(p: Plugin, key: string) {
   plugins.errors[id] = []
   const mine = () => runs.get(id)?.realm === realm
   const realm: Realm = openRealm({
-    id,
+    url: pluginUrl(p),
     name: manifest.name,
     parent: place,
     start: {

@@ -222,9 +222,11 @@ mod tests {
         let csp = conf["app"]["security"]["csp"].as_str().unwrap();
         let frames = csp.split(';').map(str::trim).find_map(|d| d.strip_prefix("frame-src ")).expect("frame-src");
         let plugins = crate::plugins::SCHEME;
-        let known = ["'self'".into(), "blob:".into(), format!("{plugins}:"), format!("http://{plugins}.localhost")];
-        for source in frames.split_whitespace() {
-            assert!(known.iter().any(|k| k == source), "frame-src allows {source}");
-        }
+        let mut known = vec!["'self'".into(), "blob:".into(), format!("{plugins}:")];
+        known.extend((0..crate::plugins::SLOTS.into()).map(|n| format!("http://{plugins}.{}.localhost", crate::plugins::slot(n))));
+        let mut allowed: Vec<_> = frames.split_whitespace().collect();
+        allowed.sort();
+        known.sort();
+        assert_eq!(allowed, known);
     }
 }
