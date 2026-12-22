@@ -179,6 +179,9 @@
 
 <style>
   .pick { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.55rem; }
+  .pick > span:first-child { flex-shrink: 0; }
+  /* An engine's long name ends in "…" instead of running off the card. */
+  .pick :global(.select) { min-width: 0; }
   .action { margin-top: 0.25rem; }
   .note { margin: 0 0 0.8rem; color: var(--muted); font-size: 0.82rem; line-height: 1.5; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
