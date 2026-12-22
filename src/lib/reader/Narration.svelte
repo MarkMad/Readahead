@@ -6,6 +6,8 @@
   import { settings, updateSettings, SPEECH_RATE } from '../settings/settings.svelte'
   import { userActive } from '../platform/keepAwake'
   import { paintAloud } from './aloudMark'
+  import { narratorPace, type Pace } from './pace.svelte'
+  import { letters } from './textIndex'
   import type { FoliateView } from '../formats/foliate'
 
   // The narration of an EPUB 3 book that has a recording synced to its text (media overlays): a person's voice, not a
@@ -16,6 +18,7 @@
     startAt = null,
     onClose,
     onSwitch,
+    onPlace,
   }: {
     view: FoliateView
     /** Where to start (text picked on the page, or where the synthetic voice was); else the page on screen. */
@@ -23,6 +26,8 @@
     onClose: () => void
     /** Hand over to the synthetic voice, from the sentence being said. */
     onSwitch: (from: Range | null) => void
+    /** The passage it has got to, and how fast the narrator goes: for the time left to listen. */
+    onPlace?: (at: Range, pace: Pace) => void
   } = $props()
 
   const overlay = untrack(() => view.mediaOverlay!)
@@ -151,10 +156,25 @@
     paint()
   })
 
+  const pace = narratorPace()
+  /** Say where the narration is, once its page is up; the recording tells how long the passage takes. */
+  function report(clip: { begin?: number; end?: number } | undefined, tries = 0) {
+    const text = current
+    const range = sentence()
+    if (range) {
+      const seconds = (clip?.end ?? NaN) - (clip?.begin ?? NaN)
+      if (seconds > 0) pace.learn(letters(range.toString()), seconds)
+      onPlace?.(range, pace)
+    } else if (tries < 10) setTimeout(() => alive && current === text && report(clip, tries + 1), 150)
+  }
+  let alive = true
+
   const onHighlight = (e: Event) => {
     paint()
     heard = true
-    current = (e as CustomEvent<{ text: string }>).detail?.text ?? current
+    const clip = (e as CustomEvent<{ text: string; begin?: number; end?: number }>).detail
+    current = clip?.text ?? current
+    report(clip)
     movedAt = performance.now()
     userActive()
   }
@@ -180,6 +200,7 @@
     else play()
   })
   onDestroy(() => {
+    alive = false
     overlay.removeEventListener('highlight', onHighlight)
     overlay.removeEventListener('end', onEnd)
     overlay.removeEventListener('error', onError)

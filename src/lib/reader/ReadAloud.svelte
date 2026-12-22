@@ -13,6 +13,8 @@
   import { isMobile } from '../platform/platform'
   import { userActive } from '../platform/keepAwake'
   import { ALOUD_MARK, ALOUD_STRENGTH, paintAloud } from './aloudMark'
+  import { voicePace, type Pace } from './pace.svelte'
+  import { letters } from './textIndex'
   import type { FoliateView } from '../formats/foliate'
 
   // Reading the book aloud from the page that is open: a paragraph at a time, the sentence being said marked and kept
@@ -23,12 +25,15 @@
     startAt = null,
     onClose,
     onSwitch,
+    onPlace,
   }: {
     view: FoliateView
     startAt?: Range | null
     onClose: () => void
     /** A narrated book (EPUB 3 media overlays): go back to its recording, from the sentence being said. */
     onSwitch?: (from: Range | null) => void
+    /** The sentence it has got to, and how fast the voice goes: for the time left to listen. */
+    onPlace?: (at: Range, pace: Pace) => void
   } = $props()
 
   const voice = speaker()
@@ -76,6 +81,7 @@
   /** Mark the sentence being said, and bring it into view when the voice has gone past the page. */
   function highlight(range: Range) {
     saying = range
+    onPlace?.(range, pace())
     const win = range.startContainer.ownerDocument?.defaultView as (Window & typeof globalThis) | null
     if (!win?.CSS?.highlights) return
     if (marked && marked !== win) (marked as Window & typeof globalThis).CSS.highlights.delete(MARK)
@@ -296,6 +302,13 @@
     if (playing) voice.speak(lines.slice(k), options())
   }
 
+  /** How fast the voice that reads has turned out to be. */
+  const pace = () => voicePace(inUse ?? 'default')
+  /** The sentence being said, and since when, to learn that from. */
+  let timing: { id: string; since: number; rate: number; pace: Pace } | null = null
+  /** A shorter one says little about the pace. */
+  const MIN_LETTERS = 12
+
   const options = () => ({ rate: settings.speechRate, pitch: settings.speechPitch, voice: inUse ?? chosen, lang })
 
   /** Settings changed while reading: the sentence starts again with them. */
@@ -405,12 +418,21 @@
       waiting = false
       pulseStop()
       at = i
+      timing = { id, since: performance.now(), rate: settings.speechRate, pace: pace() }
       if (lines[i]!.mark) tts?.setMark(lines[i]!.mark!)
       userActive()
       // Prefetch the next paragraph while the last sentence plays so there is no pause between paragraphs.
       if (i === lines.length - 1) prefetchNext()
     }
     voice.onDone = (id) => {
+      const said = lines.find((l) => l.id === id)
+      if (said && timing?.id === id) {
+        const n = letters(said.text)
+        // At 1×: twice as fast takes half the time.
+        const seconds = ((performance.now() - timing.since) / 1000) * timing.rate
+        if (n >= MIN_LETTERS && seconds > n / 60) timing.pace.learn(n, seconds)
+      }
+      timing = null
       if (playing && lines.at(-1)?.id === id) say(tts?.next())
     }
     voice.onError = (message) => {
