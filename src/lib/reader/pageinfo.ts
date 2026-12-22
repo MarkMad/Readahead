@@ -104,6 +104,12 @@ export class ScreenPages {
     return (counts[index] ?? 0) > 0 ? starts[index]! : null
   }
 
+  /** How many pages come before chapter `index`. */
+  pagesBefore(index: number): number {
+    const { starts, total } = this.#map()
+    return starts[index] ?? total
+  }
+
   /** How many pages chapter `index` takes. */
   countOf(index: number): number {
     return this.#map().counts[index] ?? 0
