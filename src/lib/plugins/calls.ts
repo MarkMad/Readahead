@@ -145,6 +145,9 @@ export { bookFor }
 const lines = (v: string) => v.split('\n').map((s) => s.trim()).filter(Boolean)
 const characterFor = (c: Character) => ({ ...c, aliases: lines(c.aliases), quotes: quotesOf(c) })
 
+/** This window, among the app's: a plugin runs once in each. */
+export const here = crypto.randomUUID()
+
 /** A list of a book changed: every window that shows it reads it again, and every plugin that listens hears of it. */
 const wrote = (kind: Kind, bookId: string) => emit('plugin-wrote', { kind, bookId })
 
@@ -207,7 +210,13 @@ const calls: Record<string, Call> = {
     },
   ],
   'data.load': [null, (p) => invoke('plugin_data', { id: p.id })],
-  'data.save': [null, (p, _, data) => invoke('plugin_save_data', { id: p.id, data })],
+  'data.save': [
+    null,
+    async (p, _, data) => {
+      await invoke('plugin_save_data', { id: p.id, data })
+      await emit('plugin-data', { id: p.id, from: here })
+    },
+  ],
 
   // ---- The library
   'library.books': ['library:read', async () => (await listBooks()).map(bookFor)],

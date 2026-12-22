@@ -62,6 +62,7 @@ function run({ manifest, granted, app, settings, look }, port) {
   const decorations = new Map()
   const listeners = new Map()
   const settingListeners = new Set()
+  const dataListeners = new Set()
   let values = settings
   let plugin = null
   let shown = null
@@ -120,6 +121,12 @@ function run({ manifest, granted, app, settings, look }, port) {
       values = next
       const changed = Object.keys(next).filter((k) => next[k] !== before[k])
       if (changed.length) for (const f of settingListeners) guarded(() => f(changed))
+    },
+    /** This plugin saved its data in another window. */
+    async data() {
+      if (!dataListeners.size) return
+      const value = await call('data.load')
+      for (const f of dataListeners) guarded(() => f(value))
     },
     async openPanel(id) {
       const panel = panels.get(id)
@@ -321,6 +328,10 @@ function run({ manifest, granted, app, settings, look }, port) {
     data: {
       load: () => call('data.load'),
       save: (value) => call('data.save', value ?? null),
+      onChange(handler) {
+        dataListeners.add(fn(handler, 'The handler'))
+        return () => void dataListeners.delete(handler)
+      },
     },
 
     library: {

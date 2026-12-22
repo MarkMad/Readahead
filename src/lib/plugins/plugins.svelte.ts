@@ -6,7 +6,8 @@ import { selection } from '../library/selection.svelte'
 import { lang } from '../i18n'
 import { isMobile } from '../platform/platform'
 import { isDark, settings } from '../settings/settings.svelte'
-import { answer, bookFor, EVENTS, pressed, type AddedKind, type Host } from './calls'
+import { ownBook } from '../platform/bookWindows'
+import { answer, bookFor, EVENTS, here, pressed, type AddedKind, type Host } from './calls'
 import { addDecoration, decorationCss, refreshDecoration, removeDecoration } from './decorations'
 import { hasIcon, type IconName } from '../ui/Icon.svelte'
 import { listPlugins, missing, pluginsHere, pluginStamp, savePluginSettings, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
@@ -187,7 +188,7 @@ function start(p: Plugin, key: string) {
     start: {
       manifest: $state.snapshot(manifest),
       granted: [...p.granted],
-      app: { version, language: lang, platform: /Windows/i.test(navigator.userAgent) ? 'windows' : /Mac/i.test(navigator.userAgent) ? 'macos' : 'linux', mobile: isMobile },
+      app: { version, language: lang, platform: /Windows/i.test(navigator.userAgent) ? 'windows' : /Mac/i.test(navigator.userAgent) ? 'macos' : 'linux', mobile: isMobile, window: ownBook ? 'book' : 'library' },
       settings: valuesOf(p),
       look: look(),
     },
@@ -366,6 +367,11 @@ export function runPlugins(into: HTMLElement): () => void {
   keep(listen<{ kind: Kind; bookId: string }>('plugin-wrote', ({ payload }) => {
     if (reading()?.book.id === payload.bookId) reading()!.changed(payload.kind)
     else tellPlugins(payload.kind, { bookId: payload.bookId })
+  }))
+
+  // The same plugin in another window kept something: what this one holds is old.
+  keep(listen<{ id: string; from: string }>('plugin-data', ({ payload }) => {
+    if (payload.from !== here) runs.get(payload.id)?.realm.tell('data')
   }))
 
   offs.push(
