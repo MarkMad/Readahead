@@ -104,6 +104,8 @@ const isHere = (x: Added) => !x.where || (x.where === 'book') === bookOpen.now
 /** The pages, panels and commands that can be used now. */
 export const usable = () => [...plugins.pages, ...plugins.panels, ...plugins.commands].filter(isHere)
 export const pagesHere = () => plugins.pages.filter(isHere)
+/** The panels and commands that need the other place: in the library, a book to be open. */
+export const notHere = () => [...plugins.panels, ...plugins.commands].filter((x) => !isHere(x))
 /** What kind of thing it is, for a key: two kinds may use the same id. */
 export const kindOf = (x: Added) => (plugins.pages.includes(x) ? 'page' : plugins.panels.includes(x) ? 'panel' : 'command')
 /** Whether a book is open, for the screen (reading.ts is for the code). */

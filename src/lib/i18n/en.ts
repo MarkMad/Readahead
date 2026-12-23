@@ -1056,6 +1056,8 @@ const en = {
   "web.signInDenied": "Google Drive was not connected: access was not allowed.",
   "web.signInFailed": "Google Drive could not be connected. Try again in a moment.",
   "plug.tab": "Plugins",
+  "plug.commands": "Commands",
+  "plug.inBook": "Works in an open book",
   "plug.about": "Small programs that add to Readahead.",
   "plug.mine": "Your plugins",
   "plug.none": "No plugins yet.",

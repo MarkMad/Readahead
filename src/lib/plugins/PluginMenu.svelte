@@ -4,16 +4,25 @@
   import Icon from '../ui/Icon.svelte'
   import Menu from '../ui/Menu.svelte'
   import { bookMenu, menuAction, toggleMenuAtButton } from '../ui/menuState.svelte'
-  import { iconOf, kindOf, keysOf, plugins, runCommand, usable } from './plugins.svelte'
+  import { iconOf, keysOf, kindOf, notHere, pagesHere, runCommand, usable, type Added } from './plugins.svelte'
 
-  // Everything the plugins offer here behind one button with an arrow: their pages, then their panels and commands.
+  // Everything the plugins offer behind one button with an arrow: their pages, then their panels and commands. The ones
+  // for a book are there in the library too, saying so: left out, a plugin seems to have none.
   // `bar`: in a title bar, where it is only an icon.
   let { bar = false }: { bar?: boolean } = $props()
-  const all = $derived(usable())
-  const isPage = (x: (typeof all)[number]) => plugins.pages.includes(x)
+  const pages = $derived(pagesHere())
+  const commands = $derived(usable().filter((x) => !pages.includes(x)))
 </script>
 
-{#if all.length}
+{#snippet item(x: Added, off = false)}
+  <button role="menuitem" disabled={off} onclick={menuAction(() => runCommand(x))}>
+    <Icon name={iconOf(x)} />
+    <span class="name">{x.name}{#if off}<small>{t('plug.inBook')}</small>{:else if x.from !== x.name}<small>{x.from}</small>{/if}</span>
+    {#if x.hotkey && !isMobile}<kbd>{keysOf(x.hotkey)}</kbd>{/if}
+  </button>
+{/snippet}
+
+{#if usable().length}
   <button class={bar ? 'ghost bar' : 'named'} aria-haspopup="menu" aria-expanded={bookMenu.id === 'plugins'} aria-label={t('plug.tab')} title={t('plug.tab')} onclick={(e) => toggleMenuAtButton('plugins', e)}>
     <Icon name="puzzle" size={bar ? 20 : 18} />{#if !bar}<span>{t('plug.tab')}</span>{/if}<Icon name="chevronDown" size={13} />
   </button>
@@ -21,14 +30,13 @@
 
 {#if bookMenu.id === 'plugins'}
   <Menu>
-    {#each all as x, i (`${x.plugin}/${kindOf(x)}/${x.id}`)}
-      {#if i && !isPage(x) && isPage(all[i - 1]!)}<hr />{/if}
-      <button role="menuitem" onclick={menuAction(() => runCommand(x))}>
-        <Icon name={iconOf(x)} />
-        <span class="name">{x.name}{#if x.from !== x.name}<small>{x.from}</small>{/if}</span>
-        {#if x.hotkey && !isMobile}<kbd>{keysOf(x.hotkey)}</kbd>{/if}
-      </button>
-    {/each}
+    {#each pages as x (`${x.plugin}/${x.id}`)}{@render item(x)}{/each}
+    {#if commands.length || notHere().length}
+      {#if pages.length}<hr />{/if}
+      <span class="title">{t('plug.commands')}</span>
+      {#each commands as x (`${x.plugin}/${kindOf(x)}/${x.id}`)}{@render item(x)}{/each}
+      {#each notHere() as x (`${x.plugin}/${kindOf(x)}/${x.id}`)}{@render item(x, true)}{/each}
+    {/if}
   </Menu>
 {/if}
 
@@ -41,6 +49,8 @@
   .named > :global(svg:last-child), .bar > :global(svg:last-child) { width: 13px; height: 13px; color: var(--muted); transition: rotate 150ms ease; }
   [aria-expanded='true'] > :global(svg:last-child) { rotate: 180deg; }
   .named[aria-expanded='true'] { background: color-mix(in srgb, var(--fg) 12%, transparent); }
+  .title { padding: 0.35rem 0.65rem 0.2rem; color: var(--muted); font-size: 0.75rem; font-weight: 600; }
+  button:disabled { opacity: 0.55; }
   .name { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
   small { color: var(--muted); font-size: 0.78rem; }
   kbd { flex-shrink: 0; color: var(--muted); font: inherit; font-size: 0.75rem; }

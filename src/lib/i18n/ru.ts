@@ -1051,6 +1051,8 @@ const ru: Messages = {
   "web.signInDenied": "Google Drive не подключён: доступ не был разрешён.",
   "web.signInFailed": "Не удалось подключить Google Drive. Попробуйте ещё раз чуть позже.",
   "plug.tab": "Плагины",
+  "plug.commands": "Команды",
+  "plug.inBook": "Работает в открытой книге",
   "plug.about": "Небольшие программы, которые дополняют Readahead.",
   "plug.mine": "Ваши плагины",
   "plug.none": "Плагинов пока нет.",

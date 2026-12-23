@@ -1051,6 +1051,8 @@ const fr: Messages = {
   "web.signInDenied": "Google Drive n’a pas été connecté : l’accès n’a pas été autorisé.",
   "web.signInFailed": "Impossible de connecter Google Drive. Réessayez dans un instant.",
   "plug.tab": "Extensions",
+  "plug.commands": "Commandes",
+  "plug.inBook": "Fonctionne dans un livre ouvert",
   "plug.about": "De petits programmes qui complètent Readahead.",
   "plug.mine": "Vos extensions",
   "plug.none": "Aucune extension pour l’instant.",

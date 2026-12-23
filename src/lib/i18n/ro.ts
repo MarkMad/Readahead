@@ -1051,6 +1051,8 @@ const ro: Messages = {
   "web.signInDenied": "Google Drive nu a fost conectat: accesul nu a fost permis.",
   "web.signInFailed": "Google Drive nu a putut fi conectat. Încearcă din nou peste puțin timp.",
   "plug.tab": "Pluginuri",
+  "plug.commands": "Comenzi",
+  "plug.inBook": "Funcționează într-o carte deschisă",
   "plug.about": "Programe mici care completează Readahead.",
   "plug.mine": "Pluginurile tale",
   "plug.none": "Niciun plugin încă.",
