@@ -87,7 +87,7 @@ The app tells you when there is a newer version.
 
 ## Sync
 
-Books, folders, tags, reading position, highlights and bookmarks can be kept in step across devices, through Google Drive (a "Readahead" folder in My Drive; it counts towards your Drive storage and Readahead can only see files it created itself), a WebDAV server of your own (a "Readahead" folder at the address you give; not in the web version, as servers do not let web pages in) or any folder that something else keeps in sync (Dropbox, Syncthing, Google Drive for desktop...). Several can be connected at once: each holds a full copy, and a device connected to two carries changes from one to the other. Removing a book removes it on every device; importing it again brings it back.
+Books, folders, tags, reading position, highlights and bookmarks can be kept in step across devices, through Google Drive (a "Readahead" folder in My Drive; it counts towards your Drive storage and Readahead can only see files it created itself), a WebDAV server of your own (a "Readahead" folder at the address you give; not in the web version, as servers do not let web pages in) or any folder that something else keeps in sync (Dropbox, Syncthing, Google Drive for desktop...). Several can be connected at once: each holds a full copy, and a device connected to two carries changes from one to the other. A plugin on one device is offered on the others, with its settings and what it saved; it is not installed by itself. Removing a book removes it on every device; importing it again brings it back.
 
 ## Developing
 

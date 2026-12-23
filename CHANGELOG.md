@@ -18,6 +18,8 @@ each with a list.
 - Plugins: small programs that add to Readahead. Settings → Plugins lists the ones you can install, and shows what each
   may do before you add it. The first two are a dictionary, which also keeps the words you save, and FixationReader, which
   bolds the start of every word.
+- Sync covers plugins too: a plugin on one device is offered on the others, with its settings and what it saved, such as
+  the words in your dictionary.
 - Readahead for Mac (Apple silicon and Intel) and for Linux (AppImage, .deb and .rpm). It updates itself, as on Windows.
 - Readahead for iPhone and iPad, to sideload with AltStore or SideStore. It is not in the App Store.
 

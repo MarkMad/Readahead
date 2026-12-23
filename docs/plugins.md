@@ -85,6 +85,27 @@ Where a plugin is from is kept in the `origin` column. Plugins from the store ru
 into that repository is what reviews them. One from another repository, by its link, needs developer mode, as a `.zip`
 or a folder does.
 
+"Official" beside the author's name means that Readahead made the plugin. Anyone can write that name in a manifest, so it
+is shown only for a plugin from the store (`isOfficial` in `plugins.ts`).
+
+## Sync
+
+Plugins sync in a file of their own, `plugins.json`, beside `state.json` (`src-tauri/src/sync/plugins.rs`, and
+`src/lib/backend/web/store/sync/plugins.ts` in the web version). A version of the app that does not know it leaves it
+alone, and a problem with it holds up nothing else. It has, for each plugin:
+
+- **Which devices have it.** Settings → Plugins lists the store's plugins that are on another device and not on this one.
+  Nothing is installed or removed by a sync: what a plugin may do is agreed to on each device. A device says every 30 days
+  that it still has the plugin, and one not heard from for 180 days no longer counts.
+- **Its settings,** each with the time it was changed. A `secret` one is never written down for sync.
+- **Its items** (`api.items`), each with its time, so two devices' changes are put together as highlights are. One that is
+  removed is remembered for 90 days.
+
+What stays on the device: what is kept with `api.data`, which is one piece and could only overwrite the other device's;
+the folder picked for the plugin; whether it is on. All of it is in `plugin_items` and `plugin_devices` in the library's
+database, for plugins that are not here too, so one that is added has its things at once. Removing a plugin while sync is
+set up leaves them there. After a sync, `plugins-synced` has every running plugin compare its items with the ones it saw.
+
 ## Starting only when needed
 
 A frame costs memory and a moment at every start. A plugin with `"onDemand": true` in its manifest rests: what it added
@@ -100,7 +121,7 @@ once the plugin runs, `cage.js` passes that on, and `runtime.js` puts it in the 
 ## Windows
 
 Plugins run once in every window. Lists they change, settings and data are announced to the other windows
-(`plugin-wrote`, `plugins-changed`, `plugin-data`).
+(`plugin-wrote`, `plugins-changed`, `plugin-data`, `plugin-items`).
 
 ## Android
 
