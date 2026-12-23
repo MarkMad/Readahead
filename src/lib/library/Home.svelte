@@ -20,9 +20,9 @@
   } from './library'
   import TitleBar from '../ui/TitleBar.svelte'
   import BarBack from '../ui/BarBack.svelte'
-  import PluginButton from '../plugins/PluginButton.svelte'
-  import PluginPages from '../plugins/PluginPages.svelte'
-  import { homeWidgets, tellPlugins } from '../plugins/plugins.svelte'
+  import PluginButton, { IN_BAR } from '../plugins/PluginButton.svelte'
+  import PluginMenu from '../plugins/PluginMenu.svelte'
+  import { homeWidgets, pagesHere, tellPlugins } from '../plugins/plugins.svelte'
   import { CONTINUE, showWidget } from '../plugins/widgets'
   import BookDrag from './BookDrag.svelte'
   import BookPage from './BookPage.svelte'
@@ -628,7 +628,8 @@
     <button class="add-outline" aria-haspopup="menu" onclick={addBooks} title={t('add.title')} aria-label={t('add.title')}>
       <Icon name="plus" size={18} />
     </button>
-    <PluginButton pages named={barBrand} />
+    <!-- A phone has them beside the search where there is one; a computer has a button for each, unless there are many. -->
+    {#if isMobile ? !barBrand : pagesHere().length > IN_BAR}<PluginMenu bar />{:else if !isMobile}<PluginButton pages />{/if}
     <SyncStatus />
     <button
       class="ghost nav"
@@ -696,11 +697,10 @@
         <EmptyLibrary onAdd={addBooks} />
       {:else if loaded}
         <!-- A phone has the logo and name in the title bar, and the search here in their place. -->
-        {#if isMobile}<div class="find"><SearchBox bind:query label={t('lib.searchLabel')} /></div>{:else}<PageHeader />{/if}
+        {#if isMobile}<div class="find"><SearchBox bind:query label={t('lib.searchLabel')} /><PluginMenu /></div>{:else}<PageHeader />{/if}
         {#if homeWidgets(!!current).length && !narrowed}
           <div transition:fold><HomeWidgets {books} {current} {onOpen} onHide={hideWidget} /></div>
         {/if}
-        {#if barBrand && !narrowed}<PluginPages />{/if}
         <LibraryControls
           bind:query
           bind:sort
@@ -995,7 +995,7 @@
   @keyframes from-left { from { opacity: 0; transform: translateX(-48px); } }
 
   :global(.ghost.nav.on) { color: var(--accent); }
-  .find { display: flex; margin-bottom: 1rem; }
+  .find { display: flex; gap: 0.6rem; margin-bottom: 1rem; }
   /* What the buttons leave for the name: on a small phone with many of them the mark stands alone (PageHeader.svelte). */
   .brand-room { flex: 1; min-width: 0; container-type: inline-size; }
 

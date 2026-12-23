@@ -3,7 +3,7 @@
   import { isMobile } from '../platform/platform'
   import Icon from '../ui/Icon.svelte'
   import { toBody } from '../ui/motion'
-  import { iconOf, kindOf, plugins, runCommand, usable } from './plugins.svelte'
+  import { iconOf, keysOf, kindOf, plugins, runCommand, usable } from './plugins.svelte'
 
   // What the plugins can do here, as a list to type in (Ctrl+P): their panels, then their commands.
   let query = $state('')
@@ -31,9 +31,6 @@
     } else return
     e.preventDefault()
   }
-
-  /** 'ctrl+shift+b' as it is written on the keys. */
-  const keys = (h: string) => h.split('+').map((k) => k.replace('arrow', '')).map((k) => k[0]!.toUpperCase() + k.slice(1)).join(' ')
 </script>
 
 <div class="layer" {@attach toBody}>
@@ -58,7 +55,7 @@
           <Icon name={iconOf(c)} size={17} />
           <span class="name">{c.name}</span>
           <span class="from">{c.from}</span>
-          {#if c.hotkey && !isMobile}<kbd>{keys(c.hotkey)}</kbd>{/if}
+          {#if c.hotkey && !isMobile}<kbd>{keysOf(c.hotkey)}</kbd>{/if}
         </button>
       {/each}
     </div>

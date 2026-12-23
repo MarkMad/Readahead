@@ -455,6 +455,8 @@ export function tellPlugins(event: string, detail: unknown) {
 
 /** The picture of a command or panel: one of the app's own by name, or a piece of a puzzle. */
 export const iconOf = (x: Added): IconName => (hasIcon(x.icon) ? x.icon : 'puzzle')
+/** 'ctrl+shift+b' as it is written on the keys. */
+export const keysOf = (hotkey: string) => hotkey.split('+').map((k) => k.replace('arrow', '')).map((k) => k[0]!.toUpperCase() + k.slice(1)).join(' ')
 
 /** A plugin that stopped working, tried again. */
 export function restartPlugin(id: string) {
