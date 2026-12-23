@@ -171,6 +171,8 @@ export default defineConfig(({ mode }) => {
       },
     ],
     clearScreen: false,
+    // Each its own, as both servers may run at once and would throw out each other's packages.
+    cacheDir: web ? 'node_modules/.vite-web' : 'node_modules/.vite',
     css: { postcss: { plugins: [hoverOnlyWithPointer()] } },
     define: { __APP_VERSION__: JSON.stringify(version) },
     resolve: {
