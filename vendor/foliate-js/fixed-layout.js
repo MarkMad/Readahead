@@ -54,6 +54,8 @@ export class FixedLayout extends HTMLElement {
     #zoom
     #turn = 0
     #scroll = false
+    // Readahead patch: whether the first page stands alone, as a book's cover, or pairs with the second (see setCover).
+    #cover = true
     #slots = [] // scrolling layout, one per page: { element, frame, loading, width, height, top }
     #mounted = [0, -1] // the pages that are elements
     #spaceBefore = null
@@ -290,6 +292,7 @@ export class FixedLayout extends HTMLElement {
         const { rendition } = book
         const rtl = this.rtl
         const ltr = !rtl
+        const cover = this.#cover
 
         if (rendition?.spread === 'none')
             this.#spreads = book.sections.map(section => ({ center: section }))
@@ -315,12 +318,12 @@ export class FixedLayout extends HTMLElement {
             }
             else if (ltr) {
                 if (last.center || last.right) newSpread().left = section
-                else if (last.left || !i) last.right = section
+                else if (last.left || !i && cover) last.right = section
                 else last.left = section
             }
             else {
                 if (last.center || last.left) newSpread().right = section
-                else if (last.right || !i) last.left = section
+                else if (last.right || !i && cover) last.left = section
                 else last.right = section
             }
             return arr
@@ -341,6 +344,19 @@ export class FixedLayout extends HTMLElement {
         this.toggleAttribute('scroll', scroll)
         rendition.spread = none ? 'none' : undefined
         this.spread = rendition.spread
+        this.#layOut()
+        this.#index = -1
+        const at = section && this.getSpreadOf(section)
+        if (at) await this.goToSpread(at.index, at.side, 'page')
+    }
+    /** Readahead patch: side by side, whether the first page is alone or beside the second. The page being read stays. */
+    async setCover(alone) {
+        if (alone === this.#cover) return
+        // The first of the pages in view, so that at the start of a book it is page 1 that stays.
+        const shown = this.#spreads?.[this.#index]
+        const section = shown?.center ?? (this.rtl ? shown?.right ?? shown?.left : shown?.left ?? shown?.right) ?? null
+        this.#cover = alone
+        if (this.book.rendition.spread === 'none') return // one page at a time: there are no pairs
         this.#layOut()
         this.#index = -1
         const at = section && this.getSpreadOf(section)

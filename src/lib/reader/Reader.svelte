@@ -674,6 +674,13 @@
 
   /** PDF pages side by side (a wide window shows two), one at a time and centred, or in one scrolling column. */
   const pdfLayout = (mode: ReaderSettings['pdfLayout']) => view?.renderer.setLayout?.(mode)
+  /** Side by side, the first page alone like a cover, or beside the second. */
+  $effect(() => {
+    const alone = settings.pdfCoverAlone
+    untrack(() => {
+      if (book.format === 'pdf') view?.renderer.setCover?.(alone)
+    })
+  })
   $effect(() => {
     const mode = settings.pdfLayout
     untrack(() => {
@@ -869,6 +876,7 @@
     await v.open(file)
     fixedLayout = !!v.isFixedLayout
     if (book.format === 'pdf') {
+      await view?.renderer.setCover?.(settings.pdfCoverAlone)
       await pdfLayout(settings.pdfLayout) // before the first page shows
       fitScrollArea()
     }

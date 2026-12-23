@@ -334,7 +334,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   pdfInvert: false,
   pdfLayout: 'pages',
   pdfAcross: 2,
-  pdfCoverAlone: true,
+  pdfCoverAlone: false,
   pdfGap: 8,
   pdfRowGap: 12,
   pdfSides: 0,
