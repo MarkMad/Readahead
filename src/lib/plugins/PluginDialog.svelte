@@ -13,6 +13,7 @@
     installed = null,
     granted = [],
     kind,
+    store = false,
     error = '',
     onAccept,
     onClose,
@@ -25,6 +26,8 @@
     /** What was allowed before: the rest is marked as new. */
     granted?: string[]
     kind: 'install' | 'agree'
+    /** It is from the store. */
+    store?: boolean
     error?: string
     onAccept: () => Promise<void>
     onClose: () => void
@@ -67,7 +70,7 @@
       <p>{t('plug.canNothing')}</p>
     {/if}
     {#if installed}<p class="quiet">{t('plug.replaces', { version: installed })}</p>{/if}
-    <p class="warn"><Icon name="info" size={18} /><span>{t('plug.unreviewed')}</span></p>
+    {#if !store}<p class="warn"><Icon name="info" size={18} /><span>{t('plug.unreviewed')}</span></p>{/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   </div>
 </Dialog>

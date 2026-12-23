@@ -4,14 +4,13 @@ import { untrack } from 'svelte'
 import type { Book } from '../library/library'
 import { selection } from '../library/selection.svelte'
 import { lang, t } from '../i18n'
-import type { Key } from '../i18n/en'
 import { isMobile, isWeb } from '../platform/platform'
 import { isDark, settings } from '../settings/settings.svelte'
 import { ownBook } from '../platform/bookWindows'
 import { answer, bookFor, EVENTS, here, pressed, type AddedKind, type Host, type Where } from './calls'
 import { addDecoration, decorationCss, refreshDecoration, removeDecoration } from './decorations'
 import { hasIcon, type IconName } from '../ui/Icon.svelte'
-import { listPlugins, framePages, codeOf, foldersHere, missing, pluginsHere, pluginStamp, savePluginSettings, setBusy, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
+import { listPlugins, framePages, codeOf, foldersHere, fromStore, missing, pluginsHere, pluginStamp, savePluginSettings, setBusy, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
 import { onReading, reading, type Kind } from './reading'
 import { openRealm, type Realm } from './realm'
 import { CONTINUE, inOrder, isShown, keepWidgets, keptWidgets, widgetKey, type WidgetView } from './widgets'
@@ -345,7 +344,7 @@ const files = new Map<string, number>()
 function reconcile() {
   const wanted = new Map<string, Plugin>()
   if (pluginsHere && place)
-    for (const p of plugins.list) if ((p.builtin || settings.pluginDeveloper) && p.enabled && p.manifest && !missing(p).length) wanted.set(p.id, p)
+    for (const p of plugins.list) if ((fromStore(p) || settings.pluginDeveloper) && p.enabled && p.manifest && !missing(p).length) wanted.set(p.id, p)
   const keyOf = (p: Plugin) => JSON.stringify([p.manifest!.version, p.granted, p.devPath, files.get(p.id) ?? 0])
   for (const [id, run] of runs) {
     const p = wanted.get(id)
@@ -373,9 +372,7 @@ function reconcile() {
 }
 
 async function load() {
-  const list = await listPlugins()
-  for (const p of list) if (p.builtin && p.manifest) p.manifest.name = t(`plug.own.${p.id}` as Key)
-  plugins.list = list.sort((a, b) => Number(b.builtin) - Number(a.builtin))
+  plugins.list = await listPlugins()
   plugins.loaded = true
   reconcile()
 }

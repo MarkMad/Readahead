@@ -17,6 +17,7 @@ gets only what the reader agreed to when adding it.
 | `src-tauri/src/plugins/` | The files: checking a manifest and a `.zip`, the `plugins` table, serving a plugin its files, and its website requests and folder |
 | `src/lib/plugins/frame/` | The app's side inside a plugin's frame: `cage.js` is the page around the plugin's, `runtime.js` builds `api`, `look.css` is the app's look for panels |
 | `src/lib/plugins/realm.ts` | One running plugin: its frame and the port to it |
+| `src/lib/plugins/github.ts` | The list of the store's plugins, and downloading one from GitHub |
 | `src/lib/plugins/calls.ts` | Everything a plugin can ask for, with the permission for each |
 | `src/lib/plugins/plugins.svelte.ts` | What runs, what the plugins added, starting and stopping |
 | `src/lib/plugins/decorations.ts` | Marking words in the book |
@@ -69,11 +70,20 @@ would take a moment to appear and move the books down at every start. This way w
 (`widgets.ts`) and is there at once. The reader puts widgets in order and hides them in the settings, the app's own
 Continue reading with them.
 
-## Plugins that come with the app
+## Plugins from GitHub
 
-They are in `src/lib/plugins/builtin/`, and Rust has their files built in (`builtin.rs`). They run in the same sandbox and
-use the same API as any other, need no developer mode, and can be turned off but not removed. Their names in the
-settings are in the app's translations (`plug.own.<id>`). The dictionary is one.
+The app comes with no plugins. Settings → Plugins lists the ones in the store's repository, on its default branch: every
+`plugins/<Name>/` with a `manifest.json`. What is merged there is in the app at once, and a higher `version` shows as an
+update. Nothing updates by itself.
+
+`github.ts` does this on every device, as GitHub lets web pages read its API and files. It takes the newest commit, then
+its list of files, then the files as of that commit. GitHub answers 60 such requests an hour for one address (files do
+not count), so the list is kept for ten minutes. A plugin is handed over as a `.zip`, so it goes through the same checks
+as one from a file, and what is installed is the very download the reader was asked about.
+
+Where a plugin is from is kept in the `origin` column. Plugins from the store run without developer mode, so merging
+into that repository is what reviews them. One from another repository, by its link, needs developer mode, as a `.zip`
+or a folder does.
 
 ## Starting only when needed
 
@@ -125,6 +135,5 @@ The checks of a manifest exist twice, in Rust and in TypeScript. Both are held t
 
 ## Not there yet
 
-- **The store**: browsing it in the app, signing reviewed plugins and updating them. Until then plugins are added by
-  hand, in developer mode.
+- **Signing** reviewed plugins. Until then the app trusts what is in the store's repository.
 - **Signing in to a website** (OAuth): there is no window for it. A plugin can ask for a key.

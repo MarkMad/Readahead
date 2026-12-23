@@ -1,5 +1,6 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { isMobile, isWeb } from '../platform/platform'
+import { STORE } from './github'
 
 /**
  * Whether plugins can run here (docs/plugins.md). Trusted types keep a plugin from making itself a page of its own; in a
@@ -43,8 +44,8 @@ export interface Plugin {
   manifest: Manifest | null
   error: string | null
   enabled: boolean
-  /** It comes with the app: it needs no developer mode, and cannot be removed. */
-  builtin: boolean
+  /** The GitHub repository it was downloaded from, as `owner/name`. */
+  origin: string | null
   /** The permissions the reader agreed to. */
   granted: string[]
   settings: Values
@@ -63,7 +64,14 @@ export interface Plugin {
 }
 
 /** Where a plugin is added from. */
-export type Source = { kind: 'zip'; path: string } | { kind: 'folder'; path: string }
+export type Source =
+  | { kind: 'zip'; path: string }
+  | { kind: 'folder'; path: string }
+  /** One downloaded from GitHub (github.ts): `zip` is the file itself, in base64. */
+  | { kind: 'github'; zip: string; repo: string }
+
+/** Whether a plugin is from the store: the others run only in developer mode. */
+export const fromStore = (p: Plugin) => p.origin === STORE
 
 /** A plugin that is about to be added. */
 export interface Offer {

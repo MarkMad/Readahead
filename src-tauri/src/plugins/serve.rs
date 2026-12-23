@@ -15,7 +15,7 @@ use std::{fs, path::Path};
 
 use tauri::http::{header, Response, StatusCode};
 
-use super::{builtin, home, is_builtin, manifest::is_id, package::is_safe_path, row};
+use super::{home, manifest::is_id, package::is_safe_path, row};
 use crate::library::Library;
 
 pub const SCHEME: &str = "readahead-plugin";
@@ -151,8 +151,7 @@ pub fn respond(lib: &Library, path: &str) -> Response<Vec<u8>> {
     if !row.enabled && file != "banner.png" {
         return nothing();
     }
-    let body = if is_builtin(id) { builtin::file(id, file) } else { read_inside(&home(&lib.root, &row), file) };
-    match body {
+    match read_inside(&home(&lib.root, &row), file) {
         Some(body) => answer(StatusCode::OK, kind, INERT, body),
         None => nothing(),
     }

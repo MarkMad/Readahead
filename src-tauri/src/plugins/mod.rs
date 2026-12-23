@@ -10,7 +10,6 @@
 //!   plugins/<id>/       an installed plugin's files
 //!   library.db          the `plugins` table: what the reader allowed and chose, and what the plugin keeps
 
-mod builtin;
 mod folder;
 mod manifest;
 mod net;
@@ -31,7 +30,6 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::library::{err, now, Library};
-use builtin::is_builtin;
 pub use folder::*;
 use manifest::{is_id, Manifest};
 pub use net::*;
@@ -56,25 +54,27 @@ struct Row {
     folder: Option<String>,
     /// Loaded from a folder its author is working in, not installed.
     dev_path: Option<String>,
+    /// The GitHub repository it was downloaded from, as `owner/name`.
+    origin: Option<String>,
     /// Which of the plugins' addresses is its own (serve.rs).
     slot: char,
     /// The app was closed while it waited for this plugin.
     stuck: bool,
 }
 
-const COLUMNS: &str = "id, enabled, granted, settings, folder, dev_path, rowid, stuck";
+const COLUMNS: &str = "id, enabled, granted, settings, folder, dev_path, rowid, stuck, origin";
 
 fn to_row(r: &rusqlite::Row) -> rusqlite::Result<Row> {
-    let id: String = r.get(0)?;
     Ok(Row {
+        id: r.get(0)?,
         enabled: r.get(1)?,
-        granted: if is_builtin(&id) { builtin::granted(&id) } else { serde_json::from_str(&r.get::<_, String>(2)?).unwrap_or_default() },
+        granted: serde_json::from_str(&r.get::<_, String>(2)?).unwrap_or_default(),
         settings: serde_json::from_str(&r.get::<_, String>(3)?).unwrap_or_else(|_| serde_json::json!({})),
         folder: r.get(4)?,
         dev_path: r.get(5)?,
         slot: serve::slot(r.get(6)?),
         stuck: r.get(7)?,
-        id,
+        origin: r.get(8)?,
     })
 }
 
@@ -104,9 +104,6 @@ fn home(root: &Path, row: &Row) -> PathBuf {
 
 /// One of a plugin's files.
 fn read(root: &Path, row: &Row, file: &str) -> std::io::Result<Vec<u8>> {
-    if is_builtin(&row.id) {
-        return builtin::file(&row.id, file).ok_or_else(|| std::io::ErrorKind::NotFound.into());
-    }
     fs::read(home(root, row).join(file))
 }
 
@@ -119,8 +116,7 @@ pub struct Plugin {
     manifest: Option<Manifest>,
     error: Option<String>,
     enabled: bool,
-    /// It comes with the app.
-    builtin: bool,
+    origin: Option<String>,
     granted: Vec<String>,
     settings: serde_json::Value,
     readme: String,
@@ -146,8 +142,8 @@ fn describe(root: &Path, row: Row) -> Plugin {
         manifest,
         error,
         readme: read(root, &row, "README.md").map(|b| readme(&b)).unwrap_or_default(),
-        banner: !is_builtin(&row.id) && home(root, &row).join("banner.png").is_file(),
-        builtin: is_builtin(&row.id),
+        banner: home(root, &row).join("banner.png").is_file(),
+        origin: row.origin,
         id: row.id,
         enabled: row.enabled,
         granted: row.granted,
@@ -173,7 +169,6 @@ fn changed(app: &AppHandle, id: &str, files: bool) {
 pub async fn plugins_list(lib: State<'_, Library>) -> Result<Vec<Plugin>, String> {
     let rows = {
         let db = lib.db()?;
-        builtin::add_all(&db)?;
         let mut q = db.prepare(&format!("SELECT {COLUMNS} FROM plugins ORDER BY lower(id)")).map_err(err)?;
         let rows = q.query_map([], to_row).map_err(err)?.collect::<rusqlite::Result<Vec<_>>>().map_err(err)?;
         rows
@@ -189,10 +184,12 @@ pub enum Source {
     Zip { path: String },
     /// A folder its author is working in: used where it is, and never written to.
     Folder { path: String },
+    /// One the page downloaded from GitHub (src/lib/plugins/github.ts): the .zip itself in base64, and the repository.
+    Github { zip: String, repo: String },
 }
 
 fn open(app: &AppHandle, source: &Source) -> Result<Package, String> {
-    let package = match source {
+    match source {
         Source::Zip { path } => {
             use tauri_plugin_fs::{FilePath, FsExt};
             let file: FilePath = path.parse().map_err(|_| format!("Bad file link: {path}"))?;
@@ -200,12 +197,8 @@ fn open(app: &AppHandle, source: &Source) -> Result<Package, String> {
             Package::from_zip(&bytes)
         }
         Source::Folder { path } => Package::from_folder(Path::new(path)),
-    }?;
-    // It would get what the app's own is allowed.
-    if is_builtin(&package.manifest.id) {
-        return Err(format!("Readahead comes with a plugin called {}: give this one another id", package.manifest.id));
+        Source::Github { zip, .. } => Package::from_zip(&STANDARD.decode(zip).map_err(err)?),
     }
-    Ok(package)
 }
 
 /// What a plugin says about itself, to show before it is added.
@@ -262,16 +255,21 @@ pub async fn plugin_install(
     let id = package.manifest.id.clone();
     let dev_path = match &source {
         Source::Folder { path } => Some(path.clone()),
-        Source::Zip { .. } => {
+        Source::Zip { .. } | Source::Github { .. } => {
             package.write_to(&lib.root.join("plugins").join(&id))?;
             None
         }
     };
+    let origin = match source {
+        Source::Github { repo, .. } => Some(repo),
+        _ => None,
+    };
     lib.db()?
         .execute(
-            "INSERT INTO plugins (id, enabled, granted, dev_path, added_at) VALUES (?1, 1, ?2, ?3, ?4)
-             ON CONFLICT(id) DO UPDATE SET enabled = 1, granted = excluded.granted, dev_path = excluded.dev_path, stuck = 0",
-            params![id, granted, dev_path, now()],
+            "INSERT INTO plugins (id, enabled, granted, dev_path, origin, added_at) VALUES (?1, 1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(id) DO UPDATE SET enabled = 1, granted = excluded.granted, dev_path = excluded.dev_path,
+                 origin = excluded.origin, stuck = 0",
+            params![id, granted, dev_path, origin, now()],
         )
         .map_err(err)?;
     changed(&app, &id, true);
@@ -293,7 +291,7 @@ pub async fn plugin_agree(app: AppHandle, lib: State<'_, Library>, id: String, p
 #[tauri::command]
 pub async fn plugin_remove(app: AppHandle, lib: State<'_, Library>, id: String) -> Result<(), String> {
     // The id becomes a path: only ever one the app gave out.
-    if !is_id(&id) || is_builtin(&id) {
+    if !is_id(&id) {
         return Err(format!("There is no plugin called {id} to remove"));
     }
     lib.db()?.execute("DELETE FROM plugins WHERE id = ?1", [&id]).map_err(err)?;
@@ -419,6 +417,19 @@ mod tests {
         assert!(allowed(&db, "On", "library:read").is_err());
         assert!(allowed(&db, "Off", "fs:folder").is_err());
         assert!(allowed(&db, "Nobody", "fs:folder").is_err());
+    }
+
+    #[test]
+    fn one_from_github_is_the_zip_it_came_as() {
+        let source: Source = serde_json::from_value(serde_json::json!({
+            "kind": "github",
+            "zip": STANDARD.encode(package::tests::zip(&[("manifest.json", MANIFEST), ("main.js", "")])),
+            "repo": "someone/plugin",
+        }))
+        .unwrap();
+        let Source::Github { zip, repo } = source else { panic!("another kind") };
+        assert_eq!(repo, "someone/plugin");
+        assert_eq!(Package::from_zip(&STANDARD.decode(zip).unwrap()).unwrap().manifest.id, "MyPlugin");
     }
 
     #[test]

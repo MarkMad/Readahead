@@ -151,5 +151,7 @@ pub(super) fn open_db(path: &Path) -> Result<Connection, Box<dyn std::error::Err
     add_column(&db, "books", "cover_at", "INTEGER NOT NULL DEFAULT 0");
     // The app was closed while it waited for this plugin (plugins/mod.rs, `plugin_busy`).
     add_column(&db, "plugins", "stuck", "INTEGER NOT NULL DEFAULT 0");
+    // The GitHub repository a plugin was downloaded from.
+    add_column(&db, "plugins", "origin", "TEXT");
     Ok(db)
 }

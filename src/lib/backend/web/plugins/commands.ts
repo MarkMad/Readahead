@@ -10,6 +10,7 @@ type Args = Record<string, unknown>
 const MAX_ANSWER = 10 * 1024 * 1024
 
 async function zipOf(source: Source): Promise<Uint8Array> {
+  if (source.kind === 'github') return Uint8Array.from(atob(source.zip), (c) => c.charCodeAt(0))
   const file = source.kind === 'zip' ? fileAt(source.path) : undefined
   if (!file) throw 'The web version adds plugins from a .zip file'
   if (file.size > 20 * 1024 * 1024) throw 'It is too large'
@@ -64,8 +65,9 @@ const noFolder = () => {
 export const commands: Record<string, (args: Args) => unknown> = {
   plugin_inspect: async ({ source }) => call('plugin_inspect', {}, await zipOf(source as Source)),
   async plugin_install({ source, permissions }) {
-    const id = await call<string>('plugin_install', { permissions }, await zipOf(source as Source))
-    forget((source as Source).path)
+    const from = source as Source
+    const id = await call<string>('plugin_install', { permissions, origin: from.kind === 'github' ? from.repo : null }, await zipOf(from))
+    if (from.kind !== 'github') forget(from.path)
     await emit('plugins-changed', { id, files: true })
     return id
   },

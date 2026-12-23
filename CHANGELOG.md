@@ -15,8 +15,9 @@ each with a list.
   to your liking. Press More, next to Pages on screen, while reading.
 - PDFs and comics: swipe to turn pages, with the page following your finger, and page turn animations.
 - A Fade page turn, beside Slide.
-- A dictionary: select a word and press Dictionary to see what it means. Words you save are on its page in the library,
-  with the place each was found at.
+- Plugins: small programs that add to Readahead. Settings → Plugins lists the ones you can install, and shows what each
+  may do before you add it. The first two are a dictionary, which also keeps the words you save, and FixationReader, which
+  bolds the start of every word.
 - Readahead for Mac (Apple silicon and Intel) and for Linux (AppImage, .deb and .rpm). It updates itself, as on Windows.
 - Readahead for iPhone and iPad, to sideload with AltStore or SideStore. It is not in the App Store.
 

@@ -8,7 +8,9 @@
   import Icon from '../ui/Icon.svelte'
   import PluginCard from './PluginCard.svelte'
   import PluginDialog from './PluginDialog.svelte'
-  import { agreeToPlugin, foldersHere, inspectPlugin, installPlugin, removePlugin, type Offer, type Plugin, type Source } from './plugins'
+  import PluginStore from './PluginStore.svelte'
+  import { download, placeOf, STORE, type Place } from './github'
+  import { agreeToPlugin, foldersHere, fromStore, inspectPlugin, installPlugin, removePlugin, type Offer, type Plugin, type Source } from './plugins'
   import { plugins } from './plugins.svelte'
 
   const GUIDE = 'https://github.com/TimurCravtov/ReadaheadPluginStore#readme'
@@ -18,6 +20,8 @@
   let removing = $state<Plugin | null>(null)
   /** Why the last one could not be added. */
   let error = $state('')
+  let link = $state('')
+  let getting = $state(false)
 
   async function look(source: Source) {
     error = ''
@@ -35,6 +39,23 @@
   async function addFolder() {
     const path = await pick({ directory: true })
     if (path) await look({ kind: 'folder', path })
+  }
+
+  async function fromGithub(place: Place) {
+    error = ''
+    try {
+      await look({ kind: 'github', zip: await download(place), repo: place.repo })
+    } catch (e) {
+      error = String(e)
+    }
+  }
+  async function addLink(e: SubmitEvent) {
+    e.preventDefault()
+    const place = placeOf(link)
+    if (!place) return void (error = t('plug.notALink'))
+    getting = true
+    await fromGithub(place).finally(() => (getting = false))
+    if (offer) link = ''
   }
 
   async function install() {
@@ -64,7 +85,7 @@
 <section>
   <h3>{t('plug.mine')}</h3>
   {#if plugins.list.length}
-    {#if !settings.pluginDeveloper && plugins.list.some((p) => !p.builtin)}<p class="note">{t('plug.paused')}</p>{/if}
+    {#if !settings.pluginDeveloper && plugins.list.some((p) => !fromStore(p))}<p class="note">{t('plug.paused')}</p>{/if}
     <ul>
       {#each plugins.list as p (p.id)}
         <li><PluginCard plugin={p} onAgree={() => ((error = ''), (agreeing = p))} onRemove={() => (removing = p)} /></li>
@@ -73,7 +94,10 @@
   {:else if plugins.loaded}
     <p class="note">{t('plug.none')}</p>
   {/if}
+  {#if error && !offer && !agreeing}<p class="error" role="alert"><strong>{t('plug.couldNotAdd')}.</strong> {error}</p>{/if}
 </section>
+
+<PluginStore onPick={fromGithub} />
 
 <section>
   <label class="switch">
@@ -87,17 +111,20 @@
       {#if foldersHere}<button onclick={addFolder}><Icon name="folder" size={16} />{t('plug.addFolder')}</button>{/if}
       <button class="link" onclick={() => openLink(GUIDE)}>{t('plug.guide')}<Icon name="external" size={14} /></button>
     </div>
+    <form class="add" onsubmit={addLink}>
+      <input type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" bind:value={link} placeholder="https://github.com/…" aria-label={t('plug.link')} />
+      <button disabled={!link.trim() || getting} aria-busy={getting}><Icon name="download" size={16} />{t('plug.addLink')}</button>
+    </form>
     {#if foldersHere}<p class="note">{t('plug.addFolderNote')}</p>{/if}
-    {#if error && !offer && !agreeing}<p class="error" role="alert"><strong>{t('plug.couldNotAdd')}.</strong> {error}</p>{/if}
   {/if}
 </section>
 
 {#if offer}
   {@const o = offer.what}
-  <PluginDialog kind="install" manifest={o.manifest} readme={o.readme} banner={o.banner} installed={o.installed} granted={o.granted} {error} onAccept={install} onClose={() => ((offer = null), (error = ''))} />
+  <PluginDialog kind="install" manifest={o.manifest} readme={o.readme} banner={o.banner} installed={o.installed} granted={o.granted} store={offer.source.kind === 'github' && offer.source.repo === STORE} {error} onAccept={install} onClose={() => ((offer = null), (error = ''))} />
 {/if}
 {#if agreeing?.manifest}
-  <PluginDialog kind="agree" manifest={agreeing.manifest} readme={agreeing.readme} granted={agreeing.granted} {error} onAccept={agree} onClose={() => ((agreeing = null), (error = ''))} />
+  <PluginDialog kind="agree" manifest={agreeing.manifest} readme={agreeing.readme} granted={agreeing.granted} store={fromStore(agreeing)} {error} onAccept={agree} onClose={() => ((agreeing = null), (error = ''))} />
 {/if}
 {#if removing}
   {@const p = removing}
@@ -122,6 +149,11 @@
     font-size: 0.85rem; font-weight: 550; background: color-mix(in srgb, var(--fg) 8%, transparent);
   }
   .add button:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 13%, transparent); }
+  .add input {
+    flex: 1; min-width: 12rem; padding: 0.5rem 0.9rem; border: none; border-radius: 999px; font: inherit; font-size: 0.85rem;
+    color: var(--fg); background: color-mix(in srgb, var(--fg) 6%, transparent);
+  }
+  .add button:disabled { opacity: 0.55; }
   .add button.link { background: none; color: var(--accent); font-weight: 500; }
   .error { margin: 0.6rem 0 0; color: var(--danger); font-size: 0.84rem; line-height: 1.45; overflow-wrap: anywhere; }
 </style>

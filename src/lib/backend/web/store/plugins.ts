@@ -12,13 +12,6 @@ declare const __APP_VERSION__: string
 const MAX_DATA = 5 * 1024 * 1024
 const MAX_BANNER = 500 * 1024
 
-/** The plugins that come with the app, by id. */
-const BUILTIN = new Map<string, Files>()
-for (const [path, text] of Object.entries(import.meta.glob<string>('../../../plugins/builtin/*/*', { query: '?raw', import: 'default', eager: true }))) {
-  const [id, file] = path.split('/').slice(-2) as [string, string]
-  BUILTIN.set(id, (BUILTIN.get(id) ?? new Map()).set(file, new TextEncoder().encode(text)))
-}
-
 /** How long a plugin may take before it is written down, and what will write it. */
 const BUSY_MS = 1000
 const late = new Map<string, ReturnType<typeof setTimeout>>()
@@ -29,17 +22,17 @@ interface Row {
   granted: string
   settings: string
   stuck: number
+  origin: string | null
 }
+const COLUMNS = 'id, enabled, granted, settings, stuck, origin'
 
 function row(ctx: Ctx, id: string): Row {
-  const found = ctx.db.one<Row>('SELECT id, enabled, granted, settings, stuck FROM plugins WHERE id = ?1', id)
+  const found = ctx.db.one<Row>(`SELECT ${COLUMNS} FROM plugins WHERE id = ?1`, id)
   if (!found) throw `There is no plugin called ${id}`
   return found
 }
 
 function files(ctx: Ctx, id: string, only?: string[]): Files {
-  const own = BUILTIN.get(id)
-  if (own) return own
   const all = ctx.db.all<{ path: string; content: Uint8Array }>('SELECT path, content FROM plugin_files WHERE plugin = ?1', id)
   return new Map(all.filter((f) => !only || only.includes(f.path)).map((f) => [f.path, f.content]))
 }
@@ -58,20 +51,20 @@ function describe(ctx: Ctx, r: Row): Plugin {
   let manifest: Plugin['manifest'] = null
   let error: string | null = null
   try {
-    manifest = readManifest(has.get('manifest.json') ?? new Uint8Array(), __APP_VERSION__)
+    const json = has.get('manifest.json')
+    if (!json) throw 'Its files are not here: install it again. What it kept is still there'
+    manifest = readManifest(json, __APP_VERSION__)
   } catch (e) {
     error = String(e)
   }
-  const builtin = BUILTIN.has(r.id)
   const bannerUrl = picture(has.get('banner.png'))
   return {
     id: r.id,
     manifest,
     error,
     enabled: !!r.enabled,
-    builtin,
-    // The app's own get all they ask for.
-    granted: builtin ? (manifest?.permissions ?? []) : JSON.parse(r.granted),
+    origin: r.origin,
+    granted: JSON.parse(r.granted),
     settings: JSON.parse(r.settings),
     readme: text(has.get('README.md')),
     banner: !!bannerUrl,
@@ -89,11 +82,7 @@ function agreed(asks: string[], shown: unknown): string {
   return JSON.stringify(asks)
 }
 
-function open(zip?: Uint8Array) {
-  const found = readPackage(zip ?? new Uint8Array(), __APP_VERSION__)
-  if (BUILTIN.has(found.manifest.id)) throw `Readahead comes with a plugin called ${found.manifest.id}: give this one another id`
-  return found
-}
+const open = (zip?: Uint8Array) => readPackage(zip ?? new Uint8Array(), __APP_VERSION__)
 
 function toKeep(value: unknown): string {
   const json = JSON.stringify(value ?? null)
@@ -102,16 +91,11 @@ function toKeep(value: unknown): string {
 }
 
 const commands: Record<string, Handler> = {
-  plugins_list(ctx): Plugin[] {
-    for (const id of BUILTIN.keys()) ctx.db.run('INSERT OR IGNORE INTO plugins (id, enabled, added_at) VALUES (?1, 1, ?2)', id, Date.now())
-    return ctx.db
-      .all<Row>('SELECT id, enabled, granted, settings, stuck FROM plugins ORDER BY lower(id)')
-      .map((r) => describe(ctx, r))
-  },
+  plugins_list: (ctx): Plugin[] => ctx.db.all<Row>(`SELECT ${COLUMNS} FROM plugins ORDER BY lower(id)`).map((r) => describe(ctx, r)),
 
   plugin_inspect(ctx, _args, { body }): Offer {
     const { manifest, files } = open(body)
-    const old = ctx.db.one<Row>('SELECT id, enabled, granted, settings, stuck FROM plugins WHERE id = ?1', manifest.id)
+    const old = ctx.db.one<Row>(`SELECT ${COLUMNS} FROM plugins WHERE id = ?1`, manifest.id)
     return {
       manifest,
       readme: text(files.get('README.md')),
@@ -121,15 +105,15 @@ const commands: Record<string, Handler> = {
     }
   },
 
-  plugin_install(ctx, { permissions }, { body }): string {
+  plugin_install(ctx, { permissions, origin }, { body }): string {
     const { manifest, files } = open(body)
     link(files) // a plugin that cannot run here is not added
     const granted = agreed(manifest.permissions, permissions)
     ctx.db.tx(() => {
       ctx.db.run(
-        `INSERT INTO plugins (id, enabled, granted, added_at) VALUES (?1, 1, ?2, ?3)
-         ON CONFLICT(id) DO UPDATE SET enabled = 1, granted = excluded.granted, stuck = 0`,
-        manifest.id, granted, Date.now(),
+        `INSERT INTO plugins (id, enabled, granted, origin, added_at) VALUES (?1, 1, ?2, ?3, ?4)
+         ON CONFLICT(id) DO UPDATE SET enabled = 1, granted = excluded.granted, origin = excluded.origin, stuck = 0`,
+        manifest.id, granted, origin ?? null, Date.now(),
       )
       ctx.db.run('DELETE FROM plugin_files WHERE plugin = ?1', manifest.id)
       for (const [path, content] of files) ctx.db.run('INSERT INTO plugin_files (plugin, path, content) VALUES (?1, ?2, ?3)', manifest.id, path, content)
@@ -144,7 +128,6 @@ const commands: Record<string, Handler> = {
   },
 
   plugin_remove(ctx, { id }) {
-    if (BUILTIN.has(id)) throw `There is no plugin called ${id} to remove`
     ctx.db.tx(() => {
       ctx.db.run('DELETE FROM plugins WHERE id = ?1', id)
       ctx.db.run('DELETE FROM plugin_files WHERE plugin = ?1', id)
