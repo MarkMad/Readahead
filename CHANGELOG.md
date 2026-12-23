@@ -11,11 +11,14 @@ each with a list.
 
 ### New
 
+- PDF: 4, 6 or 8 pages on screen at once, or several in a row while scrolling, with the space between and around them
+  to your liking. See Advanced in the settings while reading.
 - A dictionary: select a word and press Dictionary to see what it means. Words you save are on its page in the library,
   with the place each was found at.
 
 ### Improved
 
+- PDF side by side starts with pages 1 and 2 together. To have the first page alone, as a cover, see Advanced.
 - On Android, reading aloud goes on to the next paragraph without a pause, which helps most at high speeds.
 
 ## 0.15.0 — 2026-12-22
