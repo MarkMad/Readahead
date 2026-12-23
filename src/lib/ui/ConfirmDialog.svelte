@@ -9,6 +9,8 @@
     confirmLabel = t('ui.delete'),
     danger = true,
     altLabel,
+    altDanger,
+    row = false,
     onAlt,
     onConfirm,
     onCancel,
@@ -18,17 +20,23 @@
     confirmLabel?: string
     /** Style the confirm button as destructive. */
     danger?: boolean
-    /** A second way to go ahead (a milder one than the confirm button): the buttons are then stacked. */
+    /** A second way to go ahead: stacked by default, or tucked on the left when `row` is set. */
     altLabel?: string
+    /** Style the alt button as destructive (defaults to `danger`). */
+    altDanger?: boolean
+    /** Keep three buttons on one horizontal row (e.g. Leave … Cancel / Save), matching native OS dialogs. */
+    row?: boolean
     onAlt?: () => void
     onConfirm: () => void
     onCancel: () => void
   } = $props()
 
-  let cancelButton: HTMLButtonElement
+  const isAltDanger = $derived(altDanger ?? danger)
+
+  let cancelButton = $state<HTMLButtonElement>()
 
   // Focus starts on Cancel, so a stray Enter never deletes anything.
-  onMount(() => cancelButton.focus())
+  onMount(() => cancelButton?.focus())
 
   function keydown(e: KeyboardEvent) {
     if (e.key === 'Escape') {
@@ -45,9 +53,14 @@
   <div class="dialog" role="alertdialog" tabindex="-1" aria-modal="true" aria-label={title} onclick={(e) => e.stopPropagation()}>
     <h2>{title}</h2>
     <p>{message}</p>
-    <div class="buttons" class:stacked={!!altLabel}>
-      <button bind:this={cancelButton} onclick={onCancel}>{t('ui.cancel')}</button>
-      {#if altLabel}<button class="alt" onclick={onAlt}>{altLabel}</button>{/if}
+    <div class="buttons" class:stacked={!!altLabel && !row} class:row={!!altLabel && row}>
+      {#if altLabel && row}
+        <button class="alt" class:danger={isAltDanger} onclick={onAlt}>{altLabel}</button>
+        <button class="cancel" bind:this={cancelButton} onclick={onCancel}>{t('ui.cancel')}</button>
+      {:else}
+        <button class="cancel" bind:this={cancelButton} onclick={onCancel}>{t('ui.cancel')}</button>
+        {#if altLabel}<button class="alt" class:danger={isAltDanger} onclick={onAlt}>{altLabel}</button>{/if}
+      {/if}
       <button class="confirm" class:danger onclick={onConfirm}>{confirmLabel}</button>
     </div>
   </div>
@@ -56,31 +69,44 @@
 <style>
   .backdrop {
     position: fixed; inset: 0; z-index: 110; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; padding: 1rem;
-    background: rgb(0 0 0 / 0.45); backdrop-filter: blur(2px); animation: fade 120ms ease-out;
+    background: rgb(0 0 0 / 0.45); animation: fade 140ms ease-out;
   }
   .dialog {
-    width: 100%; max-width: 380px; padding: 1.2rem 1.2rem 1rem; border-radius: 16px; color: var(--fg);
-    background: color-mix(in srgb, var(--fg) 5%, var(--bg));
-    border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
-    box-shadow: 0 20px 60px rgb(0 0 0 / 0.35); animation: pop 140ms ease-out;
+    width: 100%; max-width: 400px; padding: 1.35rem 1.35rem 1.15rem; border-radius: 22px; color: var(--fg);
+    background: color-mix(in srgb, var(--fg) 4%, var(--bg));
+    border: 1px solid color-mix(in srgb, var(--fg) 8%, transparent);
+    box-shadow: 0 24px 70px rgb(0 0 0 / 0.4); animation: pop 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-  h2 { margin: 0 0 0.5rem; font-size: 1.05rem; }
-  p { margin: 0 0 1.1rem; color: var(--muted); font-size: 0.9rem; line-height: 1.5; overflow-wrap: anywhere; }
-  .buttons { display: flex; justify-content: flex-end; gap: 0.5rem; }
+  h2 { margin: 0 0 0.45rem; font-size: 1.05rem; font-weight: 600; }
+  p { margin: 0 0 1.25rem; color: var(--muted); font-size: 0.9rem; line-height: 1.5; overflow-wrap: anywhere; }
+  .buttons { display: flex; justify-content: flex-end; align-items: center; gap: 0.45rem; }
   /* Stacked: the strongest choice on top, Cancel last. */
   .buttons.stacked { flex-direction: column-reverse; }
   .buttons.stacked button { width: 100%; }
-  .alt { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
-  .alt:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
-  button { padding: 0.5rem 1rem; border-radius: 9px; font-size: 0.9rem; border-color: color-mix(in srgb, var(--muted) 40%, transparent); }
-  .confirm { background: var(--accent); border-color: transparent; color: var(--bg); font-weight: 600; }
-  .confirm.danger { background: var(--danger); color: #fff; }
-  .confirm:hover { filter: brightness(1.08); color: #fff; border-color: transparent; }
-  .confirm:not(.danger):hover { color: var(--bg); }
+  /* Horizontal 3-action row: secondary/discard tucked to the left, Cancel + primary on the right. */
+  .buttons.row .alt { margin-right: auto; background: none; }
+  .buttons.row .alt:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+  .buttons.row .alt.danger:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+
+  button {
+    padding: 0.5rem 1.05rem; border: none; border-radius: 999px; font-size: 0.9rem; font-weight: 500;
+    color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent);
+  }
+  button:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 12%, transparent); }
+  .alt.danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+  .alt.danger:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 18%, transparent); }
+  .confirm {
+    font-weight: 600;
+    color: color-mix(in srgb, var(--accent) 85%, var(--fg));
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+  .confirm:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 24%, transparent); }
+  .confirm.danger { color: #fff; background: var(--danger); }
+  .confirm.danger:hover { color: #fff; filter: brightness(1.08); background: var(--danger); }
 
   /* A phone's own dialogs: round, the title large, and the choices plain coloured words at the bottom right, never
      filled boxes across the width. Too long for one row, they stand one under the other, still at the right. */
-  :global(html.mobile) .backdrop { padding: 1.5rem; background: rgb(0 0 0 / 0.5); backdrop-filter: none; }
+  :global(html.mobile) .backdrop { padding: 1.5rem; background: rgb(0 0 0 / 0.5); }
   :global(html.mobile) .dialog {
     max-width: 400px; padding: 1.5rem 1.5rem 1rem; border-radius: 28px; border: none;
     background: color-mix(in srgb, var(--fg) 8%, var(--bg)); box-shadow: 0 8px 32px rgb(0 0 0 / 0.3);
@@ -89,14 +115,16 @@
   :global(html.mobile) p { margin-bottom: 1.4rem; font-size: 0.95rem; }
   :global(html.mobile) .buttons { flex-wrap: wrap; gap: 0.25rem 0.5rem; margin-right: -0.6rem; }
   :global(html.mobile) .buttons.stacked { align-items: flex-end; }
+  :global(html.mobile) .buttons.row .alt { margin-right: auto; }
   :global(html.mobile) button,
   :global(html.mobile) .buttons.stacked button {
     width: auto; min-height: 44px; padding: 0 0.75rem; border: none; border-radius: 22px; background: none;
     color: var(--accent); font-size: 0.95rem; font-weight: 600; filter: none;
   }
-  :global(html.mobile) .confirm.danger { color: var(--danger); }
+  :global(html.mobile) .cancel { color: var(--muted); }
+  :global(html.mobile) .confirm.danger, :global(html.mobile) .alt.danger { color: var(--danger); }
   :global(html.mobile) button:active { background: color-mix(in srgb, currentColor 14%, transparent); }
 
   @keyframes fade { from { opacity: 0; } }
-  @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+  @keyframes pop { from { opacity: 0; transform: scale(0.96); } }
 </style>
