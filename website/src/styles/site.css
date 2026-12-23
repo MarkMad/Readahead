@@ -93,6 +93,7 @@ h1 { margin: 0; font-size: clamp(2.5rem, 5.5vw, 3.8rem); line-height: 1.08; lett
 }
 main .btn { text-decoration: none; }
 .btn:hover { background: var(--paper-2); color: var(--ink); }
+.btn[hidden] { display: none; }
 .btn span { display: flex; flex-direction: column; line-height: 1.25; }
 .btn strong { font-size: 15px; font-weight: 600; }
 .btn small { font-size: 12.5px; color: var(--muted); }
@@ -103,7 +104,7 @@ main .btn { text-decoration: none; }
 .btn-ink:hover small { color: rgb(255 255 255 / 0.8); }
 /* The visitor's own system comes first. */
 .on-android .btn[data-download='android'] { order: 1; }
-.on-android .btn[data-download='windows'] { order: 2; }
+.on-android .btn[data-download]:not([data-download='android']) { order: 2; }
 @media (max-width: 560px) { .btn { width: 100%; } }
 
 /* ---- Screenshots: the phone beside the opening, the desktop under it ---- */

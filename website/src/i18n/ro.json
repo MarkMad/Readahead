@@ -104,6 +104,14 @@
       "label": "Descarcă pentru Windows",
       "note": "Windows 10 și 11"
     },
+    "mac": {
+      "label": "Descarcă pentru Mac",
+      "note": "Apple silicon și Intel"
+    },
+    "linux": {
+      "label": "Descarcă pentru Linux",
+      "note": "AppImage, 64 de biți"
+    },
     "android": {
       "label": "Descarcă pentru Android",
       "note": "APK, telefoane pe 64 de biți"

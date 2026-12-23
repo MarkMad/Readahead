@@ -104,6 +104,14 @@
       "label": "Télécharger pour Windows",
       "note": "Windows 10 et 11"
     },
+    "mac": {
+      "label": "Télécharger pour Mac",
+      "note": "Apple silicon et Intel"
+    },
+    "linux": {
+      "label": "Télécharger pour Linux",
+      "note": "AppImage, 64 bits"
+    },
     "android": {
       "label": "Télécharger pour Android",
       "note": "APK, téléphones 64 bits"

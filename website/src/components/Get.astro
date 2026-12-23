@@ -1,6 +1,6 @@
 ---
 // The web version, then the downloads. The download buttons point at the latest release's page; the script below
-// points them straight at its files, and adds their size.
+// points them straight at its files, and adds their size. A system the latest release has no file for yet stays hidden.
 import { RELEASES_API, REPO, WEB_APP, strings, type Lang } from '../lib/site'
 import Icon from './Icon.astro'
 
@@ -9,7 +9,8 @@ interface Props {
 }
 const { lang } = Astro.props
 const t = strings(lang)
-const platforms = ['windows', 'android'] as const
+const platforms = ['windows', 'mac', 'linux', 'android'] as const
+const released = ['windows', 'android'] // these always have a file
 ---
 <div class="get-actions" data-releases={RELEASES_API}>
   <a class="btn btn-ink" href={WEB_APP}>
@@ -17,7 +18,7 @@ const platforms = ['windows', 'android'] as const
   </a>
   <span class="break"></span>
   {platforms.map((p) => (
-    <a class="btn" data-download={p} href={`${REPO}/releases/latest`}>
+    <a class="btn" data-download={p} href={`${REPO}/releases/latest`} hidden={!released.includes(p)}>
       <Icon name={p} />
       <span><strong>{t.download[p].label}</strong><small>{t.download[p].note}</small></span>
     </a>
@@ -26,7 +27,7 @@ const platforms = ['windows', 'android'] as const
 
 <script>
   const MB = ({ ru: 'МБ', fr: 'Mo' } as Record<string, string>)[document.documentElement.lang] ?? 'MB'
-  const FILES: Record<string, RegExp> = { windows: /-setup\.exe$/, android: /\.apk$/ }
+  const FILES: Record<string, RegExp> = { windows: /-setup\.exe$/, mac: /\.dmg$/, linux: /_amd64\.AppImage$/, android: /\.apk$/ }
   const api = document.querySelector<HTMLElement>('[data-releases]')?.dataset.releases
   if (api) fetch(api)
     .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
@@ -35,6 +36,7 @@ const platforms = ['windows', 'android'] as const
         const asset = assets.find((a) => FILES[button.dataset.download!].test(a.name))
         if (!asset) continue
         button.href = asset.browser_download_url
+        button.hidden = false
         const note = button.querySelector('small')!
         note.textContent += ` · ${Math.round(asset.size / 1048576)} ${MB}`
       }
