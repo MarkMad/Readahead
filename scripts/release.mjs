@@ -238,6 +238,7 @@ function checkRelease(tag) {
   const names = release.assets.map((a) => a.name)
   const problems = missing(names)
   if (release.isDraft) problems.push('it is still a draft')
+  if (!names.includes('altstore.json')) problems.push('no altstore.json')
   if (!names.includes('latest.json')) problems.push('no latest.json')
   else {
     const manifest = JSON.parse(gh('release', 'download', tag, '-p', 'latest.json', '-O', '-'))

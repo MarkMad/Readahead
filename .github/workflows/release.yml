@@ -1,4 +1,4 @@
-# Builds the signed apps for Windows, Linux, macOS and Android and publishes them to GitHub Releases together with
+# Builds the signed apps for Windows, Linux, macOS and Android, and the iPhone and iPad app to sideload, and publishes them to GitHub Releases together with
 # `latest.json`, which the apps read to find updates.
 #
 # Each app is built by a job that can only read the repository. The last job gathers them, checks nothing is missing
@@ -66,8 +66,8 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
 
-  desktop:
-    name: Desktop
+  apps:
+    name: Apps
     needs: prepare
     uses: ./.github/workflows/build.yml
     with:
@@ -172,7 +172,7 @@ jobs:
 
   publish:
     name: Publish GitHub Release
-    needs: [prepare, desktop, android]
+    needs: [prepare, apps, android]
     if: needs.prepare.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -194,7 +194,7 @@ jobs:
           merge-multiple: true
 
       # Fails if a platform's file or signature is missing.
-      - name: Write latest.json
+      - name: Write latest.json and altstore.json
         run: node scripts/manifest.mjs "$TAG" assets
 
       # Lets anyone check that a file was built here: gh attestation verify <file> --repo TimurCravtov/Readahead
@@ -217,6 +217,10 @@ jobs:
             echo '- **macOS 13.3 or newer** (Apple silicon and Intel): `.dmg`'
             echo '- **Linux:** `.AppImage` for any distribution, `.deb` for Debian and Ubuntu, `.rpm` for Fedora and openSUSE'
             echo '- **Android** (64-bit): `.apk`'
+            echo '- **iPhone and iPad** (iOS 16.4 or newer): not in the App Store yet. Install [AltStore](https://altstore.io)' \
+              'or [SideStore](https://sidestore.io), then add this source to it to get Readahead and its updates:' \
+              "\`https://github.com/$GITHUB_REPOSITORY/releases/latest/download/altstore.json\`." \
+              'Or sideload the `.ipa` yourself. With a free Apple ID, iOS stops the app after 7 days unless it is refreshed.'
             if [ "$NOTARIZED" != true ]; then
               echo
               echo 'The Mac app is not notarized by Apple yet. The first time, open it, close the warning, then press' \

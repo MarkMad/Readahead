@@ -1,16 +1,21 @@
-// latest.json, which the apps read to find updates, made from a release's files:
+// latest.json, which the apps read to find updates, and altstore.json, made from a release's files:
 //
-//   node scripts/manifest.mjs v0.16.0 assets   checks that folder has every platform's file and writes latest.json in it
+//   node scripts/manifest.mjs v0.16.0 assets   checks that folder has every platform's file and writes both in it
 //
 // The desktop updater looks for `<system>-<processor>-<package>` first, the package being the one the app was installed
 // from, and then for `<system>-<processor>`. It needs a signature in every entry of `platforms` and rejects the whole
-// file without one, so Android's link, which has none, goes beside `platforms`.
+// file without one, so Android's and iOS's links, which have none, go beside `platforms`.
+//
+// altstore.json is the source AltStore and SideStore read to install the .ipa and keep it up to date.
+import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { FILE as CHANGELOG, recent } from './changelog.mjs'
+import { FILE as CHANGELOG, notes as notesOf, recent } from './changelog.mjs'
 
 const REPO = 'https://github.com/TimurCravtov/Readahead'
+
+const IPA = /-ios-unsigned\.ipa$/
 
 /** What people download: every release has one file for each. */
 export const DOWNLOADS = [
@@ -24,6 +29,7 @@ export const DOWNLOADS = [
   { what: 'Linux .rpm (arm64)', file: /\.aarch64\.rpm$/ },
   { what: 'Mac disk image', file: /_universal\.dmg$/ },
   { what: 'Android APK', file: /\.apk$/ },
+  { what: 'iOS .ipa', file: IPA },
 ]
 
 /** The signed files the desktop apps update with, and the names the updater finds each by. */
@@ -67,6 +73,7 @@ export function manifestProblems(manifest, version) {
     if (!entry?.url || !entry.signature) problems.push(`latest.json has no update for ${key}`)
   }
   if (!manifest.android?.url) problems.push('latest.json has no android.url')
+  if (!manifest.ios?.url) problems.push('latest.json has no ios.url')
   return problems
 }
 
@@ -79,9 +86,49 @@ export function manifest(tag, names, signature, notes, date = new Date()) {
     for (const key of keys) platforms[key] = { signature: signature(`${name}.sig`).trim(), url: url(name) }
   }
   const apk = names.find((n) => /\.apk$/.test(n))
+  const ipa = names.find((n) => IPA.test(n))
   // The newest versions' notes, each under its heading: the apps show the ones newer than their own
   // (src/lib/updates/changelog.ts), however many versions behind they are.
-  return { version: tag.replace(/^v/, ''), notes, pub_date: date.toISOString(), platforms, android: { url: url(apk) } }
+  return { version: tag.replace(/^v/, ''), notes, pub_date: date.toISOString(), platforms, android: { url: url(apk) }, ios: { url: url(ipa) } }
+}
+
+/** The source for AltStore and SideStore, with this one version. `ipa` is the file: its name and bytes. */
+export function altstore(tag, ipa, notes, app, date = new Date()) {
+  const raw = 'https://raw.githubusercontent.com/TimurCravtov/Readahead/main'
+  return {
+    name: 'Readahead',
+    // The source's own, not the app's: AltStore needs one.
+    identifier: `${app.identifier}.source`,
+    subtitle: 'Your way to read anything',
+    website: REPO,
+    iconURL: `${raw}/src-tauri/icons/ios/AppIcon-512@2x.png`,
+    apps: [
+      {
+        name: 'Readahead',
+        bundleIdentifier: app.identifier,
+        developerName: 'Timur Cravtov',
+        subtitle: 'Your way to read anything',
+        localizedDescription: 'An ebook reader for EPUB, PDF, MOBI, FB2, comics and documents, with highlights, notes and sync.',
+        iconURL: `${raw}/src-tauri/icons/ios/AppIcon-512@2x.png`,
+        screenshotURLs: [],
+        versions: [
+          {
+            version: tag.replace(/^v/, ''),
+            // Without milliseconds, which not every version of their date reader takes.
+            date: date.toISOString().replace(/\.\d+Z$/, 'Z'),
+            localizedDescription: notes,
+            downloadURL: `${REPO}/releases/download/${tag}/${ipa.name}`,
+            size: ipa.bytes.length,
+            sha256: createHash('sha256').update(ipa.bytes).digest('hex'),
+            minOSVersion: app.minimumSystemVersion,
+          },
+        ],
+        // The app asks for none, and AltStore refuses one that asks for more than is written here.
+        appPermissions: { entitlements: [], privacy: {} },
+      },
+    ],
+    news: [],
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -90,7 +137,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.error('usage: node scripts/manifest.mjs vX.Y.Z <folder>')
     process.exit(1)
   }
-  const names = readdirSync(dir).filter((n) => n !== 'latest.json')
+  const names = readdirSync(dir).filter((n) => !['latest.json', 'altstore.json'].includes(n))
   const version = tag.slice(1)
   const problems = missing(names)
   for (const n of names) if (!n.includes(version)) problems.push(`${n} is not from ${version}`)
@@ -98,7 +145,17 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.error(`${dir} is not a whole release: ${problems.join('; ')}.`)
     process.exit(1)
   }
-  const out = manifest(tag, names, (n) => readFileSync(join(dir, n), 'utf8'), recent(readFileSync(CHANGELOG, 'utf8'), 10))
-  writeFileSync(join(dir, 'latest.json'), `${JSON.stringify(out, null, 2)}\n`)
-  console.log(`Wrote ${join(dir, 'latest.json')} for ${Object.keys(out.platforms).join(', ')} and Android.`)
+  const changelog = readFileSync(CHANGELOG, 'utf8')
+  const write = (name, value) => writeFileSync(join(dir, name), `${JSON.stringify(value, null, 2)}\n`)
+  const out = manifest(tag, names, (n) => readFileSync(join(dir, n), 'utf8'), recent(changelog, 10))
+  write('latest.json', out)
+
+  const config = (name) => JSON.parse(readFileSync(fileURLToPath(new URL(`../src-tauri/${name}`, import.meta.url)), 'utf8'))
+  const ipa = names.find((n) => IPA.test(n))
+  const app = {
+    identifier: config('tauri.conf.json').identifier,
+    minimumSystemVersion: config('tauri.ios.conf.json').bundle.iOS.minimumSystemVersion,
+  }
+  write('altstore.json', altstore(tag, { name: ipa, bytes: readFileSync(join(dir, ipa)) }, notesOf(changelog, tag), app))
+  console.log(`Wrote latest.json and altstore.json in ${dir}, for ${Object.keys(out.platforms).join(', ')}, Android and iOS.`)
 }

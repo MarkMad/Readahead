@@ -26,8 +26,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  desktop:
-    name: Desktop
+  apps:
+    name: Apps
     # A release's pull request only changes the version.
     if: ${{ !startsWith(github.head_ref, 'release/') }}
     uses: ./.github/workflows/build.yml

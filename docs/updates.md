@@ -2,7 +2,8 @@
 
 `npm run release` puts out a new version through a pull request, and pushing its `v*.*.*` tag builds the signed apps for
 Windows, Linux, macOS and Android, publishes them as a GitHub Release and uploads a `latest.json` that the apps read
-to learn about new versions. The iPhone and iPad app goes to TestFlight instead (see App Store).
+to learn about new versions. It also has an iPhone and iPad app to sideload (see below); the App Store's version goes to
+TestFlight instead (see App Store).
 
 - `scripts/release.mjs` (`npm run release`) bumps the version, moves the changelog's notes under it, opens the release
   pull request, merges it once CI passes, pulls main, tags it and follows the Release workflow (see below).
@@ -12,7 +13,7 @@ to learn about new versions. The iPhone and iPad app goes to TestFlight instead 
 - `.github/workflows/release.yml` builds and publishes. Every app is built by a job that can only read the repository;
   the last job gathers the files, writes `latest.json` with `scripts/manifest.mjs` (which stops if a platform's file or
   signature is missing) and publishes. If a build fails, nothing is published.
-- `.github/workflows/build.yml` builds the Windows, Linux and macOS packages, for `release.yml` and `packages.yml`.
+- `.github/workflows/build.yml` builds the Windows, Linux and macOS packages and the `.ipa` to sideload, for `release.yml` and `packages.yml`.
 - `.github/workflows/packages.yml` builds the same packages without the real keys, and the iPhone app for the simulator,
   when a pull request changes something they depend on, or on a `ci/...` branch. It also checks that the apps start.
 - `.github/workflows/ci.yml` type-checks, builds the frontend and runs the Rust tests on Windows, Linux and macOS on every
@@ -32,7 +33,9 @@ How an app updates:
   browser; Android installs it over the old one (same signing key, so the library is kept).
   The link sits beside `platforms`, not inside it, because the desktop updater requires a signature in every entry of
   `platforms` and would reject the manifest.
-- **iPhone and iPad**, and the Google Play and Microsoft Store versions: the store updates them, and they never look for
+- **iPhone and iPad, sideloaded**: AltStore or SideStore finds the update through `altstore.json`. The app itself also
+  looks in `latest.json` and opens the `.ipa` in its top-level `ios.url`.
+- **The App Store's version**, and the Google Play and Microsoft Store versions: the store updates them, and they never look for
   updates themselves.
 
 ---
@@ -150,6 +153,16 @@ Every file carries a record of the run that built it. To check one:
 
 The packages are built on the oldest Ubuntu GitHub has a runner for (22.04), because a Linux app only runs on systems as new as
 the one it was built on, or newer. When GitHub retires it, move both Linux rows in `build.yml` to the next one.
+
+## iPhone and iPad without the App Store
+
+Every release has an unsigned `.ipa` (`Readahead-vX.Y.Z-ios-unsigned.ipa`), which needs no Apple Developer account. iOS runs
+only signed apps, so people install it with a tool that signs it with their own Apple ID: AltStore, SideStore or
+Sideloadly. With a free Apple ID, iOS stops the app after 7 days unless the tool refreshes it, and allows three such apps.
+
+`altstore.json`, written by `scripts/manifest.mjs`, is a source for AltStore and SideStore. Added once, it offers the newest
+version: `https://github.com/TimurCravtov/Readahead/releases/latest/download/altstore.json`. If the app ever needs a
+permission (the camera, say) or an entitlement, add it to `appPermissions` there, or AltStore refuses the app.
 
 ## App Store
 
