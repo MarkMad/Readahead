@@ -4,8 +4,12 @@
 //! Such an address can count as the app's own for Tauri, whose page could call the app's commands. The policy sent
 //! with every answer here is what prevents it: `sandbox` puts the page in an origin of its own that Tauri knows nothing
 //! of, however it was opened, and `connect-src` (none, by `default-src`) keeps it off the network, the app's own bridge
-//! included. Trusted types keep a plugin from making another page inside its own, which would have back all that
-//! runtime.js takes away (WebRTC, which no policy covers, and Android's bridges). None of it may be loosened.
+//! included.
+//!
+//! Some of what a page has no policy covers: WebRTC, and the bridges the system puts in every page. runtime.js takes
+//! those away before the plugin runs, so a plugin must never get a fresh page. Trusted types keep it from making one
+//! inside its own; the page around it (cage.js) allows nothing in its place; and guard.js takes the same things away
+//! from any page it might still find. None of it may be loosened.
 
 use std::{fs, path::Path};
 
@@ -44,6 +48,24 @@ macro_rules! frame_file {
 
 /// Anything but the frame itself: never a page that can do something.
 const INERT: &str = "sandbox; default-src 'none'";
+
+/// Takes away what the system puts in every page, from any page without an origin.
+pub fn guard<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+    tauri::plugin::Builder::new("plugin-guard").js_init_script_on_all_frames(include_str!("../../../src/lib/plugins/frame/guard.js")).build()
+}
+
+/// The page around the plugin's: the app's own, which lets nothing but that one page into itself.
+fn cage_policy(id: &str, slot: char) -> String {
+    let base = base(slot);
+    format!(
+        "sandbox allow-scripts allow-forms; default-src 'none'; script-src {base}/_/cage.js; frame-src {base}/{id}/frame; \
+         require-trusted-types-for 'script'; trusted-types 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    )
+}
+
+const CAGE: &str = "<!doctype html><html><head><meta charset=\"utf-8\">\
+    <style>html, body, iframe { display: block; width: 100%; height: 100%; margin: 0; border: none; overflow: hidden }</style></head>\
+    <body><script type=\"module\" src=\"/_/cage.js\"></script></body></html>";
 
 fn frame_policy(id: &str, slot: char) -> String {
     let base = base(slot);
@@ -105,19 +127,24 @@ fn kind_of(path: &str) -> Option<&'static str> {
     })
 }
 
-/// Answer a request to the plugins' address: `/<id>/` is the plugin's frame, `/<id>/<file>` a file of it, and
-/// `/_/runtime.js` the app's own script in it.
+/// Answer a request to the plugins' address: `/<id>/` is what the app puts in a frame, `/<id>/frame` the plugin's page
+/// inside that, `/<id>/<file>` a file of the plugin, and `/_/` has the app's own scripts for the two pages.
 pub fn respond(lib: &Library, path: &str) -> Response<Vec<u8>> {
     let Some((id, file)) = path.trim_start_matches('/').split_once('/') else { return nothing() };
-    if (id, file) == ("_", "runtime.js") {
-        return answer(StatusCode::OK, "text/javascript", INERT, frame_file!("runtime.js"));
+    match (id, file) {
+        ("_", "runtime.js") => return answer(StatusCode::OK, "text/javascript", INERT, frame_file!("runtime.js")),
+        ("_", "cage.js") => return answer(StatusCode::OK, "text/javascript", INERT, frame_file!("cage.js")),
+        _ => {}
     }
     if !is_id(id) {
         return nothing();
     }
     let Some(row) = lib.db().ok().and_then(|db| row(&db, id).ok()) else { return nothing() };
-    if file.is_empty() {
-        return if row.enabled { answer(StatusCode::OK, "text/html", &frame_policy(id, row.slot), frame(id).into()) } else { nothing() };
+    match file {
+        "" | "frame" if !row.enabled => return nothing(),
+        "" => return answer(StatusCode::OK, "text/html", &cage_policy(id, row.slot), CAGE.into()),
+        "frame" => return answer(StatusCode::OK, "text/html", &frame_policy(id, row.slot), frame(id).into()),
+        _ => {}
     }
     let Some(kind) = kind_of(file).filter(|_| is_safe_path(file)) else { return nothing() };
     // The picture is shown in the settings whether the plugin is on or not; its code only runs when it is.
@@ -161,18 +188,29 @@ mod tests {
     #[test]
     fn every_answer_is_sandboxed_and_off_the_network() {
         let lib = setup("policy", true);
-        for path in ["/MyPlugin/", "/MyPlugin/main.js", "/MyPlugin/banner.png", "/_/runtime.js", "/_/look.css", "/nothing", "/Nobody/"] {
+        for path in ["/MyPlugin/", "/MyPlugin/frame", "/MyPlugin/main.js", "/MyPlugin/banner.png", "/_/runtime.js", "/_/cage.js", "/_/look.css", "/nothing", "/Nobody/"] {
             let policy = policy(&respond(&lib, path));
             assert!(policy.starts_with("sandbox"), "{path}: {policy}");
             assert!(policy.contains("default-src 'none'"), "{path}: {policy}");
-            for loose in ["allow-same-origin", "allow-top-navigation", "allow-popups", "connect-src", "frame-src", "unsafe-eval", "*"] {
+            for loose in ["allow-same-origin", "allow-top-navigation", "allow-popups", "connect-src", "unsafe-eval", "*"] {
                 assert!(!policy.contains(loose), "{path} allows {loose}");
             }
             let scripts = policy.split(';').find(|d| d.trim().starts_with("script-src")).unwrap_or_default();
             assert!(!scripts.contains("unsafe") && !scripts.contains("data:") && !scripts.contains("blob:"), "{scripts}");
         }
-        let frame = respond(&lib, "/MyPlugin/");
-        assert!(policy(&frame).contains("require-trusted-types-for 'script'; trusted-types 'none'"));
+        // Only the plugin's own page can be in the one around it, and nothing in the plugin's.
+        let frames = |path: &str| {
+            let policy = policy(&respond(&lib, path));
+            policy.split(';').find_map(|d| d.trim().strip_prefix("frame-src ").map(str::to_string))
+        };
+        assert_eq!(frames("/MyPlugin/"), Some(format!("{}/MyPlugin/frame", base(slot(1)))));
+        for path in ["/MyPlugin/frame", "/MyPlugin/main.js", "/_/runtime.js", "/_/cage.js"] {
+            assert_eq!(frames(path), None, "{path}");
+        }
+        let frame = respond(&lib, "/MyPlugin/frame");
+        for page in [&frame, &respond(&lib, "/MyPlugin/")] {
+            assert!(policy(page).contains("require-trusted-types-for 'script'; trusted-types 'none'"));
+        }
         let html = String::from_utf8(frame.into_body()).unwrap();
         assert!(html.contains("--accent") && !html.contains("<link"), "the look is in the page, not linked");
     }
@@ -181,7 +219,7 @@ mod tests {
     fn plugins_have_sites_of_their_own() {
         let lib = setup("sites", true);
         lib.db().unwrap().execute("INSERT INTO plugins (id, enabled, added_at) VALUES ('Another', 1, 0)", []).unwrap();
-        let [one, two] = ["/MyPlugin/", "/Another/"].map(|p| policy(&respond(&lib, p)));
+        let [one, two] = ["/MyPlugin/frame", "/Another/frame"].map(|p| policy(&respond(&lib, p)));
         let site = |policy: &str| policy.split("/_/runtime.js").next().unwrap().rsplit(' ').next().unwrap().to_string();
         assert_ne!(site(&one), site(&two));
         assert!((0..100).map(slot).all(|s| ('a'..='p').contains(&s)));
@@ -204,7 +242,7 @@ mod tests {
     fn a_plugin_that_is_off_has_only_its_picture() {
         let lib = setup("off", false);
         assert_eq!(respond(&lib, "/MyPlugin/banner.png").status(), StatusCode::OK);
-        for path in ["/MyPlugin/", "/MyPlugin/main.js"] {
+        for path in ["/MyPlugin/", "/MyPlugin/frame", "/MyPlugin/main.js"] {
             assert_eq!(respond(&lib, path).status(), StatusCode::NOT_FOUND, "{path}");
         }
     }

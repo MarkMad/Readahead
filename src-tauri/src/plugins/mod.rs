@@ -32,7 +32,7 @@ pub use folder::*;
 use manifest::{is_id, Manifest};
 pub use net::*;
 use package::Package;
-pub use serve::{respond, SCHEME};
+pub use serve::{guard, respond, SCHEME};
 #[cfg(test)]
 pub use serve::{slot, SLOTS};
 

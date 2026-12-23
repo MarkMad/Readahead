@@ -15,7 +15,7 @@ gets only what the reader agreed to when adding it.
 | | |
 | --- | --- |
 | `src-tauri/src/plugins/` | The files: checking a manifest and a `.zip`, the `plugins` table, serving a plugin its files, and its website requests and folder |
-| `src/lib/plugins/frame/` | The app's side inside a plugin's frame: `runtime.js` builds `api`, `look.css` is the app's look for panels |
+| `src/lib/plugins/frame/` | The app's side inside a plugin's frame: `cage.js` is the page around the plugin's, `runtime.js` builds `api`, `look.css` is the app's look for panels |
 | `src/lib/plugins/realm.ts` | One running plugin: its frame and the port to it |
 | `src/lib/plugins/calls.ts` | Everything a plugin can ask for, with the permission for each |
 | `src/lib/plugins/plugins.svelte.ts` | What runs, what the plugins added, starting and stopping |
@@ -33,9 +33,12 @@ matters most. Each of these is tested, in `serve.rs`, `net.rs` and `lib.rs`:
    what was agreed, for every redirect too.
 3. **No page inside its page.** Trusted types and `runtime.js` refuse HTML as text, frames, links and scripts, because
    a frame inside would have WebRTC back, which no policy covers.
-4. **No leaving.** `frame-src` in `tauri.conf.json` lets no website into a frame. A plugin that tries to go elsewhere is
-   stopped and turned off.
-5. **A site of its own.** The browser keeps frames of one site in one process, so one plugin stuck in a loop would hold
+4. **No leaving.** What a frame may turn into is for the page around it to say, and the app's page has to allow `blob:`
+   pages, as books are made of them. So the plugin's page is inside one more page of the app's (`cage.js`), which allows
+   that page and nothing else. A plugin that tries to go elsewhere is stopped and turned off.
+5. **Nothing in a fresh page.** Should a plugin still find a way to another page, `guard.js` runs before anything in every
+   page without an origin and takes away WebRTC and what the system puts there.
+6. **A site of its own.** The browser keeps frames of one site in one process, so one plugin stuck in a loop would hold
    up the others. Each gets one of 16 addresses (`readahead-plugin.a.localhost` and on). With more than 16 plugins some
    share one, which costs only this.
 

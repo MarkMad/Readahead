@@ -183,6 +183,7 @@ function start(p: Plugin, key: string) {
   const mine = () => runs.get(id)?.realm === realm
   const realm: Realm = openRealm({
     url: pluginUrl(p),
+    page: 'frame',
     name: manifest.name,
     parent: place,
     start: {

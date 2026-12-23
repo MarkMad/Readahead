@@ -22,8 +22,9 @@ const PING_MS = 5000
  * src-tauri/src/plugins/serve.rs.
  */
 export function openRealm(opts: {
-  /** The address of its page. */
+  /** The address of the page around its page (frame/cage.js), and of its page from there. */
   url: string
+  page: string
   name: string
   parent: HTMLElement
   /** What the plugin starts with (frame/runtime.js, `run`). */
@@ -53,13 +54,16 @@ export function openRealm(opts: {
   let watching = false
   const slow = setTimeout(() => opts.onBroken('It did not start in 10 seconds'), START_MS)
 
+  // The plugin is one frame further in: the page around it lets it go nowhere, and says when it tried. (Trying may still
+  // have looked up a website's name.)
+  const cage = new MessageChannel()
+  const left = () => !over && opts.onLeft()
+  cage.port1.onmessage = left
   let loads = 0
   frame.addEventListener('load', () => {
     if (over) return
-    // Only the first page is the plugin's. The page's policy (frame-src in tauri.conf.json) lets no website into the
-    // frame, but trying may still have looked up the website's name.
-    if (++loads > 1) return opts.onLeft()
-    frame.contentWindow?.postMessage(opts.start, '*', [port2])
+    if (++loads > 1) return left()
+    frame.contentWindow?.postMessage({ page: opts.page, start: opts.start }, '*', [port2, cage.port2])
   })
 
   const text = (v: unknown) => String(v).slice(0, 2000)
@@ -126,6 +130,7 @@ export function openRealm(opts: {
       over = true
       for (const w of waiting.values()) w.reject(new Error('The plugin has stopped'))
       port.close()
+      cage.port1.close()
       frame.remove()
     },
   }
