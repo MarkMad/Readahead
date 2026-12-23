@@ -200,8 +200,6 @@
   function setPdfView(scroll: boolean, across: number) {
     updateSettings({ pdfLayout: scroll ? 'scroll' : across === 1 ? 'single' : 'pages', pdfAcross: across })
   }
-  /** The counts offered in plain view; Advanced adds the rest to the same row. */
-  const fewAcross = $derived(acrossChoices.filter((n) => n <= 2 || n === pdfAcross))
   /** The columns a book had when it was last turned page by page. */
   let paged: LayoutName = settings.layout === 'scroll' ? (isMobile ? 'single' : 'double') : settings.layout
   function readBook(scroll: boolean) {
@@ -339,33 +337,45 @@
     <section>
       <h3>PDF</h3>
       {@render reading(pdfScroll, (scroll) => setPdfView(scroll, pdfAcross))}
-      {@render counts(t(pdfScroll ? 'set.pdfInRow' : 'set.pdfOnScreen'), pdfMore ? acrossChoices : fewAcross, pdfAcross, (n) => setPdfView(pdfScroll, n))}
-      <button class="more" class:open={pdfMore} aria-expanded={pdfMore} onclick={() => (pdfMore = !pdfMore)}>
-        <Icon name="gear" size={17} />
-        <span>{t('set.tabAdvanced')}</span>
-        <i><Icon name="chevron" size={16} /></i>
-      </button>
+      <p class="choice-label">{t(pdfScroll ? 'set.pdfInRow' : 'set.pdfOnScreen')}</p>
+      <div class="aligns across tabbed" role="group" aria-label={t(pdfScroll ? 'set.pdfInRow' : 'set.pdfOnScreen')}>
+        {#each acrossChoices.filter((n) => n <= 2) as n (n)}
+          <button class="align" class:active={pdfAcross === n} aria-pressed={pdfAcross === n} onclick={() => setPdfView(pdfScroll, n)}>{n}</button>
+        {/each}
+        <!-- The third button holds the bigger counts and the finer settings, in a drawer joined to it. -->
+        <button class="align morebtn" class:active={pdfAcross > 2} class:open={pdfMore} aria-expanded={pdfMore} onclick={() => (pdfMore = !pdfMore)}>
+          {pdfAcross > 2 ? pdfAcross : t('set.more')}
+          <i><Icon name="chevron" size={14} /></i>
+        </button>
+      </div>
       {#if pdfMore}
-      <PdfPreview
-        scroll={pdfScroll}
-        across={pdfAcross}
-        cover={settings.pdfCoverAlone}
-        gap={settings.pdfGap}
-        rowGap={settings.pdfRowGap}
-        sides={settings.pdfSides}
-        tall={isMobile}
-      />
-      {#if pdfAcross === 2}
-        {@render toggle(t('set.pdfCover'), settings.pdfCoverAlone, (pdfCoverAlone) => updateSettings({ pdfCoverAlone }))}
-      {/if}
-      <p class="choice-label spacing-label">{t('set.pdfSpacing')}</p>
-      {#if pdfAcross > 1}
-        {@render pdfRange(t('set.pdfGap'), settings.pdfGap, PDF_GAP, spacing, (pdfGap) => updateSettings({ pdfGap }))}
-      {/if}
-      {#if pdfScroll || pdfAcross > 2}
-        {@render pdfRange(t('set.pdfRowGap'), settings.pdfRowGap, PDF_GAP, spacing, (pdfRowGap) => updateSettings({ pdfRowGap }))}
-      {/if}
-      {@render pdfRange(t('set.pdfSides'), settings.pdfSides, PDF_SIDES, (n) => (n === 0 ? t('set.marginNone') : `${n}%`), (pdfSides) => updateSettings({ pdfSides }))}
+      <div class="drawer">
+        <div class="aligns across" role="group" aria-label={t('set.more')}>
+          {#each acrossChoices.filter((n) => n > 2) as n (n)}
+            <button class="align" class:active={pdfAcross === n} aria-pressed={pdfAcross === n} onclick={() => setPdfView(pdfScroll, n)}>{n}</button>
+          {/each}
+        </div>
+        {#if pdfAcross === 2}
+          {@render toggle(t('set.pdfCover'), settings.pdfCoverAlone, (pdfCoverAlone) => updateSettings({ pdfCoverAlone }))}
+        {/if}
+        <p class="choice-label spacing-label">{t('set.pdfSpacing')}</p>
+        {#if pdfAcross > 1}
+          {@render pdfRange(t('set.pdfGap'), settings.pdfGap, PDF_GAP, spacing, (pdfGap) => updateSettings({ pdfGap }))}
+        {/if}
+        {#if pdfScroll || pdfAcross > 2}
+          {@render pdfRange(t('set.pdfRowGap'), settings.pdfRowGap, PDF_GAP, spacing, (pdfRowGap) => updateSettings({ pdfRowGap }))}
+        {/if}
+        {@render pdfRange(t('set.pdfSides'), settings.pdfSides, PDF_SIDES, (n) => (n === 0 ? t('set.marginNone') : `${n}%`), (pdfSides) => updateSettings({ pdfSides }))}
+        <PdfPreview
+          scroll={pdfScroll}
+          across={pdfAcross}
+          cover={settings.pdfCoverAlone}
+          gap={settings.pdfGap}
+          rowGap={settings.pdfRowGap}
+          sides={settings.pdfSides}
+          tall={isMobile}
+        />
+      </div>
       {/if}
       {#if !pdfScroll}{@render turning()}{/if}
       {@render toggle(t('set.pdfInvert'), settings.pdfInvert, (pdfInvert) => updateSettings({ pdfInvert }))}
@@ -896,21 +906,12 @@
   .pick select { max-width: 60%; }
   .aligns + .switch { margin-top: 0.7rem; }
   .layouts + .switch { margin-top: 0.7rem; }
-  .more + .choice-label { margin-top: 0.9rem; }
   .choice-label { margin: 0.9rem 0 0.45rem; font-size: 0.9rem; }
   :global(html.mobile) .choice-label { font-size: 1rem; }
   .aligns + .note { margin-top: 0.4rem; }
   .switch + .switch { margin-top: 0.7rem; }
   .switch + .note { margin-top: 0.3rem; }
   :global(html.mobile) .address, :global(html.mobile) .pick select { height: 46px; font-size: 1rem; }
-  .more {
-    display: flex; align-items: center; gap: 0.5rem; width: 100%; margin-top: 0.8rem; padding: 0.55rem 0.7rem; border: none;
-    border-radius: 10px; background: color-mix(in srgb, var(--fg) 7%, transparent); font-weight: 600; text-align: left;
-  }
-  .more span { flex: 1; }
-  .more i { display: flex; color: var(--muted); transition: transform 180ms ease; }
-  .more.open i { transform: rotate(90deg); }
-  .more.open { margin-bottom: 0.9rem; }
   .aligns.across { grid-auto-flow: column; grid-auto-columns: 1fr; grid-template-columns: none; }
   .across + .switch { margin-top: 0.7rem; }
   .switch + .choice-label + .row, .across + .choice-label + .row { margin-top: 0; }
@@ -919,6 +920,23 @@
   .align { padding: 0.4rem 0; border-radius: 8px; font-size: 0.8rem; background: color-mix(in srgb, var(--fg) 5%, transparent); }
   .align:hover { color: var(--accent); }
   .align.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .aligns.tabbed { --drawer: color-mix(in srgb, var(--fg) 7%, transparent); align-items: start; }
+  .morebtn { display: flex; align-items: center; justify-content: center; gap: 0.25rem; }
+  .morebtn i { display: flex; transform: rotate(90deg); }
+  /* Open, the button reaches down into the drawer and the two read as one shape. */
+  .align.morebtn.open {
+    position: relative; align-self: stretch; margin-bottom: -6px; padding-bottom: calc(0.4rem + 6px); border-color: transparent;
+    border-radius: 10px 10px 0 0; background: var(--drawer); animation: none;
+  }
+  .morebtn.open i { transform: rotate(-90deg); }
+  .morebtn.open::before {
+    content: ''; position: absolute; right: 100%; bottom: 0; width: 10px; height: 10px;
+    background: radial-gradient(circle at 0 0, transparent 10px, var(--drawer) 10.5px);
+  }
+  .drawer {
+    margin-top: 6px; padding: 0.6rem; border-radius: 12px 0 12px 12px;
+    background: color-mix(in srgb, var(--fg) 7%, transparent);
+  }
 
   .layouts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.4rem; }
   .layout {

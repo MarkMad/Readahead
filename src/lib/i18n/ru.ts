@@ -481,6 +481,7 @@ const ru: Messages = {
   "anim.fade": "Затухание",
   "set.turnSpeed": "Скорость",
   "set.columns": "Колонки",
+  "set.more": "Ещё",
   "set.cssNote": "Ваши собственные стили. Добавьте {important}, чтобы перекрыть тему.",
   "set.cssBook": "Страницы книги",
   "set.cssApp": "Приложение",
