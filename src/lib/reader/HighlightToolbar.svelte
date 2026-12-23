@@ -66,7 +66,7 @@
       : Math.max(8, Math.min(window.innerWidth - width - 8, (anchor.left + anchor.right) / 2 - width / 2)),
   )
   // What plugins add would crowd a phone's narrow menu, as icons no one knows. There it is behind one button, which opens
-  // a list with names on the side away from the text, so the buttons stay where they are under the finger.
+  // a list with names under the others, so they stay where they are under the finger.
   let open = $state(false)
   let listHeight = $state(0)
   // Closed again for other words. By where they are, as the same selection may be announced more than once.
@@ -76,12 +76,13 @@
     open = false
   })
   const bar = $derived(open ? height - listHeight - 6 : height)
-  const above = $derived(anchor.top - bar - GAP >= TOP_LIMIT)
-  const top = $derived(
-    above ? Math.max(8, anchor.top - height - GAP) : Math.max(8, Math.min(anchor.bottom + GAP, window.innerHeight - height - 8)),
+  const closedTop = $derived(
+    anchor.top - bar - GAP >= TOP_LIMIT ? anchor.top - bar - GAP : Math.min(anchor.bottom + GAP, window.innerHeight - bar - 8),
   )
-  /** The room for the list: at least two of its rows, over the text if need be. */
-  const room = $derived(Math.max(96, (above ? anchor.top : window.innerHeight - anchor.bottom) - GAP - bar - 13))
+  /** Low on the screen it all moves up, as far as the list needs. */
+  const top = $derived(Math.max(8, Math.min(closedTop, window.innerHeight - height - 8)))
+  /** The room for the list: down to the end of the screen, and at least four of its rows. */
+  const room = $derived(Math.max(184, window.innerHeight - closedTop - bar - 14))
 </script>
 
 <!-- Pressing a button must not steal the selection from the page. -->
@@ -95,7 +96,6 @@
   bind:clientHeight={height}
   onpointerdown={(e) => e.preventDefault()}
 >
-  {#if open && above}{@render list()}{/if}
   <div class="row">
   <div class="styles" role="group" aria-label={t('hl.style')}>
     <button
@@ -150,19 +150,10 @@
         <button class="tool" title={a.name === a.from ? a.name : `${a.name} (${a.from})`} aria-label={a.name} onclick={() => onPlugin?.(a)}><Icon name={iconOf(a)} size={16} /></button>
       {/each}
     {:else if plugins.actions.length}
-      <button class="tool more" class:open class:down={!above} aria-expanded={open} aria-label={t('plug.tab')} onclick={() => (open = !open)}><Icon name="chevron" size={18} /></button>
+      <button class="tool more" class:open aria-expanded={open} aria-label={t('plug.tab')} onclick={() => (open = !open)}>
+        <Icon name="puzzle" size={16} /><span class="arrow"><Icon name="chevron" size={13} /></span>
+      </button>
     {/if}
-  {/snippet}
-  {#snippet list()}
-    <div class="list" role="group" aria-label={t('plug.tab')} style="max-height: {room}px" bind:clientHeight={listHeight}>
-      {#each plugins.actions as a (`${a.plugin}/${a.id}`)}
-        <button onclick={() => onPlugin?.(a)}>
-          <Icon name={iconOf(a)} size={19} />
-          <span>{a.name}</span>
-          {#if a.name !== a.from}<small>{a.from}</small>{/if}
-        </button>
-      {/each}
-    </div>
   {/snippet}
   <div class="actions">
     <button class="tool" title={note ? t('note.edit') : t('note.add')} aria-label={note ? t('note.edit') : t('note.add')} onclick={onNote}>
@@ -186,7 +177,17 @@
     </button>
   {/if}
   {#if note}<button class="written" onclick={onNote}>{note}</button>{/if}
-  {#if open && !above}{@render list()}{/if}
+  {#if open}
+    <div class="list" role="group" aria-label={t('plug.tab')} style="max-height: {room}px" bind:clientHeight={listHeight}>
+      {#each plugins.actions as a (`${a.plugin}/${a.id}`)}
+        <button onclick={() => onPlugin?.(a)}>
+          <Icon name={iconOf(a)} size={19} />
+          <span>{a.name}</span>
+          {#if a.name !== a.from}<small>{a.from}</small>{/if}
+        </button>
+      {/each}
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -210,14 +211,15 @@
     display: grid; flex: 1; place-items: center; min-width: 34px; height: 28px; border-radius: 999px;
     background: color-mix(in srgb, var(--fg) 7%, transparent);
   }
+  .more { display: flex; align-items: center; justify-content: center; gap: 2px; }
   /* Points to where the list opens, and back once it has. */
-  .more :global(svg) { transform: rotate(-90deg); transition: transform 150ms ease; }
-  .more.open :global(svg), .more.down :global(svg) { transform: rotate(90deg); }
-  .more.open.down :global(svg) { transform: rotate(-90deg); }
+  .arrow { display: grid; transform: rotate(90deg); transition: transform 150ms ease; }
+  .more.open .arrow { transform: rotate(-90deg); }
   .more.open { color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
-  .list { display: flex; flex-direction: column; flex-shrink: 0; overflow-y: auto; overscroll-behavior: contain; }
-  .list:first-child { border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent); }
-  .list:last-child { border-top: 1px solid color-mix(in srgb, var(--muted) 25%, transparent); }
+  .list {
+    display: flex; flex-direction: column; flex-shrink: 0; overflow-y: auto; overscroll-behavior: contain;
+    border-top: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+  }
   .list button {
     display: flex; align-items: center; gap: 0.7rem; flex-shrink: 0; height: 46px; padding: 0 0.8rem; border-radius: 13px;
     background: transparent; color: var(--fg); font-size: 1rem; text-align: left;
@@ -265,7 +267,9 @@
   :global(html.mobile) .styles button { width: 30px; height: 30px; }
   :global(html.mobile) .color { width: 23px; height: 23px; }
   :global(html.mobile) .colors { gap: 6px; }
-  :global(html.mobile) .tool { height: 32px; }
+  /* They give way to each other where the screen is very narrow. */
+  :global(html.mobile) .tool { flex: 1 1 auto; width: 34px; min-width: 26px; height: 32px; }
+  :global(html.mobile) .more { width: 48px; min-width: 40px; }
   :global(html.mobile) .written { font-size: 0.95rem; }
   :global(html.mobile) .who { padding: 0.55rem 0.65rem; font-size: 0.98rem; }
 </style>
