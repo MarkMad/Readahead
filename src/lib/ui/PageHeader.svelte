@@ -17,4 +17,6 @@
   .bar, :global(html.mobile) .bar { gap: 0.55rem; margin: 0; }
   .bar img { width: 30px; height: 30px; }
   .bar span { font-size: 1.2rem; }
+  /* The buttons beside it come first: a name that touches them goes. */
+  @container (max-width: 9rem) { .bar span { display: none; } }
 </style>

@@ -6,10 +6,11 @@
 
   // The plugins in a title bar. Where there is room (`pages`), each page has a button of its own, up to three. The rest
   // of what they offer is behind one button, there only when there is something: it opens the list of it
-  // (CommandPalette), or closes the panel on show.
-  let { pages = false }: { pages?: boolean } = $props()
+  // (CommandPalette), or closes the panel on show. `named`: the pages are on the screen already, by name (PluginPages).
+  let { pages = false, named = false }: { pages?: boolean; named?: boolean } = $props()
   const own = $derived(pages && !isMobile ? pagesHere().slice(0, 3) : [])
-  const rest = $derived(usable().some((x) => !own.includes(x)))
+  const seen = $derived(named ? pagesHere() : own)
+  const rest = $derived(usable().some((x) => !seen.includes(x)))
   const click = () => (plugins.panel ? closePanel() : (plugins.palette = true))
 </script>
 
