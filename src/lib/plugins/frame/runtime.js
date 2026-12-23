@@ -19,6 +19,27 @@ const drop = (from, name) => {
 // WebTransport are networks no policy covers.
 for (const name of Object.getOwnPropertyNames(window))
   if (/^(__TAURI|__READAHEAD|Readahead|ipc$|chrome$|(webkit)?RTC|WebTransport)/.test(name)) drop(window, name)
+/** What a thread starts with: it puts away what a plugin does not get, then loads the plugin's file, and says how that went. */
+const THREAD = `trustedTypes.createPolicy('thread', {})
+for (let from = self; from; from = Object.getPrototypeOf(from))
+  for (const name of Object.getOwnPropertyNames(from))
+    if (/^((webkit)?RTC|WebTransport|Worker$|SharedWorker$|trustedTypes$)/.test(name)) {
+      delete from[name]
+      if (name in from) Object.defineProperty(from, name, { value: undefined })
+    }
+addEventListener('unhandledrejection', (e) => setTimeout(() => { throw e.reason }))
+addEventListener('message', ({ data, ports: [port] }) => {
+  import(data).then(() => port.postMessage(''), (e) => port.postMessage(String(e?.message ?? e) || 'It could not be loaded'))
+}, { once: true })`
+// Threads are started here (`startThread`), and only with this. A plugin cannot start one itself: that takes an address
+// made by a policy, and the page allows no other than this one (`trusted-types`). The address is made now and the policy
+// let go of: later, the plugin could have put something of its own in place of what is used here.
+const THREAD_START = trustedTypes
+  .createPolicy('thread', { createScriptURL: (url) => url })
+  .createScriptURL(URL.createObjectURL(new Blob([THREAD], { type: 'text/javascript' })))
+const Thread = Worker
+for (const name of ['Worker', 'SharedWorker']) drop(window, name)
+
 // Other ways to make elements than the two below.
 for (const name of ['XSLTProcessor', 'DOMParser']) drop(window, name)
 for (const from of [Element, ShadowRoot]) for (const name of ['setHTML', 'setHTMLUnsafe']) drop(from.prototype, name)
@@ -397,6 +418,44 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     return links.get(path)
   }
 
+  /** Threads that are at work, at most: each has its own memory. */
+  const MOST_THREADS = 4
+  const THREAD_MS = 10_000
+  const threads = new Set()
+  /** Start one of the plugin's files on a thread of its own. Gives back the worker, once the file has run. */
+  async function startThread(path) {
+    const from = code ? links.get(path) : new URL(`/${manifest.id}/${path}`, location.href).href
+    if (!from) throw new Error(`There is no file ${path}`)
+    if (threads.size >= MOST_THREADS) throw new Error(`A plugin can have ${MOST_THREADS} threads at a time`)
+    const thread = new Thread(THREAD_START, { name: path })
+    threads.add(thread)
+    const terminate = thread.terminate.bind(thread)
+    thread.terminate = () => {
+      threads.delete(thread)
+      terminate()
+    }
+    const { port1, port2 } = new MessageChannel()
+    let slow
+    try {
+      await new Promise((done, fail) => {
+        port1.onmessage = ({ data }) => (data ? fail(new Error(`${path}: ${data}`)) : done())
+        thread.onerror = (e) => (e.preventDefault(), fail(new Error(`${path}: ${e.message || 'it could not start'}`)))
+        slow = setTimeout(() => fail(new Error(`${path} did not start in ${THREAD_MS / 1000} seconds`)), THREAD_MS)
+        thread.postMessage(from, [port2])
+      })
+    } catch (e) {
+      thread.terminate()
+      throw e
+    } finally {
+      clearTimeout(slow)
+      port1.close()
+    }
+    // From here on it is the plugin's, and so is what goes wrong in it.
+    thread.onerror = null
+    thread.addEventListener('error', (e) => report(`${e.message} (${path}:${e.lineno})`))
+    return thread
+  }
+
   const setting = (key) => {
     if (!(key in values)) throw new Error(`There is no setting called ${key} in manifest.json`)
   }
@@ -406,6 +465,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     app,
     el,
     asset,
+    thread: (path) => startThread(String(path)),
 
     on(event, handler) {
       if (!(event in EVENTS)) throw new Error(`There is no event called ${event}`)

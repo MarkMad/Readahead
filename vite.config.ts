@@ -109,15 +109,15 @@ function webPreview(): Plugin {
 function pluginPages(): Plugin {
   // A browser takes the hash after making the line ends plain, and Git on Windows may have made them otherwise.
   const file = (name: string) => readFileSync(resolve('src/lib/plugins/frame', name), 'utf8').replaceAll('\r\n', '\n')
-  const page = (script: string, style: string, policy: string) => {
+  const page = (script: string, style: string, policy: string, types = "'none'") => {
     const hash = `'sha256-${createHash('sha256').update(script).digest('base64')}'`
-    const all = `default-src 'none'; ${policy.replace('OURS', hash)}; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'`
+    const all = `default-src 'none'; ${policy.replace('OURS', hash)}; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types ${types}`
     return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${all}"><meta http-equiv="x-dns-prefetch-control" content="off"><style>${style}</style></head><body><script type="module">${script}</script></body></html>`
   }
   const pages: Record<string, () => string> = {
     // cage.js narrows frame-src to the one page before it opens a frame.
     'plugin/cage.html': () => page(file('cage.js'), 'html, body, iframe { display: block; width: 100%; height: 100%; margin: 0; border: none; overflow: hidden }', 'script-src OURS; frame-src http: https:'),
-    'plugin/frame.html': () => page(file('runtime.js'), file('look.css'), "script-src OURS blob:; worker-src 'none'; img-src data: blob:; font-src data: blob:; media-src data: blob:"),
+    'plugin/frame.html': () => page(file('runtime.js'), file('look.css'), "script-src OURS blob:; worker-src blob:; img-src data: blob:; font-src data: blob:; media-src data: blob:", 'thread'),
   }
   return {
     name: 'readahead-plugin-pages',

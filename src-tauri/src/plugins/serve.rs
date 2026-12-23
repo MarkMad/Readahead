@@ -65,12 +65,14 @@ const CAGE: &str = "<!doctype html><html><head><meta charset=\"utf-8\">\
     <style>html, body, iframe { display: block; width: 100%; height: 100%; margin: 0; border: none; overflow: hidden }</style></head>\
     <body><script type=\"module\" src=\"/_/cage.js\"></script></body></html>";
 
+/// The plugin's page. A thread of a plugin's is a `blob:` made by runtime.js, under these same rules, and only it can make
+/// one: the address has to be made by the policy `thread`, which it takes before the plugin's code runs.
 fn frame_policy(id: &str, slot: char) -> String {
     let base = base(slot);
     let own = format!("{base}/{id}/");
     format!(
-        "sandbox allow-scripts allow-forms; default-src 'none'; script-src {base}/_/runtime.js {own}; \
-         require-trusted-types-for 'script'; trusted-types 'none'; style-src {own} 'unsafe-inline'; img-src {own} data: blob:; font-src {own} data:; \
+        "sandbox allow-scripts allow-forms; default-src 'none'; script-src {base}/_/runtime.js {own}; worker-src blob:; \
+         require-trusted-types-for 'script'; trusted-types thread; style-src {own} 'unsafe-inline'; img-src {own} data: blob:; font-src {own} data:; \
          media-src {own} data: blob:; base-uri 'none'; form-action 'none'"
     )
 }
@@ -206,9 +208,10 @@ mod tests {
             assert_eq!(frames(path), None, "{path}");
         }
         let frame = respond(&lib, "/MyPlugin/frame");
-        for page in [&frame, &respond(&lib, "/MyPlugin/")] {
-            assert!(policy(page).contains("require-trusted-types-for 'script'; trusted-types 'none'"));
-        }
+        assert!(policy(&respond(&lib, "/MyPlugin/")).contains("require-trusted-types-for 'script'; trusted-types 'none'"));
+        // The one policy there can be is runtime.js's own, for the threads it starts.
+        assert!(policy(&frame).contains("worker-src blob:; require-trusted-types-for 'script'; trusted-types thread;"));
+        assert!(String::from_utf8(frame_file!("runtime.js")).unwrap().contains("createPolicy('thread'"));
         let html = String::from_utf8(frame.into_body()).unwrap();
         assert!(html.contains("--accent") && !html.contains("<link"), "the look is in the page, not linked");
     }

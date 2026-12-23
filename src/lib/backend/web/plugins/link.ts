@@ -32,6 +32,20 @@ function named(code: string): { from: number; to: number; name: string }[] {
   return out
 }
 
+/** The files `code` starts on a thread of their own: `api.thread('path.js')`. */
+function threadsIn(code: string): string[] {
+  const out: string[] = []
+  parser.parse(code).iterate({
+    enter({ node, name }) {
+      if (name !== 'CallExpression') return
+      const called = node.getChild('MemberExpression')?.getChild('PropertyName')
+      const path = node.getChild('ArgList')?.getChild('String')
+      if (called && path && code.slice(called.from, called.to) === 'thread') out.push(code.slice(path.from + 1, path.to - 1))
+    },
+  })
+  return out
+}
+
 function resolve(from: string, name: string): string {
   if (!/^\.\.?\//.test(name)) throw `${from} loads "${name}", which is not one of the plugin's files: those start with ./`
   const parts = from.split('/').slice(0, -1)
@@ -45,12 +59,14 @@ function resolve(from: string, name: string): string {
 export function link(files: Files): Code {
   const modules: Module[] = []
   const done = new Set<string>()
+  const threads = new Set<string>()
   const visit = (path: string, by: string[]) => {
     if (done.has(path)) return
     if (by.includes(path)) throw `${[...by.slice(by.indexOf(path)), path].join(' loads ')}: files that load each other do not work in the web version`
     const content = files.get(path)
-    if (!content) throw `${by.at(-1)} loads ${path}, which is not there`
+    if (!content) throw `${by.at(-1) ?? 'api.thread'} loads ${path}, which is not there`
     const code = new TextDecoder().decode(content)
+    for (const path of threadsIn(code)) threads.add(path)
     const pieces: Module['pieces'] = []
     let at = 0
     for (const n of named(code)) {
@@ -64,5 +80,7 @@ export function link(files: Files): Code {
     modules.push({ path, pieces })
   }
   visit('main.js', [])
+  // Nothing loads them, and one may start another.
+  for (const path of threads) visit(path, [])
   return { modules, assets: Object.fromEntries([...files].filter(([path]) => !/\.m?js$/.test(path) && path !== 'manifest.json')) }
 }

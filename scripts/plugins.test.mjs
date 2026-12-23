@@ -51,6 +51,12 @@ test('a module comes after the ones it loads', () => {
   assert.deepEqual(Object.keys(assets), ['pic.png'])
 })
 
+test('a file for a thread is there too, with what it loads', () => {
+  const { modules } = link(files({ 'main.js': `export default { onload: (api) => api.thread('work/thread.js') }`, 'work/thread.js': `import { a } from '../a.js'`, 'a.js': 'export const a = 1', 'other.js': '' }))
+  assert.deepEqual(modules.map((m) => m.path), ['main.js', 'a.js', 'work/thread.js'])
+  assert.throws(() => link(files({ 'main.js': `api.thread('none.js')` })), (e) => String(e).includes('not there'))
+})
+
 test('what cannot be loaded is said', () => {
   const says = (all, words) => assert.throws(() => link(files(all)), (e) => String(e).includes(words))
   says({ 'main.js': `import './a.js'` }, 'not there')

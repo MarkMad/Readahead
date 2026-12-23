@@ -143,6 +143,18 @@ A plugin's page is two frames deep, and each has to be given the keyboard by the
 once the plugin runs, `cage.js` passes that on, and `runtime.js` puts it in the field marked `autofocus`. A plugin's own
 `focus()` does nothing before that.
 
+## Threads
+
+A plugin's page is on the app's own thread on a phone, so long work there makes the whole app wait. `api.thread('work.js')`
+runs one of the plugin's files on another (a `Worker`), and `runtime.js` is the only one that can start it:
+
+- A `Worker` needs an address made by a trusted types policy. The page allows one policy, `thread`, which `runtime.js`
+  makes and uses before the plugin's code runs, and does not keep.
+- The thread starts from a `blob:` with our own first lines, so it has the page's policy: no network, no `eval`, no
+  origin. Those lines take the name `thread` there too, and take away what no policy covers (WebRTC, WebTransport) and
+  what starts more threads. Only then do they load the plugin's file.
+- A plugin can have four at a time. They end with the plugin's frame.
+
 ## Windows
 
 Plugins run once in every window. Lists they change, settings and data are announced to the other windows
