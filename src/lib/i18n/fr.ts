@@ -481,7 +481,6 @@ const fr: Messages = {
   "anim.fade": "Fondu",
   "set.turnSpeed": "Vitesse",
   "set.columns": "Colonnes",
-  "set.morePages": "Plus de pages",
   "set.cssNote": "Vos propres styles. Ajoutez {important} pour passer outre le thème.",
   "set.cssBook": "Pages du livre",
   "set.cssApp": "Appli",

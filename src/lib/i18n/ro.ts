@@ -481,7 +481,6 @@ const ro: Messages = {
   "anim.fade": "Estompare",
   "set.turnSpeed": "Viteză",
   "set.columns": "Coloane",
-  "set.morePages": "Mai multe pagini",
   "set.cssNote": "Stilurile tale. Adaugă {important} ca să treacă peste temă.",
   "set.cssBook": "Paginile cărții",
   "set.cssApp": "Aplicație",

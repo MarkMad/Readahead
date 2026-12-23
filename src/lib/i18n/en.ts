@@ -486,7 +486,6 @@ const en = {
   "anim.fade": "Fade",
   "set.turnSpeed": "Speed",
   "set.columns": "Columns",
-  "set.morePages": "More pages",
   "set.cssNote": "Your own styles. Add {important} to override the theme.",
   "set.cssBook": "Book pages",
   "set.cssApp": "App",

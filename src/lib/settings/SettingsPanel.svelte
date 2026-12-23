@@ -200,9 +200,8 @@
   function setPdfView(scroll: boolean, across: number) {
     updateSettings({ pdfLayout: scroll ? 'scroll' : across === 1 ? 'single' : 'pages', pdfAcross: across })
   }
-  /** The counts offered in plain view; the rest are under Advanced. */
+  /** The counts offered in plain view; Advanced adds the rest to the same row. */
   const fewAcross = $derived(acrossChoices.filter((n) => n <= 2 || n === pdfAcross))
-  const moreAcross = $derived(acrossChoices.filter((n) => n > 2))
   /** The columns a book had when it was last turned page by page. */
   let paged: LayoutName = settings.layout === 'scroll' ? (isMobile ? 'single' : 'double') : settings.layout
   function readBook(scroll: boolean) {
@@ -340,9 +339,7 @@
     <section>
       <h3>PDF</h3>
       {@render reading(pdfScroll, (scroll) => setPdfView(scroll, pdfAcross))}
-      {@render counts(t(pdfScroll ? 'set.pdfInRow' : 'set.pdfOnScreen'), fewAcross, pdfAcross, (n) => setPdfView(pdfScroll, n))}
-      {#if !pdfScroll}{@render turning()}{/if}
-      {@render toggle(t('set.pdfInvert'), settings.pdfInvert, (pdfInvert) => updateSettings({ pdfInvert }))}
+      {@render counts(t(pdfScroll ? 'set.pdfInRow' : 'set.pdfOnScreen'), pdfMore ? acrossChoices : fewAcross, pdfAcross, (n) => setPdfView(pdfScroll, n))}
       <button class="more" class:open={pdfMore} aria-expanded={pdfMore} onclick={() => (pdfMore = !pdfMore)}>
         <Icon name="gear" size={17} />
         <span>{t('set.tabAdvanced')}</span>
@@ -358,7 +355,6 @@
         sides={settings.pdfSides}
         tall={isMobile}
       />
-      {@render counts(t('set.morePages'), moreAcross, pdfAcross, (n) => setPdfView(pdfScroll, n))}
       {#if pdfAcross === 2}
         {@render toggle(t('set.pdfCover'), settings.pdfCoverAlone, (pdfCoverAlone) => updateSettings({ pdfCoverAlone }))}
       {/if}
@@ -371,6 +367,8 @@
       {/if}
       {@render pdfRange(t('set.pdfSides'), settings.pdfSides, PDF_SIDES, (n) => (n === 0 ? t('set.marginNone') : `${n}%`), (pdfSides) => updateSettings({ pdfSides }))}
       {/if}
+      {#if !pdfScroll}{@render turning()}{/if}
+      {@render toggle(t('set.pdfInvert'), settings.pdfInvert, (pdfInvert) => updateSettings({ pdfInvert }))}
     </section>
   {/snippet}
   {#snippet cssFields()}
@@ -898,6 +896,7 @@
   .pick select { max-width: 60%; }
   .aligns + .switch { margin-top: 0.7rem; }
   .layouts + .switch { margin-top: 0.7rem; }
+  .more + .choice-label { margin-top: 0.9rem; }
   .choice-label { margin: 0.9rem 0 0.45rem; font-size: 0.9rem; }
   :global(html.mobile) .choice-label { font-size: 1rem; }
   .aligns + .note { margin-top: 0.4rem; }
