@@ -17,7 +17,7 @@
   <button class="ghost nav" onclick={() => openPage(p)} title={p.name} aria-label={p.name}><Icon name={iconOf(p)} /></button>
 {/each}
 {#if rest}
-  <button class="ghost nav" class:open={!!plugins.panel} aria-pressed={!!plugins.panel} onclick={click} title="{t('plug.tab')} (Ctrl+P)" aria-label={t('plug.tab')}>
+  <button class="ghost nav" class:open={!!plugins.panel} aria-pressed={!!plugins.panel} onclick={click} title={isMobile ? t('plug.tab') : `${t('plug.tab')} (Ctrl+P)`} aria-label={t('plug.tab')}>
     <Icon name="puzzle" />
   </button>
 {/if}

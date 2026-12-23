@@ -92,6 +92,19 @@ once the plugin runs, `cage.js` passes that on, and `runtime.js` puts it in the 
 Plugins run once in every window. Lists they change, settings and data are announced to the other windows
 (`plugin-wrote`, `plugins-changed`, `plugin-data`).
 
+## Android
+
+Plugins are served as on Windows, from the same addresses. Three things are different:
+
+- **The app's helpers.** The webview gives what `MainActivity.kt` adds with `addJavascriptInterface` (and Tauri's `ipc`) to
+  every frame. `guard.js` and `runtime.js` take them away before any of a plugin's code runs. A new helper has to have a
+  name that starts with `Readahead`, or it has to be added to both lists.
+- **One process.** All frames share it, so a plugin stuck in a loop stops the whole app, and nothing in the page can end
+  it. The app says to Rust when it starts waiting for a plugin and when it has its answer (`plugin_busy`). What takes
+  over a second is written down (`stuck`), and a plugin the app was closed on is not started again until the reader
+  presses "Start again" or turns it off and on. The web version does the same on a phone.
+- **No folders.** Only a `.zip` can be added, and `api.folder` cannot be used.
+
 ## The web version
 
 A web page has no address of its own to serve a plugin from, and nothing like Rust beside it. So there

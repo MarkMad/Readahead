@@ -132,9 +132,12 @@
 {/if}
 
 <style>
-  /* As the reader's own side panels (reader/SidePanel.svelte), under the title bar. */
+  /* Under the title bar, which is taller on a phone. */
+  aside, .frames { --bar: calc(46px + env(safe-area-inset-top)); }
+  :global(html.mobile) aside, :global(html.mobile) .frames { --bar: calc(52px + env(safe-area-inset-top)); }
+  /* As the reader's own side panels (reader/SidePanel.svelte). */
   aside {
-    position: fixed; top: 46px; right: 0; bottom: 0; z-index: 12; width: min(340px, 90%);
+    position: fixed; top: var(--bar); right: 0; bottom: 0; z-index: 12; width: min(340px, 90%);
     display: flex; flex-direction: column; background: var(--bg);
     border-left: 1px solid color-mix(in srgb, var(--muted) 28%, transparent); box-shadow: -12px 0 32px rgb(0 0 0 / 0.14);
     transform: translateX(100%); visibility: hidden;
@@ -147,10 +150,9 @@
   header span { flex: 1; min-width: 0; color: var(--muted); font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   header button { margin-left: auto; flex-shrink: 0; }
   /* The frames: out of sight, or over the panel (under its header) or the dialog's card (under its title). */
-  .frames { display: contents; --bar: 46px; }
-  :global(html.mobile) .frames { --bar: 52px; }
+  .frames { display: contents; }
   .frames > :global(iframe) {
-    position: fixed; top: 90px; right: 0; z-index: 13; width: min(339px, 90%); height: calc(100% - 90px); border: none;
+    position: fixed; top: calc(var(--bar) + 44px); right: 0; z-index: 13; width: min(339px, 90%); height: calc(100% - var(--bar) - 44px - env(safe-area-inset-bottom)); border: none;
     transform: translateX(100%); visibility: hidden; transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 220ms;
   }
   .frames > :global(iframe.panel) { transform: none; visibility: visible; transition-delay: 0s; }
@@ -158,7 +160,7 @@
   /* A page: the whole window under the title bar, which stays the app's. */
   .sheet { position: fixed; inset: 0; z-index: 90; padding-top: env(safe-area-inset-top); background: var(--bg); }
   .frames > :global(iframe.page) {
-    top: calc(var(--bar) + env(safe-area-inset-top)); z-index: 91; width: 100%; height: calc(100% - var(--bar) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    top: var(--bar); z-index: 91; width: 100%; height: calc(100% - var(--bar) - env(safe-area-inset-bottom));
     transform: none; visibility: visible; transition: none; animation: page 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   @keyframes page { from { opacity: 0; transform: translateX(48px); } }

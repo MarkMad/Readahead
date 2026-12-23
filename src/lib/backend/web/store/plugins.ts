@@ -19,15 +19,20 @@ for (const [path, text] of Object.entries(import.meta.glob<string>('../../../plu
   BUILTIN.set(id, (BUILTIN.get(id) ?? new Map()).set(file, new TextEncoder().encode(text)))
 }
 
+/** How long a plugin may take before it is written down, and what will write it. */
+const BUSY_MS = 1000
+const late = new Map<string, ReturnType<typeof setTimeout>>()
+
 interface Row {
   id: string
   enabled: number
   granted: string
   settings: string
+  stuck: number
 }
 
 function row(ctx: Ctx, id: string): Row {
-  const found = ctx.db.one<Row>('SELECT id, enabled, granted, settings FROM plugins WHERE id = ?1', id)
+  const found = ctx.db.one<Row>('SELECT id, enabled, granted, settings, stuck FROM plugins WHERE id = ?1', id)
   if (!found) throw `There is no plugin called ${id}`
   return found
 }
@@ -74,6 +79,7 @@ function describe(ctx: Ctx, r: Row): Plugin {
     folder: null,
     devPath: null,
     slot: '',
+    stuck: !!r.stuck,
   }
 }
 
@@ -99,13 +105,13 @@ const commands: Record<string, Handler> = {
   plugins_list(ctx): Plugin[] {
     for (const id of BUILTIN.keys()) ctx.db.run('INSERT OR IGNORE INTO plugins (id, enabled, added_at) VALUES (?1, 1, ?2)', id, Date.now())
     return ctx.db
-      .all<Row>('SELECT id, enabled, granted, settings FROM plugins ORDER BY lower(id)')
+      .all<Row>('SELECT id, enabled, granted, settings, stuck FROM plugins ORDER BY lower(id)')
       .map((r) => describe(ctx, r))
   },
 
   plugin_inspect(ctx, _args, { body }): Offer {
     const { manifest, files } = open(body)
-    const old = ctx.db.one<Row>('SELECT id, enabled, granted, settings FROM plugins WHERE id = ?1', manifest.id)
+    const old = ctx.db.one<Row>('SELECT id, enabled, granted, settings, stuck FROM plugins WHERE id = ?1', manifest.id)
     return {
       manifest,
       readme: text(files.get('README.md')),
@@ -122,7 +128,7 @@ const commands: Record<string, Handler> = {
     ctx.db.tx(() => {
       ctx.db.run(
         `INSERT INTO plugins (id, enabled, granted, added_at) VALUES (?1, 1, ?2, ?3)
-         ON CONFLICT(id) DO UPDATE SET enabled = 1, granted = excluded.granted`,
+         ON CONFLICT(id) DO UPDATE SET enabled = 1, granted = excluded.granted, stuck = 0`,
         manifest.id, granted, Date.now(),
       )
       ctx.db.run('DELETE FROM plugin_files WHERE plugin = ?1', manifest.id)
@@ -145,10 +151,18 @@ const commands: Record<string, Handler> = {
     })
   },
 
-  plugin_set_enabled: (ctx, { id, enabled }) => ctx.db.run('UPDATE plugins SET enabled = ?2 WHERE id = ?1', id, !!enabled),
+  plugin_set_enabled: (ctx, { id, enabled }) => ctx.db.run('UPDATE plugins SET enabled = ?2, stuck = 0 WHERE id = ?1', id, !!enabled),
   plugin_save_settings: (ctx, { id, settings }) => ctx.db.run('UPDATE plugins SET settings = ?2 WHERE id = ?1', id, toKeep(settings)),
   plugin_data: (ctx, { id }) => JSON.parse(ctx.db.one<{ data: string }>('SELECT data FROM plugins WHERE id = ?1', id)?.data ?? 'null'),
   plugin_save_data: (ctx, { id, data }) => ctx.db.run('UPDATE plugins SET data = ?2 WHERE id = ?1', id, toKeep(data)),
+
+  /** The page may be stuck by now: this worker is not (see `plugin_busy` in src-tauri/src/plugins/mod.rs). */
+  plugin_busy(ctx, { id, busy }) {
+    clearTimeout(late.get(id))
+    const write = () => ctx.db.run('UPDATE plugins SET stuck = ?2 WHERE id = ?1 AND stuck <> ?2', id, !!busy)
+    if (busy) late.set(id, setTimeout(write, BUSY_MS))
+    else write()
+  },
 
   /** What a plugin runs with, for its frame. */
   plugin_code(ctx, { id }) {

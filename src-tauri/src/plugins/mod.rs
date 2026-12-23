@@ -18,15 +18,17 @@ mod package;
 mod serve;
 
 use std::{
+    collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
-    time::UNIX_EPOCH,
+    sync::Mutex,
+    time::{Duration, UNIX_EPOCH},
 };
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::library::{err, now, Library};
 use builtin::is_builtin;
@@ -56,9 +58,11 @@ struct Row {
     dev_path: Option<String>,
     /// Which of the plugins' addresses is its own (serve.rs).
     slot: char,
+    /// The app was closed while it waited for this plugin.
+    stuck: bool,
 }
 
-const COLUMNS: &str = "id, enabled, granted, settings, folder, dev_path, rowid";
+const COLUMNS: &str = "id, enabled, granted, settings, folder, dev_path, rowid, stuck";
 
 fn to_row(r: &rusqlite::Row) -> rusqlite::Result<Row> {
     let id: String = r.get(0)?;
@@ -69,6 +73,7 @@ fn to_row(r: &rusqlite::Row) -> rusqlite::Result<Row> {
         folder: r.get(4)?,
         dev_path: r.get(5)?,
         slot: serve::slot(r.get(6)?),
+        stuck: r.get(7)?,
         id,
     })
 }
@@ -124,6 +129,8 @@ pub struct Plugin {
     dev_path: Option<String>,
     /// Which of the plugins' addresses is its own (serve.rs).
     slot: char,
+    /// The app was closed while it waited for this plugin (`plugin_busy`).
+    stuck: bool,
 }
 
 fn describe(root: &Path, row: Row) -> Plugin {
@@ -148,6 +155,7 @@ fn describe(root: &Path, row: Row) -> Plugin {
         folder: row.folder,
         dev_path: row.dev_path,
         slot: row.slot,
+        stuck: row.stuck,
     }
 }
 
@@ -262,7 +270,7 @@ pub async fn plugin_install(
     lib.db()?
         .execute(
             "INSERT INTO plugins (id, enabled, granted, dev_path, added_at) VALUES (?1, 1, ?2, ?3, ?4)
-             ON CONFLICT(id) DO UPDATE SET enabled = 1, granted = excluded.granted, dev_path = excluded.dev_path",
+             ON CONFLICT(id) DO UPDATE SET enabled = 1, granted = excluded.granted, dev_path = excluded.dev_path, stuck = 0",
             params![id, granted, dev_path, now()],
         )
         .map_err(err)?;
@@ -299,9 +307,42 @@ pub async fn plugin_remove(app: AppHandle, lib: State<'_, Library>, id: String) 
 
 #[tauri::command]
 pub async fn plugin_set_enabled(app: AppHandle, lib: State<'_, Library>, id: String, enabled: bool) -> Result<(), String> {
-    lib.db()?.execute("UPDATE plugins SET enabled = ?2 WHERE id = ?1", params![id, enabled]).map_err(err)?;
+    lib.db()?.execute("UPDATE plugins SET enabled = ?2, stuck = 0 WHERE id = ?1", params![id, enabled]).map_err(err)?;
     changed(&app, &id, false);
     Ok(())
+}
+
+/// How long a plugin may take before it is written down.
+const BUSY: Duration = Duration::from_secs(1);
+
+/// The app waits for a plugin, or no longer does. On a phone all of the app's pages are in one process, so a plugin stuck
+/// in a loop takes the page with it, and the reader can only close the app. This side goes on, and writes down which
+/// plugin it was, so that it is not started again by itself. (The page's own storage is not on the disk in time.)
+#[tauri::command]
+pub fn plugin_busy(app: AppHandle, id: String, busy: bool) {
+    /// Goes up with each call, by plugin: only the last one counts.
+    static TURNS: Mutex<BTreeMap<String, u64>> = Mutex::new(BTreeMap::new());
+    let turn = {
+        let mut turns = TURNS.lock().unwrap_or_else(|e| e.into_inner());
+        let turn = turns.entry(id.clone()).or_default();
+        *turn += 1;
+        *turn
+    };
+    tauri::async_runtime::spawn(async move {
+        if busy {
+            tokio::time::sleep(BUSY).await;
+        }
+        let turns = TURNS.lock().unwrap_or_else(|e| e.into_inner());
+        if turns.get(&id) == Some(&turn) {
+            if let Err(e) = app.state::<Library>().db().and_then(|db| set_stuck(&db, &id, busy)) {
+                eprintln!("plugin {id}: {e}");
+            }
+        }
+    });
+}
+
+fn set_stuck(db: &Connection, id: &str, stuck: bool) -> Result<(), String> {
+    db.execute("UPDATE plugins SET stuck = ?2 WHERE id = ?1 AND stuck <> ?2", params![id, stuck]).map(|_| ()).map_err(err)
 }
 
 /// Keep the plugin's settings: every value, by its key.
@@ -378,6 +419,18 @@ mod tests {
         assert!(allowed(&db, "On", "library:read").is_err());
         assert!(allowed(&db, "Off", "fs:folder").is_err());
         assert!(allowed(&db, "Nobody", "fs:folder").is_err());
+    }
+
+    #[test]
+    fn a_stuck_plugin_is_remembered_until_it_has_run() {
+        let lib = library("stuck");
+        add(&lib, "MyPlugin", "[]", true);
+        let is_stuck = || row(&lib.db().unwrap(), "MyPlugin").unwrap().stuck;
+        assert!(!is_stuck());
+        set_stuck(&lib.db().unwrap(), "MyPlugin", true).unwrap();
+        assert!(is_stuck());
+        set_stuck(&lib.db().unwrap(), "MyPlugin", false).unwrap();
+        assert!(!is_stuck());
     }
 
     #[test]

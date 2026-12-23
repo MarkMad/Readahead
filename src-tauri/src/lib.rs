@@ -156,6 +156,7 @@ pub fn run() {
             plugins::plugin_agree,
             plugins::plugin_remove,
             plugins::plugin_set_enabled,
+            plugins::plugin_busy,
             plugins::plugin_save_settings,
             plugins::plugin_data,
             plugins::plugin_save_data,

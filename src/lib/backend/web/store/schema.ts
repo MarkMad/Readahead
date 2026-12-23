@@ -108,7 +108,8 @@ CREATE TABLE IF NOT EXISTS plugins (
     granted   TEXT NOT NULL DEFAULT '[]',
     settings  TEXT NOT NULL DEFAULT '{}',
     data      TEXT NOT NULL DEFAULT 'null',
-    added_at  INTEGER NOT NULL
+    added_at  INTEGER NOT NULL,
+    stuck     INTEGER NOT NULL DEFAULT 0
 );
 -- The desktop app has these in a folder.
 CREATE TABLE IF NOT EXISTS plugin_files (

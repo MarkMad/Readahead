@@ -84,7 +84,8 @@ button.ra-main:hover { background: color-mix(in srgb, var(--accent) 28%, transpa
 .ra-quiet { color: var(--muted); font-size: 0.82rem; }
 
 html.mobile body { font-size: 1rem; }
-html.mobile button { min-height: 44px; }
+/* A finger's size, for the buttons a plugin does not shape itself: `:where` weighs nothing against its own rules. */
+:where(html.mobile) button { min-height: 44px; }
 html.mobile button.ghost { height: 44px; font-size: 1rem; }
 html.mobile button.ghost.nav { width: 44px; }
 html.mobile input[type='checkbox'][role='switch'] { --w: 3.2rem; --h: 1.8rem; }

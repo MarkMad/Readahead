@@ -58,6 +58,8 @@ export interface Plugin {
   devPath: string | null
   /** Which of the plugins' addresses is its own (src-tauri/src/plugins/serve.rs). */
   slot: string
+  /** The app was closed while it waited for this plugin. */
+  stuck: boolean
 }
 
 /** Where a plugin is added from. */
@@ -79,6 +81,8 @@ export const inspectPlugin = (source: Source) => invoke<Offer>('plugin_inspect',
 export const installPlugin = (source: Source, permissions: string[]) => invoke<string>('plugin_install', { source, permissions })
 export const agreeToPlugin = (id: string, permissions: string[]) => invoke<void>('plugin_agree', { id, permissions })
 export const removePlugin = (id: string) => invoke<void>('plugin_remove', { id })
+/** The app waits for a plugin, or no longer does. Kept only where one that is stuck takes the app with it: on a phone. */
+export const setBusy = (id: string, busy: boolean) => void invoke('plugin_busy', { id, busy }).catch(console.error)
 export const setPluginEnabled = (id: string, enabled: boolean) => invoke<void>('plugin_set_enabled', { id, enabled })
 export const savePluginSettings = (id: string, settings: Values) => invoke<void>('plugin_save_settings', { id, settings })
 export const pluginStamp = (id: string) => invoke<string>('plugin_stamp', { id })

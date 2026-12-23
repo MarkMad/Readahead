@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from '../i18n'
+  import { isMobile } from '../platform/platform'
   import Icon from '../ui/Icon.svelte'
   import { toBody } from '../ui/motion'
   import { iconOf, kindOf, plugins, runCommand, usable } from './plugins.svelte'
@@ -57,7 +58,7 @@
           <Icon name={iconOf(c)} size={17} />
           <span class="name">{c.name}</span>
           <span class="from">{c.from}</span>
-          {#if c.hotkey}<kbd>{keys(c.hotkey)}</kbd>{/if}
+          {#if c.hotkey && !isMobile}<kbd>{keys(c.hotkey)}</kbd>{/if}
         </button>
       {/each}
     </div>

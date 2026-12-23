@@ -32,6 +32,8 @@ export function openRealm(opts: {
   /** It asks for something: what this gives back goes to it, and what it throws. */
   onCall(name: string, args: unknown[]): unknown
   onReady(): void
+  /** The app has given it something to do (true), or it has shown that it is done and still listens. */
+  onBusy?(busy: boolean): void
   /** It could not start, or it stopped answering: it has to be stopped. */
   onBroken(message: string): void
   /** It tried to go somewhere from its page, which it has no honest reason to: it has to be stopped for good. */
@@ -52,6 +54,10 @@ export function openRealm(opts: {
   let over = false
   let ready = false
   let watching = false
+  /** How much it was sent, to see whether an answer came after all of it. */
+  let sent = 0
+  let busyNow = false
+  const setBusy = (busy: boolean) => busy !== busyNow && opts.onBusy?.((busyNow = busy))
   const slow = setTimeout(() => opts.onBroken('It did not start in 10 seconds'), START_MS)
 
   // The plugin is one frame further in: the page around it lets it go nowhere, and says when it tried. (Trying may still
@@ -64,7 +70,11 @@ export function openRealm(opts: {
     if (over) return
     if (++loads > 1) return left()
     opts.start.then(
-      (start) => over || frame.contentWindow?.postMessage({ page: opts.page, start }, '*', [port2, cage.port2]),
+      (start) => {
+        if (over) return
+        setBusy(true)
+        frame.contentWindow?.postMessage({ page: opts.page, start }, '*', [port2, cage.port2])
+      },
       (e) => over || opts.onBroken(e instanceof Error ? e.message : String(e)),
     )
   })
@@ -87,6 +97,7 @@ export function openRealm(opts: {
       clearTimeout(slow)
       ready = true
       opts.onReady()
+      void watch()
     } else if (data.broken) opts.onBroken(text(data.broken))
     else if (data.failed) opts.onError(text(data.failed))
     else if (data.key) opts.onKey(data.key)
@@ -97,6 +108,7 @@ export function openRealm(opts: {
     new Promise<unknown>((resolve, reject) => {
       if (over) return reject(new Error('The plugin has stopped'))
       waiting.set(++last, { resolve, reject })
+      if (what !== 'ping') busy()
       port.postMessage({ id: last, ask: what, args })
       void watch()
     })
@@ -108,14 +120,21 @@ export function openRealm(opts: {
   async function watch() {
     if (watching || !ready || over) return
     watching = true
-    for (let missed = 0; missed < 2 && !over; missed++) {
+    for (let missed = 0; missed < 2 && !over; ) {
+      const upTo = sent
       const late = new Promise((done) => setTimeout(() => done(false), PING_MS))
-      if (await Promise.race([ask('ping').catch(() => false), late])) {
+      if (!(await Promise.race([ask('ping').catch(() => false), late]))) missed++
+      else if (sent === upTo) {
         watching = false
+        if (!over) setBusy(false)
         return
-      }
+      } else missed = 0 // it was given more since: that has to be seen through too
     }
     if (!over) opts.onBroken('It stopped answering')
+  }
+  function busy() {
+    sent++
+    if (ready) setBusy(true)
   }
 
   return {
@@ -123,6 +142,7 @@ export function openRealm(opts: {
     ask,
     tell(what, ...args) {
       if (over) return
+      busy()
       port.postMessage({ ask: what, args })
       void watch()
     },
@@ -131,6 +151,7 @@ export function openRealm(opts: {
       clearTimeout(slow)
       await Promise.race([ask('unload'), new Promise((done) => setTimeout(done, STOP_MS))]).catch(() => {})
       over = true
+      setBusy(false)
       for (const w of waiting.values()) w.reject(new Error('The plugin has stopped'))
       port.close()
       cage.port1.close()

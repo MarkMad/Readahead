@@ -11,7 +11,7 @@ import { ownBook } from '../platform/bookWindows'
 import { answer, bookFor, EVENTS, here, pressed, type AddedKind, type Host, type Where } from './calls'
 import { addDecoration, decorationCss, refreshDecoration, removeDecoration } from './decorations'
 import { hasIcon, type IconName } from '../ui/Icon.svelte'
-import { listPlugins, framePages, codeOf, foldersHere, missing, pluginsHere, pluginStamp, savePluginSettings, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
+import { listPlugins, framePages, codeOf, foldersHere, missing, pluginsHere, pluginStamp, savePluginSettings, setBusy, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
 import { onReading, reading, type Kind } from './reading'
 import { openRealm, type Realm } from './realm'
 import { CONTINUE, inOrder, isShown, keepWidgets, keptWidgets, widgetKey, type WidgetView } from './widgets'
@@ -223,6 +223,7 @@ function stop(id: string) {
 function start(p: Plugin, key: string) {
   if (!place || !p.manifest) return
   const { id, manifest } = p
+  p.stuck = false
   plugins.status[id] = 'starting'
   plugins.errors[id] = []
   if (!resting.delete(id)) oldWidgets(p)
@@ -244,6 +245,7 @@ function start(p: Plugin, key: string) {
       if (!mine()) throw new Error('The plugin has stopped')
       return answer(runs.get(id)!.plugin, host, name, args)
     },
+    onBusy: isMobile ? (busy) => setBusy(id, busy) : undefined,
     onReady() {
       if (!mine()) return
       plugins.status[id] = 'on'
@@ -357,6 +359,11 @@ function reconcile() {
   }
   for (const id of Object.keys(plugins.status)) if (!wanted.has(id)) (delete plugins.status[id], broken.delete(id))
   for (const [id, p] of wanted) {
+    if (p.stuck && !runs.has(id) && !broken.has(id)) {
+      plugins.status[id] = 'failed'
+      failed(id, 'The app was closed while this plugin was busy, so it was not started again')
+      broken.set(id, keyOf(p))
+    }
     const run = runs.get(id)
     if (run) {
       run.plugin = p
@@ -392,6 +399,8 @@ export const iconOf = (x: Added): IconName => (hasIcon(x.icon) ? x.icon : 'puzzl
 /** A plugin that stopped working, tried again. */
 export function restartPlugin(id: string) {
   broken.delete(id)
+  const p = plugins.list.find((p) => p.id === id)
+  if (p) p.stuck = false
   reconcile()
 }
 
