@@ -21,10 +21,11 @@ const text = (e: unknown) => (typeof e === 'string' ? e : e instanceof Error ? e
 export async function invoke<T>(command: string, args: InvokeArgs = {}, options?: InvokeOptions): Promise<T> {
   try {
     const body = bytesOf(args)
+    const headers = headersOf(options?.headers)
     const own = commands[command]
-    if (own) return (await own(body ? {} : (args as Record<string, unknown>))) as T
+    if (own) return (await own(body ? {} : (args as Record<string, unknown>), body, headers)) as T
     // Not one of the page's: the library's worker has it, or says it has not.
-    return await call<T>(command, body ? {} : (args as Record<string, unknown>), body, headersOf(options?.headers))
+    return await call<T>(command, body ? {} : (args as Record<string, unknown>), body, headers)
   } catch (e) {
     throw text(e)
   }

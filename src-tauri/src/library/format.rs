@@ -25,7 +25,7 @@ pub(super) fn name_parts(name: &str) -> (String, String) {
 }
 
 /// Undo percent-encoding (`%20` and so on) in a header value.
-pub(super) fn percent_decode(s: &str) -> String {
+pub(crate) fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;

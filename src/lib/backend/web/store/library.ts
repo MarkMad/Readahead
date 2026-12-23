@@ -91,6 +91,34 @@ function formatOf(c: Ctx, id: string): string {
 
 const bookFile = (id: string, format: string) => `${id}.${format}`
 const originalFile = (id: string, format: string) => `${id}.original.${format}`
+const versionIndex = (id: string) => `${id}.versions.json`
+const versionFile = (id: string, versionId: string, format: string) => `${id}.ver.${versionId}.${format}`
+
+interface BookVersion {
+  id: string
+  label: string
+  savedAt: number
+  size: number
+}
+
+let versionSeq = 0
+const enc = new TextEncoder()
+const dec = new TextDecoder()
+
+async function readVersionList(c: Ctx, id: string): Promise<BookVersion[]> {
+  const bytes = await c.blobs.read('books', versionIndex(id))
+  if (!bytes) return []
+  try {
+    return JSON.parse(dec.decode(bytes)) as BookVersion[]
+  } catch {
+    return []
+  }
+}
+
+async function writeVersionList(c: Ctx, id: string, list: BookVersion[]) {
+  if (!list.length) await c.blobs.remove('books', versionIndex(id)).catch(() => {})
+  else await c.blobs.write('books', versionIndex(id), enc.encode(JSON.stringify(list)))
+}
 
 /** Store the bytes as a new book (or find the existing one with the same content). */
 export async function addBook(c: Ctx, bytes: Uint8Array, format: string, title: string) {
@@ -129,6 +157,9 @@ export async function removeBook(c: Ctx, id: string, why: Removal) {
   // Files are best-effort: the catalogue row is what matters.
   await c.blobs.remove('books', bookFile(id, format)).catch(() => {})
   await c.blobs.remove('books', originalFile(id, format)).catch(() => {})
+  const versions = await readVersionList(c, id)
+  for (const v of versions) await c.blobs.remove('books', versionFile(id, v.id, format)).catch(() => {})
+  await c.blobs.remove('books', versionIndex(id)).catch(() => {})
   if (cover) {
     c.covers.forget(cover)
     await c.blobs.remove('covers', cover).catch(() => {})
@@ -266,6 +297,45 @@ const commands: Record<string, Handler> = {
     if (!original) return
     await replaceFile(c, id, original)
     await c.blobs.remove('books', originalFile(id, format))
+  },
+
+  async list_book_versions(c, { id }: { id: string }) {
+    const format = formatOf(c, id)
+    const all = await readVersionList(c, id)
+    const kept: BookVersion[] = []
+    for (const v of all) if (await c.blobs.exists('books', versionFile(id, v.id, format))) kept.push(v)
+    return kept
+  },
+
+  async save_book_version(c, _args, raw) {
+    const id = header(raw, 'x-book-id')
+    if (!id) throw new Error('Missing x-book-id header')
+    const bytes = raw.body ?? new Uint8Array()
+    if (!bytes.length) throw new Error('The book version is empty')
+    const format = formatOf(c, id)
+    const savedAt = now()
+    const versionId = `v-${savedAt}-${versionSeq++}`
+    const label = decodeURIComponent(header(raw, 'x-version-label') ?? '').trim().slice(0, 120)
+    const entry: BookVersion = { id: versionId, label, savedAt, size: bytes.length }
+    await c.blobs.write('books', versionFile(id, versionId, format), bytes)
+    const list = await readVersionList(c, id)
+    list.unshift(entry)
+    await writeVersionList(c, id, list)
+    return entry
+  },
+
+  async read_book_version(c, { id, versionId }: { id: string; versionId: string }) {
+    const format = formatOf(c, id)
+    const bytes = await c.blobs.read('books', versionFile(id, versionId, format))
+    if (!bytes) throw new Error('Could not read book version')
+    return bytes
+  },
+
+  async delete_book_version(c, { id, versionId }: { id: string; versionId: string }) {
+    const format = formatOf(c, id)
+    await c.blobs.remove('books', versionFile(id, versionId, format)).catch(() => {})
+    const list = (await readVersionList(c, id)).filter((v) => v.id !== versionId)
+    await writeVersionList(c, id, list)
   },
 
   save_progress(

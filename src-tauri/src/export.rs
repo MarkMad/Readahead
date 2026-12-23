@@ -33,6 +33,9 @@ const TEXTS: &[(&str, &str)] = &[("Markdown", "md"), ("Text", "txt"), ("CSV", "c
 /// The kinds of sound file that can be saved, by their ending.
 const SOUNDS: &[(&str, &str)] = &[("WebM", "webm"), ("Ogg", "ogg"), ("M4A", "m4a"), ("AAC", "aac"), ("MP3", "mp3"), ("WAV", "wav")];
 
+/// The kinds of book file that can be saved from the editor.
+const BOOKS: &[(&str, &str)] = &[("EPUB", "epub"), ("FictionBook", "fb2"), ("Markdown", "md"), ("Text", "txt")];
+
 fn kind_of(name: &str, kinds: &[(&'static str, &'static str)]) -> Result<(&'static str, &'static str), String> {
     let ending = name.rsplit_once('.').map_or("", |(_, e)| e);
     kinds.iter().find(|(_, e)| *e == ending).copied().ok_or_else(|| format!("A .{ending} file cannot be saved"))
@@ -50,6 +53,20 @@ pub async fn export_text(app: AppHandle, window: WebviewWindow, name: String, te
 pub async fn export_sound(app: AppHandle, window: WebviewWindow, name: String, sound: String) -> Result<Option<String>, String> {
     let kind = kind_of(&name, SOUNDS)?;
     let bytes = base64::engine::general_purpose::STANDARD.decode(sound).map_err(|e| e.to_string())?;
+    save(&app, &window, &name, kind, &bytes).await
+}
+
+/// Save an edited book file where the reader picks. Raw body = book bytes; header `x-book-name` (percent-encoded).
+#[tauri::command]
+pub async fn export_book(app: AppHandle, window: WebviewWindow, request: tauri::ipc::Request<'_>) -> Result<Option<String>, String> {
+    let bytes = crate::library::body_bytes(request.body())?;
+    let raw_name = request
+        .headers()
+        .get("x-book-name")
+        .and_then(|v| v.to_str().ok())
+        .ok_or("Missing x-book-name header")?;
+    let name = crate::library::format::percent_decode(raw_name);
+    let kind = kind_of(&name, BOOKS)?;
     save(&app, &window, &name, kind, &bytes).await
 }
 
@@ -134,8 +151,13 @@ mod tests {
     fn only_text_and_sound_can_be_saved() {
         assert_eq!(kind_of("words.csv", TEXTS), Ok(("CSV", "csv")));
         assert_eq!(kind_of("Moby Dick 1.2.webm", SOUNDS), Ok(("WebM", "webm")));
+        assert_eq!(kind_of("Dune.epub", BOOKS), Ok(("EPUB", "epub")));
+        assert_eq!(kind_of("Notes.md", BOOKS), Ok(("Markdown", "md")));
         for name in ["run.exe", "note.webm.bat", "webm", "note.", "note.md"] {
             assert!(kind_of(name, SOUNDS).is_err(), "{name}");
+        }
+        for name in ["run.exe", "book.epub.bat", "book.pdf"] {
+            assert!(kind_of(name, BOOKS).is_err(), "{name}");
         }
         assert!(kind_of("note.webm", TEXTS).is_err());
     }

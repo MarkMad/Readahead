@@ -10,7 +10,8 @@
 
 pub mod annotations;
 pub mod covers;
-mod format;
+pub mod versions;
+pub(crate) mod format;
 mod schema;
 
 pub(crate) use annotations::{clear_tombstone, record_tombstone};
@@ -333,6 +334,7 @@ impl Library {
         // Files are best-effort: the catalogue row is what matters.
         let _ = fs::remove_file(self.book_file(id, &format));
         let _ = fs::remove_file(self.original_file(id, &format));
+        self.remove_all_versions(id);
         if let Some(c) = cover {
             let _ = fs::remove_file(self.root.join("covers").join(c));
         }

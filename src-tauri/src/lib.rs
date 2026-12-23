@@ -109,6 +109,7 @@ pub fn run() {
             awake::keep_screen_on,
             export::export_text,
             export::export_sound,
+            export::export_book,
             export::export_pdf,
             #[cfg(desktop)]
             book_window::open_book_window,
@@ -134,6 +135,10 @@ pub fn run() {
             library::replace_book_file,
             library::book_was_edited,
             library::restore_book_file,
+            library::versions::list_book_versions,
+            library::versions::save_book_version,
+            library::versions::read_book_version,
+            library::versions::delete_book_version,
             library::covers::save_cover,
             library::share_copy,
             pictures::save_picture,

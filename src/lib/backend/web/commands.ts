@@ -23,7 +23,7 @@ function download(name: string, file: Blob): string {
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
   return ''
 }
-type Command = (args: Args) => unknown
+type Command = (args: Args, body?: Uint8Array, headers?: Record<string, string>) => unknown
 
 const empty = () => []
 const nothing = () => null
@@ -59,6 +59,11 @@ export const commands: Record<string, Command> = {
   // Saving a file: a download, as a page cannot ask where. '' is what a phone says too: it does not know the place.
   export_text: ({ name, text }) => download(String(name), new Blob([String(text)], { type: 'text/plain;charset=utf-8' })),
   export_sound: ({ name, sound }) => download(String(name), new Blob([Uint8Array.from(atob(String(sound)), (c) => c.charCodeAt(0))])),
+  export_book: (_args, body, headers) => {
+    const rawName = headers?.['x-book-name'] ?? 'book.epub'
+    const name = decodeURIComponent(rawName)
+    return download(name, new Blob([(body ?? new Uint8Array()) as BlobPart], { type: 'application/octet-stream' }))
+  },
 
   // Opening a link: the browser does it.
   'plugin:opener|open_url': ({ url }) => void window.open(String(url), '_blank', 'noopener,noreferrer'),
