@@ -1,7 +1,11 @@
-# Builds signed Windows (NSIS + Tauri updater) and Android (signed APK) releases
-# and publishes them to GitHub Releases with a unified `latest.json` manifest.
+# Builds the signed apps for Windows, Linux, macOS and Android and publishes them to GitHub Releases together with
+# `latest.json`, which the apps read to find updates.
 #
-# See docs/updates.md for the required GitHub Actions secrets and one-time setup.
+# Each app is built by a job that can only read the repository. The last job gathers them, checks nothing is missing
+# (scripts/manifest.mjs) and publishes, so a failed build leaves no half release behind: fix it and re-run the failed jobs.
+#
+# See docs/updates.md for the secrets and the one-time setup. The store versions (Google Play, Microsoft Store, App
+# Store) have workflows of their own.
 name: Release
 
 on:
@@ -9,88 +13,76 @@ on:
     tags:
       - 'v*.*.*'
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the release (only from main; off, it just builds, and the files stay with the run)
+        type: boolean
+        default: true
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  build-windows:
-    name: Build Windows
-    runs-on: windows-latest
-    outputs:
-      release_tag: ${{ steps.tag.outputs.tag }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Determine release tag
-        id: tag
-        shell: pwsh
-        run: |
-          $tag = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}" } else { "v" + (Get-Content package.json | ConvertFrom-Json).version }
-          echo "tag=$tag" >> $env:GITHUB_OUTPUT
-
-      # This version's notes from CHANGELOG.md, for the release page (fails if it has none).
-      - name: Release notes
-        id: notes
-        shell: bash
-        env:
-          TAG: ${{ steps.tag.outputs.tag }}
-        run: |
-          {
-            echo 'body<<CHANGELOG_END'
-            echo "![Readahead](https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/docs/release-banner.jpg)"
-            echo
-            node scripts/changelog.mjs notes "$TAG"
-            echo
-            echo 'Download the Windows installer (`-setup.exe`) or the Android APK below.'
-            echo 'CHANGELOG_END'
-          } >> "$GITHUB_OUTPUT"
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: './src-tauri -> target'
-
-      # The cache keeps the voice libraries' build notes and unpacked folders (sherpa-onnx, piper-phonemize) but not the
-      # library files in them, so their builds would skip the download and find nothing: download them again.
-      - name: Fetch the voice libraries again
-        shell: bash
-        run: |
-          [ -d src-tauri/target ] || exit 0
-          rm -rf src-tauri/target/sherpa-onnx-prebuilt src-tauri/target/piper-phonemize-prebuilt
-          find src-tauri/target -type d \( -name 'sherpa-onnx-sys-*' -o -name 'piper-phonemize-sys-*' \) -prune -exec rm -rf {} +
-
-      - name: Install frontend dependencies
-        run: npm ci
-
-      - name: Build Tauri Windows release & updater artifacts
-        uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          READAHEAD_GOOGLE_CLIENT_ID: ${{ secrets.READAHEAD_GOOGLE_CLIENT_ID }}
-          READAHEAD_GOOGLE_CLIENT_SECRET: ${{ secrets.READAHEAD_GOOGLE_CLIENT_SECRET }}
-        with:
-          tagName: ${{ steps.tag.outputs.tag }}
-          releaseName: 'Readahead ${{ steps.tag.outputs.tag }}'
-          releaseBody: ${{ steps.notes.outputs.body }}
-          releaseDraft: true
-          prerelease: false
-          includeUpdaterJson: true
-
-  build-android:
-    name: Build Android APK
-    needs: build-windows
+  prepare:
+    name: Check the version
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      publish: ${{ steps.tag.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Determine the release tag
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANTED: ${{ github.event_name == 'push' || inputs.publish }}
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but package.json says $tag."
+            exit 1
+          fi
+          publish=$WANTED
+          if [ "$GITHUB_REF_TYPE" != tag ] && [ "$GITHUB_REF_NAME" != main ] && [ "$publish" = true ]; then
+            echo "::notice::Not on main: building without publishing."
+            publish=false
+          fi
+          if [ "$publish" = true ]; then
+            # Fails if this version has no notes in CHANGELOG.md.
+            node scripts/changelog.mjs notes "$tag" > /dev/null
+            if [ "$(gh release view "$tag" --json isDraft --jq .isDraft 2> /dev/null)" = false ]; then
+              echo "::error::$tag is published already."
+              exit 1
+            fi
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
+  desktop:
+    name: Desktop
+    needs: prepare
+    uses: ./.github/workflows/build.yml
+    with:
+      release: true
+    secrets: inherit
+
+  android:
+    name: Android
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -117,7 +109,7 @@ jobs:
         with:
           targets: aarch64-linux-android
 
-      - uses: swatinem/rust-cache@v2
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: './src-tauri -> target'
 
@@ -158,7 +150,7 @@ jobs:
 
       - name: Check the APK is signed and name it
         env:
-          TAG: ${{ needs.build-windows.outputs.release_tag }}
+          TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           APK_IN=$(find src-tauri/gen/android/app/build/outputs/apk -name "*release*.apk" | head -n 1)
           echo "Found APK: $APK_IN"
@@ -171,33 +163,72 @@ jobs:
           rm -f "$RUNNER_TEMP/release.jks" src-tauri/gen/android/keystore.properties
           echo "APK_NAME=$OUT_APK" >> $GITHUB_ENV
 
-      - name: Upload APK and add Android entry and notes to latest.json
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ needs.build-windows.outputs.release_tag }}
-        run: |
-          gh release upload "$TAG" "$APK_NAME" --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: Readahead-*.apk
+          if-no-files-found: error
+          retention-days: 7
 
-          # Download latest.json generated by tauri-action, add the Android APK URL, and re-upload.
-          # The link goes beside "platforms", not in it: the desktop updater needs a signature in every
-          # platforms entry and would reject the whole manifest.
-          # The notes are the newest versions from CHANGELOG.md, each under its heading: the apps show the ones
-          # newer than their own (src/lib/changelog.ts), however many versions behind they are.
-          gh release download "$TAG" -p "latest.json" -O latest.json
-          APK_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/${APK_NAME}"
-          node scripts/changelog.mjs recent 10 > notes.md
-          jq --arg url "$APK_URL" --rawfile notes notes.md '.android = { url: $url } | .notes = $notes' latest.json > latest.updated.json
-          mv latest.updated.json latest.json
-          gh release upload "$TAG" latest.json --clobber
-
-  publish-release:
+  publish:
     name: Publish GitHub Release
-    needs: [build-windows, build-android]
+    needs: [prepare, desktop, android]
+    if: needs.prepare.outputs.publish == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # the release
+      id-token: write # the attestations
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.prepare.outputs.tag }}
     steps:
-      - name: Publish draft release
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
+      # Fails if a platform's file or signature is missing.
+      - name: Write latest.json
+        run: node scripts/manifest.mjs "$TAG" assets
+
+      # Lets anyone check that a file was built here: gh attestation verify <file> --repo TimurCravtov/Readahead
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: assets/*
+
+      - name: Write the release page
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }} # this job has no checkout, so gh cannot find the repository itself
-          TAG: ${{ needs.build-windows.outputs.release_tag }}
-        run: gh release edit "$TAG" --draft=false
+          NOTARIZED: ${{ secrets.APPLE_CERTIFICATE != '' }}
+        run: |
+          {
+            echo "![Readahead](https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/docs/release-banner.jpg)"
+            echo
+            node scripts/changelog.mjs notes "$TAG"
+            echo
+            echo '### Which file'
+            echo
+            echo '- **Windows:** `-setup.exe`'
+            echo '- **macOS 13.3 or newer** (Apple silicon and Intel): `.dmg`'
+            echo '- **Linux:** `.AppImage` for any distribution, `.deb` for Debian and Ubuntu, `.rpm` for Fedora and openSUSE'
+            echo '- **Android** (64-bit): `.apk`'
+            if [ "$NOTARIZED" != true ]; then
+              echo
+              echo 'The Mac app is not notarized by Apple yet. The first time, open it, close the warning, then press' \
+                '**Open Anyway** in System Settings → Privacy & Security.'
+            fi
+          } > notes.md
+
+      # A draft until every file is up: the apps look at the latest published release.
+      - name: Publish
+        run: |
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Readahead $TAG" --notes-file notes.md
+          fi
+          gh release upload "$TAG" assets/* --clobber
+          gh release edit "$TAG" --notes-file notes.md --draft=false
