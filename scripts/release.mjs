@@ -14,7 +14,7 @@
 //    pass, approves it (the approve-release job in .github/workflows/ci.yml).
 // 4. Merges the pull request (a merge commit, so main here just moves forward to it), pulls main, tags the merge
 //    vX.Y.Z and pushes the tag, which starts the Release workflow.
-// 5. Waits for the Release workflow and checks the release has the Windows installer, the APK and latest.json.
+// 5. Waits for the Release workflow and checks the release has every platform's files and latest.json.
 //
 // Run again from the release branch to carry on after fixing a failed check there (commit the fix first).
 import { spawnSync } from 'node:child_process'
@@ -23,6 +23,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { FILE as CHANGELOG, sections } from './changelog.mjs'
+import { manifestProblems, missing } from './manifest.mjs'
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
 
@@ -230,21 +231,18 @@ function findRun(workflow, sha, event) {
   return runs[0] ?? null
 }
 
-/** Checks a published release has the installer, the APK and latest.json (with the APK link and the notes). */
+/** Checks a published release has every platform's files and latest.json (with their updates and the notes). */
 function checkRelease(tag) {
   step(`Checking release ${tag}`)
   const release = JSON.parse(gh('release', 'view', tag, '--json', 'url,isDraft,assets'))
   const names = release.assets.map((a) => a.name)
-  const problems = []
+  const problems = missing(names)
   if (release.isDraft) problems.push('it is still a draft')
-  if (!names.some((n) => /setup\.exe$/i.test(n))) problems.push('no Windows installer (*-setup.exe)')
-  if (!names.some((n) => /\.apk$/i.test(n))) problems.push('no APK')
   if (!names.includes('latest.json')) problems.push('no latest.json')
   else {
     const manifest = JSON.parse(gh('release', 'download', tag, '-p', 'latest.json', '-O', '-'))
     const version = tag.replace(/^v/, '')
-    if (manifest.version?.replace(/^v/, '') !== version) problems.push(`latest.json says version ${manifest.version}`)
-    if (!manifest.android?.url) problems.push('latest.json has no android.url')
+    problems.push(...manifestProblems(manifest, version))
     if (!sections(manifest.notes ?? '').some((s) => s.version === version)) problems.push(`latest.json has no notes for ${version}`)
   }
   for (const n of names) console.log(`  ${n}`)
