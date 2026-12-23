@@ -4,6 +4,7 @@
 
 use std::io::Write;
 
+use base64::Engine;
 use tauri::{AppHandle, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 use tauri_plugin_fs::{FsExt, OpenOptions};
@@ -29,16 +30,35 @@ fn shown(path: &FilePath) -> String {
 /// The kinds of text file that can be saved, by their ending: nothing that would run.
 const TEXTS: &[(&str, &str)] = &[("Markdown", "md"), ("Text", "txt"), ("CSV", "csv"), ("JSON", "json"), ("XML", "xml")];
 
+/// The kinds of sound file that can be saved, by their ending.
+const SOUNDS: &[(&str, &str)] = &[("WebM", "webm"), ("Ogg", "ogg"), ("M4A", "m4a"), ("AAC", "aac"), ("MP3", "mp3"), ("WAV", "wav")];
+
+fn kind_of(name: &str, kinds: &[(&'static str, &'static str)]) -> Result<(&'static str, &'static str), String> {
+    let ending = name.rsplit_once('.').map_or("", |(_, e)| e);
+    kinds.iter().find(|(_, e)| *e == ending).copied().ok_or_else(|| format!("A .{ending} file cannot be saved"))
+}
+
 /// Save Markdown (or any text) where the reader picks. Returns where it went, or None if they cancelled.
 #[tauri::command]
 pub async fn export_text(app: AppHandle, window: WebviewWindow, name: String, text: String) -> Result<Option<String>, String> {
-    let ending = name.rsplit_once('.').map_or("", |(_, e)| e);
-    let kind = TEXTS.iter().find(|(_, e)| *e == ending).ok_or_else(|| format!("A .{ending} file cannot be saved"))?;
-    let Some(path) = ask_where(&app, &window, &name, *kind).await? else { return Ok(None) };
+    let kind = kind_of(&name, TEXTS)?;
+    save(&app, &window, &name, kind, text.as_bytes()).await
+}
+
+/// Save a sound, given in base64, where the reader picks: what a plugin recorded (src/lib/plugins/calls.ts).
+#[tauri::command]
+pub async fn export_sound(app: AppHandle, window: WebviewWindow, name: String, sound: String) -> Result<Option<String>, String> {
+    let kind = kind_of(&name, SOUNDS)?;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(sound).map_err(|e| e.to_string())?;
+    save(&app, &window, &name, kind, &bytes).await
+}
+
+async fn save(app: &AppHandle, window: &WebviewWindow, name: &str, kind: (&str, &str), bytes: &[u8]) -> Result<Option<String>, String> {
+    let Some(path) = ask_where(app, window, name, kind).await? else { return Ok(None) };
     let mut options = OpenOptions::new();
     options.read(false).write(true).create(true).truncate(true);
     let mut file = app.fs().open(path.clone(), options).map_err(|e| format!("Could not save the file: {e}"))?;
-    file.write_all(text.as_bytes()).map_err(|e| format!("Could not save the file: {e}"))?;
+    file.write_all(bytes).map_err(|e| format!("Could not save the file: {e}"))?;
     Ok(Some(shown(&path)))
 }
 
@@ -104,4 +124,19 @@ async fn print_to_pdf(window: &WebviewWindow, file: &std::path::Path, letter: bo
     tauri::async_runtime::spawn_blocking(move || rx.recv().unwrap_or_else(|_| Err("The PDF could not be made".into())))
         .await
         .map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_text_and_sound_can_be_saved() {
+        assert_eq!(kind_of("words.csv", TEXTS), Ok(("CSV", "csv")));
+        assert_eq!(kind_of("Moby Dick 1.2.webm", SOUNDS), Ok(("WebM", "webm")));
+        for name in ["run.exe", "note.webm.bat", "webm", "note.", "note.md"] {
+            assert!(kind_of(name, SOUNDS).is_err(), "{name}");
+        }
+        assert!(kind_of("note.webm", TEXTS).is_err());
+    }
 }

@@ -19,7 +19,8 @@ each with a list.
 - Plugins: small programs that add to Readahead. Settings → Plugins lists the ones you can install, and shows what each
   may do before you add it. On a Mac, iPhone or iPad they need macOS 26 or iOS 26.
 - The first three plugins: a dictionary, which also keeps the words you save; FixationReader, which bolds the start of
-  every word; and Voice notes, to say what you think of a sentence. A small microphone in the book shows where a note is.
+  every word; and Voice notes, to say what you think of a sentence. A small microphone in the book shows where a note is,
+  and each can be downloaded.
 - Sync covers plugins too: a plugin on one device is offered on the others, with its settings and what it saved, such as
   the words in your dictionary and your voice notes.
 - Readahead for Mac (Apple silicon and Intel) and for Linux (AppImage, .deb and .rpm). It updates itself, as on Windows.

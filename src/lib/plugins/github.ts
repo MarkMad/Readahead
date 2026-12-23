@@ -122,8 +122,11 @@ export async function download(place: Place): Promise<string> {
       for (let f = waiting.pop(); f; f = waiting.pop()) all[f.name] = new Uint8Array(await (await get(fileUrl(place.repo, commit, f.path))).arrayBuffer())
     }),
   )
-  const zip = zipSync(all, { level: 0 })
+  return toBase64(zipSync(all, { level: 0 }))
+}
+
+export function toBase64(bytes: Uint8Array): string {
   let binary = ''
-  for (let i = 0; i < zip.length; i += 0x8000) binary += String.fromCharCode(...zip.subarray(i, i + 0x8000))
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
   return btoa(binary)
 }

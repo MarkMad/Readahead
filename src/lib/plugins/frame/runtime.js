@@ -438,7 +438,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     }),
     openDialog,
     notice: (message) => call('notice', String(message)),
-    saveFile: (name, content) => call('file.save', name, String(content)),
+    saveFile: (name, content) => call('file.save', name, content instanceof Uint8Array ? content : String(content)),
 
     settings: {
       get(key) {

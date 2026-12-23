@@ -108,6 +108,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             awake::keep_screen_on,
             export::export_text,
+            export::export_sound,
             export::export_pdf,
             #[cfg(desktop)]
             book_window::open_book_window,

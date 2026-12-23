@@ -4,6 +4,7 @@ import { listCharacters, deleteCharacter, newCharacter, quotesOf, saveCharacter,
 import { listBooks, type Book } from '../library/library'
 import { deleteBookmark, listBookmarks, saveBookmark } from '../reader/bookmarks'
 import { deleteHighlight, HIGHLIGHT_COLORS, listHighlights, saveHighlight, type HighlightColor } from '../reader/highlights'
+import { toBase64 } from './github'
 import { fits, savePluginSettings, valuesOf, type Plugin } from './plugins'
 import { openBook, reading, type Kind } from './reading'
 import { dropRecording, pauseRecording, recordingNow, startRecording, takeRecording } from './recorder.svelte'
@@ -263,8 +264,13 @@ const calls: Record<string, Call> = {
   // The reader picks the place, or does not: nothing is written without them.
   'file.save': [
     null,
-    async (_p, _h, given, content) => {
+    async (_p, _h, given, content: unknown) => {
       const name = filled(given, 'The name', 120).replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+      if (content instanceof Uint8Array) {
+        if (!/\.(webm|ogg|m4a|aac|mp3|wav)$/.test(name)) throw new Error('The name of a sound must end in .webm, .ogg, .m4a, .aac, .mp3 or .wav')
+        if (content.length > 20_000_000) throw new RangeError('The file is larger than 20 MB')
+        return (await invoke('export_sound', { name, sound: toBase64(content) })) !== null
+      }
       if (!/\.(md|txt|csv|json|xml)$/.test(name)) throw new Error('The name must end in .md, .txt, .csv, .json or .xml')
       return (await invoke('export_text', { name, text: text(content, 'The file', 20_000_000) })) !== null
     },

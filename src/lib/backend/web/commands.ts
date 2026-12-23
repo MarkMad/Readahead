@@ -14,6 +14,15 @@ import { connectGoogleDrive, disconnect, syncStatus } from './sync'
 declare const __APP_VERSION__: string
 
 type Args = Record<string, unknown>
+
+function download(name: string, file: Blob): string {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(file)
+  link.download = name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+  return ''
+}
 type Command = (args: Args) => unknown
 
 const empty = () => []
@@ -47,15 +56,9 @@ export const commands: Record<string, Command> = {
   update_current_version: () => __APP_VERSION__,
   update_check: nothing,
 
-  // Saving a text file: a download, as a page cannot ask where. '' is what a phone says too: it does not know the place.
-  export_text({ name, text }) {
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(new Blob([String(text)], { type: 'text/plain;charset=utf-8' }))
-    link.download = String(name)
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
-    return ''
-  },
+  // Saving a file: a download, as a page cannot ask where. '' is what a phone says too: it does not know the place.
+  export_text: ({ name, text }) => download(String(name), new Blob([String(text)], { type: 'text/plain;charset=utf-8' })),
+  export_sound: ({ name, sound }) => download(String(name), new Blob([Uint8Array.from(atob(String(sound)), (c) => c.charCodeAt(0))])),
 
   // Opening a link: the browser does it.
   'plugin:opener|open_url': ({ url }) => void window.open(String(url), '_blank', 'noopener,noreferrer'),

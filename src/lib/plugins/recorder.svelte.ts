@@ -1,3 +1,5 @@
+import { withLength } from './webm'
+
 /**
  * The microphone, for plugins that may use it (`microphone` in calls.ts). A plugin's page has no origin, so a browser
  * never gives it one: the app records, and hands over what was recorded. The app also decides when it is on: only while
@@ -142,7 +144,8 @@ export async function takeRecording(plugin: string) {
   await r.whole
   if (current === r) current = null
   const type = r.media.mimeType
-  return { bytes: new Uint8Array(await new Blob(r.chunks).arrayBuffer()), type, seconds: r.before / 1000 }
+  const seconds = r.before / 1000
+  return { bytes: withLength(new Uint8Array(await new Blob(r.chunks).arrayBuffer()), seconds), type, seconds }
 }
 
 /** The plugin is no longer on screen: it does not listen on, but may still take what there is. */
