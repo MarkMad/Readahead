@@ -92,7 +92,7 @@ html.mobile input[type='range']::-webkit-slider-thumb {
   background: var(--accent); border: none; box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
 }
 /* Narrow phones: the reader's Library button keeps just its arrow. */
-@media (max-width: 420px) { html.mobile .toolbar .leading > button span { display: none; } }
+@media (max-width: 420px) { html.mobile .to-library span { display: none; } }
 
 /* The library changing between grid and list (LibraryControls): covers move and resize, the rest fades across. */
 ::view-transition-group(*) { animation-duration: 320ms; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
