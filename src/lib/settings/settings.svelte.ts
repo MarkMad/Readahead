@@ -66,6 +66,7 @@ export interface ReaderSettings {
   bookWindows: boolean
   /** The animation when the page turns. */
   pageTurn: PageTurnName
+  turnStyle: TurnStyleName
   /** Off: nothing in the app moves or fades (page turns included). */
   animations: boolean
   /** Phones: the volume buttons turn pages while reading. */
@@ -144,6 +145,9 @@ export const DEFAULT_FONT_SIZE = 18
 export const LINE_HEIGHT = { min: 1, max: 2.5, step: 0.05, start: 1.5 }
 export const PARAGRAPH_SPACING = { min: 0, max: 2.5, step: 0.1, start: 0.8 }
 export const INDENT = { min: 0, max: 4, step: 0.25, start: 1.5 }
+
+/** What a page turn does when it is not 'off'. */
+export type TurnStyleName = 'slide' | 'fade'
 
 /** How a page turn looks: the time the slide takes (0: the page just changes). */
 export type PageTurnName = 'off' | 'fast' | 'normal' | 'slow'
@@ -336,6 +340,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   widgetsHidden: [],
   bookWindows: false,
   pageTurn: 'normal',
+  turnStyle: 'slide',
   volumeKeys: false,
   pdfInvert: false,
   pdfLayout: 'pages',
@@ -402,6 +407,7 @@ function load(): ReaderSettings {
     for (const key of ['pdfGap', 'pdfRowGap', 'pdfSides'] as const) if (typeof saved[key] === 'number') s[key] = saved[key]!
     if (KEEP_AWAKE.some((k) => k.id === saved.keepAwake)) s.keepAwake = saved.keepAwake!
     if (PAGE_TURNS.some((p) => p.id === saved.pageTurn)) s.pageTurn = saved.pageTurn!
+    if (saved.turnStyle === 'slide' || saved.turnStyle === 'fade') s.turnStyle = saved.turnStyle
     s.speechRate = clampOrNull(saved.speechRate, SPEECH_RATE) ?? 1
     s.speechPitch = clampOrNull(saved.speechPitch, SPEECH_PITCH) ?? 1
     s.brightness = clampOrNull(saved.brightness, BRIGHTNESS)

@@ -12,7 +12,6 @@
     THEMES,
     HIGHLIGHT_PALETTES,
     FONTS,
-    LAYOUTS,
     FONT_SIZE_MIN,
     FONT_SIZE_MAX,
     ALIGNS,
@@ -20,7 +19,6 @@
     KEEP_AWAKE,
     PDF_ACROSS,
     pdfAcrossOf,
-    PDF_LAYOUTS,
     PDF_GAP,
     PDF_SIDES,
     LINE_HEIGHT,
@@ -67,7 +65,7 @@
   // height, so the page behind it stays in view while a setting changes. On the library's settings page there is room
   // for more, each with a heading, and for what is about the library rather than one book (sync, the reminder).
   type Section =
-    | 'pdf' | 'theme' | 'highlights' | 'css' | 'font' | 'spacing' | 'layout' | 'buttons' | 'turn' | 'margins'
+    | 'pdf' | 'theme' | 'highlights' | 'css' | 'font' | 'spacing' | 'layout' | 'buttons' | 'margins'
     | 'library' | 'reminder' | 'lookup' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'update' | 'about'
     | 'language' | 'voices' | 'footer' | 'plugins'
   interface TabInfo { id: Tab; label: string; icon: IconName; about?: string; sections: Section[] }
@@ -77,14 +75,14 @@
   const PANEL_TABS: TabInfo[] = [
     { id: 'theme', label: t('set.tabTheme'), icon: 'palette', sections: ['theme', 'css'] },
     { id: 'text', label: t('set.tabText'), icon: 'font', sections: ['font', 'spacing'] },
-    { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', sections: ['pdf', 'layout', 'turn', 'margins', 'footer', 'buttons'] },
+    { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', sections: ['pdf', 'layout', 'margins', 'footer', 'buttons'] },
     { id: 'highlights', label: t('set.tabSelection'), icon: 'marker', sections: ['highlights', 'lookup'] },
     { id: 'screen', label: t('set.tabScreen'), icon: 'screen', sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
   ]
   const PAGE_TABS: TabInfo[] = [
     { id: 'theme', label: t('set.tabAppearance'), icon: 'palette', about: t('set.aboutAppearance'), sections: ['language', 'theme', 'highlights'] },
     { id: 'text', label: t('set.tabText'), icon: 'font', about: t('set.aboutText'), sections: ['font', 'spacing'] },
-    { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', about: t('set.aboutPages'), sections: ['layout', 'turn', 'margins', 'footer', 'buttons', 'pdf'] },
+    { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', about: t('set.aboutPages'), sections: ['layout', 'margins', 'footer', 'buttons', 'pdf'] },
     { id: 'lookup', label: t('set.tabSelection'), icon: 'search', about: t('set.aboutSelection'), sections: ['lookup'] },
     { id: 'library', label: t('set.tabLibrary'), icon: 'book', about: t('set.aboutLibrary'), sections: ['library', 'reminder'] },
     ...(voicesHere || hasAndroidEngines
@@ -202,15 +200,32 @@
   function setPdfView(scroll: boolean, across: number) {
     updateSettings({ pdfLayout: scroll ? 'scroll' : across === 1 ? 'single' : 'pages', pdfAcross: across })
   }
+  /** The counts offered in plain view; the rest are under Advanced. */
+  const fewAcross = $derived(acrossChoices.filter((n) => n <= 2 || n === pdfAcross))
+  const moreAcross = $derived(acrossChoices.filter((n) => n > 2))
+  /** The columns a book had when it was last turned page by page. */
+  let paged: LayoutName = settings.layout === 'scroll' ? (isMobile ? 'single' : 'double') : settings.layout
+  function readBook(scroll: boolean) {
+    if (settings.layout !== 'scroll') paged = settings.layout
+    updateSettings({ layout: scroll ? 'scroll' : paged })
+  }
+
+  /** How a page turns: not at all, or one of the animations. */
+  const animation = $derived(settings.pageTurn === 'off' ? 'off' : settings.turnStyle)
+  const ANIMATIONS = [
+    { id: 'off' as const, label: t('turn.off') },
+    { id: 'slide' as const, label: t('anim.slide') },
+    { id: 'fade' as const, label: t('anim.fade') },
+  ]
+  const SPEEDS = PAGE_TURNS.filter((p) => p.id !== 'off')
+  function pickAnimation(id: 'off' | 'slide' | 'fade') {
+    if (id === 'off') updateSettings({ pageTurn: 'off' })
+    else updateSettings({ turnStyle: id, pageTurn: settings.pageTurn === 'off' ? 'normal' : settings.pageTurn })
+  }
+
   /** The finer PDF settings, folded away until asked for. */
   let pdfMore = $state(false)
   const spacing = (n: number) => (n === 0 ? t('set.marginNone') : `${n} px`)
-
-  const layoutIcon: Record<LayoutName, IconName> = {
-    scroll: 'layoutScroll',
-    single: 'layoutSingle',
-    double: 'layoutDouble',
-  }
 
   /** A choice clicked gives a small bounce; marking it here, not by its being chosen, keeps the others still. */
   function markPicked(e: MouseEvent) {
@@ -294,13 +309,39 @@
       <input type="range" min={r.min} max={r.max} step={r.step} {value} aria-label={label} oninput={(e) => set(+e.currentTarget.value)} />
     </div>
   {/snippet}
+  {#snippet reading(scroll: boolean, pick: (scroll: boolean) => void)}
+    <div class="layouts" role="group" aria-label={t('set.reading')}>
+      {#each [false, true] as id (id)}
+        <button class="layout" class:active={scroll === id} aria-pressed={scroll === id} onclick={() => pick(id)}>
+          <Icon name={id ? 'layoutScroll' : 'layoutDouble'} size={22} />
+          <span>{t(id ? 'view.scroll' : 'view.turn')}</span>
+        </button>
+      {/each}
+    </div>
+  {/snippet}
+  {#snippet counts(label: string, items: readonly number[], value: number, pick: (n: number) => void)}
+    <p class="choice-label">{label}</p>
+    <div class="aligns across" role="group" aria-label={label}>
+      {#each items as n (n)}
+        <button class="align" class:active={value === n} aria-pressed={value === n} onclick={() => pick(n)}>{n}</button>
+      {/each}
+    </div>
+  {/snippet}
+  {#snippet turning()}
+    <p class="choice-label">{t('set.turnAnimation')}</p>
+    {#if !settings.animations}<p class="note">{t('set.animationsOff')}</p>{/if}
+    {@render choices(ANIMATIONS, animation, pickAnimation, '', t('set.turnAnimation'))}
+    {#if animation !== 'off'}
+      <p class="choice-label">{t('set.turnSpeed')}</p>
+      {@render choices(SPEEDS, settings.pageTurn, (pageTurn) => updateSettings({ pageTurn }), '', t('set.turnSpeed'))}
+    {/if}
+  {/snippet}
   {#snippet pdfPages()}
     <section>
       <h3>PDF</h3>
-      <div class="row">
-        <div class="row-head"><span>{t('set.pdfPages')}</span></div>
-        {@render choices(PDF_LAYOUTS, settings.pdfLayout, (id) => setPdfView(id === 'scroll', id === 'pages' ? 2 : 1))}
-      </div>
+      {@render reading(pdfScroll, (scroll) => setPdfView(scroll, pdfAcross))}
+      {@render counts(t(pdfScroll ? 'set.pdfInRow' : 'set.pdfOnScreen'), fewAcross, pdfAcross, (n) => setPdfView(pdfScroll, n))}
+      {#if !pdfScroll}{@render turning()}{/if}
       {@render toggle(t('set.pdfInvert'), settings.pdfInvert, (pdfInvert) => updateSettings({ pdfInvert }))}
       <button class="more" class:open={pdfMore} aria-expanded={pdfMore} onclick={() => (pdfMore = !pdfMore)}>
         <Icon name="gear" size={17} />
@@ -317,12 +358,7 @@
         sides={settings.pdfSides}
         tall={isMobile}
       />
-      <p class="choice-label">{t(pdfScroll ? 'set.pdfInRow' : 'set.pdfOnScreen')}</p>
-      <div class="aligns across" role="group" aria-label={t(pdfScroll ? 'set.pdfInRow' : 'set.pdfOnScreen')}>
-        {#each acrossChoices as n (n)}
-          <button class="align" class:active={pdfAcross === n} aria-pressed={pdfAcross === n} onclick={() => setPdfView(pdfScroll, n)}>{n}</button>
-        {/each}
-      </div>
+      {@render counts(t('set.morePages'), moreAcross, pdfAcross, (n) => setPdfView(pdfScroll, n))}
       {#if pdfAcross === 2}
         {@render toggle(t('set.pdfCover'), settings.pdfCoverAlone, (pdfCoverAlone) => updateSettings({ pdfCoverAlone }))}
       {/if}
@@ -565,27 +601,14 @@
     {/if}
     {#if show('layout')}
     <section>
-      <h3>{t('set.layout')}</h3>
-      <div class="layouts">
-        {#each LAYOUTS as l}
-          <button
-            class="layout"
-            class:active={settings.layout === l.id}
-            onclick={() => updateSettings({ layout: l.id })}
-            aria-pressed={settings.layout === l.id}
-          >
-            <Icon name={layoutIcon[l.id]} size={22} />
-            <span>{l.label}</span>
-          </button>
-        {/each}
-      </div>
-    </section>
-    {/if}
-    {#if show('turn')}
-    <section>
-      <h3>{t('set.pageTurn')}</h3>
-      {#if !settings.animations}<p class="note">{t('set.animationsOff')}</p>{/if}
-      {@render choices(PAGE_TURNS, settings.pageTurn, (pageTurn) => updateSettings({ pageTurn }), 'turns')}
+      <h3>{t('set.view')}</h3>
+      {@render reading(settings.layout === 'scroll', readBook)}
+      {#if settings.layout !== 'scroll'}
+        {#if !isMobile}
+          {@render counts(t('set.columns'), [1, 2], settings.layout === 'double' ? 2 : 1, (n) => updateSettings({ layout: n === 2 ? 'double' : 'single' }))}
+        {/if}
+        {@render turning()}
+      {/if}
     </section>
     {/if}
     {#if show('margins')}
@@ -874,13 +897,13 @@
   .pick { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.6rem; }
   .pick select { max-width: 60%; }
   .aligns + .switch { margin-top: 0.7rem; }
+  .layouts + .switch { margin-top: 0.7rem; }
   .choice-label { margin: 0.9rem 0 0.45rem; font-size: 0.9rem; }
   :global(html.mobile) .choice-label { font-size: 1rem; }
   .aligns + .note { margin-top: 0.4rem; }
   .switch + .switch { margin-top: 0.7rem; }
   .switch + .note { margin-top: 0.3rem; }
   :global(html.mobile) .address, :global(html.mobile) .pick select { height: 46px; font-size: 1rem; }
-  .aligns.turns { grid-template-columns: repeat(4, 1fr); }
   .more {
     display: flex; align-items: center; gap: 0.5rem; width: 100%; margin-top: 0.8rem; padding: 0.55rem 0.7rem; border: none;
     border-radius: 10px; background: color-mix(in srgb, var(--fg) 7%, transparent); font-weight: 600; text-align: left;
