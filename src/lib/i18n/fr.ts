@@ -86,6 +86,7 @@ const fr: Messages = {
   "lib.stopSelecting": "Arrêter la sélection",
   "lib.selectBooks": "Sélectionner des livres",
   "lib.newFolder": "Nouveau dossier",
+  "lib.view": "Affichage",
   "lib.asList": "Afficher en liste",
   "lib.asGrid": "Afficher en grille",
   "lib.folderTiles": "Afficher les dossiers avec leurs couvertures",

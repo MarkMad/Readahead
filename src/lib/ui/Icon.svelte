@@ -58,6 +58,7 @@
     puzzle: '<path d="M10 5.2a2 2 0 1 1 4 0V7h2.5A1.5 1.5 0 0 1 18 8.5V11h1.2a2 2 0 1 1 0 4H18v3.5a1.5 1.5 0 0 1-1.5 1.5H13v-1.2a2 2 0 1 0-4 0V20H5.5A1.5 1.5 0 0 1 4 18.5V15h1.2a2 2 0 1 0 0-4H4V8.5A1.5 1.5 0 0 1 5.5 7H10z"/>',
     sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    eye: '<path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
     // Synced is just the cloud: the other states add as little as they can.
     cloud: CLOUD,
     cloudAlert: `${CLOUD}<path d="M12 12.2v3M12 17.2v.1"/>`,

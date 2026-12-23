@@ -118,7 +118,7 @@
 </span>
 
 <style>
-  .select { position: relative; display: flex; }
+  .select { position: relative; display: flex; min-width: 0; }
   button { border: none; background: transparent; color: var(--fg); font: inherit; cursor: pointer; }
   .value {
     display: flex; align-items: center; gap: 0.45rem; height: 34px; padding: 0 0.6rem 0 0.7rem; border-radius: 999px;

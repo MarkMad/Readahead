@@ -86,6 +86,7 @@ const ru: Messages = {
   "lib.stopSelecting": "Отменить выбор",
   "lib.selectBooks": "Выбрать книги",
   "lib.newFolder": "Новая папка",
+  "lib.view": "Вид",
   "lib.asList": "Показать списком",
   "lib.asGrid": "Показать сеткой",
   "lib.folderTiles": "Показывать папки с обложками",

@@ -2,6 +2,9 @@
   import { t } from '../i18n'
   import { flushSync } from 'svelte'
   import { ControlsRow, IconButton, PillSelect, SearchBox } from '../ui'
+  import Icon from '../ui/Icon.svelte'
+  import Menu from '../ui/Menu.svelte'
+  import { bookMenu, menuAction, toggleMenuAtButton } from '../ui/menuState.svelte'
   import { settings } from '../settings/settings.svelte'
   import { isMobile } from '../platform/platform'
   import { viewTransition } from '../ui/viewTransition'
@@ -66,14 +69,46 @@
   {#snippet tools()}
     {#if onSelect}<IconButton icon="select" size={19} label={selecting ? t('lib.stopSelecting') : t('lib.selectBooks')} pressed={selecting} onclick={onSelect} />{/if}
     {#if onNewFolder}<IconButton icon="folderPlus" size={19} label={t('lib.newFolder')} onclick={onNewFolder} />{/if}
-    {#if hasFolders}
-      <IconButton icon="folderTiles" size={19} label={t('lib.folderTiles')} pressed={folderTiles} onclick={() => (folderTiles = !folderTiles)} />
+    {#if isMobile}
+      <!-- How the library looks, behind one button: a phone has no room for one each. -->
+      <button class="view" aria-haspopup="menu" aria-expanded={bookMenu.id === 'view'} aria-label={t('lib.view')} title={t('lib.view')} onclick={(e) => toggleMenuAtButton('view', e)}>
+        <Icon name="eye" size={20} /><Icon name="chevronDown" size={13} />
+      </button>
+    {:else}
+      {#if hasFolders}
+        <IconButton icon="folderTiles" size={19} label={t('lib.folderTiles')} pressed={folderTiles} onclick={() => (folderTiles = !folderTiles)} />
+      {/if}
+      <!-- One button, showing the layout a press switches to. -->
+      <IconButton
+        icon={layout === 'grid' ? 'list' : 'grid'}
+        label={layout === 'grid' ? t('lib.asList') : t('lib.asGrid')}
+        onclick={switchLayout}
+      />
     {/if}
-    <!-- One button, showing the layout a press switches to. -->
-    <IconButton
-      icon={layout === 'grid' ? 'list' : 'grid'}
-      label={layout === 'grid' ? t('lib.asList') : t('lib.asGrid')}
-      onclick={switchLayout}
-    />
   {/snippet}
 </ControlsRow>
+
+{#if bookMenu.id === 'view'}
+  <Menu>
+    {#each [['grid', t('lib.asGrid')], ['list', t('lib.asList')]] as const as [to, name] (to)}
+      <button role="menuitemradio" aria-checked={layout === to} onclick={menuAction(() => layout !== to && switchLayout())}>
+        <Icon name={to} /> <span>{name}</span> {#if layout === to}<Icon name="check" />{/if}
+      </button>
+    {/each}
+    {#if hasFolders}
+      <hr />
+      <button role="menuitemcheckbox" aria-checked={folderTiles} onclick={menuAction(() => (folderTiles = !folderTiles))}>
+        <Icon name="folderTiles" /> <span>{t('lib.folderTiles')}</span> {#if folderTiles}<Icon name="check" />{/if}
+      </button>
+    {/if}
+  </Menu>
+{/if}
+
+<style>
+  /* As the round buttons beside it (IconButton), with an arrow: it opens something. */
+  .view { display: flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 0.2rem; padding: 0; border: none; border-radius: 999px; color: var(--muted); background: transparent; }
+  .view[aria-expanded='true'] { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+  :global(html.mobile .tools) .view { width: 54px; height: 44px; }
+  span { flex: 1; }
+  [aria-checked='true'] > :global(svg) { color: var(--accent); }
+</style>

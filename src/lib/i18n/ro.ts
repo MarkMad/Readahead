@@ -86,6 +86,7 @@ const ro: Messages = {
   "lib.stopSelecting": "Oprește selectarea",
   "lib.selectBooks": "Selectează cărți",
   "lib.newFolder": "Dosar nou",
+  "lib.view": "Afișare",
   "lib.asList": "Afișează ca listă",
   "lib.asGrid": "Afișează ca grilă",
   "lib.folderTiles": "Afișează dosarele cu copertele lor",

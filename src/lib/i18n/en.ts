@@ -91,6 +91,7 @@ const en = {
   "lib.stopSelecting": "Stop selecting",
   "lib.selectBooks": "Select books",
   "lib.newFolder": "New folder",
+  "lib.view": "View",
   "lib.asList": "Show as a list",
   "lib.asGrid": "Show as a grid",
   "lib.folderTiles": "Show folders with their covers",
