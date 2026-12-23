@@ -8,7 +8,7 @@
   import { settings } from '../settings/settings.svelte'
   import { inWords } from './permissions'
   import PluginSettings from './PluginSettings.svelte'
-  import { missing, pluginUrl, setPluginEnabled, shortDescription, valuesOf, type Plugin } from './plugins'
+  import { bannerOf, missing, setPluginEnabled, shortDescription, valuesOf, type Plugin } from './plugins'
   import { iconOf, plugins, restartPlugin, setSetting } from './plugins.svelte'
 
   // One plugin in the settings: what it is, whether it is on, and, opened, its settings and what it may do.
@@ -31,7 +31,7 @@
 <div class="card" class:off={!p.enabled}>
   <div class="head">
     <span class="picture">
-      {#if p.banner}<img src={pluginUrl(p, `banner.png?${m?.version}`)} alt="" />{:else}<Icon name={icon} size={24} />{/if}
+      {#if p.banner}<img src={bannerOf(p)} alt="" />{:else}<Icon name={icon} size={24} />{/if}
     </span>
     <span class="who">
       <strong>{m?.name ?? p.id}</strong>

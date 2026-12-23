@@ -8,7 +8,7 @@
   import Icon from '../ui/Icon.svelte'
   import PluginCard from './PluginCard.svelte'
   import PluginDialog from './PluginDialog.svelte'
-  import { agreeToPlugin, inspectPlugin, installPlugin, removePlugin, type Offer, type Plugin, type Source } from './plugins'
+  import { agreeToPlugin, foldersHere, inspectPlugin, installPlugin, removePlugin, type Offer, type Plugin, type Source } from './plugins'
   import { plugins } from './plugins.svelte'
 
   const GUIDE = 'https://github.com/TimurCravtov/ReadaheadPluginStore#readme'
@@ -84,10 +84,10 @@
   {#if settings.pluginDeveloper}
     <div class="add">
       <button onclick={addZip}><Icon name="plus" size={16} />{t('plug.addZip')}</button>
-      <button onclick={addFolder}><Icon name="folder" size={16} />{t('plug.addFolder')}</button>
+      {#if foldersHere}<button onclick={addFolder}><Icon name="folder" size={16} />{t('plug.addFolder')}</button>{/if}
       <button class="link" onclick={() => openLink(GUIDE)}>{t('plug.guide')}<Icon name="external" size={14} /></button>
     </div>
-    <p class="note">{t('plug.addFolderNote')}</p>
+    {#if foldersHere}<p class="note">{t('plug.addFolderNote')}</p>{/if}
     {#if error && !offer && !agreeing}<p class="error" role="alert"><strong>{t('plug.couldNotAdd')}.</strong> {error}</p>{/if}
   {/if}
 </section>

@@ -230,76 +230,51 @@ impl Manifest {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::Value;
+
     use super::*;
 
-    fn read(json: serde_json::Value) -> Result<Manifest, String> {
-        Manifest::read(json.to_string().as_bytes())
+    /// The web version's check is held to the same (scripts/plugins.test.mjs).
+    fn examples() -> Value {
+        serde_json::from_str(include_str!("manifests.json")).unwrap()
     }
 
-    #[test]
-    fn a_plain_manifest_is_read() {
-        let m = read(serde_json::json!({
-            "id": "FixationReader", "name": "FixationReader", "version": "0.1.0", "permissions": ["reader:content"]
-        }))
-        .unwrap();
-        assert_eq!(m.permissions, ["reader:content"]);
-        assert!(m.settings.is_empty());
+    fn texts(list: &Value) -> Vec<String> {
+        serde_json::from_value(list.clone()).unwrap()
     }
 
     #[test]
     fn an_id_is_safe_as_a_folder() {
-        for id in ["MyPlugin", "A1", "Abc123"] {
-            assert!(is_id(id), "{id}");
-        }
-        for id in ["", "A", "myPlugin", "My-Plugin", "My.Plugin", "../Up", "A/B", "Con", "Nul", "Com1", "Lpt9", "Ünï", &"A".repeat(65)] {
-            assert!(!is_id(id), "{id:?}");
-        }
+        let ids = &examples()["ids"];
+        texts(&ids["good"]).iter().for_each(|id| assert!(is_id(id), "{id}"));
+        texts(&ids["bad"]).iter().for_each(|id| assert!(!is_id(id), "{id:?}"));
     }
 
     #[test]
     fn only_known_permissions_and_plain_websites() {
-        for p in ["library:read", "network:api.example.com", "network:xn--e1afmkfd.com"] {
-            assert!(is_permission(p), "{p}");
-        }
-        for p in [
-            "everything", "network:", "network:*", "network:*.example.com", "network:localhost", "network:127.0.0.1",
-            "network:example.com:80", "network:example.com/path", "network:Example.com", "network:[::1]", "network:a..b",
-        ] {
-            assert!(!is_permission(p), "{p}");
-        }
+        let permissions = &examples()["permissions"];
+        texts(&permissions["good"]).iter().for_each(|p| assert!(is_permission(p), "{p}"));
+        texts(&permissions["bad"]).iter().for_each(|p| assert!(!is_permission(p), "{p}"));
     }
 
     #[test]
     fn a_website_is_only_itself() {
-        let granted = vec!["library:read".to_string(), "network:example.com".to_string()];
-        assert!(allows_host(&granted, "example.com"));
-        assert!(allows_host(&granted, "EXAMPLE.com"));
-        for host in ["evil.com", "api.example.com", "example.com.evil.com", "library:read", ""] {
-            assert!(!allows_host(&granted, host), "{host}");
-        }
+        let hosts = &examples()["hosts"];
+        let granted = texts(&hosts["granted"]);
+        texts(&hosts["good"]).iter().for_each(|h| assert!(allows_host(&granted, h), "{h}"));
+        texts(&hosts["bad"]).iter().for_each(|h| assert!(!allows_host(&granted, h), "{h}"));
     }
 
     #[test]
     fn what_is_wrong_is_said() {
-        let base = |patch: serde_json::Value| {
-            let mut m = serde_json::json!({ "id": "MyPlugin", "name": "My plugin", "version": "1.0.0" });
-            m.as_object_mut().unwrap().extend(patch.as_object().unwrap().clone());
-            read(m)
-        };
-        assert!(base(serde_json::json!({})).is_ok());
-        for (patch, said) in [
-            (serde_json::json!({ "id": "my-plugin" }), "PascalCase"),
-            (serde_json::json!({ "version": "1.0" }), "1.0.0"),
-            (serde_json::json!({ "name": " " }), "name"),
-            (serde_json::json!({ "permissions": ["root"] }), "root"),
-            (serde_json::json!({ "minAppVersion": "999.0.0" }), "999.0.0"),
-            (serde_json::json!({ "settings": [{ "key": "a b", "name": "A", "type": "toggle" }] }), "letters"),
-            (serde_json::json!({ "settings": [{ "key": "a", "name": "A", "type": "number", "default": 9, "min": 0, "max": 5 }] }), "min < max"),
-            (serde_json::json!({ "settings": [{ "key": "a", "name": "A", "type": "select", "default": "x", "options": [] }] }), "options"),
-            (serde_json::json!({ "settings": [{ "key": "a", "name": "A", "type": "color", "default": "red;}" }] }), "colour"),
-        ] {
-            let e = base(patch.clone()).unwrap_err();
-            assert!(e.contains(said), "{patch}: {e}");
+        for example in examples()["manifests"].as_array().unwrap() {
+            let mut json = serde_json::json!({ "id": "MyPlugin", "name": "My plugin", "version": "1.0.0" });
+            json.as_object_mut().unwrap().extend(example["with"].as_object().unwrap().clone());
+            match (Manifest::read(json.to_string().as_bytes()), example["says"].as_str()) {
+                (Ok(_), None) => {}
+                (Err(e), Some(said)) => assert!(e.contains(said), "{json}: {e}"),
+                (read, _) => panic!("{json}: {read:?}"),
+            }
         }
     }
 

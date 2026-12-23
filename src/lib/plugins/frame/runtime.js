@@ -48,12 +48,14 @@ lock(CustomElementRegistry.prototype, 'define', (name, element) => [String(name)
 // ---- The start
 
 addEventListener('message', function start(e) {
-  if (e.source !== parent || !e.ports[0]) return
+  // Only ever without an origin. The web version's copy of this page is at the app's own address, where any website could
+  // put it in a frame and hand it something to run.
+  if (self.origin !== 'null' || e.source !== parent || !e.ports[0]) return
   removeEventListener('message', start)
   run(e.data, e.ports[0])
 })
 
-function run({ manifest, granted, app, settings, look }, port) {
+function run({ manifest, granted, app, settings, look, code }, port) {
   /** What the plugin gave to be called back: by kind, then by id. */
   const commands = new Map()
   const actions = new Map()
@@ -196,8 +198,13 @@ function run({ manifest, granted, app, settings, look }, port) {
    */
   function takeFocus() {
     if (document.activeElement && document.activeElement !== document.body) return
-    const field = dialog ? dialog.box.querySelector('[autofocus], input, textarea, select, button') : shown?.el.querySelector('[autofocus]')
-    field?.focus()
+    if (!dialog) return shown?.el.querySelector('[autofocus]')?.focus()
+    const field = dialog.box.querySelector('[autofocus], input, textarea, select')
+    if (field) return field.focus()
+    // Nothing to type in: the dialog itself, so the arrows scroll it and Tab starts at its top.
+    dialog.box.tabIndex = -1
+    dialog.box.style.outline = 'none'
+    dialog.box.focus({ preventScroll: true })
   }
   addEventListener('focus', takeFocus)
 
@@ -333,6 +340,25 @@ function run({ manifest, granted, app, settings, look }, port) {
     return value
   }
 
+  // The web version cannot serve a plugin's files: it hands them over (`code`, backend/web/plugins/link.ts), and each
+  // gets a link made here. The modules come in order, each after the ones it loads.
+  const links = new Map()
+  for (const { path, pieces } of code?.modules ?? []) {
+    const text = pieces.map((p) => (typeof p === 'string' ? p : JSON.stringify(links.get(p.file)))).join('')
+    links.set(path, URL.createObjectURL(new Blob([text], { type: 'text/javascript' })))
+  }
+  const KINDS = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', mp3: 'audio/mpeg', ogg: 'audio/ogg' }
+  /** The address of one of the plugin's own files, for an `img`, a font or a sound. */
+  function asset(path) {
+    if (!code) return new URL(`/${manifest.id}/${path}`, location.href).href
+    if (!links.has(path)) {
+      const bytes = code.assets[path]
+      if (!bytes) throw new Error(`There is no file ${path}`)
+      links.set(path, URL.createObjectURL(new Blob([bytes], { type: KINDS[path.split('.').pop()] ?? 'application/octet-stream' })))
+    }
+    return links.get(path)
+  }
+
   const setting = (key) => {
     if (!(key in values)) throw new Error(`There is no setting called ${key} in manifest.json`)
   }
@@ -341,6 +367,7 @@ function run({ manifest, granted, app, settings, look }, port) {
     manifest,
     app,
     el,
+    asset,
 
     on(event, handler) {
       if (!(event in EVENTS)) throw new Error(`There is no event called ${event}`)
@@ -460,7 +487,7 @@ function run({ manifest, granted, app, settings, look }, port) {
 
   // ---- The plugin
 
-  import(`/${manifest.id}/main.js`)
+  import(code ? links.get('main.js') : `/${manifest.id}/main.js`)
     .then(async (module) => {
       plugin = module.default
       if (typeof plugin?.onload !== 'function') throw new Error('main.js must have: export default { onload(api) {} }')

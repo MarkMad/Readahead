@@ -2,10 +2,13 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { isMobile, isWeb } from '../platform/platform'
 
 /**
- * Whether this version of the app has plugins (docs/plugins.md). The web version has no address to serve them from.
- * Android's not yet: its webview hands the app's own helpers (MainActivity.kt) to every frame, plugins' included.
+ * Whether plugins can run here (docs/plugins.md). Trusted types keep a plugin from making itself a page of its own; in a
+ * browser, or an old webview, that does not have them, nothing would.
  */
-export const pluginsHere = !isWeb && !isMobile
+export const pluginsHere = 'trustedTypes' in globalThis
+
+/** Whether a plugin can be loaded from its author's folder, or write to one. */
+export const foldersHere = !isWeb && !isMobile
 
 /** A setting a plugin offers, from its manifest: the app draws it and keeps its value. */
 export type Setting = { key: string; name: string; description: string } & (
@@ -47,6 +50,8 @@ export interface Plugin {
   settings: Values
   readme: string
   banner: boolean
+  /** The banner itself, where its files are not served (the web version). */
+  bannerUrl?: string | null
   /** The folder picked for it (`fs:folder`). */
   folder: string | null
   /** Loaded from a folder its author is working in. */
@@ -79,8 +84,17 @@ export const savePluginSettings = (id: string, settings: Values) => invoke<void>
 export const pluginStamp = (id: string) => invoke<string>('plugin_stamp', { id })
 
 /** The address of a plugin's file; '' is the page it runs in. Each plugin has a site of its own (serve.rs). */
-export const pluginUrl = ({ id, slot }: Plugin, file = '') =>
+const pluginUrl = ({ id, slot }: Plugin, file = '') =>
   `${convertFileSrc('', 'readahead-plugin').replace(/localhost\/?$/, `${slot}.localhost`)}/${id}/${file}`
+
+export const bannerOf = (p: Plugin) => p.bannerUrl ?? pluginUrl(p, `banner.png?${p.manifest?.version}`)
+
+/** The page a plugin's frame opens (frame/cage.js), and the plugin's own page as seen from there. */
+export const framePages = (p: Plugin) =>
+  isWeb ? { url: new URL('plugin/cage.html', document.baseURI).href, page: 'frame.html' } : { url: pluginUrl(p), page: 'frame' }
+
+/** A plugin's code, where its frame cannot ask for it (the web version, backend/web/plugins/link.ts). */
+export const codeOf = (p: Plugin): Promise<unknown> => (isWeb ? invoke('plugin_code', { id: p.id }) : Promise.resolve(undefined))
 
 /** The permissions a plugin asks for that the reader has not agreed to: it does not run until they do. */
 export const missing = (p: Plugin) => (p.manifest?.permissions ?? []).filter((x) => !p.granted.includes(x))

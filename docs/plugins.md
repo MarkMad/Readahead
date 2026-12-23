@@ -20,6 +20,7 @@ gets only what the reader agreed to when adding it.
 | `src/lib/plugins/calls.ts` | Everything a plugin can ask for, with the permission for each |
 | `src/lib/plugins/plugins.svelte.ts` | What runs, what the plugins added, starting and stopping |
 | `src/lib/plugins/decorations.ts` | Marking words in the book |
+| `src/lib/backend/web/plugins/` | What Rust does, for the web version |
 | `src/lib/plugins/reading.ts` | What the reader (`Reader.svelte`) lets plugins do with the open book |
 
 ## The wall around a plugin
@@ -91,11 +92,26 @@ once the plugin runs, `cage.js` passes that on, and `runtime.js` puts it in the 
 Plugins run once in every window. Lists they change, settings and data are announced to the other windows
 (`plugin-wrote`, `plugins-changed`, `plugin-data`).
 
+## The web version
+
+A web page has no address of its own to serve a plugin from, and nothing like Rust beside it. So there
+(`src/lib/backend/web/plugins/` and `store/plugins.ts`):
+
+- A plugin's files are in the library's database, in the browser. Only a `.zip` can be added, not a folder.
+- `cage.js` and `runtime.js` are in two pages of the site (`plugin/cage.html`, `plugin/frame.html`, made in
+  `vite.config.ts`). Their policy is in the page, and allows our script by its hash. The frame's `sandbox` attribute takes
+  away the origin, and both do nothing if they have one.
+- The app hands over the plugin's code with the start. `link.ts` puts the modules in order and the frame makes a `blob:`
+  link of each. So files that load each other in a circle, and `import(name)` with a made-up name, do not work there.
+- `api.fetch` is the browser's: without cookies, only to the websites agreed to, following no redirects, and only where
+  the website lets web pages read it (CORS).
+- A browser without trusted types has no plugins at all, as point 3 above would not hold.
+
+The checks of a manifest exist twice, in Rust and in TypeScript. Both are held to the examples in
+`src-tauri/src/plugins/manifests.json`, by `cargo test` and `npm test`.
+
 ## Not there yet
 
-- **Android.** Its webview gives the app's own helpers (`addJavascriptInterface` in `MainActivity.kt`) to every frame,
-  plugins' included. They have to be kept to the app's page first.
-- **The web version** has nowhere to serve plugins from.
 - **The store**: browsing it in the app, signing reviewed plugins and updating them. Until then plugins are added by
   hand, in developer mode.
 - **Signing in to a website** (OAuth): there is no window for it. A plugin can ask for a key.

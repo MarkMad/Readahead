@@ -28,7 +28,7 @@ export function openRealm(opts: {
   name: string
   parent: HTMLElement
   /** What the plugin starts with (frame/runtime.js, `run`). */
-  start: Record<string, unknown>
+  start: Promise<Record<string, unknown>>
   /** It asks for something: what this gives back goes to it, and what it throws. */
   onCall(name: string, args: unknown[]): unknown
   onReady(): void
@@ -63,7 +63,10 @@ export function openRealm(opts: {
   frame.addEventListener('load', () => {
     if (over) return
     if (++loads > 1) return left()
-    frame.contentWindow?.postMessage({ page: opts.page, start: opts.start }, '*', [port2, cage.port2])
+    opts.start.then(
+      (start) => over || frame.contentWindow?.postMessage({ page: opts.page, start }, '*', [port2, cage.port2]),
+      (e) => over || opts.onBroken(e instanceof Error ? e.message : String(e)),
+    )
   })
 
   const text = (v: unknown) => String(v).slice(0, 2000)

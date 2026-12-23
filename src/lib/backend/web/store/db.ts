@@ -3,7 +3,7 @@
 
 import type { Database } from '@sqlite.org/sqlite-wasm'
 
-export type Param = string | number | boolean | null | undefined
+export type Param = string | number | boolean | null | undefined | Uint8Array
 export type Row = Record<string, string | number | null>
 
 const bind = (params: Param[]) => params.map((p) => (p === undefined ? null : typeof p === 'boolean' ? Number(p) : p))

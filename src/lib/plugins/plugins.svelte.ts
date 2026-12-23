@@ -5,13 +5,13 @@ import type { Book } from '../library/library'
 import { selection } from '../library/selection.svelte'
 import { lang, t } from '../i18n'
 import type { Key } from '../i18n/en'
-import { isMobile } from '../platform/platform'
+import { isMobile, isWeb } from '../platform/platform'
 import { isDark, settings } from '../settings/settings.svelte'
 import { ownBook } from '../platform/bookWindows'
 import { answer, bookFor, EVENTS, here, pressed, type AddedKind, type Host, type Where } from './calls'
 import { addDecoration, decorationCss, refreshDecoration, removeDecoration } from './decorations'
 import { hasIcon, type IconName } from '../ui/Icon.svelte'
-import { listPlugins, missing, pluginsHere, pluginStamp, pluginUrl, savePluginSettings, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
+import { listPlugins, framePages, codeOf, foldersHere, missing, pluginsHere, pluginStamp, savePluginSettings, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
 import { onReading, reading, type Kind } from './reading'
 import { openRealm, type Realm } from './realm'
 import { CONTINUE, inOrder, isShown, keepWidgets, keptWidgets, widgetKey, type WidgetView } from './widgets'
@@ -94,6 +94,7 @@ const runs = new Map<string, Run>()
 /** Where the frames are (PluginHost.svelte). */
 let place: HTMLElement | null = null
 let version = ''
+const platform = isWeb ? 'web' : ([['Android', 'android'], ['Windows', 'windows'], ['Mac', 'macos']].find(([name]) => navigator.userAgent.includes(name!))?.[1] ?? 'linux')
 
 const MOST_ERRORS = 20
 function failed(id: string, message: string) {
@@ -227,17 +228,17 @@ function start(p: Plugin, key: string) {
   if (!resting.delete(id)) oldWidgets(p)
   const mine = () => runs.get(id)?.realm === realm
   const realm: Realm = openRealm({
-    url: pluginUrl(p),
-    page: 'frame',
+    ...framePages(p),
     name: manifest.name,
     parent: place,
-    start: {
+    start: codeOf(p).then((code) => ({
+      code,
       manifest: $state.snapshot(manifest),
       granted: [...p.granted],
-      app: { version, language: lang, platform: /Windows/i.test(navigator.userAgent) ? 'windows' : /Mac/i.test(navigator.userAgent) ? 'macos' : 'linux', mobile: isMobile, window: ownBook ? 'book' : 'library' },
+      app: { version, language: lang, platform, mobile: isMobile, folders: foldersHere, window: ownBook ? 'book' : 'library' },
       settings: valuesOf(p),
       look: look(),
-    },
+    })),
     // The settings and the folder may have changed since it started: go by the plugin as it is now.
     onCall: (name, args) => {
       if (!mine()) throw new Error('The plugin has stopped')

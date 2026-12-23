@@ -133,7 +133,7 @@
     {#if onSearch}<button class="tool" title={t('hl.search')} aria-label={t('hl.search')} onclick={onSearch}><Icon name="search" size={16} /></button>{/if}
     {#if onTranslate}<button class="tool" title={t('hl.translate')} aria-label={t('hl.translate')} onclick={onTranslate}><Icon name="translate" size={16} /></button>{/if}
     {#each plugins.actions as a (`${a.plugin}/${a.id}`)}
-      <button class="tool" title="{a.name} ({a.from})" aria-label={a.name} onclick={() => onPlugin?.(a)}><Icon name={iconOf(a)} size={16} /></button>
+      <button class="tool" title={a.name === a.from ? a.name : `${a.name} (${a.from})`} aria-label={a.name} onclick={() => onPlugin?.(a)}><Icon name={iconOf(a)} size={16} /></button>
     {/each}
   {/snippet}
   <div class="actions">

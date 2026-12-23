@@ -42,6 +42,7 @@ jobs:
 
       - run: npm ci
       - run: npm run check
+      - run: npm test
       - run: npm run build
       - name: Rust tests
         working-directory: src-tauri

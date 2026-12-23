@@ -8,6 +8,7 @@
 import { fileAt, forget } from './files'
 import { call } from './store/client'
 import { commands as catalogs } from './opds'
+import { commands as plugins } from './plugins/commands'
 import { connectGoogleDrive, disconnect, syncStatus } from './sync'
 
 declare const __APP_VERSION__: string
@@ -20,6 +21,7 @@ const nothing = () => null
 
 export const commands: Record<string, Command> = {
   ...catalogs,
+  ...plugins,
 
   // A file the person picked or dropped, by the stand-in path it was given (files.ts): its bytes go to the library.
   async import_book({ path }) {
@@ -44,6 +46,16 @@ export const commands: Record<string, Command> = {
   voice_packs: empty,
   update_current_version: () => __APP_VERSION__,
   update_check: nothing,
+
+  // Saving a text file: a download, as a page cannot ask where. '' is what a phone says too: it does not know the place.
+  export_text({ name, text }) {
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(new Blob([String(text)], { type: 'text/plain;charset=utf-8' }))
+    link.download = String(name)
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+    return ''
+  },
 
   // Opening a link: the browser does it.
   'plugin:opener|open_url': ({ url }) => void window.open(String(url), '_blank', 'noopener,noreferrer'),
