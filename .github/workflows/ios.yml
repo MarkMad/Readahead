@@ -63,7 +63,7 @@ jobs:
       # No updates from outside the store, in the page and in Rust.
       VITE_READAHEAD_STORE: appstore
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -93,7 +93,7 @@ jobs:
           version=$(node -p "require('./package.json').version")
           cp "$ipa" "Readahead-v$version-$build-appstore.ipa"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Readahead-appstore
           path: Readahead-v*-appstore.ipa
