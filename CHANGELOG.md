@@ -30,6 +30,7 @@ each with a list.
 - With several PDF pages on screen, the app tells by itself whether the first is a cover to show alone, so that facing
   pages face each other. To choose it yourself, press More, next to Pages on screen.
 - On Android, reading aloud goes on to the next paragraph without a pause, which helps most at high speeds.
+- The read aloud speed button goes up to 2.5x and 3x.
 
 ## 0.15.0 — 2026-12-22
 
