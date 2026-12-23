@@ -78,7 +78,7 @@ export interface ReaderSettings {
   /** How many PDF pages are in view together: on the screen when turning, in a row when scrolling. */
   pdfAcross: number
   /** With two across: the first page sits alone, so that pages 2 and 3 face each other. */
-  pdfCoverAlone: boolean
+  pdfCover: PdfCover
   /** Space between PDF pages side by side, between rows of them (pixels), and at the window's sides (percent). */
   pdfGap: number
   pdfRowGap: number
@@ -157,6 +157,14 @@ export const PAGE_TURNS: { id: PageTurnName; label: string; ms: number }[] = [
   { id: 'fast', label: t('turn.fast'), ms: 150 },
   { id: 'normal', label: t('turn.normal'), ms: 300 },
   { id: 'slow', label: t('turn.slow'), ms: 500 },
+]
+
+/** Two PDF pages side by side: whether the first is on its own, as a cover. 'auto': as the PDF itself suggests (formats/pdfCover.ts). */
+export type PdfCover = 'auto' | 'alone' | 'paired'
+export const PDF_COVERS: { id: PdfCover; label: string }[] = [
+  { id: 'auto', label: t('set.pdfCover.auto') },
+  { id: 'alone', label: t('set.pdfCover.alone') },
+  { id: 'paired', label: t('set.pdfCover.paired') },
 ]
 
 /** PDF pages: side by side where the window is wide, one page at a time (centred), or all in one scrolling column. */
@@ -344,7 +352,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   pdfInvert: false,
   pdfLayout: 'pages',
   pdfAcross: 2,
-  pdfCoverAlone: false,
+  pdfCover: 'auto',
   pdfGap: 8,
   pdfRowGap: 12,
   pdfSides: 0,
@@ -367,6 +375,22 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   detailsToFile: 'ask',
   // A system set to reduce motion starts with them off.
   animations: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+}
+
+/** The settings a PDF can have of its own (pdfSettings.svelte.ts). */
+export type PdfSettings = Pick<ReaderSettings, 'pdfInvert' | 'pdfLayout' | 'pdfAcross' | 'pdfCover' | 'pdfGap' | 'pdfRowGap' | 'pdfSides'>
+
+/** Those of `saved`, and the usual one for each that is missing or no longer exists. */
+export function cleanPdf(saved: Partial<PdfSettings>): PdfSettings {
+  const { pdfInvert, pdfLayout, pdfAcross, pdfCover, pdfGap, pdfRowGap, pdfSides } = defaults
+  const s = { pdfInvert, pdfLayout, pdfAcross, pdfCover, pdfGap, pdfRowGap, pdfSides }
+  if (typeof saved.pdfInvert === 'boolean') s.pdfInvert = saved.pdfInvert
+  if (PDF_LAYOUTS.some((l) => l.id === saved.pdfLayout)) s.pdfLayout = saved.pdfLayout!
+  if (PDF_ACROSS.includes(saved.pdfAcross!)) s.pdfAcross = saved.pdfAcross!
+  else if (s.pdfLayout !== 'pages') s.pdfAcross = 1
+  if (PDF_COVERS.some((c) => c.id === saved.pdfCover)) s.pdfCover = saved.pdfCover!
+  for (const key of ['pdfGap', 'pdfRowGap', 'pdfSides'] as const) if (typeof saved[key] === 'number') s[key] = saved[key]!
+  return s
 }
 
 function load(): ReaderSettings {
@@ -398,12 +422,7 @@ function load(): ReaderSettings {
     if (typeof saved.bookWindows === 'boolean') s.bookWindows = saved.bookWindows
     if (typeof saved.animations === 'boolean') s.animations = saved.animations
     if (typeof saved.volumeKeys === 'boolean') s.volumeKeys = saved.volumeKeys
-    if (typeof saved.pdfInvert === 'boolean') s.pdfInvert = saved.pdfInvert
-    if (PDF_LAYOUTS.some((l) => l.id === saved.pdfLayout)) s.pdfLayout = saved.pdfLayout!
-    if (PDF_ACROSS.includes(saved.pdfAcross!)) s.pdfAcross = saved.pdfAcross!
-    else if (s.pdfLayout !== 'pages') s.pdfAcross = 1
-    if (typeof saved.pdfCoverAlone === 'boolean') s.pdfCoverAlone = saved.pdfCoverAlone
-    for (const key of ['pdfGap', 'pdfRowGap', 'pdfSides'] as const) if (typeof saved[key] === 'number') s[key] = saved[key]!
+    Object.assign(s, cleanPdf(saved))
     if (KEEP_AWAKE.some((k) => k.id === saved.keepAwake)) s.keepAwake = saved.keepAwake!
     if (PAGE_TURNS.some((p) => p.id === saved.pageTurn)) s.pageTurn = saved.pageTurn!
     if (saved.turnStyle === 'slide' || saved.turnStyle === 'fade') s.turnStyle = saved.turnStyle

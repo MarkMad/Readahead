@@ -56,10 +56,14 @@
   import { colorValue, type HighlightStyle } from './highlights'
   import { exitFullscreen, fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
   import { settings, toggleTheme, marginValues, PAGE_TURNS, KEEP_AWAKE, pdfAcrossOf, type ReaderSettings } from '../settings/settings.svelte'
+  import { coverAlone, lookForCover, pdfFor } from '../settings/pdfSettings.svelte'
+  import type { PdfFile } from '../formats/pdfCover'
   import PluginButton from '../plugins/PluginButton.svelte'
   import { decoratePage } from '../plugins/decorations'
   import { closePanel, openSign, pluginKey, plugins, runAction, signsIn, tellPlugins, type Added } from '../plugins/plugins.svelte'
   import { reading, setReading, type Position } from '../plugins/reading'
+
+  const COVER_WAIT_MS = 1500
 
   let { book, startAt = null, onBack }: { book: Book; startAt?: string | null; onBack: () => void } = $props()
 
@@ -669,23 +673,34 @@
     if (book.format === 'pdf') doc.documentElement.classList.toggle('readahead-invert', on)
   }
   $effect(() => {
-    const on = settings.pdfInvert
+    const on = pdfNow.pdfInvert
     untrack(() => view?.renderer.getContents?.().forEach((c) => c.doc && darkenPage(c.doc, on)))
+  })
+
+  /** What is chosen for this PDF, or for all of them. */
+  const pdfId = $derived(book.format === 'pdf' ? book.id : null)
+  const pdfNow = $derived(pdfFor(pdfId))
+  /** Whether it matters if the first page is a cover, and the PDF is to say. */
+  const coverWanted = $derived(!!pdfId && pdfNow.pdfCover === 'auto' && pdfNow.pdfLayout !== 'single' && pdfAcrossOf(pdfNow) === 2)
+  const findCover = () => (coverWanted ? lookForCover(book.id, (view?.book as { pdf?: PdfFile } | undefined)?.pdf) : undefined)
+  // Asked for later, with the book open. (Opening, it is looked at before the first page shows.)
+  $effect(() => {
+    if (coverWanted && fixedLayout) untrack(() => void findCover())
   })
 
   /** PDF pages: side by side or in a grid, one at a time and centred, or scrolling in rows; and the space around them. */
   const pdfOptions = () => ({
-    across: pdfAcrossOf(settings),
-    cover: settings.pdfCoverAlone,
-    gap: settings.pdfGap,
-    rowGap: settings.pdfRowGap,
-    sides: settings.pdfSides,
+    across: pdfAcrossOf(pdfNow),
+    cover: coverAlone(pdfId),
+    gap: pdfNow.pdfGap,
+    rowGap: pdfNow.pdfRowGap,
+    sides: pdfNow.pdfSides,
   })
   const pdfLayout = (mode: ReaderSettings['pdfLayout'], options?: ReturnType<typeof pdfOptions>) =>
     view?.renderer.setLayout?.(mode, options)
   let arranged = ''
   $effect(() => {
-    const mode = settings.pdfLayout
+    const mode = pdfNow.pdfLayout
     const options = pdfOptions()
     untrack(() => {
       // Another arrangement is fitted to the window anew; more or less space keeps the zoom.
@@ -803,7 +818,7 @@
       doc.addEventListener('keydown', pluginKey)
       decoratePage(doc)
       tellPlugins('section', { section: index })
-      darkenPage(doc, settings.pdfInvert)
+      darkenPage(doc, pdfNow.pdfInvert)
       // Events inside the book's frame don't reach the window; its coordinates are the frame's own. A fixed page
       // (PDF) turns off the browser's own pinch in its CSS, so its listeners need not hold up scrolling.
       attachZoom(
@@ -884,7 +899,9 @@
     await v.open(file)
     fixedLayout = !!v.isFixedLayout
     if (book.format === 'pdf') {
-      await pdfLayout(settings.pdfLayout, pdfOptions()) // before the first page shows
+      // Looked at once, before the first page shows, or it would jump. A slow phone does not wait for it long.
+      await Promise.race([findCover(), new Promise((done) => setTimeout(done, COVER_WAIT_MS))])
+      await pdfLayout(pdfNow.pdfLayout, pdfOptions())
       fitScrollArea()
     }
     // The selection handles follow the page while it moves (a swipe, a turn).
@@ -916,7 +933,7 @@
   function fitScrollArea() {
     const v = view
     if (!v || !host || !stage || !controlsEl) return
-    const on = !isMobile && book.format === 'pdf' && settings.pdfLayout === 'scroll'
+    const on = !isMobile && book.format === 'pdf' && pdfNow.pdfLayout === 'scroll'
     const area = host.getBoundingClientRect()
     const bar = document.querySelector<HTMLElement>('.shell.overlay')
     const top = on && bar ? Math.max(0, bar.offsetHeight - area.top) : 0
@@ -927,7 +944,7 @@
     insetTop = top
   }
   $effect(() => {
-    void settings.pdfLayout
+    void pdfNow.pdfLayout
     untrack(fitScrollArea)
   })
   // The bars change height with the window (the controls take two rows in a narrow one).

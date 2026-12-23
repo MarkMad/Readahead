@@ -18,6 +18,7 @@
     PAGE_TURNS,
     KEEP_AWAKE,
     PDF_ACROSS,
+    PDF_COVERS,
     pdfAcrossOf,
     PDF_GAP,
     PDF_SIDES,
@@ -42,6 +43,7 @@
   import ReminderSection from './ReminderSection.svelte'
   import FooterSection from './FooterSection.svelte'
   import PdfPreview from './PdfPreview.svelte'
+  import { coverAlone, foundAlone, hasOwn, pdfFor, setOwn, updatePdf } from './pdfSettings.svelte'
   import VoicesSection from './VoicesSection.svelte'
   import { voicesHere } from '../reader/voices.svelte'
   import { hasAndroidEngines } from '../reader/speech'
@@ -59,7 +61,8 @@
 
   /** Fixed-layout books (comics) have no text to reflow, so only the theme applies. */
   // "above": a panel over the book, above the reader's controls. "page": the library's settings, on a page of their own.
-  let { fixedLayout = false, pdf = false, placement = 'above' }: { fixedLayout?: boolean; pdf?: boolean; placement?: 'above' | 'page' } = $props()
+  // `pdf`: the id of the open book, if it is a PDF.
+  let { fixedLayout = false, pdf = null, placement = 'above' }: { fixedLayout?: boolean; pdf?: string | null; placement?: 'above' | 'page' } = $props()
 
   // The settings are in tabs, each a few groups of them (sections). Over a book: four, in a panel of one fixed
   // height, so the page behind it stays in view while a setting changes. On the library's settings page there is room
@@ -192,11 +195,13 @@
     cssTimer = setTimeout(() => updateSettings({ [key]: value }), 500)
   }
 
-  const pdfScroll = $derived(settings.pdfLayout === 'scroll')
-  const pdfAcross = $derived(pdfAcrossOf(settings))
+  /** For all PDFs, or for the open one if it has its own. */
+  const pdfNow = $derived(pdfFor(pdf))
+  const pdfScroll = $derived(pdfNow.pdfLayout === 'scroll')
+  const pdfAcross = $derived(pdfAcrossOf(pdfNow))
   /** The view and the number of pages together, and what of it today's renderer knows. */
   function setPdfView(scroll: boolean, across: number) {
-    updateSettings({ pdfLayout: scroll ? 'scroll' : across === 1 ? 'single' : 'pages', pdfAcross: across })
+    updatePdf(pdf, { pdfLayout: scroll ? 'scroll' : across === 1 ? 'single' : 'pages', pdfAcross: across })
   }
   /** The columns a book had when it was last turned page by page. */
   let paged: LayoutName = settings.layout === 'scroll' ? (isMobile ? 'single' : 'double') : settings.layout
@@ -334,6 +339,12 @@
   {#snippet pdfPages()}
     <section>
       <h3>PDF</h3>
+      {#if pdf}
+        <div class="own">
+          {@render toggle(t('set.pdfOwn'), hasOwn(pdf), (on) => setOwn(pdf, on))}
+          {#if hasOwn(pdf)}<p class="note">{t('set.pdfOwnOn')}</p>{/if}
+        </div>
+      {/if}
       {@render reading(pdfScroll, (scroll) => setPdfView(scroll, pdfAcross))}
       <p class="choice-label">{t(pdfScroll ? 'set.pdfInRow' : 'set.pdfOnScreen')}</p>
       <div class="aligns across tabbed" role="group" aria-label={t(pdfScroll ? 'set.pdfInRow' : 'set.pdfOnScreen')}>
@@ -354,29 +365,34 @@
           {/each}
         </div>
         {#if pdfAcross === 2}
-          {@render toggle(t('set.pdfCover'), settings.pdfCoverAlone, (pdfCoverAlone) => updateSettings({ pdfCoverAlone }))}
+          <p class="choice-label">{t('set.pdfCover')}</p>
+          {@render choices(PDF_COVERS, pdfNow.pdfCover, (pdfCover) => updatePdf(pdf, { pdfCover }), '', t('set.pdfCover'))}
+          {#if pdfNow.pdfCover === 'auto'}
+            {@const found = foundAlone(pdf)}
+            <p class="note">{t(found === undefined ? 'set.pdfCoverNote' : found ? 'set.pdfCoverFound.alone' : 'set.pdfCoverFound.paired')}</p>
+          {/if}
         {/if}
         <p class="choice-label spacing-label">{t('set.pdfSpacing')}</p>
         {#if pdfAcross > 1}
-          {@render pdfRange(t('set.pdfGap'), settings.pdfGap, PDF_GAP, spacing, (pdfGap) => updateSettings({ pdfGap }))}
+          {@render pdfRange(t('set.pdfGap'), pdfNow.pdfGap, PDF_GAP, spacing, (pdfGap) => updatePdf(pdf, { pdfGap }))}
         {/if}
         {#if pdfScroll || pdfAcross > 2}
-          {@render pdfRange(t('set.pdfRowGap'), settings.pdfRowGap, PDF_GAP, spacing, (pdfRowGap) => updateSettings({ pdfRowGap }))}
+          {@render pdfRange(t('set.pdfRowGap'), pdfNow.pdfRowGap, PDF_GAP, spacing, (pdfRowGap) => updatePdf(pdf, { pdfRowGap }))}
         {/if}
-        {@render pdfRange(t('set.pdfSides'), settings.pdfSides, PDF_SIDES, (n) => (n === 0 ? t('set.marginNone') : `${n}%`), (pdfSides) => updateSettings({ pdfSides }))}
+        {@render pdfRange(t('set.pdfSides'), pdfNow.pdfSides, PDF_SIDES, (n) => (n === 0 ? t('set.marginNone') : `${n}%`), (pdfSides) => updatePdf(pdf, { pdfSides }))}
         <PdfPreview
           scroll={pdfScroll}
           across={pdfAcross}
-          cover={settings.pdfCoverAlone}
-          gap={settings.pdfGap}
-          rowGap={settings.pdfRowGap}
-          sides={settings.pdfSides}
+          cover={coverAlone(pdf)}
+          gap={pdfNow.pdfGap}
+          rowGap={pdfNow.pdfRowGap}
+          sides={pdfNow.pdfSides}
           tall={isMobile}
         />
       </div>
       {/if}
       {#if !pdfScroll}{@render turning()}{/if}
-      {@render toggle(t('set.pdfInvert'), settings.pdfInvert, (pdfInvert) => updateSettings({ pdfInvert }))}
+      {@render toggle(t('set.pdfInvert'), pdfNow.pdfInvert, (pdfInvert) => updatePdf(pdf, { pdfInvert }))}
     </section>
   {/snippet}
   {#snippet cssFields()}
@@ -904,6 +920,7 @@
   .pick select { max-width: 60%; }
   .aligns + .switch { margin-top: 0.7rem; }
   .layouts + .switch { margin-top: 0.7rem; }
+  .own { margin-bottom: 0.8rem; }
   .choice-label { margin: 0.9rem 0 0.45rem; font-size: 0.9rem; }
   :global(html.mobile) .choice-label { font-size: 1rem; }
   .aligns + .note { margin-top: 0.4rem; }

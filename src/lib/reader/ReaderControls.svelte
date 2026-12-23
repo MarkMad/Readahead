@@ -99,7 +99,7 @@
       </button>
     </div>
   </div>
-  {#if settingsOpen}<SettingsPanel {fixedLayout} pdf={book.format === 'pdf'} />{/if}
+  {#if settingsOpen}<SettingsPanel {fixedLayout} pdf={book.format === 'pdf' ? book.id : null} />{/if}
 </div>
 
 <style>

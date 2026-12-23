@@ -445,7 +445,8 @@ export const makePDF = async file => {
         isEvalSupported: false,
     }).promise
 
-    const book = { rendition: { layout: 'pre-paginated' } }
+    // Readahead patch: `pdf`, for what the app wants to know of the file itself (src/lib/formats/pdfCover.ts).
+    const book = { rendition: { layout: 'pre-paginated' }, pdf }
 
     const { metadata, info } = await pdf.getMetadata() ?? {}
     // TODO: for better results, parse `metadata.getRaw()`

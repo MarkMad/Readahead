@@ -27,7 +27,9 @@ each with a list.
 
 ### Improved
 
-- PDF side by side starts with pages 1 and 2 together. To have the first page alone, as a cover, press More.
+- PDF side by side tells by itself whether the first page is a cover, to show alone, so that facing pages face each other.
+  To choose it yourself, press More, next to Pages on screen.
+- A PDF can have settings of its own: turn on Settings for this PDF only while reading it.
 - On Android, reading aloud goes on to the next paragraph without a pause, which helps most at high speeds.
 
 ## 0.15.0 — 2026-12-22
