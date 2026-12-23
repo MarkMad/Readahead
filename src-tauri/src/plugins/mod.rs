@@ -10,6 +10,7 @@
 //!   plugins/<id>/       an installed plugin's files
 //!   library.db          the `plugins` table: what the reader allowed and chose, and what the plugin keeps
 
+mod builtin;
 mod folder;
 mod manifest;
 mod net;
@@ -28,6 +29,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, State};
 
 use crate::library::{err, now, Library};
+use builtin::is_builtin;
 pub use folder::*;
 use manifest::{is_id, Manifest};
 pub use net::*;
@@ -59,14 +61,15 @@ struct Row {
 const COLUMNS: &str = "id, enabled, granted, settings, folder, dev_path, rowid";
 
 fn to_row(r: &rusqlite::Row) -> rusqlite::Result<Row> {
+    let id: String = r.get(0)?;
     Ok(Row {
-        id: r.get(0)?,
         enabled: r.get(1)?,
-        granted: serde_json::from_str(&r.get::<_, String>(2)?).unwrap_or_default(),
+        granted: if is_builtin(&id) { builtin::granted(&id) } else { serde_json::from_str(&r.get::<_, String>(2)?).unwrap_or_default() },
         settings: serde_json::from_str(&r.get::<_, String>(3)?).unwrap_or_else(|_| serde_json::json!({})),
         folder: r.get(4)?,
         dev_path: r.get(5)?,
         slot: serve::slot(r.get(6)?),
+        id,
     })
 }
 
@@ -94,6 +97,14 @@ fn home(root: &Path, row: &Row) -> PathBuf {
     }
 }
 
+/// One of a plugin's files.
+fn read(root: &Path, row: &Row, file: &str) -> std::io::Result<Vec<u8>> {
+    if is_builtin(&row.id) {
+        return builtin::file(&row.id, file).ok_or_else(|| std::io::ErrorKind::NotFound.into());
+    }
+    fs::read(home(root, row).join(file))
+}
+
 /// A plugin as the app shows and runs it.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -103,6 +114,8 @@ pub struct Plugin {
     manifest: Option<Manifest>,
     error: Option<String>,
     enabled: bool,
+    /// It comes with the app.
+    builtin: bool,
     granted: Vec<String>,
     settings: serde_json::Value,
     readme: String,
@@ -114,8 +127,7 @@ pub struct Plugin {
 }
 
 fn describe(root: &Path, row: Row) -> Plugin {
-    let home = home(root, &row);
-    let manifest = fs::read(home.join("manifest.json"))
+    let manifest = read(root, &row, "manifest.json")
         .map_err(|e| format!("Its files could not be read: {e}"))
         .and_then(|json| Manifest::read(&json))
         .and_then(|m| if m.id == row.id { Ok(m) } else { Err(format!("Its id is now {}: load it again", m.id)) });
@@ -126,8 +138,9 @@ fn describe(root: &Path, row: Row) -> Plugin {
     Plugin {
         manifest,
         error,
-        readme: fs::read(home.join("README.md")).map(|b| readme(&b)).unwrap_or_default(),
-        banner: home.join("banner.png").is_file(),
+        readme: read(root, &row, "README.md").map(|b| readme(&b)).unwrap_or_default(),
+        banner: !is_builtin(&row.id) && home(root, &row).join("banner.png").is_file(),
+        builtin: is_builtin(&row.id),
         id: row.id,
         enabled: row.enabled,
         granted: row.granted,
@@ -152,6 +165,7 @@ fn changed(app: &AppHandle, id: &str, files: bool) {
 pub async fn plugins_list(lib: State<'_, Library>) -> Result<Vec<Plugin>, String> {
     let rows = {
         let db = lib.db()?;
+        builtin::add_all(&db)?;
         let mut q = db.prepare(&format!("SELECT {COLUMNS} FROM plugins ORDER BY lower(id)")).map_err(err)?;
         let rows = q.query_map([], to_row).map_err(err)?.collect::<rusqlite::Result<Vec<_>>>().map_err(err)?;
         rows
@@ -170,7 +184,7 @@ pub enum Source {
 }
 
 fn open(app: &AppHandle, source: &Source) -> Result<Package, String> {
-    match source {
+    let package = match source {
         Source::Zip { path } => {
             use tauri_plugin_fs::{FilePath, FsExt};
             let file: FilePath = path.parse().map_err(|_| format!("Bad file link: {path}"))?;
@@ -178,7 +192,12 @@ fn open(app: &AppHandle, source: &Source) -> Result<Package, String> {
             Package::from_zip(&bytes)
         }
         Source::Folder { path } => Package::from_folder(Path::new(path)),
+    }?;
+    // It would get what the app's own is allowed.
+    if is_builtin(&package.manifest.id) {
+        return Err(format!("Readahead comes with a plugin called {}: give this one another id", package.manifest.id));
     }
+    Ok(package)
 }
 
 /// What a plugin says about itself, to show before it is added.
@@ -266,8 +285,8 @@ pub async fn plugin_agree(app: AppHandle, lib: State<'_, Library>, id: String, p
 #[tauri::command]
 pub async fn plugin_remove(app: AppHandle, lib: State<'_, Library>, id: String) -> Result<(), String> {
     // The id becomes a path: only ever one the app gave out.
-    if !is_id(&id) {
-        return Err(format!("There is no plugin called {id}"));
+    if !is_id(&id) || is_builtin(&id) {
+        return Err(format!("There is no plugin called {id} to remove"));
     }
     lib.db()?.execute("DELETE FROM plugins WHERE id = ?1", [&id]).map_err(err)?;
     let files = lib.root.join("plugins").join(&id);

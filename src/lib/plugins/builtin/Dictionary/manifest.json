@@ -1,0 +1,8 @@
+{
+  "id": "Dictionary",
+  "name": "Dictionary",
+  "version": "1.0.0",
+  "author": "Readahead",
+  "onDemand": true,
+  "permissions": ["reader:selection", "library:read", "network:en.wiktionary.org"]
+}

@@ -2,13 +2,14 @@
   import { slide } from 'svelte/transition'
   import { invoke } from '@tauri-apps/api/core'
   import { t } from '../i18n'
+  import type { Key } from '../i18n/en'
   import Icon from '../ui/Icon.svelte'
   import { animDuration } from '../ui/motion'
   import { settings } from '../settings/settings.svelte'
   import { inWords } from './permissions'
   import PluginSettings from './PluginSettings.svelte'
   import { missing, pluginUrl, setPluginEnabled, shortDescription, valuesOf, type Plugin } from './plugins'
-  import { plugins, restartPlugin, setSetting } from './plugins.svelte'
+  import { iconOf, plugins, restartPlugin, setSetting } from './plugins.svelte'
 
   // One plugin in the settings: what it is, whether it is on, and, opened, its settings and what it may do.
   let { plugin: p, onAgree, onRemove }: { plugin: Plugin; onAgree: () => void; onRemove: () => void } = $props()
@@ -17,7 +18,12 @@
   const m = $derived(p.manifest)
   const status = $derived(plugins.status[p.id])
   const errors = $derived(plugins.errors[p.id] ?? [])
-  const about = $derived(shortDescription(p.readme))
+  const about = $derived(p.builtin ? t(`plug.own.${p.id}.about` as Key) : shortDescription(p.readme))
+  /** One of the app's own shows the icon of what it adds. */
+  const icon = $derived.by(() => {
+    const page = p.builtin && plugins.pages.find((x) => x.plugin === p.id)
+    return page ? iconOf(page) : 'puzzle'
+  })
   const more = $derived(missing(p).length > 0)
   const usesFolder = $derived(p.granted.includes('fs:folder'))
 </script>
@@ -25,7 +31,7 @@
 <div class="card" class:off={!p.enabled}>
   <div class="head">
     <span class="picture">
-      {#if p.banner}<img src={pluginUrl(p, `banner.png?${m?.version}`)} alt="" />{:else}<Icon name="puzzle" size={24} />{/if}
+      {#if p.banner}<img src={pluginUrl(p, `banner.png?${m?.version}`)} alt="" />{:else}<Icon name={icon} size={24} />{/if}
     </span>
     <span class="who">
       <strong>{m?.name ?? p.id}</strong>
@@ -64,7 +70,8 @@
         </div>
       {/if}
       <div class="may">
-        {#if p.granted.length}
+        {#if p.builtin}<span class="sub">{t(`plug.own.${p.id}.note` as Key)}</span>
+        {:else if p.granted.length}
           <span class="sub">{t('plug.can')}</span>
           <ul>
             {#each p.granted as g (g)}
@@ -74,10 +81,10 @@
           </ul>
         {:else}<span class="sub">{t('plug.canNothing')}</span>{/if}
       </div>
-      <div class="foot">
+      {#if !p.builtin}<div class="foot">
         {#if p.devPath}<span class="sub path" title={p.devPath}><Icon name="folder" size={14} />{p.devPath}</span>{/if}
         <button class="small danger" onclick={onRemove}><Icon name="trash" size={15} />{t('plug.remove')}</button>
-      </div>
+      </div>{/if}
     </div>
   {/if}
 </div>

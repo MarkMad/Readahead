@@ -68,6 +68,24 @@ would take a moment to appear and move the books down at every start. This way w
 (`widgets.ts`) and is there at once. The reader puts widgets in order and hides them in the settings, the app's own
 Continue reading with them.
 
+## Plugins that come with the app
+
+They are in `src/lib/plugins/builtin/`, and Rust has their files built in (`builtin.rs`). They run in the same sandbox and
+use the same API as any other, need no developer mode, and can be turned off but not removed. Their names in the
+settings are in the app's translations (`plug.own.<id>`). The dictionary is one.
+
+## Starting only when needed
+
+A frame costs memory and a moment at every start. A plugin with `"onDemand": true` in its manifest rests: what it added
+at its last start (`plugin-things` in the page's storage) is shown without running it, and it starts when one of those is
+used. It hears no events before that. One loaded from its author's folder always runs, so its errors show.
+
+## The keyboard
+
+A plugin's page is two frames deep, and each has to be given the keyboard by the one around it: the app focuses the frame
+once the plugin runs, `cage.js` passes that on, and `runtime.js` puts it in the field marked `autofocus`. A plugin's own
+`focus()` does nothing before that.
+
 ## Windows
 
 Plugins run once in every window. Lists they change, settings and data are announced to the other windows

@@ -11,6 +11,8 @@ each with a list.
 
 ### New
 
+- A dictionary: select a word and press Dictionary to see what it means. Words you save are on its page in the library,
+  with the place each was found at.
 - Choose what the line under the page shows: pages or time left in the chapter or the book, the page, the percent or a
   clock, and a thin progress line. It is in Settings → Pages, and the time left learns how fast you read.
 - While a book is read aloud, the time left to listen, in the chapter and in the book, shows under the player.

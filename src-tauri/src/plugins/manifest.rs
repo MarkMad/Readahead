@@ -38,6 +38,9 @@ pub struct Manifest {
     /// The oldest Readahead it works with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_app_version: Option<String>,
+    /// Start it only when something it adds is first used: it has nothing to do until then.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub on_demand: bool,
     #[serde(default)]
     pub permissions: Vec<String>,
     #[serde(default)]

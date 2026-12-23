@@ -29,6 +29,8 @@ export interface Host {
   openDialog(title: string, width: number): void
   sizeDialog(height: number): void
   closeDialog(): void
+  /** Close its page and dialog, as what is under them is wanted. */
+  stepAside(): void
   decorate(id: string, styles: Record<string, unknown>[]): void
   undecorate(id: string): void
   refresh(id: string): void
@@ -244,6 +246,15 @@ const calls: Record<string, Call> = {
   ],
   'dialog.size': [null, (_, host, height) => host.sizeDialog(clamp(height, 'height', 0, 4000))],
   'dialog.close': [null, (_, host) => host.closeDialog()],
+  // The reader picks the place, or does not: nothing is written without them.
+  'file.save': [
+    null,
+    async (_p, _h, given, content) => {
+      const name = filled(given, 'The name', 120).replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+      if (!/\.(md|txt|csv|json|xml)$/.test(name)) throw new Error('The name must end in .md, .txt, .csv, .json or .xml')
+      return (await invoke('export_text', { name, text: text(content, 'The file', 20_000_000) })) !== null
+    },
+  ],
   notice: [null, (_, host, message) => host.notice(filled(message, 'The notice', 300))],
   'link.open': [
     null,
@@ -273,7 +284,15 @@ const calls: Record<string, Call> = {
   // ---- The library
   'library.books': ['library:read', async () => (await listBooks()).map(bookFor)],
   'library.book': ['library:read', async (_p, _h, id) => bookFor(await bookOf(id))],
-  'library.open': ['library:read', async (_p, _h, id, cfi) => openBook(await bookOf(id), cfi == null ? null : place(cfi))],
+  'library.open': [
+    'library:read',
+    async (_p, host, id, cfi) => {
+      const book = await bookOf(id)
+      const at = cfi == null ? null : place(cfi)
+      host.stepAside()
+      await openBook(book, at)
+    },
+  ],
 
   'highlights.list': ['highlights:read', async (_p, _h, id) => listHighlights((await bookOf(id)).id)],
   'highlights.save': [

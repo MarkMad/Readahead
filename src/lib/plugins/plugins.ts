@@ -27,6 +27,8 @@ export interface Manifest {
   version: string
   author: string
   minAppVersion?: string
+  /** Started only when something it adds is first used. */
+  onDemand?: boolean
   permissions: string[]
   settings: Setting[]
 }
@@ -38,6 +40,8 @@ export interface Plugin {
   manifest: Manifest | null
   error: string | null
   enabled: boolean
+  /** It comes with the app: it needs no developer mode, and cannot be removed. */
+  builtin: boolean
   /** The permissions the reader agreed to. */
   granted: string[]
   settings: Values

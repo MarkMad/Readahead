@@ -26,10 +26,15 @@ fn shown(path: &FilePath) -> String {
     }
 }
 
+/// The kinds of text file that can be saved, by their ending: nothing that would run.
+const TEXTS: &[(&str, &str)] = &[("Markdown", "md"), ("Text", "txt"), ("CSV", "csv"), ("JSON", "json"), ("XML", "xml")];
+
 /// Save Markdown (or any text) where the reader picks. Returns where it went, or None if they cancelled.
 #[tauri::command]
 pub async fn export_text(app: AppHandle, window: WebviewWindow, name: String, text: String) -> Result<Option<String>, String> {
-    let Some(path) = ask_where(&app, &window, &name, ("Markdown", "md")).await? else { return Ok(None) };
+    let ending = name.rsplit_once('.').map_or("", |(_, e)| e);
+    let kind = TEXTS.iter().find(|(_, e)| *e == ending).ok_or_else(|| format!("A .{ending} file cannot be saved"))?;
+    let Some(path) = ask_where(&app, &window, &name, *kind).await? else { return Ok(None) };
     let mut options = OpenOptions::new();
     options.read(false).write(true).create(true).truncate(true);
     let mut file = app.fs().open(path.clone(), options).map_err(|e| format!("Could not save the file: {e}"))?;

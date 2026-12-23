@@ -64,7 +64,7 @@
 <section>
   <h3>{t('plug.mine')}</h3>
   {#if plugins.list.length}
-    {#if !settings.pluginDeveloper}<p class="note">{t('plug.paused')}</p>{/if}
+    {#if !settings.pluginDeveloper && plugins.list.some((p) => !p.builtin)}<p class="note">{t('plug.paused')}</p>{/if}
     <ul>
       {#each plugins.list as p (p.id)}
         <li><PluginCard plugin={p} onAgree={() => ((error = ''), (agreeing = p))} onRemove={() => (removing = p)} /></li>

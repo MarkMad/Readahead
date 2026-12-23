@@ -12,7 +12,7 @@
   const book = $derived(view.book ? books.find((b) => b.id === view.book) : undefined)
   const cover = $derived(book && coverUrl(book))
   /** Until the plugin runs, only its book can be opened. */
-  const ready = $derived(plugins.status[w.plugin] === 'on')
+  const ready = $derived(plugins.status[w.plugin] === 'on' || plugins.status[w.plugin] === 'resting')
   const click = $derived(view.open !== null ? ready && (() => runWidget(w, view.open!)) : book && (() => onOpen(book)))
   const icon = $derived<IconName>(hasIcon(view.icon) ? view.icon : iconOf(w))
   const most = $derived(Math.max(1, ...view.bars.map((b) => b.value)))

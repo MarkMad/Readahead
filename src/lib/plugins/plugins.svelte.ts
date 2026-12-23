@@ -3,7 +3,8 @@ import { invoke } from '@tauri-apps/api/core'
 import { untrack } from 'svelte'
 import type { Book } from '../library/library'
 import { selection } from '../library/selection.svelte'
-import { lang } from '../i18n'
+import { lang, t } from '../i18n'
+import type { Key } from '../i18n/en'
 import { isMobile } from '../platform/platform'
 import { isDark, settings } from '../settings/settings.svelte'
 import { ownBook } from '../platform/bookWindows'
@@ -29,7 +30,8 @@ export interface Added {
   old?: boolean
 }
 
-export type Status = 'starting' | 'on' | 'failed'
+/** 'resting': it is started when something it adds is used (its manifest's `onDemand`). */
+export type Status = 'starting' | 'on' | 'resting' | 'failed'
 
 /** The words a plugin's button over a selection is given. */
 export interface Selected {
@@ -85,6 +87,8 @@ interface Run {
   key: string
   plugin: Plugin
   realm: Realm
+  /** What it is asked for while it is still starting. */
+  waiting: (() => void)[]
 }
 const runs = new Map<string, Run>()
 /** Where the frames are (PluginHost.svelte). */
@@ -168,6 +172,10 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
     closeDialog() {
       if (plugins.dialog?.plugin === p.id) plugins.dialog = null
     },
+    stepAside() {
+      if (plugins.dialog?.plugin === p.id) closeDialog()
+      if (plugins.page?.plugin === p.id) closePage()
+    },
     decorate: (id, styles) =>
       addDecoration({
         key: key(id),
@@ -216,12 +224,7 @@ function start(p: Plugin, key: string) {
   const { id, manifest } = p
   plugins.status[id] = 'starting'
   plugins.errors[id] = []
-  // Its widgets as they were when the app was last closed, until it says what is on them now.
-  for (const [key, { name, icon, view }] of Object.entries(keptWidgets())) {
-    if (!key.startsWith(`${id}/`)) continue
-    plugins.widgets.push({ plugin: id, from: manifest.name, id: key.slice(id.length + 1), name, icon, hotkey: '', where: '', old: true })
-    plugins.views[key] = view
-  }
+  if (!resting.delete(id)) oldWidgets(p)
   const mine = () => runs.get(id)?.realm === realm
   const realm: Realm = openRealm({
     url: pluginUrl(p),
@@ -244,7 +247,9 @@ function start(p: Plugin, key: string) {
       if (!mine()) return
       plugins.status[id] = 'on'
       for (const w of plugins.widgets.filter((w) => w.old && w.plugin === id)) dropView(widgetKey(w))
-      plugins.widgets = plugins.widgets.filter((w) => !w.old || w.plugin !== id)
+      for (const list of Object.values(KINDS)) plugins[list] = plugins[list].filter((x) => !x.old || x.plugin !== id)
+      if (canRest(p)) keepThings(id, key)
+      for (const ask of runs.get(id)!.waiting.splice(0)) ask()
       if (reading()) send(runs.get(id)!, 'book-open', bookFor(reading()!.book))
     },
     onBroken(message) {
@@ -268,7 +273,65 @@ function start(p: Plugin, key: string) {
     },
   })
   const host = hostFor(p, () => realm)
-  runs.set(id, { key, plugin: p, realm })
+  runs.set(id, { key, plugin: p, realm, waiting: [] })
+}
+
+/** Its widgets as they were when the app was last closed, until it says what is on them now. */
+function oldWidgets({ id, manifest }: Plugin) {
+  for (const [key, { name, icon, view }] of Object.entries(keptWidgets())) {
+    if (!key.startsWith(`${id}/`)) continue
+    plugins.widgets.push({ plugin: id, from: manifest!.name, id: key.slice(id.length + 1), name, icon, hotkey: '', where: '', old: true })
+    plugins.views[key] = view
+  }
+}
+
+// ---- Resting: what a plugin with `onDemand` added at its last start is shown without starting it
+
+const THINGS = 'plugin-things'
+type Things = Record<string, { key: string; things: Partial<Record<AddedKind, Omit<Added, 'plugin' | 'from'>[]>> }>
+/** The key each resting plugin would be started with. */
+const resting = new Map<string, string>()
+
+/** A plugin being written always runs, so its author sees what is wrong with it. */
+const canRest = (p: Plugin) => !!p.manifest!.onDemand && !p.devPath
+/** Its names are in the app's language, and the app may have a newer version of it. */
+const thingsKey = (key: string) => [key, lang, version].join()
+
+function keptThings(): Things {
+  try {
+    return JSON.parse(localStorage.getItem(THINGS) ?? '{}') as Things
+  } catch {
+    return {}
+  }
+}
+
+function keepThings(id: string, key: string) {
+  const things: Things[string]['things'] = {}
+  for (const [kind, list] of Object.entries(KINDS) as [AddedKind, (typeof KINDS)[AddedKind]][])
+    if (kind !== 'widget') things[kind] = plugins[list].filter((x) => x.plugin === id).map(({ id, name, icon, hotkey, where }) => ({ id, name, icon, hotkey, where }))
+  localStorage.setItem(THINGS, JSON.stringify({ ...keptThings(), [id]: { key: thingsKey(key), things } }))
+}
+
+/** Show what the plugin adds without starting it. False if that is not known yet. */
+function rest(p: Plugin, key: string): boolean {
+  const kept = canRest(p) && keptThings()[p.id]
+  if (!kept || kept.key !== thingsKey(key)) return false
+  for (const [kind, list] of Object.entries(kept.things) as [AddedKind, Added[]][])
+    plugins[KINDS[kind]].push(...list.map((x) => ({ ...x, plugin: p.id, from: p.manifest!.name, old: true })))
+  oldWidgets(p)
+  resting.set(p.id, key)
+  plugins.status[p.id] = 'resting'
+  return true
+}
+
+/** Have a plugin do something: at once, or when it has started. */
+function tell(id: string, ask: string, ...args: unknown[]) {
+  const key = resting.get(id)
+  const p = plugins.list.find((p) => p.id === id)
+  if (key && p) start(p, key)
+  const run = runs.get(id)
+  if (plugins.status[id] === 'starting') run?.waiting.push(() => run.realm.tell(ask, ...args))
+  else run?.realm.tell(ask, ...args)
 }
 
 const broken = new Map<string, string>()
@@ -278,12 +341,18 @@ const files = new Map<string, number>()
 /** Start what should be running, stop what should not, and start again what has changed. */
 function reconcile() {
   const wanted = new Map<string, Plugin>()
-  if (pluginsHere && place && settings.pluginDeveloper)
-    for (const p of plugins.list) if (p.enabled && p.manifest && !missing(p).length) wanted.set(p.id, p)
+  if (pluginsHere && place)
+    for (const p of plugins.list) if ((p.builtin || settings.pluginDeveloper) && p.enabled && p.manifest && !missing(p).length) wanted.set(p.id, p)
   const keyOf = (p: Plugin) => JSON.stringify([p.manifest!.version, p.granted, p.devPath, files.get(p.id) ?? 0])
   for (const [id, run] of runs) {
     const p = wanted.get(id)
     if (!p || keyOf(p) !== run.key) stop(id)
+  }
+  for (const [id, key] of resting) {
+    const p = wanted.get(id)
+    if (p && keyOf(p) === key) continue
+    resting.delete(id)
+    forget(id)
   }
   for (const id of Object.keys(plugins.status)) if (!wanted.has(id)) (delete plugins.status[id], broken.delete(id))
   for (const [id, p] of wanted) {
@@ -291,12 +360,14 @@ function reconcile() {
     if (run) {
       run.plugin = p
       run.realm.tell('settings', valuesOf(p))
-    } else if (broken.get(id) !== keyOf(p)) start(p, keyOf(p))
+    } else if (!resting.has(id) && broken.get(id) !== keyOf(p) && !rest(p, keyOf(p))) start(p, keyOf(p))
   }
 }
 
 async function load() {
-  plugins.list = await listPlugins()
+  const list = await listPlugins()
+  for (const p of list) if (p.builtin && p.manifest) p.manifest.name = t(`plug.own.${p.id}` as Key)
+  plugins.list = list.sort((a, b) => Number(b.builtin) - Number(a.builtin))
   plugins.loaded = true
   reconcile()
 }
@@ -332,15 +403,15 @@ export function runCommand(c: Added) {
   plugins.palette = false
   if (plugins.pages.includes(c)) openPage(c)
   else if (plugins.panels.includes(c)) openPanel(c)
-  else runs.get(c.plugin)?.realm.tell('command', c.id)
+  else tell(c.plugin, 'command', c.id)
 }
 
 export function runAction(a: Added, selected: Selected) {
-  runs.get(a.plugin)?.realm.tell('action', a.id, selected)
+  tell(a.plugin, 'action', a.id, selected)
 }
 
 export function runBookAction(a: Added, book: Book) {
-  runs.get(a.plugin)?.realm.tell('bookAction', a.id, bookFor(book))
+  tell(a.plugin, 'bookAction', a.id, bookFor(book))
 }
 
 /** Every widget there is for the library's page, in the reader's order; without a `widget`, the app's own. */
@@ -351,7 +422,7 @@ export const allWidgets = (): { key: string; widget?: Added }[] =>
 export const homeWidgets = (current: boolean) => allWidgets().filter((w) => isShown(w.key) && (w.widget ? plugins.views[w.key] : current))
 
 export function runWidget(w: Added, at: number) {
-  runs.get(w.plugin)?.realm.tell('widget', w.id, at)
+  tell(w.plugin, 'widget', w.id, at)
 }
 
 /** The library is on show again: what its widgets say may have changed. */
@@ -362,13 +433,13 @@ export function redrawWidgets() {
 export function closeDialog() {
   const was = plugins.dialog
   plugins.dialog = null
-  if (was) runs.get(was.plugin)?.realm.tell('closeDialog')
+  if (was) tell(was.plugin, 'closeDialog')
 }
 
 /** The running plugins with something to set or do while reading, for the settings over a book. */
 export const inBook = () =>
   plugins.list
-    .filter((p) => plugins.status[p.id] === 'on')
+    .filter((p) => plugins.status[p.id] === 'on' || plugins.status[p.id] === 'resting')
     .map((p) => ({ plugin: p, things: usable().filter((x) => x.plugin === p.id) }))
     .filter(({ plugin, things }) => things.length || plugin.manifest?.settings.length)
 
@@ -377,13 +448,13 @@ export function openPanel(p: Added) {
   closePanel()
   closePage()
   plugins.panel = p
-  runs.get(p.plugin)?.realm.tell('openPanel', p.id)
+  tell(p.plugin, 'openPanel', p.id)
 }
 
 export function closePanel() {
   const was = plugins.panel
   plugins.panel = null
-  if (was) runs.get(was.plugin)?.realm.tell('closeView')
+  if (was) tell(was.plugin, 'closeView')
 }
 
 /** Show a page of a plugin's over the window. `given`: what the plugin wants it to open with. */
@@ -393,13 +464,13 @@ export function openPage(p: Added, given?: unknown) {
   if (plugins.page && plugins.page.plugin !== p.plugin) closePage()
   plugins.palette = false
   plugins.page = p
-  runs.get(p.plugin)?.realm.tell('openPage', p.id, given ?? null)
+  tell(p.plugin, 'openPage', p.id, given ?? null)
 }
 
 export function closePage() {
   const was = plugins.page
   plugins.page = null
-  if (was) runs.get(was.plugin)?.realm.tell('closeView')
+  if (was) tell(was.plugin, 'closeView')
 }
 
 /** The frame a plugin runs in, among all of them. */
