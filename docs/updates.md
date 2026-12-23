@@ -1,37 +1,45 @@
 # Updates and releases
 
-`npm run release` puts out a new version through a pull request, and pushing its `v*.*.*` tag builds a signed Windows
-installer and a signed Android APK, publishes them as a GitHub Release and uploads a `latest.json` that the apps read
-to learn about new versions.
+`npm run release` puts out a new version through a pull request, and pushing its `v*.*.*` tag builds the signed apps for
+Windows, Linux, macOS and Android, publishes them as a GitHub Release and uploads a `latest.json` that the apps read
+to learn about new versions. The iPhone and iPad app goes to TestFlight instead (see App Store).
 
 - `scripts/release.mjs` (`npm run release`) bumps the version, moves the changelog's notes under it, opens the release
   pull request, merges it once CI passes, pulls main, tags it and follows the Release workflow (see below).
 - `CHANGELOG.md` is what changed in each version. The app has it built in (`src/lib/changelog.ts`); the Release
   workflow puts the notes on the release page and the newest versions' notes in `latest.json`
   (`scripts/changelog.mjs`).
-- `.github/workflows/release.yml` builds and publishes (the Windows job creates a draft release, the Android
-  job adds the APK, the Android link and the notes to `latest.json`, the last job un-drafts it).
-- `.github/workflows/ci.yml` type-checks, builds the frontend and runs the Rust tests on every push and pull request,
-  and approves release pull requests once that passes.
+- `.github/workflows/release.yml` builds and publishes. Every app is built by a job that can only read the repository;
+  the last job gathers the files, writes `latest.json` with `scripts/manifest.mjs` (which stops if a platform's file or
+  signature is missing) and publishes. If a build fails, nothing is published.
+- `.github/workflows/build.yml` builds the Windows, Linux and macOS packages, for `release.yml` and `packages.yml`.
+- `.github/workflows/packages.yml` builds the same packages without the real keys, and the iPhone app for the simulator,
+  when a pull request changes something they depend on, or on a `ci/...` branch. It also checks that the apps start.
+- `.github/workflows/ci.yml` type-checks, builds the frontend and runs the Rust tests on Windows, Linux and macOS on every
+  push to main and pull request, and approves release pull requests once that passes.
 - `.github/workflows/pages.yml` builds the Astro site in `website/` and publishes it to GitHub Pages, also when
   `CHANGELOG.md` changes (the site shows the versions from it).
-- `src-tauri/src/updater.rs`, `src/lib/updater.svelte.ts`, `UpdateSection.svelte` (Settings) and
+- `src-tauri/src/updater.rs`, `src/lib/updates/updater.svelte.ts`, `UpdateSection.svelte` (Settings) and
   `UpdateBanner.svelte` (library) are the in-app side.
 
 How an app updates:
 
-- **Windows**: `tauri-plugin-updater` reads `latest.json`, checks the minisign signature against the public key in
-  `tauri.conf.json`, downloads the installer, installs and restarts.
+- **Windows, macOS and Linux**: `tauri-plugin-updater` reads `latest.json`, checks the minisign signature against the
+  public key in `tauri.conf.json`, downloads the package, installs and restarts. On Linux it takes the kind the app came
+  as: an AppImage replaces itself, a `.deb` or `.rpm` is installed over the old one after asking for the password. A copy
+  packaged another way (by a distribution, say) opens the release page instead.
 - **Android**: the app reads the same `latest.json`, finds the top-level `android.url` and opens the APK download in the
   browser; Android installs it over the old one (same signing key, so the library is kept).
   The link sits beside `platforms`, not inside it, because the desktop updater requires a signature in every entry of
   `platforms` and would reject the manifest.
+- **iPhone and iPad**, and the Google Play and Microsoft Store versions: the store updates them, and they never look for
+  updates themselves.
 
 ---
 
 ## One-time setup
 
-### 1. Updater signing key (Windows)
+### 1. Updater signing key (Windows, macOS and Linux)
 
 Already generated: `C:\Users\<you>\.tauri\readahead.key` (private, never commit) and `readahead.key.pub`.
 The public key is in `src-tauri/tauri.conf.json` under `plugins.updater.pubkey`. To make a new pair:
@@ -63,14 +71,41 @@ file from the secrets below.
 | `READAHEAD_GOOGLE_CLIENT_ID` | line 1 of the git-ignored `.env` |
 | `READAHEAD_GOOGLE_CLIENT_SECRET` | line 2 of `.env` |
 
+For macOS (see section 4) and iOS (see App Store below):
+
+| Secret | Value |
+|---|---|
+| `APPLE_CERTIFICATE` | the **Developer ID Application** certificate with its key, `.p12`, base64 |
+| `APPLE_CERTIFICATE_PASSWORD` | the password given when exporting it |
+| `APPLE_API_ISSUER` | the Issuer ID above the list of App Store Connect API keys |
+| `APPLE_API_KEY` | the key's ID |
+| `APPLE_API_KEY_P8` | the text of the key's file, `AuthKey_….p8` |
+| `APPLE_TEAM_ID` | the Team ID, on the account's membership page (iOS) |
+| `IOS_CERTIFICATE` | the **Apple Distribution** certificate with its key, `.p12`, base64 (iOS) |
+| `IOS_CERTIFICATE_PASSWORD` | the password given when exporting it (iOS) |
+| `IOS_MOBILE_PROVISION` | the App Store provisioning profile, base64 (iOS) |
+
 The Google pair is built into the app (`src-tauri/build.rs`); without it, Google Drive sync in the released app asks
 users for their own client.
 
-### 4. GitHub Pages
+### 4. Apple Developer account (macOS)
+
+Without the Apple secrets the Mac app is still built and released, but Apple has not checked it ("notarized"), so macOS
+blocks it the first time until **Open Anyway** is pressed in System Settings → Privacy & Security; the release page says
+so. To notarize it, with a paid [Apple Developer](https://developer.apple.com) account:
+
+1. In [Certificates](https://developer.apple.com/account/resources/certificates/list), make a **Developer ID
+   Application** certificate and export it with its private key as a `.p12`.
+2. In App Store Connect → Users and Access → Integrations, make an API key with the **App Manager** role. Its file can be
+   downloaded only once.
+3. Add the first five Apple secrets above. `APPLE_CERTIFICATE` without the others stops the build rather than releasing a
+   half-signed app.
+
+### 5. GitHub Pages
 
 Settings → Pages → Source → **GitHub Actions**.
 
-### 5. Approving release pull requests
+### 6. Approving release pull requests
 
 Settings → Actions → General → Workflow permissions → tick **Allow GitHub Actions to create and approve pull
 requests**, so CI can approve the release pull request (you cannot approve your own). Or:
@@ -98,14 +133,43 @@ Without it CI only warns and the release goes on: main has no rule that needs an
    and `src-tauri/tauri.conf.json`, moves the Unreleased notes under it, commits that as `chore(release): vX.Y.Z` on
    `release/vX.Y.Z`, pushes it and opens a pull request into main. CI checks it and approves it; the script merges it
    (a merge commit, so local main fast-forwards to it), pulls main, deletes the branch, tags the merge `vX.Y.Z`, pushes
-   the tag and watches the **Release** workflow, then checks the release has the installer, the APK and a
-   `latest.json` with the Android link and the notes.
+   the tag and watches the **Release** workflow, then checks the release has every platform's files and a
+   `latest.json` with their updates and the notes.
 3. If CI fails on the pull request, fix it on `release/vX.Y.Z`, commit, and run `npm run release` again from that
    branch: it carries on. If the Release workflow fails, fix it, `gh run rerun <id> --failed`, then
    `npm run release -- --check vX.Y.Z`.
 
 The Release workflow can also be started by hand (Actions → Release → Run workflow), which uses the version in
-`package.json` as the tag; `CHANGELOG.md` must have notes for it.
+`package.json` as the tag; `CHANGELOG.md` must have notes for it, and it must not be published already. With **Publish**
+off, or from a branch other than main, it only builds with the real keys and leaves the files with the run: a rehearsal.
+
+Every file carries a record of the run that built it. To check one:
+`gh attestation verify <file> --repo TimurCravtov/Readahead`.
+
+## Linux
+
+The packages are built on the oldest Ubuntu GitHub has a runner for (22.04), because a Linux app only runs on systems as new as
+the one it was built on, or newer. When GitHub retires it, move both Linux rows in `build.yml` to the next one.
+
+## App Store
+
+Pushing a `vX.Y.Z` tag also runs **App Store build** (`.github/workflows/ios.yml`; it can be started by hand too). It
+builds the signed app, leaves the `.ipa` with the run and sends it to TestFlight, where only testers get it. Releasing it
+in the App Store is done by hand in App Store Connect. Until its secrets are set, it does nothing but name the missing ones.
+
+The Xcode project is not in the repository: `scripts/ios-project.mjs` makes it (on a Mac) from `tauri.conf.json`,
+`tauri.ios.conf.json` and `Info.ios.plist`.
+
+To set it up, with the API key from section 4:
+
+1. In [Identifiers](https://developer.apple.com/account/resources/identifiers/list), register `dev.readahead.app`, and add
+   the app with that bundle ID in App Store Connect.
+2. Make an **Apple Distribution** certificate and export it with its key as a `.p12`.
+3. In [Profiles](https://developer.apple.com/account/resources/profiles/list), make an **App Store Connect** profile for
+   that identifier and certificate.
+4. Add the three `APPLE_API_…` secrets, `APPLE_TEAM_ID` and the three `IOS_…` secrets.
+
+The certificate and the profile last a year; make new ones and replace the secrets when they run out.
 
 ## Google Play
 
