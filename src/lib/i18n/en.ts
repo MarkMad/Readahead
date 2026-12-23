@@ -662,6 +662,7 @@ const en = {
   "upd.fromStore": "Updates come from {store}.",
   "upd.storeMicrosoft": "the Microsoft Store",
   "upd.storePlay": "Google Play",
+  "upd.storeApple": "the App Store",
   "upd.available": "{version} is available.",
   "upd.releaseNotes": "Release notes",
   "upd.checking": "Checking…",

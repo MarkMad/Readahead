@@ -657,6 +657,7 @@ const ru: Messages = {
   "upd.fromStore": "Обновления приходят из {store}.",
   "upd.storeMicrosoft": "Microsoft Store",
   "upd.storePlay": "Google Play",
+  "upd.storeApple": "App Store",
   "upd.available": "Доступна версия {version}.",
   "upd.releaseNotes": "Что нового",
   "upd.checking": "Проверка…",

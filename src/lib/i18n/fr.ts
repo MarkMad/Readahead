@@ -657,6 +657,7 @@ const fr: Messages = {
   "upd.fromStore": "Les mises à jour viennent de {store}.",
   "upd.storeMicrosoft": "Microsoft Store",
   "upd.storePlay": "Google Play",
+  "upd.storeApple": "App Store",
   "upd.available": "La version {version} est disponible.",
   "upd.releaseNotes": "Notes de version",
   "upd.checking": "Vérification…",

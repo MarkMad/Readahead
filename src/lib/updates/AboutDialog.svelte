@@ -2,7 +2,7 @@
   import { t } from '../i18n'
   import { onMount } from 'svelte'
   import { openLink } from '../platform/links'
-  import { onPlay } from '../platform/platform'
+  import { noSponsoring } from '../platform/platform'
   import logo from '../../assets/logo.png'
   import Dialog from '../ui/Dialog.svelte'
   import Icon from '../ui/Icon.svelte'
@@ -46,7 +46,7 @@
         <span class="round"><Icon name="external" size={18} /></span>
         <span class="words"><span>{t('about.source')}</span><small>github.com/TimurCravtov/Readahead</small></span>
       </a>
-      {#if !onPlay}
+      {#if !noSponsoring}
         <a class="row" href={SPONSOR} onclick={(e) => (e.preventDefault(), openLink(SPONSOR))}>
           <span class="round"><Icon name="heart" size={18} /></span>
           <span class="words"><span>{t('about.support')}</span><small>{t('about.sponsor')}</small></span>

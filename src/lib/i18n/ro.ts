@@ -657,6 +657,7 @@ const ro: Messages = {
   "upd.fromStore": "Actualizările vin din {store}.",
   "upd.storeMicrosoft": "Microsoft Store",
   "upd.storePlay": "Google Play",
+  "upd.storeApple": "App Store",
   "upd.available": "Versiunea {version} e disponibilă.",
   "upd.releaseNotes": "Note de versiune",
   "upd.checking": "Se verifică…",

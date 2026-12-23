@@ -4,7 +4,7 @@
   import { onMount } from 'svelte'
   import { updater, loadCurrentVersion, checkForUpdates, installUpdate } from './updater.svelte'
   import { updateNotes } from './changelog'
-  import { fromStore, storeName } from '../platform/platform'
+  import { fromStore, store } from '../platform/platform'
   import ReleaseNotesList from './ReleaseNotesList.svelte'
 
   // What the update brings: the notes of every version since this one.
@@ -34,7 +34,7 @@
   </p>
 
   {#if fromStore}
-    <p class="note">{t('upd.fromStore', { store: storeName === 'Google Play' ? t('upd.storePlay') : t('upd.storeMicrosoft') })}</p>
+    <p class="note">{t('upd.fromStore', { store: t(store === 'microsoft' ? 'upd.storeMicrosoft' : store === 'appstore' ? 'upd.storeApple' : 'upd.storePlay') })}</p>
   {:else if updater.available}
     <p class="line">
       {t('upd.available', { version: `v${updater.available.version}` })}

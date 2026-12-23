@@ -1,0 +1,116 @@
+# Builds the signed iPhone and iPad app, keeps it with the run (Artifacts) and sends it to TestFlight. Nobody but the
+# testers gets it: releasing it in the App Store is done by hand in App Store Connect.
+#
+# Needs a paid Apple Developer account and its secrets: see "App Store" in docs/updates.md. Until they are set, this
+# only says so. packages.yml builds the app for the simulator without them.
+name: App Store build
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Send it to TestFlight
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  secrets:
+    name: Look for the Apple secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      found: ${{ steps.look.outputs.found }}
+    steps:
+      - id: look
+        env:
+          IOS_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_MOBILE_PROVISION: ${{ secrets.IOS_MOBILE_PROVISION }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          unset_names=()
+          for name in IOS_CERTIFICATE IOS_CERTIFICATE_PASSWORD IOS_MOBILE_PROVISION APPLE_TEAM_ID \
+            APPLE_API_ISSUER APPLE_API_KEY APPLE_API_KEY_P8; do
+            [ -n "${!name}" ] || unset_names+=("$name")
+          done
+          if [ ${#unset_names[@]} -eq 0 ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No iOS build: these secrets are not set: ${unset_names[*]} (docs/updates.md)."
+          fi
+
+  build:
+    name: Build for the App Store
+    needs: secrets
+    if: needs.secrets.outputs.found == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      # No updates from outside the store, in the page and in Rust.
+      VITE_READAHEAD_STORE: appstore
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+        with:
+          targets: aarch64-apple-ios
+
+      - name: Make the Xcode project
+        env:
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: node scripts/ios-project.mjs
+
+      - name: Build
+        env:
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          IOS_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_MOBILE_PROVISION: ${{ secrets.IOS_MOBILE_PROVISION }}
+          READAHEAD_GOOGLE_CLIENT_ID: ${{ secrets.READAHEAD_GOOGLE_CLIENT_ID }}
+          READAHEAD_GOOGLE_CLIENT_SECRET: ${{ secrets.READAHEAD_GOOGLE_CLIENT_SECRET }}
+        run: |
+          # App Store Connect wants a higher number for every upload, also of the same version.
+          build=$((GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))
+          npx tauri ios build --ci --export-method app-store-connect \
+            --config "{\"bundle\":{\"iOS\":{\"bundleVersion\":\"$build\"}}}"
+          ipa=$(find src-tauri/gen/apple/build -name '*.ipa' | head -n 1)
+          version=$(node -p "require('./package.json').version")
+          cp "$ipa" "Readahead-v$version-$build-appstore.ipa"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Readahead-appstore
+          path: Readahead-v*-appstore.ipa
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Send it to TestFlight
+        if: github.event_name == 'push' || inputs.upload
+        env:
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          # Where altool looks for the key.
+          keys="$HOME/.appstoreconnect/private_keys"
+          mkdir -p "$keys"
+          trap 'rm -rf "$keys"' EXIT
+          (umask 077 && printf '%s\n' "$APPLE_API_KEY_P8" > "$keys/AuthKey_$APPLE_API_KEY.p8")
+          xcrun altool --upload-app --type ios --file Readahead-v*-appstore.ipa \
+            --apiKey "$APPLE_API_KEY" --apiIssuer "$APPLE_API_ISSUER"

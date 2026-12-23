@@ -27,6 +27,8 @@ dist-ssr
 # Rust / Tauri
 src-tauri/target
 src-tauri/gen/schemas
+# The Xcode project: made by scripts/ios-project.mjs
+src-tauri/gen/apple
 
 # Local secrets (Google OAuth client for sync)
 .env
