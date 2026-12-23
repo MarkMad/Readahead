@@ -25,6 +25,11 @@ each with a list.
   the words in your dictionary and your voice notes.
 - Readahead for Mac (Apple silicon and Intel) and for Linux (AppImage, .deb and .rpm). It updates itself, as on Windows.
 - Readahead for iPhone and iPad, to sideload with AltStore or SideStore. It is not in the App Store.
+- Book view in the EPUB editor: edit chapters right on the formatted page with headings, lists, links, pictures, scene
+  breaks, chapter splitting and merging, and find and replace across the whole book. Switch between Book, Split and Code
+  with F2.
+- Save options in the book editor: replace the book, save named versions to return to later, save a copy as a new book,
+  save the edited file to disk, or replace the book from another file.
 
 ### Improved
 
