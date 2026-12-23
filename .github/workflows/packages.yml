@@ -1,0 +1,77 @@
+# Builds the packages a release is made of, without the real keys and without publishing anything, when something they
+# depend on changes: better to find out here than halfway through a release. CI (ci.yml) runs the tests.
+name: Packages
+
+on:
+  push:
+    branches: ['ci/**']
+  pull_request:
+    paths:
+      - '.github/actions/setup/**'
+      - '.github/workflows/build.yml'
+      - '.github/workflows/packages.yml'
+      - 'scripts/ios-project.mjs'
+      - 'src-tauri/*.conf.json'
+      - 'src-tauri/*.plist'
+      - 'src-tauri/build.rs'
+      - 'src-tauri/Cargo.*'
+      - 'src-tauri/capabilities/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    name: Desktop
+    # A release's pull request only changes the version.
+    if: ${{ !startsWith(github.head_ref, 'release/') }}
+    uses: ./.github/workflows/build.yml
+
+  ios:
+    name: iOS (simulator)
+    if: ${{ !startsWith(github.head_ref, 'release/') }}
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      VITE_READAHEAD_STORE: appstore
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+        with:
+          targets: aarch64-apple-ios-sim
+
+      - name: Make the Xcode project
+        run: node scripts/ios-project.mjs
+
+      - name: Build
+        run: npx tauri ios build --ci --debug --target aarch64-sim
+
+      - name: See that the app starts
+        run: |
+          app=$(find src-tauri/gen/apple/build -name '*.app' -type d | head -n 1)
+          echo "Built $app"
+          id=$(node -p "require('./src-tauri/tauri.conf.json').identifier")
+          device=$(xcrun simctl list devices available --json |
+            jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | startswith("iPhone"))][-1].udid')
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$app"
+          pid=$(xcrun simctl launch "$device" "$id" | awk '{ print $NF }')
+          sleep 25
+          xcrun simctl io "$device" screenshot ios.png
+          if ! kill -0 "$pid"; then echo "::error::The app stopped right after starting."; exit 1; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-screenshot
+          path: ios.png
+          if-no-files-found: ignore
+          retention-days: 7

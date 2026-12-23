@@ -1,10 +1,11 @@
-# Checks every push and pull request: the frontend type-checks and builds, and the Rust tests pass.
+# Checks every push and pull request: the frontend type-checks and builds, and the Rust tests pass on every desktop
+# system. (packages.yml builds the installers.)
 # Release pull requests (opened by `npm run release`) are approved once the checks pass.
 name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'ci/**']
   pull_request:
 
 permissions:
@@ -48,6 +49,35 @@ jobs:
         working-directory: src-tauri
         run: cargo test
 
+  # The same tests on the other systems, and that the iPhone app compiles.
+  rust:
+    name: Rust (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, runner: ubuntu-latest }
+          - { name: macOS, runner: macos-latest, targets: aarch64-apple-ios }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup
+        with:
+          targets: ${{ matrix.targets }}
+
+      - run: npm run build
+
+      - name: Rust tests
+        working-directory: src-tauri
+        run: cargo test
+
+      - name: Check the iPhone app compiles
+        if: matrix.targets
+        working-directory: src-tauri
+        run: cargo check --lib --target ${{ matrix.targets }}
+
   # The web version (`vite --mode web`) builds on its own: it replaces the modules that talk to the Rust backend.
   web:
     name: Web build
@@ -68,7 +98,7 @@ jobs:
   # goes on (main has no rule that needs an approval).
   approve-release:
     name: Approve the release
-    needs: check
+    needs: [check, rust, web]
     if: >-
       github.event_name == 'pull_request' &&
       startsWith(github.head_ref, 'release/v') &&
