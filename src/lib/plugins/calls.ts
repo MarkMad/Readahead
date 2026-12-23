@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { emit } from '@tauri-apps/api/event'
 import { listCharacters, deleteCharacter, newCharacter, quotesOf, saveCharacter, type Character } from '../characters/characters'
-import { importBytes, listBooks, readBookBytes, readMetadata, SUPPORTED_EXTENSIONS, type Book } from '../library/library'
+import { coverUrl, importBytes, listBooks, readBookBytes, readMetadata, SUPPORTED_EXTENSIONS, type Book } from '../library/library'
 import { deleteBookmark, listBookmarks, saveBookmark } from '../reader/bookmarks'
 import { deleteHighlight, HIGHLIGHT_COLORS, listHighlights, saveHighlight, type HighlightColor } from '../reader/highlights'
 import { toBase64 } from './github'
@@ -317,6 +317,14 @@ const calls: Record<string, Call> = {
   // ---- The library
   'library.books': ['library:read', async () => (await listBooks()).map(bookFor)],
   'library.book': ['library:read', async (_p, _h, id) => bookFor(await bookOf(id))],
+  'library.cover': [
+    'library:read',
+    async (_p, _h, id) => {
+      const url = coverUrl(await bookOf(id))
+      const answer = url ? await fetch(url).catch(() => null) : null
+      return answer?.ok ? answer.blob() : null
+    },
+  ],
   'library.open': [
     'library:read',
     async (_p, host, id, cfi) => {

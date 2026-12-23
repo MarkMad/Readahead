@@ -476,6 +476,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     library: {
       books: () => call('library.books'),
       book: (id) => call('library.book', id),
+      cover: (id) => call('library.cover', id),
       open: (id, cfi) => call('library.open', id, cfi ?? null),
       file: (id) => call('library.file', id),
       add: (name, bytes) => call('library.add', name, bytes),
