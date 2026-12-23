@@ -35,15 +35,13 @@ fn base(slot: char) -> String {
 }
 
 /// The app's side of the frame (runtime.js speaks to the app and hands the plugin its API), and the app's look for what
-/// a plugin draws. A dev build reads them as they are now, so they can be worked on without building it again.
+/// a plugin draws. A dev build reads them as they are now, so they can be worked on without building it again. On a phone
+/// it cannot: the files are on the computer it was built on.
 macro_rules! frame_file {
-    ($name:literal) => {
-        if cfg!(debug_assertions) {
-            fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../src/lib/plugins/frame/", $name)).unwrap_or_default()
-        } else {
-            include_bytes!(concat!("../../../src/lib/plugins/frame/", $name)).to_vec()
-        }
-    };
+    ($name:literal) => {{
+        let now = if cfg!(debug_assertions) { fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../src/lib/plugins/frame/", $name)).ok() } else { None };
+        now.unwrap_or_else(|| include_bytes!(concat!("../../../src/lib/plugins/frame/", $name)).to_vec())
+    }};
 }
 
 /// Anything but the frame itself: never a page that can do something.
