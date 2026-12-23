@@ -207,7 +207,10 @@ jobs:
           NOTARIZED: ${{ secrets.APPLE_CERTIFICATE != '' }}
         run: |
           {
-            echo "![Readahead](https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/docs/release-banner.jpg)"
+            # Written like this, GitHub's feed shows it on the release's card (Ghostnote's does), and as
+            # ![](….jpg) on main it did not. The feed cuts it to 3.6 times as wide as high, around the middle.
+            # (The releases up to 0.15.0 still show docs/release-banner.jpg from main: keep that file.)
+            echo "<p align=\"center\"><img src=\"https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$TAG/docs/release-banner.png\" alt=\"Readahead $TAG\" width=\"900\"></p>"
             echo
             node scripts/changelog.mjs notes "$TAG"
             echo
