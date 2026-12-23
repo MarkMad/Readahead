@@ -12,10 +12,9 @@
   import { openLink } from '../platform/links'
   import Icon from '../ui/Icon.svelte'
   import { compareVersions } from '../updates/changelog'
-  import About from './About.svelte'
   import Developer from './Developer.svelte'
   import { STORE } from './github'
-  import { shortDescription } from './plugins'
+  import PluginHead from './PluginHead.svelte'
   import { plugins } from './plugins.svelte'
 
   // The plugins in the store's repository on GitHub, to install or update.
@@ -57,14 +56,11 @@
     {#each listed as p (p.id)}
       {@const state = stateOf(p)}
       <li>
-        <span class="picture">{#if p.banner}<img src={p.banner} alt="" loading="lazy" referrerpolicy="no-referrer" />{:else}<Icon name="puzzle" size={24} />{/if}</span>
-        <span class="who">
-          <strong>{p.name}</strong>
-          <span class="sub">{p.version}{#if p.author}{' · '}<Developer author={p.author} url={p.authorUrl} store />{/if}</span>
-          {#if shortDescription(p.readme).length}<span class="about"><About readme={p.readme} /></span>{/if}
-        </span>
-        {#if state === 'here'}<span class="sub">{t('plug.installed')}</span>
-        {:else}<button class="get" disabled={!!getting} aria-busy={getting === p.id} aria-label={`${t(state === 'old' ? 'plug.update' : 'plug.install')}: ${p.name}`} onclick={() => pick(p)}>{t(state === 'old' ? 'plug.update' : 'plug.install')}</button>{/if}
+        {#snippet sub()}{p.version}{#if p.author}{' · '}<Developer author={p.author} url={p.authorUrl} store />{/if}{/snippet}
+        <PluginHead banner={p.banner} name={p.name} readme={p.readme} {sub}>
+          {#if state === 'here'}<span class="here">{t('plug.installed')}</span>
+          {:else}<button class="get" disabled={!!getting} aria-busy={getting === p.id} aria-label={`${t(state === 'old' ? 'plug.update' : 'plug.install')}: ${p.name}`} onclick={() => pick(p)}>{t(state === 'old' ? 'plug.update' : 'plug.install')}</button>{/if}
+        </PluginHead>
       </li>
     {/each}
   </ul>
@@ -97,16 +93,8 @@
   .link { display: inline-flex; align-items: center; gap: 0.25rem; min-height: 0; padding: 0; border: none; background: none; color: var(--accent); font-size: inherit; }
   .link:hover { text-decoration: underline; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.7rem; }
-  li { display: flex; align-items: center; gap: 0.8rem; padding: 0.75rem 0.85rem; border-radius: 12px; background: color-mix(in srgb, var(--fg) 4.5%, transparent); }
-  .picture {
-    display: grid; place-items: center; flex-shrink: 0; width: 84px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden;
-    background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--muted);
-  }
-  .picture img { width: 100%; height: 100%; object-fit: cover; }
-  .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
-  .who strong { font-weight: 600; }
-  .sub { flex-shrink: 0; color: var(--muted); font-size: 0.8rem; line-height: 1.4; overflow-wrap: anywhere; }
-  .about { font-size: 0.82rem; line-height: 1.4; }
+  li { padding: 0.75rem 0.85rem; border-radius: 12px; background: color-mix(in srgb, var(--fg) 4.5%, transparent); }
+  .here { color: var(--muted); font-size: 0.8rem; }
   .get {
     flex-shrink: 0; padding: 0.4rem 0.95rem; border: none; border-radius: 999px; font-size: 0.82rem; font-weight: 550;
     color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent);

@@ -5,11 +5,11 @@
   import Icon from '../ui/Icon.svelte'
   import { animDuration } from '../ui/motion'
   import { settings } from '../settings/settings.svelte'
-  import About from './About.svelte'
   import Developer from './Developer.svelte'
   import { inWords } from './permissions'
+  import PluginHead from './PluginHead.svelte'
   import PluginSettings from './PluginSettings.svelte'
-  import { bannerOf, fromStore, missing, setPluginEnabled, shortDescription, valuesOf, type Plugin } from './plugins'
+  import { bannerOf, fromStore, missing, setPluginEnabled, valuesOf, type Plugin } from './plugins'
   import { plugins, restartPlugin, setSetting } from './plugins.svelte'
 
   // One plugin in the settings: what it is, whether it is on, and, opened, its settings and what it may do.
@@ -19,23 +19,15 @@
   const m = $derived(p.manifest)
   const status = $derived(plugins.status[p.id])
   const errors = $derived(plugins.errors[p.id] ?? [])
-  const about = $derived(shortDescription(p.readme).length > 0)
   const more = $derived(missing(p).length > 0)
   const usesFolder = $derived(p.granted.includes('fs:folder'))
 </script>
 
-<div class="card" class:off={!p.enabled}>
-  <div class="head">
-    <span class="picture">
-      {#if p.banner}<img src={bannerOf(p)} alt="" />{:else}<Icon name="puzzle" size={24} />{/if}
-    </span>
-    <span class="who">
-      <strong>{m?.name ?? p.id}</strong>
-      {#if m}<span class="sub">{m.version}{#if m.author}{' · '}<Developer author={m.author} url={m.authorUrl} store={fromStore(p)} />{/if}{#if status === 'starting'}{' · '}{t('plug.starting')}{/if}</span>{/if}
-      {#if about}<span class="about"><About readme={p.readme} /></span>{/if}
-    </span>
+<div class="card">
+  {#snippet sub()}{#if m}{m.version}{#if m.author}{' · '}<Developer author={m.author} url={m.authorUrl} store={fromStore(p)} />{/if}{#if status === 'starting'}{' · '}{t('plug.starting')}{/if}{/if}{/snippet}
+  <PluginHead banner={p.banner ? bannerOf(p) : null} name={m?.name ?? p.id} readme={p.readme} off={!p.enabled} {sub}>
     <input type="checkbox" role="switch" aria-label={m?.name ?? p.id} checked={p.enabled} disabled={!m} onchange={(e) => void setPluginEnabled(p.id, e.currentTarget.checked)} />
-  </div>
+  </PluginHead>
 
   {#if p.error}
     <p class="error">{p.error}</p>
@@ -87,17 +79,8 @@
 
 <style>
   .card { padding: 0.75rem 0.85rem; border-radius: 12px; background: color-mix(in srgb, var(--fg) 4.5%, transparent); }
-  .head { display: flex; align-items: center; gap: 0.8rem; }
-  .picture {
-    display: grid; place-items: center; flex-shrink: 0; width: 84px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden;
-    background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--muted);
-  }
-  .picture img { width: 100%; height: 100%; object-fit: cover; }
-  .off .picture, .off .who { opacity: 0.6; }
   .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
-  .who strong { font-weight: 600; }
   .sub { color: var(--muted); font-size: 0.8rem; line-height: 1.4; overflow-wrap: anywhere; }
-  .about { font-size: 0.82rem; line-height: 1.4; }
   .ask, .card > .error { margin: 0.65rem 0 0; font-size: 0.84rem; line-height: 1.5; }
   .error { color: var(--danger); overflow-wrap: anywhere; }
   .errors { margin-top: 0.55rem; font-size: 0.8rem; color: var(--muted); }
