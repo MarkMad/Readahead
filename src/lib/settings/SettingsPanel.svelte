@@ -18,7 +18,10 @@
     ALIGNS,
     PAGE_TURNS,
     KEEP_AWAKE,
+    PDF_ACROSS,
     PDF_LAYOUTS,
+    PDF_GAP,
+    PDF_SIDES,
     LINE_HEIGHT,
     PARAGRAPH_SPACING,
     INDENT,
@@ -39,6 +42,7 @@
   import UpdateSection from '../updates/UpdateSection.svelte'
   import ReminderSection from './ReminderSection.svelte'
   import FooterSection from './FooterSection.svelte'
+  import PdfPreview from './PdfPreview.svelte'
   import VoicesSection from './VoicesSection.svelte'
   import { voicesHere } from '../reader/voices.svelte'
   import { hasAndroidEngines } from '../reader/speech'
@@ -189,6 +193,18 @@
     cssTimer = setTimeout(() => updateSettings({ [key]: value }), 500)
   }
 
+  const pdfScroll = $derived(settings.pdfLayout === 'scroll')
+  /** A phone's screen is too narrow for more than a few pages. */
+  const acrossChoices = $derived(PDF_ACROSS[pdfScroll ? 'scroll' : 'turn'].filter((n) => !isMobile || n <= 4))
+  const pdfAcross = $derived(acrossChoices.filter((n) => n <= settings.pdfAcross).at(-1) ?? 1)
+  /** The view and the number of pages together, and what of it today's renderer knows. */
+  function setPdfView(scroll: boolean, across: number) {
+    updateSettings({ pdfLayout: scroll ? 'scroll' : across === 1 ? 'single' : 'pages', pdfAcross: across })
+  }
+  /** The finer PDF settings, folded away until asked for. */
+  let pdfMore = $state(false)
+  const spacing = (n: number) => (n === 0 ? t('set.marginNone') : `${n} px`)
+
   const layoutIcon: Record<LayoutName, IconName> = {
     scroll: 'layoutScroll',
     single: 'layoutSingle',
@@ -271,14 +287,53 @@
     {/if}
   </div>
   <div class="body">
+  {#snippet pdfRange(label: string, value: number, r: { min: number; max: number; step: number }, fmt: (n: number) => string, set: (n: number) => void)}
+    <div class="row">
+      <div class="row-head"><span>{label}</span><span class="val">{fmt(value)}</span></div>
+      <input type="range" min={r.min} max={r.max} step={r.step} {value} aria-label={label} oninput={(e) => set(+e.currentTarget.value)} />
+    </div>
+  {/snippet}
   {#snippet pdfPages()}
     <section>
       <h3>PDF</h3>
       <div class="row">
         <div class="row-head"><span>{t('set.pdfPages')}</span></div>
-        {@render choices(PDF_LAYOUTS, settings.pdfLayout, (pdfLayout) => updateSettings({ pdfLayout }))}
+        {@render choices(PDF_LAYOUTS, settings.pdfLayout, (id) => setPdfView(id === 'scroll', id === 'pages' ? 2 : 1))}
       </div>
       {@render toggle(t('set.pdfInvert'), settings.pdfInvert, (pdfInvert) => updateSettings({ pdfInvert }))}
+      <button class="more" class:open={pdfMore} aria-expanded={pdfMore} onclick={() => (pdfMore = !pdfMore)}>
+        <Icon name="gear" size={17} />
+        <span>{t('set.tabAdvanced')}</span>
+        <i><Icon name="chevron" size={16} /></i>
+      </button>
+      {#if pdfMore}
+      <PdfPreview
+        scroll={pdfScroll}
+        across={pdfAcross}
+        cover={settings.pdfCoverAlone}
+        gap={settings.pdfGap}
+        rowGap={settings.pdfRowGap}
+        sides={settings.pdfSides}
+        tall={isMobile}
+      />
+      <p class="choice-label">{t(pdfScroll ? 'set.pdfInRow' : 'set.pdfOnScreen')}</p>
+      <div class="aligns across" role="group" aria-label={t(pdfScroll ? 'set.pdfInRow' : 'set.pdfOnScreen')}>
+        {#each acrossChoices as n (n)}
+          <button class="align" class:active={pdfAcross === n} aria-pressed={pdfAcross === n} onclick={() => setPdfView(pdfScroll, n)}>{n}</button>
+        {/each}
+      </div>
+      {#if pdfAcross === 2}
+        {@render toggle(t('set.pdfCover'), settings.pdfCoverAlone, (pdfCoverAlone) => updateSettings({ pdfCoverAlone }))}
+      {/if}
+      <p class="choice-label spacing-label">{t('set.pdfSpacing')}</p>
+      {#if pdfAcross > 1}
+        {@render pdfRange(t('set.pdfGap'), settings.pdfGap, PDF_GAP, spacing, (pdfGap) => updateSettings({ pdfGap }))}
+      {/if}
+      {#if pdfScroll || pdfAcross > 2}
+        {@render pdfRange(t('set.pdfRowGap'), settings.pdfRowGap, PDF_GAP, spacing, (pdfRowGap) => updateSettings({ pdfRowGap }))}
+      {/if}
+      {@render pdfRange(t('set.pdfSides'), settings.pdfSides, PDF_SIDES, (n) => (n === 0 ? t('set.marginNone') : `${n}%`), (pdfSides) => updateSettings({ pdfSides }))}
+      {/if}
     </section>
   {/snippet}
   {#snippet cssFields()}
@@ -825,6 +880,19 @@
   .switch + .note { margin-top: 0.3rem; }
   :global(html.mobile) .address, :global(html.mobile) .pick select { height: 46px; font-size: 1rem; }
   .aligns.turns { grid-template-columns: repeat(4, 1fr); }
+  .more {
+    display: flex; align-items: center; gap: 0.5rem; width: 100%; margin-top: 0.8rem; padding: 0.55rem 0.7rem; border: none;
+    border-radius: 10px; background: color-mix(in srgb, var(--fg) 7%, transparent); font-weight: 600; text-align: left;
+  }
+  .more span { flex: 1; }
+  .more i { display: flex; color: var(--muted); transition: transform 180ms ease; }
+  .more.open i { transform: rotate(90deg); }
+  .more.open { margin-bottom: 0.9rem; }
+  .aligns.across { grid-auto-flow: column; grid-auto-columns: 1fr; grid-template-columns: none; }
+  .across + .switch { margin-top: 0.7rem; }
+  .switch + .choice-label + .row, .across + .choice-label + .row { margin-top: 0; }
+  .row + .switch { margin-top: 0.7rem; }
+  .spacing-label { margin-top: 1.1rem; }
   .align { padding: 0.4rem 0; border-radius: 8px; font-size: 0.8rem; background: color-mix(in srgb, var(--fg) 5%, transparent); }
   .align:hover { color: var(--accent); }
   .align.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
