@@ -125,6 +125,7 @@ pub fn run() {
             opds::opds_download,
             opds::opds_cover,
             library::import_book_uri,
+            library::import_book_bytes,
             library::list_books,
             library::read_library_book,
             library::set_book_meta,

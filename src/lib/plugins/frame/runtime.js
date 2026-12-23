@@ -417,7 +417,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
 
     addCommand: ({ id, name, icon, hotkey, where, run }) => add('command', commands, id, fn(run, 'run'), { name, icon, hotkey, where }),
     addSelectionAction: ({ id, name, icon, run }) => add('action', actions, id, fn(run, 'run'), { name, icon }),
-    addBookAction: ({ id, name, icon, run }) => add('bookAction', bookActions, id, fn(run, 'run'), { name, icon }),
+    addBookAction: ({ id, name, icon, formats, run }) => add('bookAction', bookActions, id, fn(run, 'run'), { name, icon, formats }),
     addPanel: ({ id, name, icon, open, close }) => ({
       ...add('panel', panels, id, { open: fn(open, 'open'), close }, { name, icon }),
       show: () => call('panel.show', id),
@@ -477,6 +477,8 @@ function run({ manifest, granted, app, settings, look, code }, port) {
       books: () => call('library.books'),
       book: (id) => call('library.book', id),
       open: (id, cfi) => call('library.open', id, cfi ?? null),
+      file: (id) => call('library.file', id),
+      add: (name, bytes) => call('library.add', name, bytes),
     },
     highlights: {
       list: (bookId) => call('highlights.list', bookId),

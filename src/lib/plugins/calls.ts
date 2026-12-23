@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { emit } from '@tauri-apps/api/event'
 import { listCharacters, deleteCharacter, newCharacter, quotesOf, saveCharacter, type Character } from '../characters/characters'
-import { listBooks, type Book } from '../library/library'
+import { importBytes, listBooks, readBookBytes, readMetadata, SUPPORTED_EXTENSIONS, type Book } from '../library/library'
 import { deleteBookmark, listBookmarks, saveBookmark } from '../reader/bookmarks'
 import { deleteHighlight, HIGHLIGHT_COLORS, listHighlights, saveHighlight, type HighlightColor } from '../reader/highlights'
 import { toBase64 } from './github'
@@ -24,7 +24,7 @@ export type Where = '' | 'book' | 'library'
 
 /** What the store (plugins.svelte.ts) does for a plugin. */
 export interface Host {
-  add(kind: AddedKind, about: { id: string; name: string; icon: string; hotkey: string; where: Where }): void
+  add(kind: AddedKind, about: { id: string; name: string; icon: string; hotkey: string; where: Where; formats?: string[] }): void
   remove(kind: AddedKind, id: string): void
   showPanel(id: string, on: boolean): void
   showPage(id: string, on: boolean, given?: unknown): void
@@ -142,6 +142,11 @@ const thing = (v: unknown) => {
     where: where(a.where),
   }
 }
+/** The formats of the books a line in their menu is for; any, if it does not say. */
+const formats = (v: unknown) => {
+  const { formats: given } = record(v, 'What is added')
+  return given == null ? {} : { formats: list(given, 'formats', 30).map((f) => filled(f, 'A format', 20).toLowerCase()) }
+}
 
 const list = (v: unknown, what: string, most: number): unknown[] => {
   if (v == null) return []
@@ -247,7 +252,7 @@ const calls: Record<string, Call> = {
   'widget.draw': [null, (_, host, id: string, view) => host.drawWidget(id, view == null ? null : widgetView(view))],
   'action.add': ['reader:selection', (_, host, about) => host.add('action', thing(about))],
   'action.remove': ['reader:selection', (_, host, id: string) => host.remove('action', id)],
-  'bookAction.add': ['library:read', (_, host, about) => host.add('bookAction', thing(about))],
+  'bookAction.add': ['library:read', (_, host, about) => host.add('bookAction', { ...thing(about), ...formats(about) })],
   'bookAction.remove': ['library:read', (_, host, id: string) => host.remove('bookAction', id)],
   'sign.add': ['highlights:write', (_, host, about) => host.add('sign', thing(about))],
   'sign.remove': ['highlights:write', (_, host, id: string) => host.remove('sign', id)],
@@ -319,6 +324,21 @@ const calls: Record<string, Call> = {
       const at = cfi == null ? null : place(cfi)
       host.stepAside()
       await openBook(book, at)
+    },
+  ],
+
+  'library.file': ['library:files', async (_p, _h, id) => new Uint8Array(await readBookBytes(await bookOf(id)))],
+  'library.add': [
+    'library:add',
+    async (_p, _h, given, content: unknown) => {
+      const name = filled(given, 'The name', 200).replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+      if (!SUPPORTED_EXTENSIONS.some((e) => name.toLowerCase().endsWith(`.${e}`))) throw new Error('The name must end in a format Readahead reads, such as .epub')
+      if (!(content instanceof Uint8Array)) throw new TypeError('The book must be a Uint8Array')
+      const { book, isNew } = await importBytes(name, content)
+      // Its title, author and cover are in it.
+      if (isNew) await readMetadata(book)
+      await emit('library-changed')
+      return { book: bookFor(await bookOf(book.id)), isNew }
     },
   ],
 

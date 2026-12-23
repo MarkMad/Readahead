@@ -289,6 +289,17 @@ impl Library {
         Ok(ImportResult { book, is_new: true })
     }
 
+    fn add_made_book(&self, name: &str, bytes: &[u8]) -> Result<ImportResult, String> {
+        let (title, format) = name_parts(name);
+        if !SUPPORTED.contains(&format.as_str()) {
+            return Err("That is not a kind of book Readahead reads".into());
+        }
+        if bytes.is_empty() {
+            return Err("The book is empty".into());
+        }
+        self.add_book(bytes, &format, &title)
+    }
+
     /// Delete a book with its files and notes; `why` says what syncing should make of it.
     pub(crate) fn remove(&self, id: &str, why: Removal) -> Result<(), String> {
         let format = self.format_of(id)?;
@@ -377,6 +388,18 @@ pub async fn import_book_uri(
         sniff_format(&bytes).ok_or("That does not look like a supported book")?.to_string()
     };
     lib.add_book(&bytes, &format, &title)
+}
+
+/// Add a book that is not a file yet, such as one a plugin has made. Raw body = its bytes; the header `x-book-name` is
+/// what to call it, percent-encoded, ending in its format.
+#[tauri::command]
+pub async fn import_book_bytes(lib: State<'_, Library>, request: Request<'_>) -> Result<ImportResult, String> {
+    let name = request
+        .headers()
+        .get("x-book-name")
+        .and_then(|v| v.to_str().ok())
+        .ok_or("Missing x-book-name header")?;
+    lib.add_made_book(name, &body_bytes(request.body())?)
 }
 
 #[tauri::command]
@@ -548,6 +571,19 @@ mod tests {
         assert_eq!(again.book.title, "Solaris");
         // A name it has already is kept.
         assert_eq!(lib.add_book(b"%PDF-1.7 same bytes", "pdf", "Other").unwrap().book.title, "Solaris");
+    }
+
+    #[test]
+    fn a_made_book_is_added_under_its_name() {
+        let root = std::env::temp_dir().join(format!("readahead-made-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let lib = Library::open(root).unwrap();
+        let made = lib.add_made_book("%D0%92%D0%BE%D0%B9%D0%BD%D0%B0.epub", b"PK").unwrap();
+        assert!(made.is_new);
+        assert_eq!((made.book.title.as_str(), made.book.format.as_str()), ("Война", "epub"));
+        for (name, bytes) in [("page.html", &b"<script>"[..]), ("nothing", b"x"), ("empty.epub", b"")] {
+            assert!(lib.add_made_book(name, bytes).is_err(), "{name}");
+        }
     }
 
     #[test]

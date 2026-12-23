@@ -1025,6 +1025,8 @@ const ro: Messages = {
   "plug.readerContent": "Citi textul cărții deschise și schimba cum arată",
   "plug.readerSelection": "Vedea cuvintele selectate, când apeși butonul lui",
   "plug.libraryRead": "Vedea cărțile tale: titluri, autori și cât ai citit",
+  "plug.libraryFiles": "Citi fișierele cărților tale, cu tot ce e în ele",
+  "plug.libraryAdd": "Adăuga cărți în biblioteca ta",
   "plug.highlightsRead": "Citi evidențierile și notițele din toate cărțile",
   "plug.highlightsWrite": "Adăuga, modifica și șterge evidențieri și notițe",
   "plug.bookmarksRead": "Citi semnele de carte din toate cărțile",

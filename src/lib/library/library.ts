@@ -79,7 +79,7 @@ export async function shareBook(book: Book): Promise<void> {
   if (!sharer?.file(path, `${book.author ? t('share.textBy', { title: book.title, author: book.author }) : t('share.text', { title: book.title })}\n${APP_LINK}`)) throw new Error(t('share.refused'))
 }
 
-async function readBookBytes(book: Book): Promise<ArrayBuffer> {
+export async function readBookBytes(book: Book): Promise<ArrayBuffer> {
   return invoke<ArrayBuffer>('read_library_book', { id: book.id })
 }
 
@@ -137,6 +137,10 @@ export async function importBook(path: string): Promise<{ book: Book; isNew: boo
   }
   return invoke<ImportResult>('import_book_uri', { uri: path, name })
 }
+
+/** Add a book that is not a file yet, such as one a plugin has made. `name` ends in its format: "Dune.epub". */
+export const importBytes = (name: string, bytes: Uint8Array) =>
+  invoke<ImportResult>('import_book_bytes', bytes, { headers: { 'x-book-name': encodeURIComponent(name) } })
 
 /**
  * A title from a book's own metadata, or '' when it is one that tools fill in by themselves ("Untitled", "Document1",

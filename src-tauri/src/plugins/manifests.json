@@ -5,8 +5,8 @@
     "bad": ["", "A", "myPlugin", "My-Plugin", "My.Plugin", "../Up", "A/B", "Con", "Nul", "Com1", "Lpt9", "Ünï", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"]
   },
   "permissions": {
-    "good": ["library:read", "fs:folder", "microphone", "network:api.example.com", "network:xn--e1afmkfd.com"],
-    "bad": ["everything", "microphone:always", "network:", "network:*", "network:*.example.com", "network:localhost", "network:127.0.0.1", "network:example.com:80", "network:example.com/path", "network:Example.com", "network:[::1]", "network:a..b", "network:-a.com", "network:a-.com"]
+    "good": ["library:read", "library:files", "library:add", "fs:folder", "microphone", "network:api.example.com", "network:xn--e1afmkfd.com"],
+    "bad": ["everything", "library:write", "microphone:always", "network:", "network:*", "network:*.example.com", "network:localhost", "network:127.0.0.1", "network:example.com:80", "network:example.com/path", "network:Example.com", "network:[::1]", "network:a..b", "network:-a.com", "network:a-.com"]
   },
   "hosts": {
     "granted": ["library:read", "network:example.com"],

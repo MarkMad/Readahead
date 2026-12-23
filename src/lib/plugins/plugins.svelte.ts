@@ -29,6 +29,8 @@ export interface Added {
   icon: string
   hotkey: string
   where: Where
+  /** For a line in a book's menu: only for books of these. */
+  formats?: string[]
   /** From the last start: the plugin has not added it yet this time. */
   old?: boolean
 }
@@ -355,7 +357,7 @@ const thingsKey = (key: string) => [key, lang, version].join()
 function keepThings(id: string, key: string) {
   const things: ReturnType<typeof lastThings.read>[string]['things'] = {}
   for (const [kind, list] of Object.entries(KINDS) as [AddedKind, (typeof KINDS)[AddedKind]][])
-    if (kind !== 'widget' && kind !== 'sign') things[kind] = plugins[list].filter((x) => x.plugin === id).map(({ id, name, icon, hotkey, where }) => ({ id, name, icon, hotkey, where }))
+    if (kind !== 'widget' && kind !== 'sign') things[kind] = plugins[list].filter((x) => x.plugin === id).map(({ id, name, icon, hotkey, where, formats }) => ({ id, name, icon, hotkey, where, formats }))
   lastThings.change((all) => (all[id] = { key: thingsKey(key), things }))
 }
 
@@ -483,6 +485,7 @@ export function openSign({ by, bookId, cfi }: SignAt) {
   tell(by.plugin, 'sign', by.id, { bookId, cfi })
 }
 
+export const bookActionsFor = (book: Book) => plugins.bookActions.filter((a) => !a.formats || a.formats.includes(book.format))
 export function runBookAction(a: Added, book: Book) {
   tell(a.plugin, 'bookAction', a.id, bookFor(book))
 }

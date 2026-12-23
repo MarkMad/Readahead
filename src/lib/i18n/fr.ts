@@ -1025,6 +1025,8 @@ const fr: Messages = {
   "plug.readerContent": "Lire le texte du livre ouvert et changer son apparence",
   "plug.readerSelection": "Voir les mots sélectionnés, quand vous appuyez sur son bouton",
   "plug.libraryRead": "Voir vos livres : titres, auteurs et votre progression",
+  "plug.libraryFiles": "Lire les fichiers de vos livres, avec tout leur contenu",
+  "plug.libraryAdd": "Ajouter des livres à votre bibliothèque",
   "plug.highlightsRead": "Lire vos surlignages et vos notes dans tous les livres",
   "plug.highlightsWrite": "Ajouter, modifier et supprimer des surlignages et des notes",
   "plug.bookmarksRead": "Lire vos marque-pages dans tous les livres",

@@ -1030,6 +1030,8 @@ const en = {
   "plug.readerContent": "Read the text of the book you have open, and change how it looks",
   "plug.readerSelection": "See the words you select, when you press its button",
   "plug.libraryRead": "See your books: titles, authors and how far you have read",
+  "plug.libraryFiles": "Read the files of your books, with everything in them",
+  "plug.libraryAdd": "Add books to your library",
   "plug.highlightsRead": "Read your highlights and notes in every book",
   "plug.highlightsWrite": "Add, change and delete highlights and notes",
   "plug.bookmarksRead": "Read your bookmarks in every book",

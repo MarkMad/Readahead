@@ -9,7 +9,7 @@
   import { canOpenWindows, openInWindow, opensInWindows } from '../platform/bookWindows'
   import { bookSyncInfo, isFinished } from './libraryView'
   import { editDetails } from './bookEdit.svelte'
-  import { iconOf, plugins, runBookAction } from '../plugins/plugins.svelte'
+  import { bookActionsFor, iconOf, runBookAction } from '../plugins/plugins.svelte'
 
   // A book's menu: from its card in the library (the ⋯ button or a right click) and from its own page.
   let {
@@ -90,9 +90,9 @@
       </span>
     </button>
   {/if}
-  {#if plugins.bookActions.length}
+  {#if bookActionsFor(book).length}
     <hr />
-    {#each plugins.bookActions as a (`${a.plugin}/${a.id}`)}
+    {#each bookActionsFor(book) as a (`${a.plugin}/${a.id}`)}
       <button role="menuitem" title={a.from} onclick={act(() => runBookAction(a, book))}>
         <Icon name={iconOf(a)} size={14} /> {a.name}
       </button>

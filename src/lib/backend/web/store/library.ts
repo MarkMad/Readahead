@@ -188,6 +188,14 @@ const commands: Record<string, Handler> = {
     return addBook(c, raw.body, kind, title)
   },
 
+  /** A book a plugin has made. The header `x-book-name` is what to call it, percent-encoded. */
+  async import_book_bytes(c, _args, raw) {
+    const { title, ext } = nameParts(header(raw, 'x-book-name') ?? '')
+    if (!SUPPORTED.includes(ext)) throw new Error('That is not a kind of book Readahead reads')
+    if (!raw.body?.length) throw new Error('The book is empty')
+    return addBook(c, raw.body, ext, title)
+  },
+
   /** What a catalog offered: the bytes are the download, `format` what the catalog says it is. */
   async import_download(c, { format, title }: { format: string; title: string }, raw) {
     if (!raw.body) throw new Error('No file')

@@ -579,9 +579,12 @@
     addEventListener('readahead-add-books', pick)
     // A book read in its own window closed: show where it was left.
     const offClosed = getCurrentWindow().listen('book-window-closed', () => refresh())
+    // A plugin added a book.
+    const offAdded = getCurrentWindow().listen('library-changed', () => refresh())
     return () => {
       unlisten.then((f) => f())
       offClosed.then((f) => f())
+      offAdded.then((f) => f())
       removeEventListener('readahead-add-books', pick)
     }
   })
