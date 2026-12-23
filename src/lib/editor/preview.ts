@@ -8,7 +8,7 @@ import { resolvePath, type BookFile, type EditableBook } from './bookFiles'
 // A text or Markdown book has no elements of its own: its preview is made of its paragraphs, each with `data-i`, its
 // number, and it is edited a paragraph at a time as text.
 
-export type EditMode = 'inline' | 'paragraph' | null
+export type EditMode = 'book' | 'inline' | 'paragraph' | null
 
 export interface Preview {
   /** What the preview frame loads. */
@@ -63,12 +63,18 @@ export class Resources {
 
 // A sheet of paper under the book's own styles, which come after it and win.
 const PAPER = `html{background:#fbfaf6;color:#1d1b18}
-body{box-sizing:border-box;max-width:40em;margin:0 auto;padding:1.6em 1.4em 45vh;font-family:Georgia,'Times New Roman',serif;line-height:1.55;overflow-wrap:break-word}
-img,svg{max-width:100%;height:auto}`
-// The paragraph being edited, and the one under the pointer when a tap or a double click would edit it.
+body{box-sizing:border-box;max-width:40em;margin:0 auto;padding:1.8em 1.6em 45vh;font-family:Georgia,'Times New Roman',serif;line-height:1.6;overflow-wrap:break-word}
+img,svg{max-width:100%;height:auto}
+hr{border:none;border-top:1px solid #d5cfc3;margin:1.6em auto;width:45%}`
+// The paragraph being edited (FB2/text), and clean focus/caret styling for full Book View (EPUB).
 const MARKS = `.ra-editing{outline:2px solid #3b82f6 !important;outline-offset:4px !important;border-radius:2px;background:rgb(59 130 246 / .06) !important}
 .ra-editing:focus{outline-color:#2563eb !important}
-html.ra-can-edit [data-p]:not(html,body,section,div:has(> [data-p])):hover,html.ra-can-edit [data-i]:hover{background:rgb(59 130 246 / .07);border-radius:3px;cursor:text}`
+html.ra-can-edit [data-p]:not(html,body,section,div:has(> [data-p])):hover,html.ra-can-edit [data-i]:hover{background:rgb(59 130 246 / .07);border-radius:3px;cursor:text}
+body[contenteditable="true"]{min-height:70vh;cursor:text;caret-color:#b4411b}
+body[contenteditable="true"]:focus{outline:none}
+body[contenteditable="true"] p:empty::before,body[contenteditable="true"] h1:empty::before,body[contenteditable="true"] h2:empty::before,body[contenteditable="true"] h3:empty::before,body[contenteditable="true"] h4:empty::before{content:"\\200B"}
+body[contenteditable="true"] img:hover{outline:2px solid rgb(59 130 246 / .45);outline-offset:2px}
+body[contenteditable="true"] blockquote{border-left:3px solid #d5cfc3;padding-left:1em;margin-left:.5em}`
 
 export function buildPreview(book: EditableBook, file: BookFile, res: Resources): Preview {
   if (book.format === 'fb2') return fb2Preview(file.text ?? '', res)
@@ -130,6 +136,38 @@ function xhtmlPreview(file: BookFile, res: Resources): Preview {
   for (const el of Array.from(doc.querySelectorAll('style'))) el.textContent = res.rewriteCss(el.textContent ?? '', file.path)
   for (const el of Array.from(doc.querySelectorAll('[style]'))) el.setAttribute('style', res.rewriteCss(el.getAttribute('style') ?? '', file.path))
 
+  // Render valid EPUB chapters as an HTML5 document built from the parsed XML tree so full-body
+  // contenteditable and formatting commands work reliably across WebKitGTK (Linux), WebView2, and WKWebView.
+  if (!asHtml) {
+    const out = document.implementation.createHTMLDocument('')
+    for (const a of Array.from(doc.documentElement.attributes)) {
+      if (a.name === 'lang' || a.name === 'dir') out.documentElement.setAttribute(a.name, a.value)
+      else if (a.name === 'xml:lang' && !out.documentElement.hasAttribute('lang')) out.documentElement.setAttribute('lang', a.value)
+    }
+    const paper = out.createElement('style')
+    paper.textContent = PAPER
+    out.head.append(paper)
+    const srcHead = doc.querySelector('head')
+    if (srcHead) {
+      for (const child of Array.from(srcHead.children)) {
+        const tag = child.localName.toLowerCase()
+        if (tag === 'link' || tag === 'style' || tag === 'title') out.head.append(out.importNode(child, true))
+      }
+    }
+    const marks = out.createElement('style')
+    marks.textContent = MARKS
+    out.head.append(marks)
+
+    const srcBody = doc.querySelector('body')
+    if (srcBody) {
+      for (const a of Array.from(srcBody.attributes)) {
+        if (!/^data-p$/i.test(a.name)) out.body.setAttribute(a.name, a.value)
+      }
+      for (const child of Array.from(srcBody.childNodes)) out.body.append(out.importNode(child, true))
+    }
+    return { url: res.page(`<!DOCTYPE html>${out.documentElement.outerHTML}`, 'text/html'), error: null, edit: 'book' }
+  }
+
   let head = doc.querySelector('head')
   if (!head) {
     head = doc.createElementNS(XHTML, 'head')
@@ -142,10 +180,8 @@ function xhtmlPreview(file: BookFile, res: Resources): Preview {
   marks.textContent = MARKS
   head.append(marks)
 
-  const url = asHtml
-    ? res.page(`<!DOCTYPE html>${doc.documentElement.outerHTML}`, 'text/html')
-    : res.page(new XMLSerializer().serializeToString(doc), 'application/xhtml+xml')
-  return { url, error, edit: asHtml ? null : 'inline' }
+  const url = res.page(`<!DOCTYPE html>${doc.documentElement.outerHTML}`, 'text/html')
+  return { url, error, edit: null }
 }
 
 /** The file's code with the element at `path` holding what `edited` holds now; null if the code no longer parses. */

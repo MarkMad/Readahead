@@ -76,6 +76,18 @@
     heart: '<path d="M12 19.5s-7.5-4.4-7.5-9.7A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6c0 5.3-7.5 9.7-7.5 9.7z"/>',
     mic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.8"/>',
     upload: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 15v2.5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5V15"/>',
+    alignLeft: '<path d="M4 6h16M4 10.5h11M4 15h14M4 19.5h9"/>',
+    alignCenter: '<path d="M4 6h16M6.5 10.5h11M5 15h14M7.5 19.5h9"/>',
+    alignRight: '<path d="M4 6h16M9 10.5h11M6 15h14M11 19.5h9"/>',
+    alignJustify: '<path d="M4 6h16M4 10.5h16M4 15h16M4 19.5h16"/>',
+    listOrdered: '<path d="M10 6h10M10 12h10M10 18h10M4.5 5.5l1.2-1v3.5M4.2 11.2a1.1 1.1 0 0 1 2 .5c0 .9-2 1.7-2 2.3h2.2M4.3 17a1 1 0 0 1 1.7.7 1 1 0 0 1-1.2 1 1 1 0 0 1 1.3 1 1 1 0 0 1-1.8.6"/>',
+    link: '<path d="M10 14l4-4M8.5 11.5l-2 2a3.5 3.5 0 0 0 5 5l2-2M15.5 12.5l2-2a3.5 3.5 0 0 0-5-5l-2 2"/>',
+    rule: '<path d="M4 12h16M8 7h8M8 17h8"/>',
+    split: '<path d="M4 12h16M12 4v4.5M9.5 6.5L12 4l2.5 2.5M12 20v-4.5M9.5 17.5L12 20l2.5-2.5"/>',
+    clearFormat: '<path d="M6 5h12M12 5l-3 14M5 19l14-14"/>',
+    chevronDown: '<path d="M6 9l6 6 6-6"/>',
+    history: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"/><path d="M3.5 4v4.5H8"/><path d="M12 7.5V12l3 2"/>',
+    save: '<path d="M5 4.5h11l3.5 3.5v11.5a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19.5z"/><path d="M8.5 4.5v5h7v-5M8.5 21v-6.5h7V21"/>',
   } as const
   export type IconName = keyof typeof paths
   /** Its lines, for a picture drawn elsewhere. */
