@@ -193,8 +193,6 @@
   }
 
   const pdfScroll = $derived(settings.pdfLayout === 'scroll')
-  /** A phone's screen is too narrow for more than a few pages. */
-  const acrossChoices = $derived(PDF_ACROSS[pdfScroll ? 'scroll' : 'turn'].filter((n) => !isMobile || n <= 4))
   const pdfAcross = $derived(pdfAcrossOf(settings))
   /** The view and the number of pages together, and what of it today's renderer knows. */
   function setPdfView(scroll: boolean, across: number) {
@@ -339,7 +337,7 @@
       {@render reading(pdfScroll, (scroll) => setPdfView(scroll, pdfAcross))}
       <p class="choice-label">{t(pdfScroll ? 'set.pdfInRow' : 'set.pdfOnScreen')}</p>
       <div class="aligns across tabbed" role="group" aria-label={t(pdfScroll ? 'set.pdfInRow' : 'set.pdfOnScreen')}>
-        {#each acrossChoices.filter((n) => n <= 2) as n (n)}
+        {#each PDF_ACROSS.filter((n) => n <= 2) as n (n)}
           <button class="align" class:active={pdfAcross === n} aria-pressed={pdfAcross === n} onclick={() => setPdfView(pdfScroll, n)}>{n}</button>
         {/each}
         <!-- The third button holds the bigger counts and the finer settings, in a drawer joined to it. -->
@@ -351,7 +349,7 @@
       {#if pdfMore}
       <div class="drawer">
         <div class="aligns across" role="group" aria-label={t('set.more')}>
-          {#each acrossChoices.filter((n) => n > 2) as n (n)}
+          {#each PDF_ACROSS.filter((n) => n > 2) as n (n)}
             <button class="align" class:active={pdfAcross === n} aria-pressed={pdfAcross === n} onclick={() => setPdfView(pdfScroll, n)}>{n}</button>
           {/each}
         </div>
