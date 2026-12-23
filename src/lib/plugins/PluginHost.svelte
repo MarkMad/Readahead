@@ -52,11 +52,14 @@
           : ''
     }
   })
-  // The keyboard goes with what has just opened.
+  // The keyboard goes with what has just opened, once there is something in the frame to take it: one that is focused
+  // while it loads loses it.
   $effect(() => {
-    if (dialog) frameOf(dialog.plugin)?.focus()
-    else if (page) frameOf(page.plugin)?.focus()
-    else if (panel) frameOf(panel.plugin)?.focus()
+    const top = dialog ?? page ?? panel
+    if (!top || plugins.status[top.plugin] !== 'on') return
+    const frame = frameOf(top.plugin)
+    if (document.activeElement === frame) frame?.blur()
+    frame?.focus()
   })
 
   function keydown(e: KeyboardEvent) {

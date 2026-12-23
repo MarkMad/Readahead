@@ -142,7 +142,11 @@ function run({ manifest, granted, app, settings, look }, port) {
       was.el.remove()
     },
     /** A widget, or one of its buttons, was clicked. */
-    widget: (id, at) => widgets.get(id)?.does[at]?.(),
+    async widget(id, at) {
+      // Clicked while the plugin was not running: it has not said yet what its buttons do.
+      if (!widgets.get(id)?.does.length) await drawWidget(id)
+      return widgets.get(id)?.does[at]?.()
+    },
     /** The library is on show again. */
     widgets: () => Promise.all([...widgets.keys()].map((id) => guarded(() => drawWidget(id)))),
     /** The reader closed the dialog, or it was closed from here. */
@@ -183,7 +187,19 @@ function run({ manifest, granted, app, settings, look }, port) {
     document.body.append(el)
     shown = { view, el }
     await view.open(el, given)
+    takeFocus()
   }
+
+  /**
+   * Put the keyboard where what is on show wants it. A frame has it only once the app has handed it over, and asking
+   * before that does nothing: so when it arrives too.
+   */
+  function takeFocus() {
+    if (document.activeElement && document.activeElement !== document.body) return
+    const field = dialog ? dialog.box.querySelector('[autofocus], input, textarea, select, button') : shown?.el.querySelector('[autofocus]')
+    field?.focus()
+  }
+  addEventListener('focus', takeFocus)
 
   /** Ask the plugin what its widget shows now, and tell the app. What a click does stays here: the app gets its number. */
   async function drawWidget(id) {
@@ -292,7 +308,7 @@ function run({ manifest, granted, app, settings, look }, port) {
         await open(inside, end)
         if (dialog !== mine) return
         size.observe(inside)
-        inside.querySelector('[autofocus], input, textarea, select, button')?.focus()
+        takeFocus()
       })
       .catch((e) => (end(), report(e)))
     return { close: end }
@@ -353,6 +369,7 @@ function run({ manifest, granted, app, settings, look }, port) {
     }),
     openDialog,
     notice: (message) => call('notice', String(message)),
+    saveFile: (name, content) => call('file.save', name, String(content)),
 
     settings: {
       get(key) {
