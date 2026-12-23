@@ -170,8 +170,8 @@
     return true
   }
 
-  /** A paragraph's SSML as the sentences to say, each with the mark that shows it. */
-  function parse(ssml: string, updateLang = true): Line[] {
+  /** A paragraph's SSML as the sentences to say, each with the mark that shows it, and the language they are in. */
+  function parse(ssml: string): { lines: Line[]; lang: string } {
     const x = new DOMParser().parseFromString(ssml, 'application/xml')
     const raw: Line[] = []
     let current: Line = { id: '', text: '', mark: null }
@@ -191,7 +191,6 @@
 
     const sample = raw.map((l) => l.text).join(' ')
     const detected = normalizeLang(x.documentElement.getAttributeNS(XML_NS, 'lang')) || bookLang() || detectLangFromText(sample) || lang
-    if (updateLang && detected) lang = detected
 
     // Clean text and merge false splits after initials/abbreviations ("А. С. Пушкин", "и т. д.").
     const cleaned = raw
@@ -206,7 +205,7 @@
         merged.push(item)
       }
     }
-    return merged.map((l, i) => ({ ...l, id: `${round}:${i}` }))
+    return { lines: merged.map((l, i) => ({ ...l, id: `${round}:${i}` })), lang: detected }
   }
 
   /** Warm up the next paragraph's audio so there is no pause across paragraph boundaries. */
@@ -214,8 +213,9 @@
     if (!playing || !voice?.prefetch || !tts) return
     const nextSsml = tts.peekNext?.()
     if (!nextSsml) return
-    const nextLines = parse(nextSsml, false)
-    if (nextLines.length) voice.prefetch(nextLines, options())
+    const next = parse(nextSsml)
+    // In another language it may be another voice's to say.
+    if (next.lines.length && (!next.lang || next.lang === lang)) voice.prefetch(next.lines, options())
   }
 
   /** Say a paragraph; none left in the chapter: on to the next one. */
@@ -223,7 +223,9 @@
     if (!playing || !voice) return
     if (!ssml) return void nextChapter()
     round++
-    lines = parse(ssml)
+    const parsed = parse(ssml)
+    lines = parsed.lines
+    if (parsed.lang) lang = parsed.lang
     if (!lines.length) return say(tts?.next())
     at = 0
     voice.speak(lines, options())
@@ -421,8 +423,9 @@
       timing = { id, since: performance.now(), rate: settings.speechRate, pace: pace() }
       if (lines[i]!.mark) tts?.setMark(lines[i]!.mark!)
       userActive()
-      // Prefetch the next paragraph while the last sentence plays so there is no pause between paragraphs.
-      if (i === lines.length - 1) prefetchNext()
+      // Prefetch the next paragraph while the last sentence plays (or sooner, where it only joins a queue) so there is
+      // no pause between paragraphs.
+      if (voice.queues || i === lines.length - 1) prefetchNext()
     }
     voice.onDone = (id) => {
       const said = lines.find((l) => l.id === id)

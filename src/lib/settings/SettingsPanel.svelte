@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  type Tab = 'theme' | 'text' | 'pages' | 'highlights' | 'lookup' | 'library' | 'voices' | 'sync' | 'screen' | 'advanced' | 'about'
+  type Tab = 'theme' | 'text' | 'pages' | 'highlights' | 'lookup' | 'library' | 'voices' | 'sync' | 'screen' | 'plugins' | 'advanced' | 'about'
   /** The tab used last, over a book and on the page, so each opens where you left it. */
   const lastTab: Record<'above' | 'page', Tab> = { above: 'theme', page: 'theme' }
 </script>
@@ -46,6 +46,11 @@
   import AboutDialog from '../updates/AboutDialog.svelte'
   import { fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
   import { isMobile, isWeb } from '../platform/platform'
+  import { pluginsHere } from '../plugins/plugins'
+  import PluginsSection from '../plugins/PluginsSection.svelte'
+  import PluginsInBook from '../plugins/PluginsInBook.svelte'
+  import { inBook, plugins } from '../plugins/plugins.svelte'
+  import WidgetList from '../plugins/WidgetList.svelte'
   import { canOpenWindows } from '../platform/bookWindows'
   import { LANGUAGES, SEARCH_ENGINES, TRANSLATORS, phoneTranslator, textApps, usableAddress } from '../lookup/lookup'
 
@@ -59,7 +64,7 @@
   type Section =
     | 'pdf' | 'theme' | 'highlights' | 'css' | 'font' | 'spacing' | 'layout' | 'buttons' | 'turn' | 'margins'
     | 'library' | 'reminder' | 'lookup' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'update' | 'about'
-    | 'language' | 'voices' | 'footer'
+    | 'language' | 'voices' | 'footer' | 'plugins'
   interface TabInfo { id: Tab; label: string; icon: IconName; about?: string; sections: Section[] }
   /** Colours offered for the sentence being read aloud; the picker next to them takes any. */
   const ALOUD_COLORS = ['#ffc400', '#4fb866', '#4a95ee', '#ec5f95', '#ff8a3d', '#9a78e8']
@@ -82,6 +87,7 @@
       : []),
     { id: 'sync', label: t('set.tabSync'), icon: 'cloud', about: t('set.aboutSync'), sections: ['sync'] },
     { id: 'screen', label: t('set.tabScreen'), icon: 'screen', about: t('set.aboutScreen'), sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
+    ...(pluginsHere ? [{ id: 'plugins', label: t('plug.tab'), icon: 'puzzle', about: t('plug.about'), sections: ['plugins'] } satisfies TabInfo] : []),
     { id: 'advanced', label: t('set.tabAdvanced'), icon: 'code', about: t('set.aboutAdvanced'), sections: ['css'] },
     // A web page is always the latest version: nothing to update.
     { id: 'about', label: t('set.tabAbout'), icon: 'info', sections: isWeb ? ['about'] : ['update', 'about'] },
@@ -89,7 +95,12 @@
   const page = $derived(placement === 'page')
   /** Fixed-layout books (PDFs, comics) have no text to reflow: no Text tab, and Pages only for a PDF's own choices. */
   const tabs = $derived(
-    page ? PAGE_TABS : PANEL_TABS.filter((t) => !fixedLayout || (t.id === 'pages' ? pdf : t.id !== 'text')),
+    page
+      ? PAGE_TABS
+      : [
+          ...PANEL_TABS.filter((t) => !fixedLayout || (t.id === 'pages' ? pdf : t.id !== 'text')),
+          ...(inBook().length ? [{ id: 'plugins', label: t('plug.tab'), icon: 'puzzle', sections: ['plugins'] } satisfies TabInfo] : []),
+        ],
   )
   // svelte-ignore state_referenced_locally (a panel never changes its placement)
   let tab = $state<Tab>(lastTab[placement])
@@ -546,7 +557,12 @@
   {#if show('library')}
     <section>
       <h3>{t('set.library')}</h3>
-      {@render toggle(t('set.showContinue'), settings.showContinue, (showContinue) => updateSettings({ showContinue }))}
+      {#if plugins.widgets.length}
+        <p class="choice-label">{t('set.widgets')}</p>
+        <WidgetList />
+      {:else}
+        {@render toggle(t('set.showContinue'), settings.showContinue, (showContinue) => updateSettings({ showContinue }))}
+      {/if}
       {#if canOpenWindows}
         {@render toggle(t('set.ownWindow'), settings.bookWindows, (bookWindows) => updateSettings({ bookWindows }))}
         <p class="note">{t('set.ownWindowNote')}</p>
@@ -559,6 +575,7 @@
   {#if show('reminder') && reminders}<ReminderSection />{/if}
   {#if show('voices')}<VoicesSection />{/if}
   {#if show('sync')}<SyncSection />{/if}
+  {#if show('plugins')}{#if page}<PluginsSection />{:else}<PluginsInBook />{/if}{/if}
 
   {#if show('brightness')}
   <section>

@@ -29,6 +29,8 @@ tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-opener = "2"
 tokio = { version = "1", features = ["net", "io-util", "time", "rt"] }
+# Plugins come as .zip files (plugins/package.rs).
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 # Not available on phones: the window's remembered state, and the system credential store
 # (on Android the Google sign-in is kept in the app's private database instead).

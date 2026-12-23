@@ -1,0 +1,42 @@
+{
+  "about": "What both checks of a manifest have to agree on: manifest.rs here, and src/lib/backend/web/plugins/manifest.ts for the web version.",
+  "ids": {
+    "good": ["MyPlugin", "A1", "Abc123", "Console", "Component"],
+    "bad": ["", "A", "myPlugin", "My-Plugin", "My.Plugin", "../Up", "A/B", "Con", "Nul", "Com1", "Lpt9", "Ünï", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"]
+  },
+  "permissions": {
+    "good": ["library:read", "fs:folder", "network:api.example.com", "network:xn--e1afmkfd.com"],
+    "bad": ["everything", "network:", "network:*", "network:*.example.com", "network:localhost", "network:127.0.0.1", "network:example.com:80", "network:example.com/path", "network:Example.com", "network:[::1]", "network:a..b", "network:-a.com", "network:a-.com"]
+  },
+  "hosts": {
+    "granted": ["library:read", "network:example.com"],
+    "good": ["example.com", "EXAMPLE.com"],
+    "bad": ["evil.com", "api.example.com", "example.com.evil.com", "library:read", ""]
+  },
+  "manifests": [
+    {"with": {}},
+    {"with": {"author": "Me", "minAppVersion": "0.1.0", "onDemand": true, "permissions": ["reader:content"]}},
+    {"with": {"settings": [{"key": "a", "name": "A", "type": "toggle"}, {"key": "b", "name": "B", "type": "text", "secret": true}, {"key": "c", "name": "C", "type": "number", "default": 2, "min": 1, "max": 5}, {"key": "d", "name": "D", "type": "select", "default": "x", "options": [{"value": "x", "name": "X"}]}, {"key": "e", "name": "E", "type": "color", "default": "#a4202a"}]}},
+    {"with": {"somethingNew": 1}},
+    {"with": {"id": "my-plugin"}, "says": "PascalCase"},
+    {"with": {"id": 7}, "says": "could not be read"},
+    {"with": {"version": "1.0"}, "says": "1.0.0"},
+    {"with": {"version": "1.0.0-beta"}, "says": "1.0.0"},
+    {"with": {"name": " "}, "says": "name"},
+    {"with": {"name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"}, "says": "longer than 60"},
+    {"with": {"name": "a\u0007b"}, "says": "cannot be shown"},
+    {"with": {"onDemand": "yes"}, "says": "could not be read"},
+    {"with": {"permissions": ["root"]}, "says": "root"},
+    {"with": {"permissions": "library:read"}, "says": "could not be read"},
+    {"with": {"minAppVersion": "999.0.0"}, "says": "999.0.0"},
+    {"with": {"minAppVersion": "soon"}, "says": "1.0.0"},
+    {"with": {"settings": [{"key": "a b", "name": "A", "type": "toggle"}]}, "says": "letters"},
+    {"with": {"settings": [{"key": "a", "name": "", "type": "toggle"}]}, "says": "needs a name"},
+    {"with": {"settings": [{"key": "a", "name": "A", "type": "slider"}]}, "says": "could not be read"},
+    {"with": {"settings": [{"key": "a", "name": "A", "type": "toggle"}, {"key": "a", "name": "B", "type": "toggle"}]}, "says": "Two settings"},
+    {"with": {"settings": [{"key": "a", "name": "A", "type": "number", "default": 9, "min": 0, "max": 5}]}, "says": "min < max"},
+    {"with": {"settings": [{"key": "a", "name": "A", "type": "number", "default": 1, "min": 0, "max": 5, "step": 0}]}, "says": "min < max"},
+    {"with": {"settings": [{"key": "a", "name": "A", "type": "select", "default": "x", "options": []}]}, "says": "options"},
+    {"with": {"settings": [{"key": "a", "name": "A", "type": "color", "default": "red;}"}]}, "says": "colour"}
+  ]
+}

@@ -9,6 +9,15 @@ each with a list.
 
 ## Unreleased
 
+### New
+
+- A dictionary: select a word and press Dictionary to see what it means. Words you save are on its page in the library,
+  with the place each was found at.
+
+### Improved
+
+- On Android, reading aloud goes on to the next paragraph without a pause, which helps most at high speeds.
+
 ## 0.15.0 — 2026-12-22
 
 ### New

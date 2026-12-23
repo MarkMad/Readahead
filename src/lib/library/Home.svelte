@@ -19,6 +19,10 @@
     type Book,
   } from './library'
   import TitleBar from '../ui/TitleBar.svelte'
+  import BarBack from '../ui/BarBack.svelte'
+  import PluginButton from '../plugins/PluginButton.svelte'
+  import { homeWidgets, tellPlugins } from '../plugins/plugins.svelte'
+  import { CONTINUE, showWidget } from '../plugins/widgets'
   import BookDrag from './BookDrag.svelte'
   import BookPage from './BookPage.svelte'
   import { bookMenu, menuAction, toggleMenuAtButton } from '../ui/menuState.svelte'
@@ -28,7 +32,7 @@
   import { catalogBack, catalogs } from '../catalogs/catalogs.svelte'
   import Icon from '../ui/Icon.svelte'
   import PageHeader from '../ui/PageHeader.svelte'
-  import ContinueChip from './ContinueChip.svelte'
+  import HomeWidgets from './HomeWidgets.svelte'
   import { fold } from '../ui/motion'
   import { showRecentBooks } from '../platform/jumpList'
   import LibraryControls from './LibraryControls.svelte'
@@ -47,7 +51,6 @@
   import { remindAbout } from '../settings/reminder'
   import PullToSync from '../sync/PullToSync.svelte'
   import { sync, autoSync, syncNow, syncSetUp, loadSyncStatus } from '../sync/sync.svelte'
-  import { settings, updateSettings } from '../settings/settings.svelte'
   import { pins, isPinned, togglePin } from './pins.svelte'
   import { selection, clearSelection, isSelected, startSelecting } from './selection.svelte'
   import SelectionBar from './SelectionBar.svelte'
@@ -244,9 +247,9 @@
     toastTimer = setTimeout(() => (toast = ''), 3500)
   }
 
-  function hideContinue() {
-    updateSettings({ showContinue: false })
-    say(t('home.continueHidden'))
+  function hideWidget(key: string, name: string) {
+    showWidget(key, false)
+    say(key === CONTINUE ? t('home.continueHidden') : t('home.widgetHidden', { name }))
   }
 
   async function refresh() {
@@ -255,6 +258,7 @@
     if (!folders.some((f) => f.id === libraryNav.folder)) libraryNav.folder = null
     loaded = true
     remindAbout(currentBook(books))
+    tellPlugins('library', null)
     fillMissingCovers(books, refresh)
   }
 
@@ -592,10 +596,7 @@
 {/snippet}
 
 {#snippet back()}
-  <!-- The arrow and the page's name are one button back: no box around it, the arrow nudges left on hover. -->
-  <button class="bar-back" onclick={backClick} onpointerdown={backPress} title="{t('ui.back')} (Esc)">
-    <Icon name="back" />
-    <span class="bar-title">
+  <BarBack onclick={backClick} onpointerdown={backPress}>
     {#if page === 'notes'}
       {t('page.notes')} {#if noteCount}<span class="bar-count">{noteCount}</span>{/if}
     {:else if page === 'book'}
@@ -605,8 +606,7 @@
     {:else}
       {t('home.settings')}
     {/if}
-    </span>
-  </button>
+  </BarBack>
 {/snippet}
 
 <TitleBar brand={false} divider={false} leading={page === 'library' ? undefined : back} middle={barBrand ? brand : undefined}>
@@ -624,6 +624,7 @@
     <button class="add-outline" aria-haspopup="menu" onclick={addBooks} title={t('add.title')} aria-label={t('add.title')}>
       <Icon name="plus" size={18} />
     </button>
+    <PluginButton pages />
     <SyncStatus />
     <button
       class="ghost nav"
@@ -692,8 +693,8 @@
       {:else if loaded}
         <!-- A phone has the logo and name in the title bar, and the search here in their place. -->
         {#if isMobile}<div class="find"><SearchBox bind:query label={t('lib.searchLabel')} /></div>{:else}<PageHeader />{/if}
-        {#if current && settings.showContinue && !narrowed}
-          <div class="continue" transition:fold><ContinueChip book={current} {onOpen} onHide={hideContinue} /></div>
+        {#if homeWidgets(!!current).length && !narrowed}
+          <div transition:fold><HomeWidgets {books} {current} {onOpen} onHide={hideWidget} /></div>
         {/if}
         <LibraryControls
           bind:query
@@ -978,16 +979,6 @@
 {/if}
 
 <style>
-  .bar-back {
-    display: flex; align-items: center; gap: 0.25rem; min-width: 0; height: 36px; padding: 0 0.5rem 0 0.35rem;
-    border: none; background: none; color: var(--fg); cursor: pointer;
-  }
-  .bar-back:hover { background: none; border: none; color: var(--fg); }
-  .bar-back > :global(svg) { flex-shrink: 0; transition: translate 160ms ease; }
-  .bar-back:hover > :global(svg) { translate: -3px 0; }
-  .bar-back:active { opacity: 0.7; }
-  :global(html.mobile) .bar-back { height: 44px; }
-  .bar-title { display: block; margin: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 1.05rem; font-weight: 600; animation: from-right 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
   .bar-count { color: var(--muted); font-size: 0.85rem; font-family: system-ui, sans-serif; font-variant-numeric: tabular-nums; }
   /* The scrollbar's room is always reserved, so the page does not shift sideways when it grows tall enough to need one. */
   .home { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; padding: 1.5rem 2rem 3rem; overflow-x: hidden; }
@@ -1000,7 +991,6 @@
 
   :global(.ghost.nav.on) { color: var(--accent); }
   .find { display: flex; margin-bottom: 1rem; }
-  .continue { display: flex; margin-bottom: 1.1rem; }
 
   /* An outlined + : fills with the accent on hover. */
   .add-outline {

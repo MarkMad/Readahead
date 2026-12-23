@@ -174,6 +174,8 @@ class Speech(private val activity: MainActivity) : TextToSpeech.OnInitListener {
   @Volatile private var tts: TextToSpeech = TextToSpeech(activity.applicationContext, this)
   @Volatile private var ready = false
   @Volatile private var selectedEngine = ""
+  /** The engine, voice and language set last. Listing the voices takes a tenth of a second, and the page waits for it. */
+  private var speaking: Triple<TextToSpeech, String, String>? = null
 
   override fun onInit(status: Int) {
     ready = status == TextToSpeech.SUCCESS
@@ -275,18 +277,31 @@ class Speech(private val activity: MainActivity) : TextToSpeech.OnInitListener {
 
   /** Say the sentences in `json` ([{id, text}]) in place of what is being said. */
   @JavascriptInterface
-  fun speak(json: String, rate: Float, pitch: Float, voice: String, lang: String) {
+  fun speak(json: String, rate: Float, pitch: Float, voice: String, lang: String) =
+    say(json, rate, pitch, voice, lang, TextToSpeech.QUEUE_FLUSH)
+
+  /** Say the sentences in `json` after what is being said, so the engine can get them ready meanwhile. */
+  @JavascriptInterface
+  fun enqueue(json: String, rate: Float, pitch: Float, voice: String, lang: String) =
+    say(json, rate, pitch, voice, lang, TextToSpeech.QUEUE_ADD)
+
+  private fun say(json: String, rate: Float, pitch: Float, voice: String, lang: String, first: Int) {
     if (!ready) return send("error", "", activity.getString(R.string.speech_not_ready))
     val engine = tts
-    val chosen = engine.voices.orEmpty().firstOrNull { it.name == voice }
-    if (chosen != null) engine.voice = chosen
-    else if (lang.isNotEmpty()) engine.language = Locale.forLanguageTag(lang)
+    val wanted = Triple(engine, voice, lang)
+    if (wanted != speaking) {
+      val chosen = engine.voices.orEmpty().firstOrNull { it.name == voice }
+      val set =
+        if (chosen != null) engine.setVoice(chosen) == TextToSpeech.SUCCESS
+        else lang.isNotEmpty() && engine.setLanguage(Locale.forLanguageTag(lang)) >= TextToSpeech.LANG_AVAILABLE
+      speaking = if (set) wanted else null
+    }
     engine.setSpeechRate(rate)
     engine.setPitch(pitch)
     val lines = JSONArray(json)
     for (i in 0 until lines.length()) {
       val line = lines.getJSONObject(i)
-      engine.speak(line.getString("text"), if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, line.getString("id"))
+      engine.speak(line.getString("text"), if (i == 0) first else TextToSpeech.QUEUE_ADD, null, line.getString("id"))
     }
   }
 

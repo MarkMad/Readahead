@@ -59,6 +59,9 @@ export interface ReaderSettings {
   footerLine: FooterLine
   /** Show the "Continue reading" card at the top of the library. */
   showContinue: boolean
+  /** The library's widgets (src/lib/plugins/widgets.ts): the order they were put in, and the ones hidden. */
+  widgetOrder: string[]
+  widgetsHidden: string[]
   /** A computer: a book opens in a window of its own, and the library stays in its window. */
   bookWindows: boolean
   /** The animation when the page turns. */
@@ -101,6 +104,8 @@ export interface ReaderSettings {
   translateTo: string
   /** Keeping track of a book's characters: their button over a selection and their tab. Of no use outside fiction. */
   characters: boolean
+  /** Developer mode for plugins: the ones added by hand, which nobody has reviewed, run only while it is on. */
+  pluginDeveloper: boolean
   /** Edited details and a chosen cover of an EPUB or FB2 written into the book's file too, for other apps: ask each
    *  time, always, or never (only in the library). */
   detailsToFile: DetailsToFile
@@ -111,7 +116,7 @@ export const DETAILS_TO_FILE: DetailsToFile[] = ['ask', 'always', 'never']
 
 /** How fast reading aloud may go, and the speeds offered with one tap. */
 export const SPEECH_RATE = { min: 0.5, max: 3, step: 0.05 }
-export const SPEECH_RATE_PRESETS = [0.8, 1, 1.25, 1.5, 2]
+export const SPEECH_RATE_PRESETS = [0.8, 1, 1.25, 1.5, 2, 2.5, 3]
 export const SPEECH_PITCH = { min: 0.5, max: 1.5, step: 0.05 }
 export const BRIGHTNESS = { min: 0.05, max: 1, step: 0.01 }
 
@@ -308,6 +313,8 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   footerRight: 'pagePercent',
   footerLine: 'off',
   showContinue: true,
+  widgetOrder: [],
+  widgetsHidden: [],
   bookWindows: false,
   pageTurn: 'normal',
   volumeKeys: false,
@@ -328,6 +335,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   translateCustom: '',
   translateTo: '',
   characters: true,
+  pluginDeveloper: false,
   detailsToFile: 'ask',
   // A system set to reduce motion starts with them off.
   animations: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
@@ -358,6 +366,7 @@ function load(): ReaderSettings {
     for (const place of ['footerLeft', 'footerMiddle', 'footerRight'] as const) if (FOOTER_ITEMS.includes(saved[place]!)) s[place] = saved[place]!
     if (FOOTER_LINES.includes(saved.footerLine!)) s.footerLine = saved.footerLine!
     if (typeof saved.showContinue === 'boolean') s.showContinue = saved.showContinue
+    for (const list of ['widgetOrder', 'widgetsHidden'] as const) if (Array.isArray(saved[list])) s[list] = saved[list].filter((k) => typeof k === 'string')
     if (typeof saved.bookWindows === 'boolean') s.bookWindows = saved.bookWindows
     if (typeof saved.animations === 'boolean') s.animations = saved.animations
     if (typeof saved.volumeKeys === 'boolean') s.volumeKeys = saved.volumeKeys
@@ -377,6 +386,7 @@ function load(): ReaderSettings {
       if (typeof saved[key] === 'string') s[key] = saved[key].slice(0, 500)
     if (typeof saved.searchPreview === 'boolean') s.searchPreview = saved.searchPreview
     if (typeof saved.characters === 'boolean') s.characters = saved.characters
+    s.pluginDeveloper = saved.pluginDeveloper === true
     if (DETAILS_TO_FILE.includes(saved.detailsToFile!)) s.detailsToFile = saved.detailsToFile!
     s.lineHeight = clampOrNull(saved.lineHeight, LINE_HEIGHT)
     s.paragraphSpacing = clampOrNull(saved.paragraphSpacing, PARAGRAPH_SPACING)

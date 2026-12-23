@@ -14,8 +14,8 @@ type TextSettings = Partial<Pick<ReaderSettings, 'lineHeight' | 'paragraphSpacin
  */
 export function bookCSS(
   s: Pick<ReaderSettings, 'font' | 'fontSize'> & TextSettings,
-  /** `note`: styling for the footnote panel's own view. `sheet`: the Book theme draws the paper itself (Reader.svelte, .host.sheet), so the page is see-through. */
-  opts: { note?: boolean; sheet?: boolean } = {},
+  /** `note`: styling for the footnote panel's own view. `sheet`: the Book theme draws the paper itself (Reader.svelte, .host.sheet), so the page is see-through. `plugins`: CSS that plugins add (plugins/calls.ts, pageCss). */
+  opts: { note?: boolean; sheet?: boolean; plugins?: string } = {},
 ): string {
   const root = getComputedStyle(document.documentElement)
   const bg = root.getPropertyValue('--bg').trim()
@@ -89,6 +89,7 @@ export function bookCSS(
     ::selection {
       background: color-mix(in srgb, ${accent} 35%, transparent);
     }
+    ${opts.plugins ?? ''}
     /* The reader's own CSS comes last, so it wins over everything above (add !important to beat the theme). */
     ${opts.note ? '' : (s.bookCss ?? '')}
   `

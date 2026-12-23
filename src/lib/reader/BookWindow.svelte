@@ -6,7 +6,10 @@
   import TitleBar from '../ui/TitleBar.svelte'
   import EmptyState from '../ui/EmptyState.svelte'
   import { listBooks, progressSaved, type Book } from '../library/library'
-  import { ownBook, showLibrary } from '../platform/bookWindows'
+  import { openInWindow, ownBook, showLibrary } from '../platform/bookWindows'
+  import PluginHost from '../plugins/PluginHost.svelte'
+  import { pluginsHere } from '../plugins/plugins'
+  import { setOpener } from '../plugins/reading'
 
   // A book in a window of its own (book_window.rs): only the reader. Leaving the book closes the window and brings the
   // library forward.
@@ -45,6 +48,8 @@
     }
   })
 
+  onMount(() => setOpener((b, at) => void openInWindow(b, at).catch(console.error)))
+
   async function back() {
     await showLibrary().catch(console.error)
     await win.close()
@@ -67,6 +72,7 @@
       onAction={back}
     />
   {/if}
+  {#if pluginsHere}<PluginHost />{/if}
 </main>
 
 <style>

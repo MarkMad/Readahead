@@ -1,0 +1,130 @@
+# Plugins
+
+How plugins work inside the app, and why. What a plugin's author needs is in the store's repository
+([ReadaheadPluginStore](https://github.com/TimurCravtov/ReadaheadPluginStore)): the README, `readahead.d.ts` with the
+whole API, and `examples/SamplePlugin`.
+
+## The idea
+
+As in Obsidian, a plugin is a folder with a `manifest.json` and plain JavaScript, whose `onload(api)` adds commands,
+panels, buttons and settings to the app. Unlike there, a plugin does not run in the app's page: it is in a sandbox, and
+gets only what the reader agreed to when adding it.
+
+## Where things are
+
+| | |
+| --- | --- |
+| `src-tauri/src/plugins/` | The files: checking a manifest and a `.zip`, the `plugins` table, serving a plugin its files, and its website requests and folder |
+| `src/lib/plugins/frame/` | The app's side inside a plugin's frame: `cage.js` is the page around the plugin's, `runtime.js` builds `api`, `look.css` is the app's look for panels |
+| `src/lib/plugins/realm.ts` | One running plugin: its frame and the port to it |
+| `src/lib/plugins/calls.ts` | Everything a plugin can ask for, with the permission for each |
+| `src/lib/plugins/plugins.svelte.ts` | What runs, what the plugins added, starting and stopping |
+| `src/lib/plugins/decorations.ts` | Marking words in the book |
+| `src/lib/backend/web/plugins/` | What Rust does, for the web version |
+| `src/lib/plugins/reading.ts` | What the reader (`Reader.svelte`) lets plugins do with the open book |
+
+## The wall around a plugin
+
+A page from one of the app's own addresses can call every command the app has, so what keeps a plugin away from them
+matters most. Each of these is tested, in `serve.rs`, `net.rs` and `lib.rs`:
+
+1. **No origin.** A plugin's page is served with `Content-Security-Policy: sandbox allow-scripts`, and its frame has the
+   same. It cannot reach the app's page, storage or commands. All it has is a message port.
+2. **No network.** The policy has `default-src 'none'`. `api.fetch` goes through Rust, which checks the website against
+   what was agreed, for every redirect too.
+3. **No page inside its page.** Trusted types and `runtime.js` refuse HTML as text, frames, links and scripts, because
+   a frame inside would have WebRTC back, which no policy covers.
+4. **No leaving.** What a frame may turn into is for the page around it to say, and the app's page has to allow `blob:`
+   pages, as books are made of them. So the plugin's page is inside one more page of the app's (`cage.js`), which allows
+   that page and nothing else. A plugin that tries to go elsewhere is stopped and turned off.
+5. **Nothing in a fresh page.** Should a plugin still find a way to another page, `guard.js` runs before anything in every
+   page without an origin and takes away WebRTC and what the system puts there.
+6. **A site of its own.** The browser keeps frames of one site in one process, so one plugin stuck in a loop would hold
+   up the others. Each gets one of 16 addresses (`readahead-plugin.a.localhost` and on). With more than 16 plugins some
+   share one, which costs only this.
+
+**What is left.** A plugin that tries to leave its page may make the browser look up the name of the website before
+it is refused, so a few letters could get out that way, once.
+
+Permissions are checked in `calls.ts`, and again in Rust for the network and the folder. What was agreed is kept in the
+database. A version that asks for more does not run until the reader agrees again.
+
+## Marking words
+
+A plugin never touches the pages of a book. It is given the text, a paragraph at a time, and says where a style goes.
+The app paints that with CSS highlights, so the page's structure stays the same. It has to: the places of highlights,
+bookmarks and the reading position count its elements. Bold is drawn as a thin shadow of the letters, because a highlight
+cannot change their width.
+
+## Panels, pages and dialogs
+
+A frame that is moved in the page starts again. So the frames all stay in one place (`PluginHost.svelte`) and are laid
+over the panel, the page or the dialog, whose edges and title are the app's own: a plugin cannot pass its window off as
+one of the app's. A plugin has one frame, so it shows one of them at a time, with a dialog over the other two.
+
+## Widgets
+
+A plugin says what is on its widget at the top of the library, and the app draws it (`WidgetCard.svelte`). A frame there
+would take a moment to appear and move the books down at every start. This way what was on it last is kept
+(`widgets.ts`) and is there at once. The reader puts widgets in order and hides them in the settings, the app's own
+Continue reading with them.
+
+## Plugins that come with the app
+
+They are in `src/lib/plugins/builtin/`, and Rust has their files built in (`builtin.rs`). They run in the same sandbox and
+use the same API as any other, need no developer mode, and can be turned off but not removed. Their names in the
+settings are in the app's translations (`plug.own.<id>`). The dictionary is one.
+
+## Starting only when needed
+
+A frame costs memory and a moment at every start. A plugin with `"onDemand": true` in its manifest rests: what it added
+at its last start (`plugin-things` in the page's storage) is shown without running it, and it starts when one of those is
+used. It hears no events before that. One loaded from its author's folder always runs, so its errors show.
+
+## The keyboard
+
+A plugin's page is two frames deep, and each has to be given the keyboard by the one around it: the app focuses the frame
+once the plugin runs, `cage.js` passes that on, and `runtime.js` puts it in the field marked `autofocus`. A plugin's own
+`focus()` does nothing before that.
+
+## Windows
+
+Plugins run once in every window. Lists they change, settings and data are announced to the other windows
+(`plugin-wrote`, `plugins-changed`, `plugin-data`).
+
+## Android
+
+Plugins are served as on Windows, from the same addresses. Three things are different:
+
+- **The app's helpers.** The webview gives what `MainActivity.kt` adds with `addJavascriptInterface` (and Tauri's `ipc`) to
+  every frame. `guard.js` and `runtime.js` take them away before any of a plugin's code runs. A new helper has to have a
+  name that starts with `Readahead`, or it has to be added to both lists.
+- **One process.** All frames share it, so a plugin stuck in a loop stops the whole app, and nothing in the page can end
+  it. The app says to Rust when it starts waiting for a plugin and when it has its answer (`plugin_busy`). What takes
+  over a second is written down (`stuck`), and a plugin the app was closed on is not started again until the reader
+  presses "Start again" or turns it off and on. The web version does the same on a phone.
+- **No folders.** Only a `.zip` can be added, and `api.folder` cannot be used.
+
+## The web version
+
+A web page has no address of its own to serve a plugin from, and nothing like Rust beside it. So there
+(`src/lib/backend/web/plugins/` and `store/plugins.ts`):
+
+- A plugin's files are in the library's database, in the browser. Only a `.zip` can be added, not a folder.
+- `cage.js` and `runtime.js` are in two pages of the site (`plugin/cage.html`, `plugin/frame.html`, made in
+  `vite.config.ts`). Their policy is in the page, and allows our script by its hash. The frame's `sandbox` attribute takes
+  away the origin, and both do nothing if they have one.
+- The app hands over the plugin's code with the start. `link.ts` puts the modules in order and the frame makes a `blob:`
+  link of each. So files that load each other in a circle, and `import(name)` with a made-up name, do not work there.
+- `api.fetch` is the browser's: without cookies, only to the websites agreed to, following no redirects, and only where
+  the website lets web pages read it (CORS).
+- A browser without trusted types has no plugins at all, as point 3 above would not hold.
+
+The checks of a manifest exist twice, in Rust and in TypeScript. Both are held to the examples in
+`src-tauri/src/plugins/manifests.json`, by `cargo test` and `npm test`.
+
+## Not there yet
+
+- **The store**: browsing it in the app, signing reviewed plugins and updating them. Until then plugins are added by
+  hand, in developer mode.
+- **Signing in to a website** (OAuth): there is no window for it. A plugin can ask for a key.

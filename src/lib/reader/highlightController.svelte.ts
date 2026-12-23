@@ -123,6 +123,14 @@ export function createHighlightController(opts: {
     highlights = await listHighlights(opts.bookId())
   }
 
+  /** The highlights were changed elsewhere (by a plugin): show them as they are now. */
+  async function reload() {
+    const before = highlights
+    await load()
+    for (const h of before) if (!find(h.cfi)) await opts.getView()?.deleteAnnotation({ value: h.cfi })
+    for (const h of highlights) await draw(h).catch(console.error)
+  }
+
   /** Highlights saved before positions were tracked: use where their chapter starts. */
   function backfillProgress(v: FoliateView) {
     const starts = v.getSectionFractions()
@@ -265,6 +273,19 @@ export function createHighlightController(opts: {
     closeToolbar()
   }
 
+  /** What the menu is over: its words, and where they are. */
+  function selected() {
+    const tb = toolbar
+    if (!tb) return null
+    const lit = find(tb.cfi)
+    return {
+      text: (tb.text ?? lit?.text ?? '').trim(),
+      cfi: tb.cfi,
+      section: tb.index ?? lit?.section ?? 0,
+      progress: lit?.progress ?? opts.getLastDetail()?.fraction ?? null,
+    }
+  }
+
   /** The words the menu is over (whitespace flattened), closing the menu. */
   function takeWords(): string {
     const tb = toolbar
@@ -319,6 +340,7 @@ export function createHighlightController(opts: {
       return highlightHitAt
     },
     load,
+    reload,
     backfillProgress,
     find,
     draw,
@@ -334,6 +356,7 @@ export function createHighlightController(opts: {
     removeCurrent,
     copySelection,
     takeWords,
+    selected,
     takeText,
     markPassage,
   }

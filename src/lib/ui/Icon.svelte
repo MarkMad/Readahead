@@ -9,6 +9,7 @@
       '<rect x="5" y="8.5" width="10.5" height="10.5" rx="2.5"/><path d="M8.5 5.5h7a3 3 0 0 1 3 3v7"/>',
     close: '<path d="M7 7l10 10M17 7L7 17"/>',
     book: '<path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5z"/><path d="M5 20.5A2.5 2.5 0 0 1 7.5 18H19v3H7.5A2.5 2.5 0 0 1 5 20.5z"/>',
+    dictionary: '<path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5z"/><path d="M5 20.5A2.5 2.5 0 0 1 7.5 18H19v3H7.5A2.5 2.5 0 0 1 5 20.5z"/><path d="M9.3 14l2.9-7 2.9 7M10.4 11.5h3.6"/>',
     back: '<path d="M15 6l-6 6 6 6"/>',
     chevron: '<path d="M9 6l6 6-6 6"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
@@ -54,6 +55,7 @@
       '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H16a5 5 0 0 0 5-5c0-4-4-7.4-9-7.4z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/>',
     screen: '<rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M9 20h6M12 16v4"/>',
     code: '<path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/>',
+    puzzle: '<path d="M10 5.2a2 2 0 1 1 4 0V7h2.5A1.5 1.5 0 0 1 18 8.5V11h1.2a2 2 0 1 1 0 4H18v3.5a1.5 1.5 0 0 1-1.5 1.5H13v-1.2a2 2 0 1 0-4 0V20H5.5A1.5 1.5 0 0 1 4 18.5V15h1.2a2 2 0 1 0 0-4H4V8.5A1.5 1.5 0 0 1 5.5 7H10z"/>',
     sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     // Synced is just the cloud: the other states add as little as they can.
@@ -75,6 +77,7 @@
     upload: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 15v2.5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5V15"/>',
   } as const
   export type IconName = keyof typeof paths
+  export const hasIcon = (name: string): name is IconName => Object.hasOwn(paths, name)
 </script>
 
 <script lang="ts">

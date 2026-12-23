@@ -11,6 +11,7 @@ mod organize;
 mod pictures;
 #[cfg(desktop)]
 mod ort_lite;
+mod plugins;
 #[cfg(desktop)]
 mod ru_g2p;
 mod sync;
@@ -57,9 +58,17 @@ pub fn run() {
         builder.plugin(tauri_plugin_single_instance::init(opened::started_again))
     };
     let builder = builder
+        .plugin(plugins::guard())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_opener::init());
+        .plugin(tauri_plugin_opener::init())
+        // Plugins run in frames served from an address of their own (plugins/serve.rs). Off the main thread: it reads files.
+        .register_asynchronous_uri_scheme_protocol(plugins::SCHEME, |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                responder.respond(plugins::respond(&app.state::<library::Library>(), request.uri().path()));
+            });
+        });
     // Remember size, position (and so the monitor), maximized and full screen.
     // Decorations are left out: the window is frameless on Windows by config.
     #[cfg(desktop)]
@@ -141,6 +150,22 @@ pub fn run() {
             organize::set_book_folder,
             organize::set_book_tags,
             organize::set_book_read,
+            plugins::plugins_list,
+            plugins::plugin_inspect,
+            plugins::plugin_install,
+            plugins::plugin_agree,
+            plugins::plugin_remove,
+            plugins::plugin_set_enabled,
+            plugins::plugin_busy,
+            plugins::plugin_save_settings,
+            plugins::plugin_data,
+            plugins::plugin_save_data,
+            plugins::plugin_stamp,
+            plugins::plugin_fetch,
+            plugins::plugin_choose_folder,
+            plugins::plugin_folder_write,
+            plugins::plugin_folder_read,
+            plugins::plugin_folder_list,
             sync::sync_status,
             sync::sync_use_folder,
             sync::sync_connect_gdrive,
@@ -190,5 +215,20 @@ mod tests {
         for loose in ["'unsafe-inline'", "'unsafe-eval'", "blob:", "data:", "http", "*"] {
             assert!(!scripts.contains(loose), "script-src allows {loose}");
         }
+    }
+
+    /// A plugin's frame could otherwise send what it knows to a website by going to it.
+    #[test]
+    fn frames_stay_in_the_app() {
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let csp = conf["app"]["security"]["csp"].as_str().unwrap();
+        let frames = csp.split(';').map(str::trim).find_map(|d| d.strip_prefix("frame-src ")).expect("frame-src");
+        let plugins = crate::plugins::SCHEME;
+        let mut known = vec!["'self'".into(), "blob:".into(), format!("{plugins}:")];
+        known.extend((0..crate::plugins::SLOTS.into()).map(|n| format!("http://{plugins}.{}.localhost", crate::plugins::slot(n))));
+        let mut allowed: Vec<_> = frames.split_whitespace().collect();
+        allowed.sort();
+        known.sort();
+        assert_eq!(allowed, known);
     }
 }

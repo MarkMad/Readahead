@@ -90,6 +90,18 @@ CREATE TABLE IF NOT EXISTS book_tags (
     updated_at INTEGER NOT NULL,
     PRIMARY KEY (book_id, key)
 );
+-- Plugins on this device (see plugins/). `granted`: the permissions the reader agreed to, as JSON; `settings` and
+-- `data`: what they chose for it and what it keeps, as JSON; `dev_path`: loaded from its author's folder, not installed.
+CREATE TABLE IF NOT EXISTS plugins (
+    id        TEXT PRIMARY KEY,
+    enabled   INTEGER NOT NULL DEFAULT 1,
+    granted   TEXT NOT NULL DEFAULT '[]',
+    settings  TEXT NOT NULL DEFAULT '{}',
+    data      TEXT NOT NULL DEFAULT 'null',
+    folder    TEXT,
+    dev_path  TEXT,
+    added_at  INTEGER NOT NULL
+);
 ";
 
 /// Add a column to an existing table if it isn't there yet.
@@ -137,5 +149,7 @@ pub(super) fn open_db(path: &Path) -> Result<Connection, Box<dyn std::error::Err
     add_column(&db, "books", "file_stored_at", "INTEGER NOT NULL DEFAULT 0");
     // When the reader last chose the cover (0: never), so the latest choice reaches their other devices.
     add_column(&db, "books", "cover_at", "INTEGER NOT NULL DEFAULT 0");
+    // The app was closed while it waited for this plugin (plugins/mod.rs, `plugin_busy`).
+    add_column(&db, "plugins", "stuck", "INTEGER NOT NULL DEFAULT 0");
     Ok(db)
 }

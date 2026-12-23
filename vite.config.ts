@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { cpSync, createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, resolve } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
@@ -53,6 +54,11 @@ const TAURI_IN_THE_BROWSER = [
   ['@tauri-apps/plugin-dialog', 'dialog'],
 ] as const
 
+const framePolicy = (JSON.parse(readFileSync(resolve('src-tauri/tauri.conf.json'), 'utf8')).app.security.csp as string)
+  .split(';')
+  .find((part) => part.trim().startsWith('frame-src'))!
+  .trim()
+
 const version = JSON.parse(readFileSync(resolve('package.json'), 'utf8')).version as string
 
 // What a link to the web version shows when it is pasted into a chat or a post: a title, a line and a picture. Only the
@@ -96,13 +102,46 @@ function webPreview(): Plugin {
   }
 }
 
+// The two pages a plugin of the web version runs in (src/lib/plugins/frame; the desktop app serves its own, see
+// src-tauri/src/plugins/serve.rs). The policy that holds a plugin is in the page, as whoever hosts the site may send no
+// headers, and it names our script by its hash: the page has no origin, so no address counts as its own. The plugin's
+// code comes as blob: links made in the page itself (backend/web/plugins/link.ts).
+function pluginPages(): Plugin {
+  // A browser takes the hash after making the line ends plain, and Git on Windows may have made them otherwise.
+  const file = (name: string) => readFileSync(resolve('src/lib/plugins/frame', name), 'utf8').replaceAll('\r\n', '\n')
+  const page = (script: string, style: string, policy: string) => {
+    const hash = `'sha256-${createHash('sha256').update(script).digest('base64')}'`
+    const all = `default-src 'none'; ${policy.replace('OURS', hash)}; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'`
+    return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${all}"><meta http-equiv="x-dns-prefetch-control" content="off"><style>${style}</style></head><body><script type="module">${script}</script></body></html>`
+  }
+  const pages: Record<string, () => string> = {
+    // cage.js narrows frame-src to the one page before it opens a frame.
+    'plugin/cage.html': () => page(file('cage.js'), 'html, body, iframe { display: block; width: 100%; height: 100%; margin: 0; border: none; overflow: hidden }', 'script-src OURS; frame-src http: https:'),
+    'plugin/frame.html': () => page(file('runtime.js'), file('look.css'), "script-src OURS blob:; worker-src 'none'; img-src data: blob:; font-src data: blob:; media-src data: blob:"),
+  }
+  return {
+    name: 'readahead-plugin-pages',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const make = pages[(req.url ?? '').split('?')[0]!.slice(1)]
+        if (!make) return next()
+        res.setHeader('Content-Type', 'text/html')
+        res.end(make())
+      })
+    },
+    generateBundle() {
+      for (const [fileName, make] of Object.entries(pages)) this.emitFile({ type: 'asset', fileName, source: make() })
+    },
+  }
+}
+
 // Tauri expects a fixed dev port and must not clear the terminal.
 export default defineConfig(({ mode }) => {
   const web = mode === 'web'
   return {
     plugins: [
       svelte(),
-      ...(web ? [webPreview()] : []),
+      ...(web ? [webPreview(), pluginPages()] : []),
       {
         name: 'pdfjs-static',
         configureServer(server) {
@@ -132,6 +171,8 @@ export default defineConfig(({ mode }) => {
       },
     ],
     clearScreen: false,
+    // Each its own, as both servers may run at once and would throw out each other's packages.
+    cacheDir: web ? 'node_modules/.vite-web' : 'node_modules/.vite',
     css: { postcss: { plugins: [hoverOnlyWithPointer()] } },
     define: { __APP_VERSION__: JSON.stringify(version) },
     resolve: {
@@ -148,7 +189,10 @@ export default defineConfig(({ mode }) => {
       // The web version has a port of its own, so both can run at once.
       port: web ? 1421 : 1420,
       strictPort: true,
-      watch: { ignored: ['**/src-tauri/**'] },
+      watch: { ignored: ['**/src-tauri/**', '**/dist/**', '**/dist-web/**'] },
+      // Tauri adds its content policy only to pages it serves itself, so the dev app would run without the part that
+      // keeps a plugin's frame from going to a website. This is that part of the one in tauri.conf.json.
+      headers: web ? {} : { 'Content-Security-Policy': `object-src 'none'; ${framePolicy}` },
     },
     // The web library runs in a worker (src/lib/backend/web/store), which loads SQLite's WebAssembly: as a module so it
     // can import, and left out of pre-bundling, which would lose where the .wasm file is.
