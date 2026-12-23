@@ -18,9 +18,11 @@ const LOOK = `
   .example { margin-top: 0.15rem; padding-left: 0.6rem; border-left: 2px solid color-mix(in srgb, var(--muted) 35%, transparent); }
   .link { border: none; padding: 0; min-height: 0; color: var(--accent); font-size: 0.85rem; align-self: flex-start; }
   .link:hover { text-decoration: underline; }
-  .foot { position: sticky; bottom: -1.25rem; display: flex; align-items: center; gap: 0.5rem; margin: 0 0 -1.25rem; padding: 0.7rem 0 1.25rem; background: var(--bg); }
+  .foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; margin: 0 0 -1.25rem; padding: 0.7rem 0 1rem; background: var(--bg); }
+  @media (max-width: 480px) { .foot > :first-child { flex-basis: 100%; } }
   .foot > * { align-self: center; }
   .foot > :first-child { margin-right: auto; }
+  .foot button { white-space: nowrap; }
   form { display: flex; gap: 0.5rem; }
   form input { flex: 1; }
   .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
@@ -72,10 +74,11 @@ export default {
       return [box, all]
     }
 
+    /** The words that are links on Wiktionary can be looked up in turn, where there is an `onWord`: not in an example. */
     const written = (parts, onWord) =>
       parts.map((p) => {
         const style = { fontWeight: p.bold ? '600' : '', fontStyle: p.italic ? 'italic' : '' }
-        return p.link ? el('button', { style, onclick: () => onWord(p.link) }, p.text) : p.bold || p.italic ? el('span', { style }, p.text) : p.text
+        return p.link && onWord ? el('button', { style, onclick: () => onWord(p.link) }, p.text) : p.bold || p.italic ? el('span', { style }, p.text) : p.text
       })
 
     const language = (group, onWord, named) => [
