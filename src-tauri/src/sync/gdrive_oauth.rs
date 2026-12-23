@@ -107,12 +107,12 @@ pub async fn authorize(app: &tauri::AppHandle, client_id: &str, client_secret: &
     CANCEL.store(false, Ordering::SeqCst);
     open_sign_in_page(app, url.as_str())?;
 
-    #[cfg(mobile)]
+    #[cfg(target_os = "android")]
     let back_to_app = Some(format!(
         "intent://signed-in#Intent;scheme=readahead;package={};end",
         app.config().identifier
     ));
-    #[cfg(not(mobile))]
+    #[cfg(not(target_os = "android"))]
     let back_to_app: Option<String> = None;
     let code = wait_for_code(&listener, &state, back_to_app.as_deref(), deadline).await?;
     #[cfg(mobile)]
@@ -156,15 +156,18 @@ pub async fn authorize(app: &tauri::AppHandle, client_id: &str, client_secret: &
 }
 
 fn open_sign_in_page(app: &tauri::AppHandle, url: &str) -> Result<(), String> {
-    #[cfg(mobile)]
+    #[cfg(target_os = "android")]
     {
         use tauri::Emitter;
         app.emit("open-sign-in-page", url).map_err(err)
     }
-    #[cfg(not(mobile))]
+    #[cfg(not(target_os = "android"))]
     {
+        // iOS: in a browser sheet over the app. Safari itself would suspend the app, and with it the server Google
+        // answers to.
+        let with = cfg!(target_os = "ios").then_some("inAppBrowser");
         app.opener()
-            .open_url(url, None::<&str>)
+            .open_url(url, with)
             .map_err(|e| format!("Could not open the browser: {e}"))
     }
 }

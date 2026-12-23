@@ -84,6 +84,11 @@ pub fn run() {
             book_window::closed(window);
         }
     });
+    // Before setup: macOS can hand over the book the app was started with (RunEvent::Opened) before that runs.
+    let cwd = std::env::current_dir().unwrap_or_default();
+    let builder = builder
+        .manage(opened::Opened(std::sync::Mutex::new(opened::files_in(std::env::args(), &cwd))))
+        .manage(opened::Asked(std::sync::Mutex::new(opened::asks_in(std::env::args()))));
     builder
         .setup(|app| {
             let root = app.path().app_data_dir()?;
@@ -91,9 +96,6 @@ pub fn run() {
             app.manage(library::Library::open(root)?);
             #[cfg(desktop)]
             app.manage(voices::Voices::default());
-            let cwd = std::env::current_dir().unwrap_or_default();
-            app.manage(opened::Opened(std::sync::Mutex::new(opened::files_in(std::env::args(), &cwd))));
-            app.manage(opened::Asked(std::sync::Mutex::new(opened::asks_in(std::env::args()))));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -192,6 +194,10 @@ pub fn run() {
         .build(context)
         .expect("error while building Readahead")
         .run(|_app, _event| {
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            if let tauri::RunEvent::Opened { urls } = &_event {
+                opened::handed_over(_app, urls);
+            }
             // Phones: the Google sign-in needs to know when the app is back in front (see gdrive::IN_FRONT).
             #[cfg(mobile)]
             if let tauri::RunEvent::WindowEvent { event, .. } = &_event {

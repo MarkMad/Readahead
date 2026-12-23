@@ -17,6 +17,7 @@ each with a list.
 - A Fade page turn, beside Slide.
 - A dictionary: select a word and press Dictionary to see what it means. Words you save are on its page in the library,
   with the place each was found at.
+- Readahead for Mac (Apple silicon and Intel) and for Linux (AppImage, .deb and .rpm). It updates itself, as on Windows.
 
 ### Improved
 

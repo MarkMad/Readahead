@@ -75,6 +75,38 @@ pub fn started_again(app: &AppHandle, args: Vec<String>, cwd: String) {
     });
 }
 
+/// Books macOS and iOS hand over: they come as an event with links, not as arguments, also when the app is started by it.
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+pub fn handed_over(app: &AppHandle, urls: &[tauri::Url]) {
+    let files: Vec<String> = urls
+        .iter()
+        .filter(|url| url.scheme() == "file")
+        .map(|url| match url.to_file_path() {
+            // On iOS the file is read through its link, which carries the permission for it.
+            Ok(path) if cfg!(desktop) => path.to_string_lossy().into_owned(),
+            _ => url.to_string(),
+        })
+        .collect();
+    if files.is_empty() {
+        return;
+    }
+    if let Ok(mut waiting) = app.state::<Opened>().0.lock() {
+        waiting.extend(files);
+    }
+    let _ = app.emit("open-files", ());
+    // The library's window may have been closed while a book stayed open in its own. With no window at all the app is
+    // still starting, and makes it itself.
+    #[cfg(desktop)]
+    if !app.webview_windows().is_empty() {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            if let Err(e) = crate::book_window::library_window(&app) {
+                eprintln!("Could not show the library: {e}");
+            }
+        });
+    }
+}
+
 #[tauri::command]
 pub fn take_opened_files(opened: State<'_, Opened>) -> Vec<String> {
     opened.0.lock().map(|mut waiting| std::mem::take(&mut *waiting)).unwrap_or_default()

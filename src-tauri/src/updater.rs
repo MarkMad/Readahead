@@ -8,12 +8,18 @@ use tauri::{AppHandle, Emitter};
 #[cfg(not(desktop))]
 const MANIFEST_URL: &str =
     "https://github.com/TimurCravtov/Readahead/releases/latest/download/latest.json";
-#[cfg(not(desktop))]
 const RELEASES_URL: &str = "https://github.com/TimurCravtov/Readahead/releases/latest";
 
-/// Set for the store builds, Google Play's (`.github/workflows/play.yml`) and the Microsoft Store's
-/// (`scripts/msix.mjs`): the store updates those, and allows no other way.
-const FROM_STORE: bool = option_env!("VITE_READAHEAD_STORE").is_some();
+/// Set for the store builds, Google Play's (`.github/workflows/play.yml`), the App Store's (`ios.yml`) and the
+/// Microsoft Store's (`scripts/msix.mjs`): the store updates those, and allows no other way.
+const FROM_STORE: bool = option_env!("VITE_READAHEAD_STORE").is_some() || cfg!(target_os = "ios");
+
+/// Whether the app can put the update in place itself. On Linux it can as an AppImage, a .deb or an .rpm; a copy built
+/// or packaged another way (a distribution's own, say) is sent to the release page instead.
+#[cfg(desktop)]
+fn installs_itself() -> bool {
+    !cfg!(target_os = "linux") || tauri::utils::platform::bundle_type().is_some()
+}
 
 /// Update metadata returned to the frontend on both desktop and Android.
 #[derive(Debug, Clone, Serialize)]
@@ -24,7 +30,8 @@ pub struct UpdateInfo {
     pub notes: String,
     pub pub_date: Option<String>,
     /// `"in-app"` on desktop (signed download + install + restart),
-    /// `"external"` on Android (opens the signed APK download in the browser).
+    /// `"external"` on Android (opens the signed APK download in the browser) and for a copy that cannot
+    /// replace itself (opens the release page).
     pub mode: &'static str,
     pub download_url: Option<String>,
     pub release_url: String,
@@ -76,18 +83,14 @@ pub async fn update_install(app: AppHandle, download_url: Option<String>) -> Res
         return Ok(());
     }
     #[cfg(desktop)]
-    {
-        let _ = download_url;
-        install_desktop(&app).await
+    if installs_itself() {
+        return install_desktop(&app).await;
     }
-    #[cfg(not(desktop))]
-    {
-        use tauri_plugin_opener::OpenerExt;
-        let url = download_url.unwrap_or_else(|| RELEASES_URL.to_string());
-        app.opener()
-            .open_url(url, None::<&str>)
-            .map_err(|e| format!("Could not open download link: {e}"))
-    }
+    use tauri_plugin_opener::OpenerExt;
+    let url = download_url.unwrap_or_else(|| RELEASES_URL.to_string());
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| format!("Could not open download link: {e}"))
 }
 
 #[cfg(desktop)]
@@ -110,7 +113,7 @@ async fn check_desktop(app: &AppHandle) -> Result<Option<UpdateInfo>, String> {
         version: update.version.clone(),
         notes: update.body.clone().unwrap_or_default(),
         pub_date: update.date.map(|d| d.to_string()),
-        mode: "in-app",
+        mode: if installs_itself() { "in-app" } else { "external" },
         download_url: None,
         release_url: format!(
             "https://github.com/TimurCravtov/Readahead/releases/tag/v{}",
