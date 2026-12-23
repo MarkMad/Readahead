@@ -161,8 +161,9 @@ only signed apps, so people install it with a tool that signs it with their own 
 Sideloadly. With a free Apple ID, iOS stops the app after 7 days unless the tool refreshes it, and allows three such apps.
 
 `altstore.json`, written by `scripts/manifest.mjs`, is a source for AltStore and SideStore. Added once, it offers the newest
-version: `https://github.com/TimurCravtov/Readahead/releases/latest/download/altstore.json`. If the app ever needs a
-permission (the camera, say) or an entitlement, add it to `appPermissions` there, or AltStore refuses the app.
+version: `https://github.com/TimurCravtov/Readahead/releases/latest/download/altstore.json`. AltStore refuses
+an app that asks for more than its source says. What it uses (the microphone) is taken from `Info.ios.plist`; if the app
+ever needs an entitlement, add it to `appPermissions` there.
 
 ## App Store
 

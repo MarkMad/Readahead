@@ -1,7 +1,8 @@
 // The update manifest: node --test scripts/manifest.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { altstore, manifest, manifestProblems, missing } from './manifest.mjs'
+import { readFileSync } from 'node:fs'
+import { altstore, manifest, manifestProblems, missing, usesOf } from './manifest.mjs'
 
 const signed = [
   'Readahead_1.2.3_x64-setup.exe',
@@ -47,9 +48,12 @@ test('each app finds its own package', () => {
 
 test('the AltStore source points at the .ipa and describes it', () => {
   const ipa = { name: 'Readahead-v1.2.3-ios-unsigned.ipa', bytes: Buffer.from('abc') }
-  const app = { identifier: 'dev.readahead.app', minimumSystemVersion: '16.4' }
+  const uses = usesOf(readFileSync(new URL('../src-tauri/Info.ios.plist', import.meta.url), 'utf8'))
+  const app = { identifier: 'dev.readahead.app', minimumSystemVersion: '16.4', uses }
   const { apps } = altstore('v1.2.3', ipa, 'notes', app, new Date('2026-12-23T10:20:30.456Z'))
   assert.equal(apps[0].bundleIdentifier, 'dev.readahead.app')
+  // As the app itself says, or AltStore refuses it.
+  assert.deepEqual(apps[0].appPermissions, { entitlements: [], privacy: { NSMicrophoneUsageDescription: 'To record voice notes, when you press record.' } })
   assert.deepEqual(apps[0].versions, [
     {
       version: '1.2.3',

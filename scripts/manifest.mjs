@@ -92,7 +92,14 @@ export function manifest(tag, names, signature, notes, date = new Date()) {
   return { version: tag.replace(/^v/, ''), notes, pub_date: date.toISOString(), platforms, android: { url: url(apk) }, ios: { url: url(ipa) } }
 }
 
-/** The source for AltStore and SideStore, with this one version. `ipa` is the file: its name and bytes. */
+/** What an Info.plist says the app wants to use, such as the microphone, and what for. */
+export const usesOf = (plist) =>
+  Object.fromEntries([...plist.matchAll(/<key>(NS\w+UsageDescription)<\/key>\s*<string>([^<]*)<\/string>/g)].map(([, key, why]) => [key, why]))
+
+/**
+ * The source for AltStore and SideStore, with this one version. `ipa` is the file: its name and bytes. `app.uses`: see
+ * `usesOf`.
+ */
 export function altstore(tag, ipa, notes, app, date = new Date()) {
   const raw = 'https://raw.githubusercontent.com/TimurCravtov/Readahead/main'
   return {
@@ -123,8 +130,8 @@ export function altstore(tag, ipa, notes, app, date = new Date()) {
             minOSVersion: app.minimumSystemVersion,
           },
         ],
-        // The app asks for none, and AltStore refuses one that asks for more than is written here.
-        appPermissions: { entitlements: [], privacy: {} },
+        // AltStore refuses an app that asks for more than is written here.
+        appPermissions: { entitlements: [], privacy: app.uses },
       },
     ],
     news: [],
@@ -155,6 +162,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const app = {
     identifier: config('tauri.conf.json').identifier,
     minimumSystemVersion: config('tauri.ios.conf.json').bundle.iOS.minimumSystemVersion,
+    uses: usesOf(readFileSync(fileURLToPath(new URL('../src-tauri/Info.ios.plist', import.meta.url)), 'utf8')),
   }
   write('altstore.json', altstore(tag, { name: ipa, bytes: readFileSync(join(dir, ipa)) }, notesOf(changelog, tag), app))
   console.log(`Wrote latest.json and altstore.json in ${dir}, for ${Object.keys(out.platforms).join(', ')}, Android and iOS.`)
