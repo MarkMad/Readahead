@@ -74,6 +74,14 @@ export interface ReaderSettings {
   pdfInvert: boolean
   /** How a PDF's pages are laid out. See PDF_LAYOUTS. */
   pdfLayout: PdfLayoutName
+  /** How many PDF pages are in view together: on the screen when turning, in a row when scrolling. */
+  pdfAcross: number
+  /** With two across: the first page sits alone, so that pages 2 and 3 face each other. */
+  pdfCoverAlone: boolean
+  /** Space between PDF pages side by side, between rows of them (pixels), and at the window's sides (percent). */
+  pdfGap: number
+  pdfRowGap: number
+  pdfSides: number
   /** Keep the screen on while a book is open: for this long without a touch, key or page turn. See KEEP_AWAKE. */
   keepAwake: KeepAwakeName
   /** Reading aloud: how fast, 1 being the voice's own pace. See SPEECH_RATE. */
@@ -155,6 +163,11 @@ export const PDF_LAYOUTS: { id: PdfLayoutName; label: string }[] = [
   { id: 'single', label: t('pdf.onePage') },
   { id: 'scroll', label: t('pdf.scroll') },
 ]
+
+/** The numbers of pages offered: turning (a screen of them), and scrolling (a row of them). */
+export const PDF_ACROSS = { turn: [1, 2, 4, 6, 8], scroll: [1, 2, 3, 4, 6, 8] }
+export const PDF_GAP = { min: 0, max: 48, step: 4 }
+export const PDF_SIDES = { min: 0, max: 20, step: 2 }
 
 /** How long the screen stays on while reading: the system's own timeout, some minutes without touching, or always. */
 export type KeepAwakeName = 'system' | '5' | '10' | '30' | 'always'
@@ -320,6 +333,11 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   volumeKeys: false,
   pdfInvert: false,
   pdfLayout: 'pages',
+  pdfAcross: 2,
+  pdfCoverAlone: true,
+  pdfGap: 8,
+  pdfRowGap: 12,
+  pdfSides: 0,
   keepAwake: 'system',
   speechRate: 1,
   speechPitch: 1,
@@ -372,6 +390,10 @@ function load(): ReaderSettings {
     if (typeof saved.volumeKeys === 'boolean') s.volumeKeys = saved.volumeKeys
     if (typeof saved.pdfInvert === 'boolean') s.pdfInvert = saved.pdfInvert
     if (PDF_LAYOUTS.some((l) => l.id === saved.pdfLayout)) s.pdfLayout = saved.pdfLayout!
+    if (PDF_ACROSS.scroll.includes(saved.pdfAcross!) || PDF_ACROSS.turn.includes(saved.pdfAcross!)) s.pdfAcross = saved.pdfAcross!
+    else if (s.pdfLayout !== 'pages') s.pdfAcross = 1
+    if (typeof saved.pdfCoverAlone === 'boolean') s.pdfCoverAlone = saved.pdfCoverAlone
+    for (const key of ['pdfGap', 'pdfRowGap', 'pdfSides'] as const) if (typeof saved[key] === 'number') s[key] = saved[key]!
     if (KEEP_AWAKE.some((k) => k.id === saved.keepAwake)) s.keepAwake = saved.keepAwake!
     if (PAGE_TURNS.some((p) => p.id === saved.pageTurn)) s.pageTurn = saved.pageTurn!
     s.speechRate = clampOrNull(saved.speechRate, SPEECH_RATE) ?? 1
