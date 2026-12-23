@@ -2,7 +2,7 @@
   "home": {
     "title": "Readahead: бесплатная читалка EPUB, FB2 и PDF для Windows, Mac, Linux и Android",
     "description": "Readahead — бесплатная читалка электронных книг с открытым кодом для Windows, Mac, Linux, Android, iPhone и iPad. EPUB, FB2, PDF, MOBI, AZW3, CBZ, TXT и Markdown, с выделениями, заметками, закладками, темами и синхронизацией между устройствами.",
-    "ogTitle": "Readahead: бесплатная читалка EPUB, FB2 и PDF для Windows, Mac, Linux и Android",
+    "ogTitle": "Readahead :: Читайте всё по-своему",
     "ogDescription": "Бесплатная читалка для Windows, Mac, Linux, Android, iPhone и iPad: EPUB, FB2, PDF, MOBI и другие форматы, с выделениями, закладками и синхронизацией.",
     "ogImageAlt": "Readahead на двух телефонах: библиотека классических романов и страница с выделениями",
     "ogLocale": "ru_RU",
@@ -95,7 +95,7 @@
   },
   "languageLabel": "Язык: Русский",
   "hero": {
-    "title": "Лёгкая и быстрая читалка.",
+    "title": "Читайте всё по-своему",
     "lead": "Readahead — бесплатная читалка электронных книг для Windows, Mac, Linux, Android, iPhone и iPad. Она открывает книги EPUB, FB2, PDF и другие, которые у вас уже есть, помнит, где вы остановились, хранит выделения и закладки и переходит с вами с устройства на устройство. Быстро запускается, не мешает читать, а библиотека остаётся у вас.",
     "logoAlt": "Логотип Readahead: открытая книга с двумя глазами",
     "note": "Бесплатно, с открытым кодом. <a href=\"{{repo}}\">Код на GitHub</a>"

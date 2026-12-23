@@ -54,7 +54,7 @@ const DESKTOP = [
   ['sync', 'On your PC and your phone', 'Books, places and notes through Google Drive or a folder'],
 ]
 
-const TAGLINE = 'A light, fast ebook reader for Windows and Android'
+const TAGLINE = 'Your way to read anything'
 
 // ------------------------------------------------------------------------------------------------ pages
 

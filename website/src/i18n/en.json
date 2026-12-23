@@ -2,7 +2,7 @@
   "home": {
     "title": "Readahead: free EPUB and PDF reader for Windows, Mac, Linux and Android",
     "description": "Readahead is a free, open source ebook reader for Windows, Mac, Linux, Android, iPhone and iPad. Read EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT and Markdown with highlights, notes, bookmarks, themes and sync between devices.",
-    "ogTitle": "Readahead: free EPUB and PDF reader for Windows, Mac, Linux and Android",
+    "ogTitle": "Readahead :: Your way to read anything",
     "ogDescription": "A free ebook reader for Windows, Mac, Linux, Android, iPhone and iPad: EPUB, PDF, MOBI and more, with highlights, bookmarks and sync.",
     "ogImageAlt": "Readahead on two phones: a library of classic novels, and a page with highlights",
     "ogLocale": "en_US",
@@ -93,7 +93,7 @@
   },
   "languageLabel": "Language: English",
   "hero": {
-    "title": "A light, fast ebook reader.",
+    "title": "Your way to read anything",
     "lead": "Readahead is a free ebook reader for Windows, Mac, Linux, Android, iPhone and iPad. It opens the EPUB, PDF and other books you already have, keeps your place, highlights and bookmarks, and follows you between devices. It starts quickly, stays out of the way and keeps your library on your own machine.",
     "logoAlt": "Readahead logo: an open book with two watching eyes",
     "note": "Free and open source. <a href=\"{{repo}}\">Source on GitHub</a>"

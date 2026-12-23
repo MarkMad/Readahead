@@ -29,7 +29,7 @@ Read EPUB, PDF and more. Highlight, keep notes, track characters, and sync.
 
 <!-- Play shows <b> as bold and keeps the line breaks: copy this source, not a Markdown preview, which joins the lines. -->
 <!-- field: play.full, max 4000 -->
-Readahead is a light, fast ebook reader for Android and Windows. It opens the books you already have, keeps your place, your highlights and your notes, and can carry them between your phone and your computer. No account, no ads.
+Your way to read anything. Readahead is an ebook reader for Android and Windows. It opens the books you already have, keeps your place, your highlights and your notes, and can carry them between your phone and your computer. No account, no ads.
 
 <b>Reads what you have</b>
 EPUB, PDF, MOBI, AZW3, FB2, CBZ comics, plain text and Markdown, and also Word documents, PowerPoint slides and spreadsheets. Open a book from your files or share it to Readahead from another app. Importing the same book twice never makes a duplicate.
@@ -82,7 +82,7 @@ Books with copy protection (DRM), such as books bought in the Kindle store, open
 ### Feature graphic alt text
 
 <!-- field: play.featureAlt, max 140 -->
-Readahead, a light, fast ebook reader for Windows and Android, beside two phones showing the library and a book
+Readahead, your way to read anything, beside two phones showing the library and a book
 
 ### Store settings
 
@@ -117,7 +117,7 @@ Readahead (reserve it in Partner Center first; the listing must use the reserved
 ### Description
 
 <!-- field: ms.description, max 10000 -->
-Readahead is a light, fast ebook reader for Windows and Android. It opens the books you already have, keeps your place, your highlights and your notes, and can carry them between your computer and your phone. No account, no ads.
+Your way to read anything. Readahead is an ebook reader for Windows and Android. It opens the books you already have, keeps your place, your highlights and your notes, and can carry them between your computer and your phone. No account, no ads.
 
 Reads what you have
 EPUB, PDF, MOBI, AZW3, FB2, CBZ comics, plain text and Markdown, and also Word documents, PowerPoint slides and spreadsheets. Drop files onto the window or pick them from disk. Importing the same book twice never makes a duplicate.
@@ -153,7 +153,7 @@ Books with copy protection (DRM), such as books bought in the Kindle store, open
 ### Short description
 
 <!-- field: ms.short, max 270 -->
-A light, fast ebook reader for Windows and Android. Reads EPUB, PDF, MOBI, FB2, comics and more, keeps your place, highlights, notes and characters, and syncs them through Google Drive or a folder.
+Your way to read anything. An ebook reader for Windows and Android that opens EPUB, PDF, MOBI, FB2, comics and more, keeps your place, highlights, notes and characters, and syncs them through Google Drive or a folder.
 
 ### Product features
 
