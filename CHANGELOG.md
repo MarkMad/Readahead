@@ -13,23 +13,22 @@ each with a list.
 
 - PDF: 4, 6 or 8 pages on screen at once, or several in a row while scrolling, with the space between and around them
   to your liking. Press More, next to Pages on screen, while reading.
+- A PDF can have settings of its own: turn on Settings for this PDF only while reading it.
 - PDFs and comics: swipe to turn pages, with the page following your finger, and page turn animations.
 - A Fade page turn, beside Slide.
 - Plugins: small programs that add to Readahead. Settings → Plugins lists the ones you can install, and shows what each
-  may do before you add it. The first two are a dictionary, which also keeps the words you save, and FixationReader, which
-  bolds the start of every word.
+  may do before you add it. On a Mac, iPhone or iPad they need macOS 26 or iOS 26.
+- The first three plugins: a dictionary, which also keeps the words you save; FixationReader, which bolds the start of
+  every word; and Voice notes, to say what you think of a sentence. A small microphone in the book shows where a note is.
 - Sync covers plugins too: a plugin on one device is offered on the others, with its settings and what it saved, such as
-  the words in your dictionary.
-- Voice notes, a plugin: select a sentence and say what you think of it. A small microphone in the book shows where your
-  notes are, and they sync with your library.
+  the words in your dictionary and your voice notes.
 - Readahead for Mac (Apple silicon and Intel) and for Linux (AppImage, .deb and .rpm). It updates itself, as on Windows.
 - Readahead for iPhone and iPad, to sideload with AltStore or SideStore. It is not in the App Store.
 
 ### Improved
 
-- PDF side by side tells by itself whether the first page is a cover, to show alone, so that facing pages face each other.
-  To choose it yourself, press More, next to Pages on screen.
-- A PDF can have settings of its own: turn on Settings for this PDF only while reading it.
+- With several PDF pages on screen, the app tells by itself whether the first is a cover to show alone, so that facing
+  pages face each other. To choose it yourself, press More, next to Pages on screen.
 - On Android, reading aloud goes on to the next paragraph without a pause, which helps most at high speeds.
 
 ## 0.15.0 — 2026-12-22
