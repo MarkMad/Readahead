@@ -1,9 +1,9 @@
 {
   "home": {
-    "title": "Readahead: cititor gratuit de EPUB și PDF pentru Windows și Android",
-    "description": "Readahead este un cititor de cărți electronice gratuit și open source pentru Windows și Android. Citește EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT și Markdown, cu evidențieri, notițe, semne de carte, teme și sincronizare între dispozitive.",
-    "ogTitle": "Readahead: cititor gratuit de EPUB și PDF pentru Windows și Android",
-    "ogDescription": "Un cititor de cărți electronice gratuit pentru Windows și Android: EPUB, PDF, MOBI și altele, cu evidențieri, semne de carte și sincronizare.",
+    "title": "Readahead: cititor gratuit de EPUB și PDF pentru Windows, Mac, Linux și Android",
+    "description": "Readahead este un cititor de cărți electronice gratuit și open source pentru Windows, Mac, Linux, Android, iPhone și iPad. Citește EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT și Markdown, cu evidențieri, notițe, semne de carte, teme și sincronizare între dispozitive.",
+    "ogTitle": "Readahead: cititor gratuit de EPUB și PDF pentru Windows, Mac, Linux și Android",
+    "ogDescription": "Un cititor de cărți electronice gratuit pentru Windows, Mac, Linux, Android, iPhone și iPad: EPUB, PDF, MOBI și altele, cu evidențieri, semne de carte și sincronizare.",
     "ogImageAlt": "Readahead pe două telefoane: o bibliotecă de romane clasice și o pagină cu evidențieri",
     "ogLocale": "ro_RO",
     "ld": [
@@ -12,11 +12,11 @@
         "@type": "SoftwareApplication",
         "name": "Readahead",
         "inLanguage": "ro",
-        "description": "Un cititor de cărți electronice gratuit și open source pentru Windows și Android, care deschide EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT și Markdown, cu evidențieri, semne de carte, teme și sincronizare între dispozitive.",
+        "description": "Un cititor de cărți electronice gratuit și open source pentru Windows, Mac, Linux, Android, iPhone și iPad, care deschide EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT și Markdown, cu evidențieri, semne de carte, teme și sincronizare între dispozitive.",
         "url": "{{site}}/",
         "image": "{{site}}/og.jpg",
         "applicationCategory": "ReferenceApplication",
-        "operatingSystem": "Windows 10, Windows 11, Android",
+        "operatingSystem": "Windows 10, Windows 11, macOS 13.3, Linux, Android, iOS 16.4",
         "downloadUrl": "{{repo}}/releases/latest",
         "offers": {
           "@type": "Offer",
@@ -60,7 +60,7 @@
             "name": "Pot citi pe telefon și pe calculator fără să pierd locul?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Da. Pornește sincronizarea cu Google Drive sau cu un folder pe care îl sincronizează Dropbox, OneDrive sau Syncthing, iar cărțile, locul în care ai rămas, evidențierile și semnele de carte te urmează între Windows și Android."
+              "text": "Da. Pornește sincronizarea cu Google Drive sau cu un folder pe care îl sincronizează Dropbox, OneDrive sau Syncthing, iar cărțile, locul în care ai rămas, evidențierile și semnele de carte te urmează de pe un dispozitiv pe altul."
             }
           },
           {
@@ -76,7 +76,7 @@
             "name": "Există o versiune pentru iPhone, Mac sau Linux?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Încă nu. Readahead este făcut pentru Windows 10 și 11 și pentru telefoanele cu Android."
+              "text": "Da. Pe Mac ai nevoie de macOS 13.3 sau mai nou, cu cip Apple sau Intel. Pentru Linux sunt fișiere AppImage, .deb și .rpm. Pe un iPhone sau iPad cu iOS 16.4 sau mai nou, instaleaz-o cu AltStore sau SideStore: nu este încă în App Store."
             }
           }
         ]
@@ -89,13 +89,14 @@
     "reading": "Citire",
     "notes": "Notițe",
     "sync": "Sincronizare",
+    "plugins": "Pluginuri",
     "faq": "Întrebări",
     "get": "Descarcă"
   },
   "languageLabel": "Limba: Română",
   "hero": {
     "title": "Un cititor de cărți ușor și rapid.",
-    "lead": "Readahead este un cititor de cărți electronice gratuit pentru Windows și Android. Deschide cărțile EPUB, PDF și altele pe care le ai deja, ține minte unde ai rămas, păstrează evidențierile și semnele de carte și te urmează de pe un dispozitiv pe altul. Pornește repede, nu te încurcă și îți ține biblioteca la tine.",
+    "lead": "Readahead este un cititor de cărți electronice gratuit pentru Windows, Mac, Linux, Android, iPhone și iPad. Deschide cărțile EPUB, PDF și altele pe care le ai deja, ține minte unde ai rămas, păstrează evidențierile și semnele de carte și te urmează de pe un dispozitiv pe altul. Pornește repede, nu te încurcă și îți ține biblioteca la tine.",
     "logoAlt": "Sigla Readahead: o carte deschisă cu doi ochi",
     "note": "Gratuit și open source. <a href=\"{{repo}}\">Codul pe GitHub</a>"
   },
@@ -115,6 +116,10 @@
     "android": {
       "label": "Descarcă pentru Android",
       "note": "APK, telefoane pe 64 de biți"
+    },
+    "ios": {
+      "label": "Instalează pe iPhone și iPad",
+      "note": "Cu AltStore sau SideStore"
     }
   },
   "changes": {
@@ -123,7 +128,7 @@
   },
   "get": {
     "title": "Descarcă Readahead",
-    "sub": "Ultima versiune pentru Windows și Android. Pe Android, deschide fișierul descărcat și, dacă ești întrebat, permite browserului să instaleze aplicații.",
+    "sub": "Ultima versiune pentru fiecare sistem. Pe Android, deschide fișierul descărcat și, dacă ești întrebat, permite browserului să instaleze aplicații.",
     "links": "<a href=\"{{repo}}/releases\">Toate versiunile</a> · <a href=\"{{repo}}#readme\">Compilează-l singur</a> · <a href=\"{{sponsor}}\">Susține Readahead</a>"
   },
   "footer": "Readahead, un cititor de cărți electronice. <a href=\"privacy.html\">Politica de confidențialitate</a> · <a href=\"terms.html\">Termeni și condiții</a> · <a href=\"{{repo}}\">GitHub</a> · <a href=\"{{sponsor}}\">Susține</a>",

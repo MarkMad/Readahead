@@ -1,6 +1,4 @@
 ---
-import '@fontsource-variable/literata/opsz.css'
-import '@fontsource-variable/literata/opsz-italic.css'
 import '../styles/site.css'
 import Header from '../components/Header.astro'
 import { LANGS, ORIGIN, file, strings, type Lang, type Page } from '../lib/site'
@@ -33,8 +31,8 @@ const locales: Record<Lang, string> = { en: 'en_US', ru: 'ru_RU', ro: 'ro_RO', f
   {LANGS.map((l) => <link rel="alternate" hreflang={l} href={url(l)}>)}
   <link rel="alternate" hreflang="x-default" href={`${ORIGIN}${file(page)}`}>
   <meta name="robots" content="index, follow">
-  <meta name="theme-color" content="#f5f0e6" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#1a1714" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#fcfcfb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
   {social && (
     <>
       <meta property="og:type" content="website">
@@ -56,7 +54,14 @@ const locales: Record<Lang, string> = { en: 'en_US', ru: 'ru_RU', ro: 'ro_RO', f
   )}
   {ld.map((data) => <script type="application/ld+json" set:html={JSON.stringify(data)} />)}
   <link rel="icon" type="image/svg+xml" href={`${base}logo.svg`}>
-  <script is:inline>if (/Android/i.test(navigator.userAgent)) document.documentElement.classList.add('on-android')</script>
+  <script is:inline>
+    // The visitor's system, whose download comes first (site.css).
+    for (const [name, is] of [['android', /Android/], ['ios', /iPhone|iPad/], ['mac', /Macintosh/], ['linux', /Linux/]])
+      if (is.test(navigator.userAgent)) {
+        document.documentElement.classList.add(`on-${name}`)
+        break
+      }
+  </script>
 </head>
 <body>
   <Header lang={lang} page={page} />

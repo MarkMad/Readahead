@@ -10,14 +10,14 @@
 [![try it live](https://img.shields.io/badge/try%20it%20live-readahead.someshelf.com-a4202a?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjkiLz48cGF0aCBkPSJNMyAxMmgxOE0xMiAzYzIuNSAyLjcgMy44IDUuNyAzLjggOXMtMS4zIDYuMy0zLjggOWMtMi41LTIuNy0zLjgtNS43LTMuOC05UzkuNSA1LjcgMTIgM3oiLz48L3N2Zz4%3D)](https://readahead.someshelf.com)
 [![website](https://img.shields.io/badge/website-timurcravtov.github.io-2d2d2d?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjkiLz48cGF0aCBkPSJNMyAxMmgxOE0xMiAzYzIuNSAyLjcgMy44IDUuNyAzLjggOXMtMS4zIDYuMy0zLjggOWMtMi41LTIuNy0zLjgtNS43LTMuOC05UzkuNSA1LjcgMTIgM3oiLz48L3N2Zz4%3D)](https://timurcravtov.github.io/Readahead/)
 [![release](https://img.shields.io/github/v/release/TimurCravtov/Readahead?style=flat-square&color=a4202a&logo=github&logoColor=white)](https://github.com/TimurCravtov/Readahead/releases/latest)
-[![platforms](https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Android-2d2d2d?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxyZWN0IHg9IjIiIHk9IjQiIHdpZHRoPSIxNCIgaGVpZ2h0PSIxMCIgcng9IjEuNSIvPjxwYXRoIGQ9Ik02IDE4aDZNOSAxNHY0Ii8%2BPHJlY3QgeD0iMTciIHk9IjkiIHdpZHRoPSI1LjUiIGhlaWdodD0iMTEiIHJ4PSIxLjIiLz48L3N2Zz4%3D)](#download)
+[![platforms](https://img.shields.io/badge/platforms-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Android%20%C2%B7%20iOS-2d2d2d?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxyZWN0IHg9IjIiIHk9IjQiIHdpZHRoPSIxNCIgaGVpZ2h0PSIxMCIgcng9IjEuNSIvPjxwYXRoIGQ9Ik02IDE4aDZNOSAxNHY0Ii8%2BPHJlY3QgeD0iMTciIHk9IjkiIHdpZHRoPSI1LjUiIGhlaWdodD0iMTEiIHJ4PSIxLjIiLz48L3N2Zz4%3D)](#download)
 [![formats](https://img.shields.io/badge/formats-EPUB%20%C2%B7%20PDF%20%C2%B7%20MOBI%20%C2%B7%20FB2%20%C2%B7%20CBZ-a4202a?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yIDUuNWMzLTEuMyA2LTEuMyAxMCAxIDQtMi4zIDctMi4zIDEwLTFWMTljLTMtMS4zLTYtMS4zLTEwIDEtNC0yLjMtNy0yLjMtMTAtMXoiLz48cGF0aCBkPSJNMTIgNi41VjIwIi8%2BPC9zdmc%2B)](#about)
 [![built with](https://img.shields.io/badge/built%20with-Rust%20%C2%B7%20Tauri%20%C2%B7%20Svelte-2d2d2d?style=flat-square&logo=rust&logoColor=white)](#built-with)
 [![license](https://img.shields.io/badge/license-GPL--3.0-2d2d2d?style=flat-square&logo=gnu&logoColor=white)](LICENSE)
 [![sponsor](https://img.shields.io/badge/sponsor-%E2%9D%A4-a4202a?style=flat-square&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/TimurCravtov)
 
 Opens the books you have · keeps your place and notes · syncs through Google Drive, WebDAV or a folder
-<br>**[Try it live in your browser](https://readahead.someshelf.com)** · [Website](https://timurcravtov.github.io/Readahead/) · [Download](https://github.com/TimurCravtov/Readahead/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9P5XVC570V1F) · [Sponsor](https://github.com/sponsors/TimurCravtov)
+<br>**[Try it live in your browser](https://readahead.someshelf.com)** · [Website](https://timurcravtov.github.io/Readahead/) · [Plugins](https://timurcravtov.github.io/ReadaheadPluginStore/) · [Download](https://github.com/TimurCravtov/Readahead/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9P5XVC570V1F) · [Sponsor](https://github.com/sponsors/TimurCravtov)
 
 <a href="https://apps.microsoft.com/detail/9P5XVC570V1F"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get it from Microsoft" width="180" /></a>
 
@@ -51,6 +51,7 @@ Opens the books you have · keeps your place and notes · syncs through Google D
 - [Features](#features)
 - [Download](#download)
 - [Sync](#sync)
+- [Plugins](#plugins)
 - [Developing](#developing)
 - [Website](#website)
 - [Built with](#built-with)
@@ -81,13 +82,41 @@ Get the [latest release](https://github.com/TimurCravtov/Readahead/releases/late
 
 - **Windows:** the `-setup.exe` installer, or [Readahead in the Microsoft Store](https://apps.microsoft.com/detail/9P5XVC570V1F),
   which keeps it up to date by itself.
+- **Mac** (macOS 13.3 or newer, Apple silicon and Intel): the `.dmg`. If the Mac will not open it the first time, close the
+  warning and press **Open Anyway** in System Settings → Privacy & Security.
+- **Linux:** the `.AppImage` for any distribution, the `.deb` for Debian and Ubuntu, or the `.rpm` for Fedora and openSUSE,
+  each for x64 and arm64.
 - **Android:** the `.apk` (64-bit phones). Open it, and allow your browser to install apps if asked.
+- **iPhone and iPad:** see below.
 
 The app tells you when there is a newer version.
+
+### iPhone and iPad
+
+Readahead is not in the App Store yet. It needs iOS 16.4 or newer, and a tool that installs apps with your own Apple ID:
+
+1. Install [AltStore](https://altstore.io) or [SideStore](https://sidestore.io).
+2. Add this source to it: `https://github.com/TimurCravtov/Readahead/releases/latest/download/altstore.json`
+3. Install Readahead from there. Its updates come the same way.
+
+You can also sideload the `.ipa` from the release yourself. With a free Apple ID, iOS stops the app after 7 days unless the
+tool refreshes it.
 
 ## Sync
 
 Books, folders, tags, reading position, highlights and bookmarks can be kept in step across devices, through Google Drive (a "Readahead" folder in My Drive; it counts towards your Drive storage and Readahead can only see files it created itself), a WebDAV server of your own (a "Readahead" folder at the address you give; not in the web version, as servers do not let web pages in) or any folder that something else keeps in sync (Dropbox, Syncthing, Google Drive for desktop...). Several can be connected at once: each holds a full copy, and a device connected to two carries changes from one to the other. A plugin on one device is offered on the others, with its settings and what it saved; it is not installed by itself. Removing a book removes it on every device; importing it again brings it back.
+
+## Plugins
+
+Plugins are small programs that add to Readahead. Settings → Plugins lists the ones you can install, and shows what each may do first.
+
+| Plugin | What it does |
+| --- | --- |
+| [Dictionary](https://timurcravtov.github.io/ReadaheadPluginStore/Dictionary/) | Looks up a word while you read, and keeps the ones worth remembering. |
+| [FixationReader](https://timurcravtov.github.io/ReadaheadPluginStore/FixationReader/) | Bolds the first letters of every word, like bionic reading. |
+| [Voice notes](https://timurcravtov.github.io/ReadaheadPluginStore/VoiceNotes/) | Records a voice note on a sentence, and plays it back where you left it. |
+
+**[See all plugins](https://timurcravtov.github.io/ReadaheadPluginStore/)**, or make one: it is plain JavaScript, with nothing to build. The format, the API and how to get it into the store are in the [plugin store's repository](https://github.com/TimurCravtov/ReadaheadPluginStore#contributing). How they work inside the app is in [`docs/plugins.md`](docs/plugins.md).
 
 ## Developing
 

@@ -22,6 +22,7 @@ const PLACEHOLDERS: Record<string, string> = {
   issues: `${REPO}/issues`,
   sponsor: config.sponsor,
   webApp: config.webApp,
+  plugins: config.plugins,
 }
 /** Fills in {{site}}, {{repo}} and the rest in text from src/i18n and src/fragments. */
 export const fill = (text: string) =>

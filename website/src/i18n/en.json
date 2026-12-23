@@ -1,9 +1,9 @@
 {
   "home": {
-    "title": "Readahead: free EPUB and PDF reader for Windows and Android",
-    "description": "Readahead is a free, open source ebook reader for Windows and Android. Read EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT and Markdown with highlights, notes, bookmarks, themes and sync between devices.",
-    "ogTitle": "Readahead: free EPUB and PDF reader for Windows and Android",
-    "ogDescription": "A free ebook reader for Windows and Android: EPUB, PDF, MOBI and more, with highlights, bookmarks and sync.",
+    "title": "Readahead: free EPUB and PDF reader for Windows, Mac, Linux and Android",
+    "description": "Readahead is a free, open source ebook reader for Windows, Mac, Linux, Android, iPhone and iPad. Read EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT and Markdown with highlights, notes, bookmarks, themes and sync between devices.",
+    "ogTitle": "Readahead: free EPUB and PDF reader for Windows, Mac, Linux and Android",
+    "ogDescription": "A free ebook reader for Windows, Mac, Linux, Android, iPhone and iPad: EPUB, PDF, MOBI and more, with highlights, bookmarks and sync.",
     "ogImageAlt": "Readahead on two phones: a library of classic novels, and a page with highlights",
     "ogLocale": "en_US",
     "ld": [
@@ -11,11 +11,11 @@
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "Readahead",
-        "description": "A free, open source ebook reader for Windows and Android that opens EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT and Markdown, with highlights, bookmarks, themes and sync between devices.",
+        "description": "A free, open source ebook reader for Windows, Mac, Linux, Android, iPhone and iPad that opens EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT and Markdown, with highlights, bookmarks, themes and sync between devices.",
         "url": "{{site}}/",
         "image": "{{site}}/og.jpg",
         "applicationCategory": "ReferenceApplication",
-        "operatingSystem": "Windows 10, Windows 11, Android",
+        "operatingSystem": "Windows 10, Windows 11, macOS 13.3, Linux, Android, iOS 16.4",
         "downloadUrl": "{{repo}}/releases/latest",
         "offers": {
           "@type": "Offer",
@@ -58,7 +58,7 @@
             "name": "Can I read on my phone and my computer and keep my place?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. Turn on sync with Google Drive or with a folder that Dropbox, OneDrive or Syncthing keeps in step, and your books, reading position, highlights and bookmarks follow you between Windows and Android."
+              "text": "Yes. Turn on sync with Google Drive or with a folder that Dropbox, OneDrive or Syncthing keeps in step, and your books, reading position, highlights and bookmarks follow you from one device to another."
             }
           },
           {
@@ -74,7 +74,7 @@
             "name": "Is there a version for iPhone, Mac or Linux?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Not yet. Readahead is made for Windows 10 and 11 and for Android phones."
+              "text": "Yes. The Mac app needs macOS 13.3 or newer, on Apple silicon or Intel. For Linux there are AppImage, .deb and .rpm files. On an iPhone or iPad with iOS 16.4 or newer, install it with AltStore or SideStore: it is not in the App Store yet."
             }
           }
         ]
@@ -87,13 +87,14 @@
     "reading": "Reading",
     "notes": "Notes",
     "sync": "Sync",
+    "plugins": "Plugins",
     "faq": "FAQ",
     "get": "Download"
   },
   "languageLabel": "Language: English",
   "hero": {
     "title": "A light, fast ebook reader.",
-    "lead": "Readahead is a free ebook reader for Windows and Android. It opens the EPUB, PDF and other books you already have, keeps your place, highlights and bookmarks, and follows you between devices. It starts quickly, stays out of the way and keeps your library on your own machine.",
+    "lead": "Readahead is a free ebook reader for Windows, Mac, Linux, Android, iPhone and iPad. It opens the EPUB, PDF and other books you already have, keeps your place, highlights and bookmarks, and follows you between devices. It starts quickly, stays out of the way and keeps your library on your own machine.",
     "logoAlt": "Readahead logo: an open book with two watching eyes",
     "note": "Free and open source. <a href=\"{{repo}}\">Source on GitHub</a>"
   },
@@ -113,6 +114,10 @@
     "android": {
       "label": "Download for Android",
       "note": "APK, 64-bit phones"
+    },
+    "ios": {
+      "label": "Get it for iPhone and iPad",
+      "note": "With AltStore or SideStore"
     }
   },
   "changes": {
@@ -121,7 +126,7 @@
   },
   "get": {
     "title": "Get Readahead",
-    "sub": "The latest version for Windows and Android. On Android, open the downloaded file and allow your browser to install apps if asked.",
+    "sub": "The latest version for every system. On Android, open the downloaded file and allow your browser to install apps if asked.",
     "links": "<a href=\"{{repo}}/releases\">All releases</a> · <a href=\"{{repo}}#readme\">Build it yourself</a> · <a href=\"{{sponsor}}\">Support Readahead</a>"
   },
   "footer": "Readahead, an ebook reader. <a href=\"privacy.html\">Privacy Policy</a> · <a href=\"terms.html\">Terms of Service</a> · <a href=\"{{repo}}\">GitHub</a> · <a href=\"{{sponsor}}\">Sponsor</a>",

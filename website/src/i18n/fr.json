@@ -1,9 +1,9 @@
 {
   "home": {
-    "title": "Readahead : liseuse EPUB et PDF gratuite pour Windows et Android",
-    "description": "Readahead est une liseuse d'ebooks gratuite et open source pour Windows et Android. Lisez des EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT et Markdown, avec surlignages, notes, signets, thèmes et synchronisation entre appareils.",
-    "ogTitle": "Readahead : liseuse EPUB et PDF gratuite pour Windows et Android",
-    "ogDescription": "Une liseuse d'ebooks gratuite pour Windows et Android : EPUB, PDF, MOBI et plus, avec surlignages, signets et synchronisation.",
+    "title": "Readahead : liseuse EPUB et PDF gratuite pour Windows, Mac, Linux et Android",
+    "description": "Readahead est une liseuse d'ebooks gratuite et open source pour Windows, Mac, Linux, Android, iPhone et iPad. Lisez des EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT et Markdown, avec surlignages, notes, signets, thèmes et synchronisation entre appareils.",
+    "ogTitle": "Readahead : liseuse EPUB et PDF gratuite pour Windows, Mac, Linux et Android",
+    "ogDescription": "Une liseuse d'ebooks gratuite pour Windows, Mac, Linux, Android, iPhone et iPad : EPUB, PDF, MOBI et plus, avec surlignages, signets et synchronisation.",
     "ogImageAlt": "Readahead sur deux téléphones : une bibliothèque de romans classiques et une page avec des surlignages",
     "ogLocale": "fr_FR",
     "ld": [
@@ -12,11 +12,11 @@
         "@type": "SoftwareApplication",
         "name": "Readahead",
         "inLanguage": "fr",
-        "description": "Une liseuse d'ebooks gratuite et open source pour Windows et Android qui ouvre EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT et Markdown, avec surlignages, signets, thèmes et synchronisation entre appareils.",
+        "description": "Une liseuse d'ebooks gratuite et open source pour Windows, Mac, Linux, Android, iPhone et iPad qui ouvre EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT et Markdown, avec surlignages, signets, thèmes et synchronisation entre appareils.",
         "url": "{{site}}/",
         "image": "{{site}}/og.jpg",
         "applicationCategory": "ReferenceApplication",
-        "operatingSystem": "Windows 10, Windows 11, Android",
+        "operatingSystem": "Windows 10, Windows 11, macOS 13.3, Linux, Android, iOS 16.4",
         "downloadUrl": "{{repo}}/releases/latest",
         "offers": {
           "@type": "Offer",
@@ -60,7 +60,7 @@
             "name": "Puis-je lire sur mon téléphone et mon ordinateur sans perdre ma page ?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Oui. Activez la synchronisation avec Google Drive ou avec un dossier que Dropbox, OneDrive ou Syncthing garde à jour, et vos livres, votre position de lecture, vos surlignages et vos signets vous suivent entre Windows et Android."
+              "text": "Oui. Activez la synchronisation avec Google Drive ou avec un dossier que Dropbox, OneDrive ou Syncthing garde à jour, et vos livres, votre position de lecture, vos surlignages et vos signets vous suivent d'un appareil à l'autre."
             }
           },
           {
@@ -76,7 +76,7 @@
             "name": "Existe-t-il une version pour iPhone, Mac ou Linux ?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Pas encore. Readahead est fait pour Windows 10 et 11 et pour les téléphones Android."
+              "text": "Oui. Sur Mac, il faut macOS 13.3 ou plus récent, avec une puce Apple ou Intel. Pour Linux, il y a des fichiers AppImage, .deb et .rpm. Sur un iPhone ou un iPad avec iOS 16.4 ou plus récent, installez-la avec AltStore ou SideStore : elle n'est pas encore dans l'App Store."
             }
           }
         ]
@@ -89,13 +89,14 @@
     "reading": "Lecture",
     "notes": "Notes",
     "sync": "Synchro",
+    "plugins": "Extensions",
     "faq": "FAQ",
     "get": "Télécharger"
   },
   "languageLabel": "Langue: Français",
   "hero": {
     "title": "Une liseuse légère et rapide.",
-    "lead": "Readahead est une liseuse d'ebooks gratuite pour Windows et Android. Elle ouvre les EPUB, PDF et autres livres que vous avez déjà, retient votre page, garde vos surlignages et vos signets, et vous suit d'un appareil à l'autre. Elle démarre vite, sait se faire oublier et garde votre bibliothèque chez vous.",
+    "lead": "Readahead est une liseuse d'ebooks gratuite pour Windows, Mac, Linux, Android, iPhone et iPad. Elle ouvre les EPUB, PDF et autres livres que vous avez déjà, retient votre page, garde vos surlignages et vos signets, et vous suit d'un appareil à l'autre. Elle démarre vite, sait se faire oublier et garde votre bibliothèque chez vous.",
     "logoAlt": "Logo de Readahead : un livre ouvert avec deux yeux",
     "note": "Gratuit et open source. <a href=\"{{repo}}\">Code source sur GitHub</a>"
   },
@@ -115,6 +116,10 @@
     "android": {
       "label": "Télécharger pour Android",
       "note": "APK, téléphones 64 bits"
+    },
+    "ios": {
+      "label": "Installer sur iPhone et iPad",
+      "note": "Avec AltStore ou SideStore"
     }
   },
   "changes": {
@@ -123,7 +128,7 @@
   },
   "get": {
     "title": "Obtenir Readahead",
-    "sub": "La dernière version pour Windows et Android. Sur Android, ouvrez le fichier téléchargé et, si on vous le demande, autorisez votre navigateur à installer des applications.",
+    "sub": "La dernière version pour chaque système. Sur Android, ouvrez le fichier téléchargé et, si on vous le demande, autorisez votre navigateur à installer des applications.",
     "links": "<a href=\"{{repo}}/releases\">Toutes les versions</a> · <a href=\"{{repo}}#readme\">La compiler vous-même</a> · <a href=\"{{sponsor}}\">Soutenir Readahead</a>"
   },
   "footer": "Readahead, une liseuse d'ebooks. <a href=\"privacy.html\">Politique de confidentialité</a> · <a href=\"terms.html\">Conditions d'utilisation</a> · <a href=\"{{repo}}\">GitHub</a> · <a href=\"{{sponsor}}\">Soutenir</a>",
