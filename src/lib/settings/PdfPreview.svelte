@@ -13,9 +13,9 @@
   /** Turning pages, more than two go in two rows. */
   const columns = $derived(scroll ? across : across > 2 ? across / 2 : across)
   const rows = $derived(scroll ? Math.ceil((tall ? 16 : 14) / across) + 1 : across > 2 ? 2 : 1)
-  /** The first page alone, on the right of its row, so that pages 2 and 3 face each other. */
-  const apart = $derived(cover && across === 2)
-  const lead = $derived(apart && scroll ? 1 : 0)
+  /** The first page alone, so that pages 2 and 3 face each other: of two on the right of its row, of more in the middle. */
+  const apart = $derived(cover && across > 1)
+  const lead = $derived(apart && scroll ? across - 1 : 0)
   /** Turning, the screen after the cover is drawn: it shows which pages face each other. */
   const first = $derived(apart && !scroll ? 2 : 1)
   const pages = $derived(Array.from({ length: columns * rows - lead }, (_, i) => first + i))
@@ -32,9 +32,9 @@
       style:--gap={small(gap)}
       style:--row-gap={small(rowGap)}
     >
-      {#if lead}<i class="blank"></i>{/if}
+      {#if lead === 1}<i class="blank"></i>{/if}
       {#each pages as n (n)}
-        <i><b></b><b></b><b></b><b></b><span>{n}</span></i>
+        <i class:alone={lead > 1 && n === 1}><b></b><b></b><b></b><b></b><span>{n}</span></i>
       {/each}
     </div>
   </div>
@@ -64,9 +64,10 @@
   }
   .pages i {
     position: relative; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 9%;
-    aspect-ratio: 5 / 7; width: var(--page); overflow: hidden; padding: 0 13%; border-radius: 3px;
+    aspect-ratio: 5 / 7; width: var(--page); overflow: hidden; padding: 0 calc(var(--page) * 0.13); border-radius: 3px;
     background: var(--bg); box-shadow: 0 1px 4px rgb(0 0 0 / 0.22); font-style: normal;
   }
+  .pages i.alone { grid-column: 1 / -1; justify-self: center; }
   .pages i.blank { background: transparent; box-shadow: none; }
   .pages b { height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--fg) 18%, transparent); }
   .pages b:nth-of-type(4) { width: 60%; }

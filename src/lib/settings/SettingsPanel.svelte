@@ -364,7 +364,7 @@
             <button class="align" class:active={pdfAcross === n} aria-pressed={pdfAcross === n} onclick={() => setPdfView(pdfScroll, n)}>{n}</button>
           {/each}
         </div>
-        {#if pdfAcross === 2}
+        {#if pdfAcross > 1}
           <p class="choice-label">{t('set.pdfCover')}</p>
           {@render choices(PDF_COVERS, pdfNow.pdfCover, (pdfCover) => updatePdf(pdf, { pdfCover }), '', t('set.pdfCover'))}
           {#if pdfNow.pdfCover === 'auto'}

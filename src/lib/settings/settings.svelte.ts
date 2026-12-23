@@ -159,7 +159,7 @@ export const PAGE_TURNS: { id: PageTurnName; label: string; ms: number }[] = [
   { id: 'slow', label: t('turn.slow'), ms: 500 },
 ]
 
-/** Two PDF pages side by side: whether the first is on its own, as a cover. 'auto': as the PDF itself suggests (formats/pdfCover.ts). */
+/** PDF pages side by side: whether the first is on its own, as a cover. 'auto': as the PDF itself suggests (formats/pdfCover.ts). */
 export type PdfCover = 'auto' | 'alone' | 'paired'
 export const PDF_COVERS: { id: PdfCover; label: string }[] = [
   { id: 'auto', label: t('set.pdfCover.auto') },

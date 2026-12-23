@@ -55,7 +55,7 @@ export class FixedLayout extends HTMLElement {
     #turn = 0
     #scroll = false
     // Readahead patch: how the pages are arranged (see setLayout). `across`: the pages in a row when scrolling, or on
-    // the screen when turning (more than two make a grid of two rows). `cover`: with two across, the first page is
+    // the screen when turning (more than two make a grid of two rows). `cover`: with more than one, the first page is
     // alone. `gap`, `rowGap`: px between pages and between rows. `sides`: percent of the width left at each side.
     #options = { across: 1, cover: true, gap: 0, rowGap: GAP, sides: 0 }
     #arranged = false // whether options were given: the books that give none are sized as they always were
@@ -70,6 +70,7 @@ export class FixedLayout extends HTMLElement {
     #scale = 0
     #fit = 1
     #near = -1 // the page being read
+    #asked = null // the page gone to, and how far down the window was then: the one being read until it is scrolled on
     #frameRequest = 0
     constructor() {
         super()
@@ -398,6 +399,12 @@ export class FixedLayout extends HTMLElement {
             if (!this.#root.querySelector('[data-gone]')) this.style.overflow = ''
         })
     }
+    /** From a cover that fills the window to a grid of small pages, or back, the zoom of the one does not suit the other. */
+    #refit() {
+        if (typeof this.#zoom !== 'number') return
+        this.#zoom = 'fit-page'
+        this.dispatchEvent(new CustomEvent('refit'))
+    }
     // Readahead patch: the pages on screen stay until the next ones are drawn, so a turn does not flash an empty page.
     // Returns false if another turn started meanwhile.
     async #showSpread({ left, right, center, grid, side, fromRight }) {
@@ -407,6 +414,7 @@ export class FixedLayout extends HTMLElement {
             if ('next' in element.dataset) element.remove() // from a turn that never finished
         const old = [...this.#root.children]
         for (const element of old) element.dataset.leaving = ''
+        const wasGrid = !!this.#grid
         this.#left = null
         this.#right = null
         this.#center = null
@@ -418,10 +426,12 @@ export class FixedLayout extends HTMLElement {
             this.#grid = frames
             this.#side = 'grid'
             this.#portrait = false
+            if (!wasGrid) this.#refit()
             this.#render()
         } else if (center) {
             this.#center = await this.#createFrame(center)
             this.#side = 'center'
+            if (wasGrid) this.#refit()
             this.#render()
         } else {
             this.#left = await this.#createFrame(left)
@@ -496,8 +506,8 @@ export class FixedLayout extends HTMLElement {
         else if (across > 2) {
             // Readahead patch: a screen of two rows. `pages` is in reading order, `grid` as they sit, row by row.
             const columns = across / 2
-            this.#spreads = []
-            for (let i = 0; i < book.sections.length; i += across) {
+            this.#spreads = cover && book.sections.length ? [{ center: book.sections[0] }] : []
+            for (let i = this.#spreads.length; i < book.sections.length; i += across) {
                 const pages = book.sections.slice(i, i + across)
                 const cells = Array.from({ length: across }, (_, j) => pages[j] ?? null)
                 const rows = [cells.slice(0, columns), cells.slice(columns)]
@@ -598,9 +608,9 @@ export class FixedLayout extends HTMLElement {
     #sizeOfFirstPage() {
         return this.#slots[0] ?? this.book.defaultPage ?? { width: 612, height: 792 }
     }
-    /** Empty places before the first page, so that it is alone and pages 2 and 3 share a row. */
+    /** Empty places before the first page, so that it is alone in its row and pages 2 and 3 share the next. */
     get #lead() {
-        return this.#options.cover && this.#options.across === 2 ? 1 : 0
+        return this.#options.cover ? this.#options.across - 1 : 0
     }
     #rowOf(i) {
         return Math.floor((i + this.#lead) / this.#options.across)
@@ -615,6 +625,7 @@ export class FixedLayout extends HTMLElement {
         for (const slot of this.#slots) slot.dead = true
         this.#slots = []
         this.#near = -1
+        this.#asked = null
         this.#scale = 0
         this.#mounted = [0, -1]
         cancelAnimationFrame(this.#frameRequest)
@@ -646,6 +657,7 @@ export class FixedLayout extends HTMLElement {
         this.#index = index
         this.#near = index
         this.scrollTo(0, this.#slots[index].top)
+        this.#asked = { index, top: this.scrollTop }
         this.#visible()
         await this.#pageDrawn(index)
     }
@@ -668,6 +680,7 @@ export class FixedLayout extends HTMLElement {
         const page = Math.min((width * share - 2 * FIT_PAD - (across - 1) * gap) / across, FIT_MAX * share)
         this.#fit = Math.max(0.05, page / first.width)
         const scale = typeof this.#zoom === 'number' && !isNaN(this.#zoom) ? this.#zoom : this.#fit
+        const still = this.#stays()
         let anchor = null
         if (keep && this.#near >= 0 && this.#scale) {
             const slot = slots[this.#near]
@@ -684,10 +697,15 @@ export class FixedLayout extends HTMLElement {
         this.#total = top
         this.#fitMounted()
         if (anchor) this.scrollTop = anchor.slot.top + anchor.share * anchor.slot.rowHeight * scale
+        if (still) this.#asked.top = this.scrollTop
         // A zoom is followed by the caller's own scrolling, which puts the spot under the pointer back by measuring a page
         // that is on screen: the pages must stay as they are until then.
         if (zooming) requestAnimationFrame(() => this.#visible())
         else this.#visible()
+    }
+    /** Whether the window is still where it was put to show the page asked for. */
+    #stays() {
+        return !!this.#asked && Math.abs(this.scrollTop - this.#asked.top) < 2
     }
     /** The sizes of the pages that are elements, and of the room kept for those that are not. */
     #fitMounted() {
@@ -702,7 +720,8 @@ export class FixedLayout extends HTMLElement {
             Object.assign(slot.element.style, {
                 width: `${slot.width * scale}px`, height: `${slot.height * scale}px`, marginBottom: `${rowGap}px`,
                 gridRow: `${this.#rowOf(i) - firstRow + 2}`,
-                gridColumn: `${this.rtl ? across - column : column + 1}`,
+                // A cover of two across is where a right-hand page is; of more, in the middle.
+                gridColumn: !i && this.#lead > 1 ? '1 / -1' : `${this.rtl ? across - column : column + 1}`,
             })
             if (slot.frame) this.#place(slot.frame, scale)
         }
@@ -782,9 +801,11 @@ export class FixedLayout extends HTMLElement {
                 slot.frame = null
             }
         }
-        const reading = at(top + height / 3)
+        // A third down the window, or in short rows the first that is more in view than not.
+        const reading = at(top + Math.min(height / 3, slots[at(top)].rowHeight * this.#scale / 2))
         // While its row is the one being read, the page asked for stays the one reported.
-        const near = this.#near >= 0 && this.#rowOf(this.#near) === this.#rowOf(reading) ? this.#near : this.#rowStart(reading)
+        const near = this.#stays() ? this.#asked.index
+            : this.#near >= 0 && this.#rowOf(this.#near) === this.#rowOf(reading) ? this.#near : this.#rowStart(reading)
         if (near !== this.#near) {
             this.#near = near
             this.#index = near
@@ -841,6 +862,7 @@ export class FixedLayout extends HTMLElement {
                 const known = this.#near
                 this.#index = this.#near = index
                 this.scrollTo({ left: this.scrollLeft, top: this.#slots[index].top })
+                this.#asked = { index, top: this.scrollTop }
                 this.#visible()
                 await this.#pageDrawn(index)
                 if (known !== index) this.#reportLocation(reason)

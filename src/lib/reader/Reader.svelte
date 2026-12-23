@@ -681,7 +681,7 @@
   const pdfId = $derived(book.format === 'pdf' ? book.id : null)
   const pdfNow = $derived(pdfFor(pdfId))
   /** Whether it matters if the first page is a cover, and the PDF is to say. */
-  const coverWanted = $derived(!!pdfId && pdfNow.pdfCover === 'auto' && pdfNow.pdfLayout !== 'single' && pdfAcrossOf(pdfNow) === 2)
+  const coverWanted = $derived(!!pdfId && pdfNow.pdfCover === 'auto' && pdfNow.pdfLayout !== 'single' && pdfAcrossOf(pdfNow) > 1)
   const findCover = () => (coverWanted ? lookForCover(book.id, (view?.book as { pdf?: PdfFile } | undefined)?.pdf) : undefined)
   // Asked for later, with the book open. (Opening, it is looked at before the first page shows.)
   $effect(() => {
@@ -906,6 +906,7 @@
     }
     // The selection handles follow the page while it moves (a swipe, a turn).
     v.renderer.addEventListener('scroll', () => selCtrl.handles && selCtrl.placeHandles())
+    v.renderer.addEventListener('refit', () => zoomCtrl.fitPage(v))
     toc = v.book.toc ?? null
     applySettings(settings)
     screens = new ScreenPages(v.book.sections)
