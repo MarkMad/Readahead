@@ -103,6 +103,8 @@ export const setPluginEnabled = (id: string, enabled: boolean) => invoke<void>('
 export const savePluginSettings = (id: string, settings: Values) => invoke<void>('plugin_save_settings', { id, settings })
 /** The plugins the reader's other devices have and this one does not, with the repository each is from. */
 export const listElsewhere = () => invoke<{ id: string; origin: string }[]>('plugins_elsewhere')
+/** Another text whenever something the plugin keeps as items changed. */
+export const itemsStamp = (id: string) => invoke<string>('plugin_items_stamp', { id })
 export const pluginStamp = (id: string) => invoke<string>('plugin_stamp', { id })
 
 /** The address of a plugin's file; '' is the page it runs in. Each plugin has a site of its own (serve.rs). */

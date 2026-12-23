@@ -14,6 +14,7 @@
   import { colorValue, listHighlights, type Highlight } from '../reader/highlights'
   import { ago, sync } from '../sync/sync.svelte'
   import CharacterList from '../characters/CharacterList.svelte'
+  import Signs from '../plugins/Signs.svelte'
   import CharacterDialog from '../characters/CharacterDialog.svelte'
   import { byAppearance, deleteCharacter, listCharacters, newCharacter, saveCharacter, type Character } from '../characters/characters'
   import { settings } from '../settings/settings.svelte'
@@ -345,11 +346,14 @@
     <ul class="places">
       {#each highlights as h (h.cfi)}
         <li class="place-row">
+          <div class="entry">
           <button onclick={() => onRead(book, h.cfi)}>
             <span class="quote" class:underline={h.style === 'underline'} style="--c: {colorValue(h.color)}">{h.text}</span>
             {#if h.note}<span class="written">{h.note}</span>{/if}
             <span class="when">{[percent(h.progress), day(h.createdAt)].filter(Boolean).join(' · ')}</span>
           </button>
+          <Signs bookId={book.id} cfi={h.cfi} --room="0.35rem 0 0.2rem" />
+          </div>
           <button class="share-quote" aria-label={t('quote.shareAction')} title={t('quote.shareAction')} onclick={() => (quoting = h.text)}>
             <Icon name="share" size={15} />
           </button>
@@ -460,7 +464,7 @@
   .move { height: auto; margin-left: 0.8rem; vertical-align: baseline; }
   .places { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.4rem; }
   .places li.place-row { display: flex; align-items: flex-start; gap: 0.25rem; }
-  .places li.place-row > button:first-child { flex: 1; min-width: 0; }
+  .entry { flex: 1; min-width: 0; }
   .places button {
     display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; width: 100%; padding: 0.7rem 0.8rem;
     border: none; border-radius: 10px; text-align: left; background: color-mix(in srgb, var(--fg) 5%, transparent);

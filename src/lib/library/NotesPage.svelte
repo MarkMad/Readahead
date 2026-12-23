@@ -15,6 +15,7 @@
   import { listAllHighlights, deleteHighlight, colorValue, type NoteEntry } from '../reader/highlights'
   import { coverUrl, type Book } from './library'
   import Icon from '../ui/Icon.svelte'
+  import Signs from '../plugins/Signs.svelte'
   import { ControlsRow, IconButton, PillSelect, SearchBox } from '../ui'
   import { exportNotes } from './exportNotes.svelte'
   import BookActions from './BookActions.svelte'
@@ -123,6 +124,7 @@
 {#snippet note(n: NoteEntry, showBook: boolean)}
   {@const b = byId.get(n.bookId)!}
   <li>
+    <div class="entry">
     <button class="note" onclick={() => onOpen(b, n.cfi)}>
       <span class="quote" class:underline={n.style === 'underline'} style="--c: {colorValue(n.color)}">{n.text}</span>
       {#if n.note}<span class="written">{n.note}</span>{/if}
@@ -132,6 +134,8 @@
         <span>{day(n.createdAt)}</span>
       </span>
     </button>
+    <Signs bookId={n.bookId} cfi={n.cfi} />
+    </div>
     <span class="del">
       <IconButton
         icon="share"
@@ -250,7 +254,7 @@
 
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.2rem; }
   li { position: relative; display: flex; align-items: flex-start; gap: 0.15rem; }
-  li .note { flex: 1; min-width: 0; }
+  .entry { flex: 1; min-width: 0; }
   /* With a mouse the note actions wait for the pointer; on a touch screen they are always there. */
   li .del { display: flex; align-items: center; gap: 0.1rem; margin-top: 0.4rem; opacity: 0; transition: opacity 100ms ease; }
   li:hover .del, li .del:focus-within { opacity: 1; }

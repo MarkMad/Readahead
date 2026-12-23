@@ -47,6 +47,16 @@ pub(super) fn list(db: &Connection, plugin: &str, kind: &str) -> Result<Map<Stri
     Ok(rows.into_iter().filter_map(|(k, v)| Some((k, serde_json::from_str(&v).ok()?))).collect())
 }
 
+/// Another text whenever one of the plugin's items was added, changed or removed, here or by a sync.
+fn stamp(db: &Connection, plugin: &str) -> Result<String, String> {
+    db.query_row(
+        "SELECT COUNT(*) || '/' || COALESCE(SUM(updated_at), 0) FROM plugin_items WHERE plugin = ?1 AND kind = ?2 AND value IS NOT NULL",
+        [plugin, DATA],
+        |r| r.get(0),
+    )
+    .map_err(err)
+}
+
 fn set(db: &Connection, plugin: &str, key: &str, value: Option<Value>) -> Result<(), String> {
     row(db, plugin)?;
     if key.is_empty() || key.chars().count() > MAX_KEY {
@@ -113,6 +123,12 @@ pub(super) fn forget(db: &Connection, plugin: &str) -> Result<(), String> {
 #[tauri::command]
 pub async fn plugin_items(lib: State<'_, Library>, id: String) -> Result<Map<String, Value>, String> {
     list(&*lib.db()?, &id, DATA)
+}
+
+/// Whether the plugin's items changed, for the app to know without reading them all (docs/plugins.md, "Signs").
+#[tauri::command]
+pub async fn plugin_items_stamp(lib: State<'_, Library>, id: String) -> Result<String, String> {
+    stamp(&*lib.db()?, &id)
 }
 
 /// Keep one item, or remove it when `value` is null.
@@ -186,6 +202,23 @@ mod tests {
         assert_eq!(gone, 1);
         assert!(set(&db, "MyPlugin", "", Some(json!(1))).is_err());
         assert!(set(&db, "MyPlugin", "big", Some(json!("x".repeat(MAX_DATA)))).is_err());
+    }
+
+    #[test]
+    fn the_stamp_is_another_after_every_change() {
+        let lib = library("items-stamp");
+        let db = lib.db().unwrap();
+        add(&db, "MyPlugin");
+        let mut seen = vec![stamp(&db, "MyPlugin").unwrap()];
+        for (key, value) in [("a", Some(json!(1))), ("b", Some(json!(1))), ("a", Some(json!(2))), ("b", None)] {
+            set(&db, "MyPlugin", key, value).unwrap();
+            let now = stamp(&db, "MyPlugin").unwrap();
+            assert!(!seen.contains(&now), "{key}: {now}");
+            seen.push(now);
+        }
+        put(&db, "MyPlugin", SETTING, "size", Some("2")).unwrap();
+        set(&db, "MyPlugin", "a", Some(json!(2))).unwrap();
+        assert_eq!(seen.last(), Some(&stamp(&db, "MyPlugin").unwrap()), "a setting and the same value are no change");
     }
 
     #[test]

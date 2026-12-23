@@ -45,6 +45,13 @@ export function listItems(db: Db, plugin: string, kind: string): Record<string, 
   return Object.fromEntries(out)
 }
 
+/** Another text whenever one of the plugin's items was added, changed or removed, here or by a sync. */
+export const itemsStamp = (db: Db, plugin: string) =>
+  db.one<{ stamp: string }>(
+    "SELECT COUNT(*) || '/' || COALESCE(SUM(updated_at), 0) AS stamp FROM plugin_items WHERE plugin = ?1 AND kind = ?2 AND value IS NOT NULL",
+    plugin, DATA,
+  )!.stamp
+
 export function setItem(db: Db, plugin: string, key: string, value: unknown) {
   if (!db.one('SELECT id FROM plugins WHERE id = ?1', plugin)) throw `There is no plugin called ${plugin}`
   if (!key || [...key].length > MAX_KEY) throw `The key of an item has 1 to ${MAX_KEY} characters`

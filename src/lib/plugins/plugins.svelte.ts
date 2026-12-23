@@ -1,4 +1,4 @@
-import { listen } from '@tauri-apps/api/event'
+import { emit, listen } from '@tauri-apps/api/event'
 import { invoke } from '@tauri-apps/api/core'
 import { untrack } from 'svelte'
 import type { Book } from '../library/library'
@@ -10,11 +10,12 @@ import { ownBook } from '../platform/bookWindows'
 import { answer, bookFor, EVENTS, here, pressed, type AddedKind, type Host, type Where } from './calls'
 import { addDecoration, decorationCss, refreshDecoration, removeDecoration } from './decorations'
 import { hasIcon, type IconName } from '../ui/Icon.svelte'
-import { listElsewhere, listPlugins, framePages, codeOf, foldersHere, fromStore, missing, pluginsHere, pluginStamp, savePluginSettings, setBusy, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
+import { listElsewhere, listPlugins, framePages, codeOf, foldersHere, fromStore, itemsStamp, missing, pluginsHere, pluginStamp, savePluginSettings, setBusy, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
 import { STORE } from './github'
 import { onReading, reading, type Kind } from './reading'
 import { openRealm, type Realm } from './realm'
 import { dropRecording, endRecording, recorder } from './recorder.svelte'
+import { keepSigns, keptSigns, type Sign } from './signs'
 import { CONTINUE, inOrder, isShown, keepWidgets, keptWidgets, widgetKey, type WidgetView } from './widgets'
 
 /** Something a plugin added (calls.ts, AddedKind). */
@@ -57,6 +58,8 @@ export const plugins = $state({
   panels: [] as Added[],
   pages: [] as Added[],
   widgets: [] as Added[],
+  /** What is said about words in books (signs.ts): where it is, is in `places`. */
+  signs: [] as Added[],
   /** What is on each widget (widgets.ts, widgetKey). */
   views: {} as Record<string, WidgetView | undefined>,
   /** The panel on show. */
@@ -74,7 +77,25 @@ export const plugins = $state({
   css: {} as Record<string, string>,
 })
 
-const KINDS = { command: 'commands', action: 'actions', bookAction: 'bookActions', panel: 'panels', page: 'pages', widget: 'widgets' } as const satisfies Record<AddedKind, string>
+const KINDS = { command: 'commands', action: 'actions', bookAction: 'bookActions', panel: 'panels', page: 'pages', widget: 'widgets', sign: 'signs' } as const satisfies Record<AddedKind, string>
+
+/** Where the signs of each are, by `plugin/id`. */
+let places = $state.raw<Record<string, Sign[]>>({})
+export interface SignAt extends Sign {
+  by: Added
+}
+const signsByBook = $derived.by(() => {
+  const books = new Map<string, Map<string, SignAt[]>>()
+  for (const by of plugins.signs)
+    for (const s of places[widgetKey(by)] ?? []) {
+      const book = books.get(s.bookId) ?? new Map<string, SignAt[]>()
+      books.set(s.bookId, book.set(s.cfi, [...(book.get(s.cfi) ?? []), { ...s, by }]))
+    }
+  return books
+})
+const NO_SIGNS: ReadonlyMap<string, SignAt[]> = new Map()
+/** What plugins have at words in a book, by the place of the words. */
+export const signsIn = (bookId: string): ReadonlyMap<string, SignAt[]> => signsByBook.get(bookId) ?? NO_SIGNS
 
 const isHere = (x: Added) => !x.where || (x.where === 'book') === bookOpen.now
 /** The pages, panels and commands that can be used now. */
@@ -144,6 +165,7 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
       if (kind === 'panel' && plugins.panel?.plugin === p.id && plugins.panel.id === id) closePanel()
       if (kind === 'page' && plugins.page?.plugin === p.id && plugins.page.id === id) closePage()
       if (kind === 'widget') dropView(key(id))
+      if (kind === 'sign') dropSigns(key(id))
       plugins[KINDS[kind]] = plugins[KINDS[kind]].filter((x) => x.plugin !== p.id || x.id !== id)
     },
     showPanel(id, on) {
@@ -164,6 +186,15 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
       if (!view) return dropView(key(id))
       plugins.views[key(id)] = view
       keepWidgets((kept) => (kept[key(id)] = { name: widget.name, icon: widget.icon, view }))
+    },
+    async placeSigns(id, signs) {
+      const sign = find('sign', id)
+      if (!sign) throw new Error(`There are no signs called ${id}`)
+      places = { ...places, [key(id)]: signs }
+      const kept = { name: sign.name, icon: sign.icon, stamp: await itemsStamp(p.id), signs }
+      if (places[key(id)] !== signs) return // taken away, or said again, in the meantime
+      keepSigns((all) => (all[key(id)] = kept))
+      await emit('plugin-signs', { plugin: p.id, key: key(id), signs, from: here })
     },
     openDialog(title, width) {
       if (plugins.dialog && plugins.dialog.plugin !== p.id) throw new Error('Another plugin has a dialog open')
@@ -207,10 +238,17 @@ function dropView(key: string) {
   keepWidgets((kept) => delete kept[key])
 }
 
+function dropSigns(key: string) {
+  const { [key]: _, ...rest } = places
+  places = rest
+  keepSigns((kept) => delete kept[key])
+}
+
 /** Take away everything a plugin added: it may have been stopped without a chance to do so. */
 function forget(id: string) {
   if (plugins.page?.plugin === id) plugins.page = null
   for (const w of plugins.widgets) if (w.plugin === id) delete plugins.views[widgetKey(w)]
+  places = Object.fromEntries(Object.entries(places).filter(([key]) => !key.startsWith(`${id}/`)))
   if (plugins.panel?.plugin === id) plugins.panel = null
   if (plugins.dialog?.plugin === id) plugins.dialog = null
   for (const list of Object.values(KINDS)) plugins[list] = plugins[list].filter((x) => x.plugin !== id)
@@ -234,7 +272,7 @@ function start(p: Plugin, key: string) {
   p.stuck = false
   plugins.status[id] = 'starting'
   plugins.errors[id] = []
-  if (!resting.delete(id)) oldWidgets(p)
+  if (!resting.delete(id)) showKept(p)
   const mine = () => runs.get(id)?.realm === realm
   const realm: Realm = openRealm({
     ...framePages(p),
@@ -258,6 +296,7 @@ function start(p: Plugin, key: string) {
       if (!mine()) return
       plugins.status[id] = 'on'
       for (const w of plugins.widgets.filter((w) => w.old && w.plugin === id)) dropView(widgetKey(w))
+      for (const s of plugins.signs.filter((s) => s.old && s.plugin === id)) dropSigns(widgetKey(s))
       for (const list of Object.values(KINDS)) plugins[list] = plugins[list].filter((x) => !x.old || x.plugin !== id)
       if (canRest(p)) keepThings(id, key)
       for (const ask of runs.get(id)!.waiting.splice(0)) ask()
@@ -287,12 +326,17 @@ function start(p: Plugin, key: string) {
   runs.set(id, { key, plugin: p, realm, waiting: [] })
 }
 
-/** Its widgets as they were when the app was last closed, until it says what is on them now. */
-function oldWidgets({ id, manifest }: Plugin) {
+/** Its widgets and signs as they were when the app was last closed, until it says what they are now. */
+function showKept({ id, manifest }: Plugin) {
   for (const [key, { name, icon, view }] of Object.entries(keptWidgets())) {
     if (!key.startsWith(`${id}/`)) continue
     plugins.widgets.push({ plugin: id, from: manifest!.name, id: key.slice(id.length + 1), name, icon, hotkey: '', where: '', old: true })
     plugins.views[key] = view
+  }
+  for (const [key, { name, icon, signs }] of Object.entries(keptSigns())) {
+    if (!key.startsWith(`${id}/`)) continue
+    plugins.signs.push({ plugin: id, from: manifest!.name, id: key.slice(id.length + 1), name, icon, hotkey: '', where: '', old: true })
+    places = { ...places, [key]: signs }
   }
 }
 
@@ -319,7 +363,7 @@ function keptThings(): Things {
 function keepThings(id: string, key: string) {
   const things: Things[string]['things'] = {}
   for (const [kind, list] of Object.entries(KINDS) as [AddedKind, (typeof KINDS)[AddedKind]][])
-    if (kind !== 'widget') things[kind] = plugins[list].filter((x) => x.plugin === id).map(({ id, name, icon, hotkey, where }) => ({ id, name, icon, hotkey, where }))
+    if (kind !== 'widget' && kind !== 'sign') things[kind] = plugins[list].filter((x) => x.plugin === id).map(({ id, name, icon, hotkey, where }) => ({ id, name, icon, hotkey, where }))
   localStorage.setItem(THINGS, JSON.stringify({ ...keptThings(), [id]: { key: thingsKey(key), things } }))
 }
 
@@ -329,10 +373,21 @@ function rest(p: Plugin, key: string): boolean {
   if (!kept || kept.key !== thingsKey(key)) return false
   for (const [kind, list] of Object.entries(kept.things) as [AddedKind, Added[]][])
     plugins[KINDS[kind]].push(...list.map((x) => ({ ...x, plugin: p.id, from: p.manifest!.name, old: true })))
-  oldWidgets(p)
+  showKept(p)
   resting.set(p.id, key)
   plugins.status[p.id] = 'resting'
   return true
+}
+
+/** A sync may have brought a resting plugin items it has not seen: if it has signs, it has to say again where they are. */
+async function wakeForSigns() {
+  const kept = Object.entries(keptSigns())
+  for (const [id, key] of [...resting]) {
+    const signs = kept.find(([k]) => k.startsWith(`${id}/`))?.[1]
+    if (!signs || (await itemsStamp(id)) === signs.stamp) continue
+    const p = plugins.list.find((p) => p.id === id)
+    if (p && resting.get(id) === key) start(p, key)
+  }
 }
 
 /** Have a plugin do something: at once, or when it has started. */
@@ -386,6 +441,7 @@ async function load() {
   plugins.elsewhere = elsewhere.filter((p) => p.origin === STORE).map((p) => p.id)
   plugins.loaded = true
   reconcile()
+  wakeForSigns().catch(console.error)
 }
 
 // ---- Events
@@ -426,6 +482,11 @@ export function runCommand(c: Added) {
 
 export function runAction(a: Added, selected: Selected) {
   tell(a.plugin, 'action', a.id, selected)
+}
+
+/** What a plugin has at words in a book was pressed. */
+export function openSign({ by, bookId, cfi }: SignAt) {
+  tell(by.plugin, 'sign', by.id, { bookId, cfi })
 }
 
 export function runBookAction(a: Added, book: Book) {
@@ -543,6 +604,10 @@ export function runPlugins(into: HTMLElement): () => void {
   }))
   keep(listen<{ id: string; from: string }>('plugin-items', ({ payload }) => {
     if (payload.from !== here) runs.get(payload.id)?.realm.tell('items')
+  }))
+  // It said where its signs are in another window, while it rests in this one.
+  keep(listen<{ plugin: string; key: string; signs: Sign[]; from: string }>('plugin-signs', ({ payload }) => {
+    if (payload.from !== here && plugins.signs.some((s) => widgetKey(s) === payload.key)) places = { ...places, [payload.key]: payload.signs }
   }))
   // A sync may have brought settings, items, or word of a plugin on another device.
   keep(listen('plugins-synced', () => {

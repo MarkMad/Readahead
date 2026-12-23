@@ -14,9 +14,11 @@
   import type { Bookmark } from './bookmarks'
   import CharacterList from '../characters/CharacterList.svelte'
   import type { Character } from '../characters/characters'
+  import Signs from '../plugins/Signs.svelte'
 
   let {
     tab,
+    bookId,
     bookmarks,
     highlights,
     characters,
@@ -35,6 +37,7 @@
     onEditCharacter,
   }: {
     tab: PanelTab
+    bookId: string
     /** Both lists arrive in book order. */
     bookmarks: Bookmark[]
     highlights: Highlight[]
@@ -223,6 +226,7 @@
                 {#if h.note}<span class="written">{h.note}</span>{/if}
                 {#if pos(h.progress)}<span class="pct where">{pos(h.progress)}</span>{/if}
               </button>
+              <Signs {bookId} cfi={h.cfi} />
               <span class="row-actions">
                 {#if onShareHighlight}
                   <button class="del" aria-label={t('quote.shareAction')} title={t('quote.shareAction')} onclick={() => onShareHighlight(h)}>

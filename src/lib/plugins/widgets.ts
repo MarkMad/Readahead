@@ -1,4 +1,5 @@
 import { settings, updateSettings } from '../settings/settings.svelte'
+import { keeper } from './kept'
 
 /** What a plugin's widget shows on the library's page (WidgetCard.svelte draws it). */
 export interface WidgetView {
@@ -52,22 +53,6 @@ export function moveWidget(keys: string[], key: string, by: -1 | 1) {
 
 // ---- What was on them last, so the page does not jump at every start while the plugins get ready
 
-const KEPT = 'plugin-widgets'
-export type Kept = Record<string, { name: string; icon: string; view: WidgetView }>
-
-export function keptWidgets(): Kept {
-  try {
-    return JSON.parse(localStorage.getItem(KEPT) ?? '{}') as Kept
-  } catch {
-    return {}
-  }
-}
-export function keepWidgets(change: (kept: Kept) => void) {
-  const kept = keptWidgets()
-  change(kept)
-  try {
-    localStorage.setItem(KEPT, JSON.stringify(kept))
-  } catch {
-    // No room: they come a moment later at the next start.
-  }
-}
+const kept = keeper<{ name: string; icon: string; view: WidgetView }>('plugin-widgets')
+export const keptWidgets = kept.read
+export const keepWidgets = kept.change

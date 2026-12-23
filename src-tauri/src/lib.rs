@@ -170,6 +170,7 @@ pub fn run() {
             plugins::plugin_data,
             plugins::plugin_save_data,
             plugins::plugin_items,
+            plugins::plugin_items_stamp,
             plugins::plugin_set_item,
             plugins::plugins_elsewhere,
             plugins::plugin_stamp,

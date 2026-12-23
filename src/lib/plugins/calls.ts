@@ -7,6 +7,7 @@ import { deleteHighlight, HIGHLIGHT_COLORS, listHighlights, saveHighlight, type 
 import { fits, savePluginSettings, valuesOf, type Plugin } from './plugins'
 import { openBook, reading, type Kind } from './reading'
 import { dropRecording, pauseRecording, recordingNow, startRecording, takeRecording } from './recorder.svelte'
+import type { Sign } from './signs'
 import type { WidgetView } from './widgets'
 
 /**
@@ -14,8 +15,8 @@ import type { WidgetView } from './widgets'
  * what comes through it was written by someone else, so every call checks what it is given.
  */
 
-/** What a plugin can add: a command, a button over selected words, a line in a book's menu, a panel, a page, a widget. */
-export type AddedKind = 'command' | 'action' | 'bookAction' | 'panel' | 'page' | 'widget'
+/** What a plugin can add: a command, a button over selected words, a line in a book's menu, a panel, a page, a widget, signs at words. */
+export type AddedKind = 'command' | 'action' | 'bookAction' | 'panel' | 'page' | 'widget' | 'sign'
 
 /** Where something can be used: anywhere, only while a book is open, or only in the library. */
 export type Where = '' | 'book' | 'library'
@@ -27,6 +28,7 @@ export interface Host {
   showPanel(id: string, on: boolean): void
   showPage(id: string, on: boolean, given?: unknown): void
   drawWidget(id: string, view: WidgetView | null): void
+  placeSigns(id: string, signs: Sign[]): Promise<void>
   openDialog(title: string, width: number): void
   sizeDialog(height: number): void
   closeDialog(): void
@@ -172,6 +174,12 @@ const widgetView = (v: unknown): WidgetView => {
   }
 }
 
+const signs = (v: unknown): Sign[] =>
+  list(v, 'What list gives back', 5000).map((s) => {
+    const { bookId, cfi, section: at, label } = record(s, 'One of the signs')
+    return { bookId: filled(bookId, 'bookId'), cfi: place(cfi), section: section(at), label: optional(label, 'label', 60) }
+  })
+
 // ---- What a plugin sees of the app's things: only fields that are described in the store's README
 
 const bookFor = (b: Book) => ({
@@ -240,6 +248,9 @@ const calls: Record<string, Call> = {
   'action.remove': ['reader:selection', (_, host, id: string) => host.remove('action', id)],
   'bookAction.add': ['library:read', (_, host, about) => host.add('bookAction', thing(about))],
   'bookAction.remove': ['library:read', (_, host, id: string) => host.remove('bookAction', id)],
+  'sign.add': ['highlights:write', (_, host, about) => host.add('sign', thing(about))],
+  'sign.remove': ['highlights:write', (_, host, id: string) => host.remove('sign', id)],
+  'sign.place': ['highlights:write', (_, host, id: string, all) => host.placeSigns(id, signs(all))],
   'dialog.open': [
     null,
     (_, host, about) => {

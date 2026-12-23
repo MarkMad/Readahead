@@ -2,6 +2,8 @@ import { untrack } from 'svelte'
 import { isMobile } from '../platform/platform'
 import { settings, updateSettings } from '../settings/settings.svelte'
 import type { FoliateRelocate, FoliateView } from '../formats/foliate'
+import { iconOf, type SignAt } from '../plugins/plugins.svelte'
+import { linesOf, type IconName } from '../ui/Icon.svelte'
 import type { CharacterPassage } from '../characters/characterController.svelte'
 import { sortByBook } from './bookmarkController.svelte'
 import { frameRect } from './domGeom'
@@ -35,18 +37,41 @@ const HANDLE_DROP = 24
 
 export const hasTextLayer = (doc: Document) => !!doc.querySelector('.textLayer')
 
-/** A highlight with a written note: a dot at the end of its last line. */
-export const withDot =
-  (shape: (rects: DOMRect[], options: never) => Element) => (rects: DOMRect[], options: { color: string }) => {
-    const svg = (name: string) => document.createElementNS('http://www.w3.org/2000/svg', name)
+type Shape = (rects: DOMRect[], options: never) => Element
+
+const svg = (name: string, attributes: Record<string, string | number> = {}) => {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', name)
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value))
+  return node
+}
+
+/** How big a plugin's sign is, and how near it a press counts, from its middle. */
+const SIGN = 7
+const SIGN_REACH = 14
+
+/**
+ * What a passage has besides its colour, at the end of its last line: a dot for a written note, and the picture of what a
+ * plugin has there, which can be pressed. Without a `shape` the passage itself is not marked.
+ */
+export const withMarks =
+  (shape: Shape | null, { noted, sign }: { noted?: boolean; sign?: IconName }) =>
+  (rects: DOMRect[], options: { color: string }) => {
     const group = svg('g')
-    group.append(shape(rects, options as never))
+    if (shape) group.append(shape(rects, options as never))
     const last = Array.from(rects).at(-1)
-    if (last) {
-      const dot = svg('circle')
-      for (const [name, value] of Object.entries({ cx: last.right, cy: last.top, r: 4, fill: options.color }))
-        dot.setAttribute(name, String(value))
-      group.append(dot)
+    if (!last) return group
+    if (noted) group.append(svg('circle', { cx: last.right, cy: last.top, r: 4, fill: options.color }))
+    if (sign) {
+      const x = last.right + (noted ? SIGN + 6 : 1)
+      const y = last.top + 1
+      const disc = svg('circle', { r: SIGN })
+      disc.setAttribute('style', 'fill: var(--accent)')
+      const lines = svg('g', { transform: 'scale(0.42) translate(-12 -12)', fill: 'none', stroke: '#fff', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })
+      lines.innerHTML = linesOf(sign)
+      const picture = svg('g', { transform: `translate(${x} ${y})` })
+      picture.append(disc, lines)
+      group.append(picture)
+      Object.assign(group, { sign: { x, y, reach: SIGN_REACH } }) // for the overlayer's hitTest
     }
     return group
   }
@@ -57,6 +82,9 @@ export function createHighlightController(opts: {
   getLastDetail: () => FoliateRelocate | null
   getPointer: () => { x: number; y: number }
   onBeforeOpen: () => void
+  /** What plugins have at words in the book, by their place. */
+  getSigns: () => ReadonlyMap<string, SignAt[]>
+  onSign: (sign: SignAt) => void
 }) {
   let highlights = $state<Highlight[]>([])
   let toolbar = $state<ToolbarState | null>(null)
@@ -106,12 +134,36 @@ export function createHighlightController(opts: {
   }
 
   async function draw(h: Highlight) {
-    await opts.getView()?.addAnnotation({ value: h.cfi, color: h.color, style: h.style, noted: !!h.note } as never)
+    await opts.getView()?.addAnnotation({ value: h.cfi, color: h.color, style: h.style, noted: !!h.note, sign: signAt(h.cfi) } as never)
+  }
+
+  const signAt = (cfi: string) => {
+    const [first] = opts.getSigns().get(cfi) ?? []
+    return first && iconOf(first.by)
+  }
+
+  /** Paint what is at a place now: a highlight, what a plugin has there, both, or nothing any more. */
+  async function redraw(cfi: string) {
+    const h = find(cfi)
+    if (h) return draw(h)
+    const sign = signAt(cfi)
+    await (sign ? opts.getView()?.addAnnotation({ value: cfi, sign } as never) : opts.getView()?.deleteAnnotation({ value: cfi }))
   }
 
   function drawSection(index: number) {
     for (const h of highlights) if (h.section === index) draw(h).catch(console.error)
+    for (const [cfi, [sign]] of opts.getSigns()) if (sign!.section === index && !find(cfi)) redraw(cfi).catch(console.error)
   }
+
+  // A plugin has something at other words than before.
+  let signed = new Set<string>()
+  $effect(() => {
+    const now = new Set(opts.getSigns().keys())
+    untrack(() => {
+      for (const cfi of new Set([...signed, ...now])) if (signed.has(cfi) !== now.has(cfi)) redraw(cfi).catch(console.error)
+      signed = now
+    })
+  })
 
   // New shades chosen in the settings: paint the highlights on screen again.
   $effect(() => {
@@ -127,7 +179,7 @@ export function createHighlightController(opts: {
   async function reload() {
     const before = highlights
     await load()
-    for (const h of before) if (!find(h.cfi)) await opts.getView()?.deleteAnnotation({ value: h.cfi })
+    for (const h of before) if (!find(h.cfi)) await redraw(h.cfi)
     for (const h of highlights) await draw(h).catch(console.error)
   }
 
@@ -167,9 +219,16 @@ export function createHighlightController(opts: {
     }
   }
 
-  function showAnnotation(value: string, range: Range) {
+  /** `onSign`: the press was on the picture of what a plugin has there, not on the words. */
+  function showAnnotation(value: string, range: Range, onSign = false) {
     highlightHitAt = Date.now()
     const h = find(value)
+    const signs = opts.getSigns().get(value) ?? []
+    // With several, or on the words, the menu has them all. Words that are not highlighted have no menu.
+    if (signs.length && (!h || (onSign && signs.length === 1))) {
+      closeToolbar()
+      return opts.onSign(signs[0]!)
+    }
     const doc = range.commonAncestorContainer.ownerDocument
     const anchor = doc && anchorOf(doc, range, opts.getPointer())
     if (!h || !doc || !anchor) return
@@ -255,7 +314,7 @@ export function createHighlightController(opts: {
 
   async function removeAt(cfi: string) {
     highlights = highlights.filter((x) => x.cfi !== cfi)
-    await opts.getView()?.deleteAnnotation({ value: cfi })
+    await redraw(cfi)
     await deleteHighlight(opts.bookId(), cfi)
   }
 
@@ -343,7 +402,7 @@ export function createHighlightController(opts: {
     reload,
     backfillProgress,
     find,
-    draw,
+    redraw,
     drawSection,
     offer,
     showAnnotation,

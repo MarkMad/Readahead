@@ -6,7 +6,7 @@ import { link } from '../plugins/link'
 import { allowsHost, readManifest } from '../plugins/manifest'
 import { readPackage, type Files } from '../plugins/package'
 import type { Ctx, Handler } from './context'
-import { DATA, forgetItems, listItems, MAX_DATA, noteSettings, setItem, takeSettings } from './pluginItems'
+import { DATA, forgetItems, itemsStamp, listItems, MAX_DATA, noteSettings, setItem, takeSettings } from './pluginItems'
 
 declare const __APP_VERSION__: string
 
@@ -147,6 +147,7 @@ const commands: Record<string, Handler> = {
   plugin_data: (ctx, { id }) => JSON.parse(ctx.db.one<{ data: string }>('SELECT data FROM plugins WHERE id = ?1', id)?.data ?? 'null'),
   plugin_save_data: (ctx, { id, data }) => ctx.db.run('UPDATE plugins SET data = ?2 WHERE id = ?1', id, toKeep(data)),
   plugin_items: (ctx, { id }) => listItems(ctx.db, id, DATA),
+  plugin_items_stamp: (ctx, { id }) => itemsStamp(ctx.db, id),
   plugin_set_item: (ctx, { id, key, value }) => setItem(ctx.db, id, key, value),
   plugins_elsewhere: (ctx) =>
     ctx.db.all(

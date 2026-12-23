@@ -20,7 +20,8 @@ each with a list.
   bolds the start of every word.
 - Sync covers plugins too: a plugin on one device is offered on the others, with its settings and what it saved, such as
   the words in your dictionary.
-- Voice notes, a plugin: select a sentence and say what you think of it. The notes sync with your library.
+- Voice notes, a plugin: select a sentence and say what you think of it. A small microphone in the book shows where your
+  notes are, and they sync with your library.
 - Readahead for Mac (Apple silicon and Intel) and for Linux (AppImage, .deb and .rpm). It updates itself, as on Windows.
 - Readahead for iPhone and iPad, to sideload with AltStore or SideStore. It is not in the App Store.
 

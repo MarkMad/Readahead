@@ -78,6 +78,8 @@
     upload: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 15v2.5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5V15"/>',
   } as const
   export type IconName = keyof typeof paths
+  /** Its lines, for a picture drawn elsewhere. */
+  export const linesOf = (name: IconName): string => paths[name]
   export const hasIcon = (name: string): name is IconName => Object.hasOwn(paths, name)
 </script>
 

@@ -63,6 +63,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
   const panels = new Map()
   const pages = new Map()
   const widgets = new Map()
+  const signs = new Map()
   const decorations = new Map()
   const listeners = new Map()
   const settingListeners = new Set()
@@ -168,6 +169,8 @@ function run({ manifest, granted, app, settings, look, code }, port) {
       await guarded(() => was.view.close?.())
       was.el.remove()
     },
+    /** What the plugin has at words in a book was pressed. */
+    sign: (id, place) => signs.get(id)?.open(place),
     /** A widget, or one of its buttons, was clicked. */
     async widget(id, at) {
       // Clicked while the plugin was not running: it has not said yet what its buttons do.
@@ -250,6 +253,16 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     }
     widget.does = does
     await call('widget.draw', id, view)
+  }
+
+  /** Ask the plugin where its signs are, and tell the app. */
+  async function placeSigns(id) {
+    const sign = signs.get(id)
+    if (!sign) return
+    const turn = (sign.turn = (sign.turn ?? 0) + 1)
+    const all = await sign.list()
+    if (signs.get(id) !== sign || sign.turn !== turn) return
+    await call('sign.place', id, all.map(({ bookId, cfi, section, label }) => ({ bookId, cfi, section, label })))
   }
 
   // ---- The look
@@ -418,6 +431,10 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     addWidget: ({ id, name, icon, render }) => ({
       ...add('widget', widgets, id, { render: fn(render, 'render'), does: [] }, { name, icon }, () => drawWidget(id)),
       refresh: () => guarded(() => drawWidget(id)),
+    }),
+    addSigns: ({ id, name, icon, list, open }) => ({
+      ...add('sign', signs, id, { list: fn(list, 'list'), open: fn(open, 'open') }, { name, icon }, () => placeSigns(id)),
+      refresh: () => guarded(() => placeSigns(id)),
     }),
     openDialog,
     notice: (message) => call('notice', String(message)),

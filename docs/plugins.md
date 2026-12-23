@@ -22,6 +22,7 @@ gets only what the reader agreed to when adding it.
 | `src/lib/plugins/plugins.svelte.ts` | What runs, what the plugins added, starting and stopping |
 | `src/lib/plugins/decorations.ts` | Marking words in the book |
 | `src/lib/backend/web/plugins/` | What Rust does, for the web version |
+| `src/lib/plugins/signs.ts` | What plugins have at words in books |
 | `src/lib/plugins/recorder.svelte.ts` | The microphone, for plugins that may record |
 | `src/lib/plugins/reading.ts` | What the reader (`Reader.svelte`) lets plugins do with the open book |
 
@@ -70,6 +71,16 @@ A plugin says what is on its widget at the top of the library, and the app draws
 would take a moment to appear and move the books down at every start. This way what was on it last is kept
 (`widgets.ts`) and is there at once. The reader puts widgets in order and hides them in the settings, the app's own
 Continue reading with them.
+
+## Signs
+
+A plugin that has something at words in a book, such as a recording, says where (`api.addSigns`). The app draws the sign:
+its picture at the end of the words, highlighted or not (`withMarks` in `highlightController.svelte.ts`), and a button in
+the menu over them and in the lists of notes (`Signs.svelte`).
+
+They are kept like widgets are (`signs.ts`), so a plugin that rests does not have to run for them. What it knows may be
+old after a sync. So the app also keeps a stamp of the plugin's items (`plugin_items_stamp`), and starts the plugin if
+that is another one now.
 
 ## The microphone
 

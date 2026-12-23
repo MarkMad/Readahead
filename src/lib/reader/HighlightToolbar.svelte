@@ -4,6 +4,7 @@
   import { isMobile } from '../platform/platform'
   import { HIGHLIGHT_COLORS, colorValue, type HighlightColor, type HighlightStyle } from './highlights'
   import { iconOf, plugins, type Added } from '../plugins/plugins.svelte'
+  import Signs from '../plugins/Signs.svelte'
 
   let {
     anchor,
@@ -11,6 +12,8 @@
     style,
     color = null,
     note = '',
+    words,
+    onSign,
     onNote,
     onStyle,
     onColor,
@@ -33,6 +36,10 @@
     color?: HighlightColor | null
     /** What is written on it. */
     note?: string
+    /** Where the words are, for what plugins have there. */
+    words: { bookId: string; cfi: string }
+    /** One of those was opened. */
+    onSign: () => void
     onNote: () => void
     onStyle: (s: HighlightStyle) => void
     onColor: (c: HighlightColor) => void
@@ -177,6 +184,7 @@
     </button>
   {/if}
   {#if note}<button class="written" onclick={onNote}>{note}</button>{/if}
+  <Signs {...words} onOpen={onSign} --room="2px" />
   {#if open}
     <div class="list" role="group" aria-label={t('plug.tab')} style="max-height: {room}px" bind:clientHeight={listHeight}>
       {#each plugins.actions as a (`${a.plugin}/${a.id}`)}

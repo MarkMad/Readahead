@@ -66,6 +66,11 @@ export class Overlayer {
     }
     hitTest({ x, y }) {
         const arr = Array.from(this.#map.entries())
+        // Readahead: a shape may have a sign beside the words that can be pressed too (`sign`, its middle and reach)
+        for (let i = arr.length - 1; i >= 0; i--) {
+            const [key, { element: { sign }, range }] = arr[i]
+            if (sign && Math.hypot(x - sign.x, y - sign.y) <= sign.reach) return [key, range, true]
+        }
         // loop in reverse to hit more recently added items first
         for (let i = arr.length - 1; i >= 0; i--) {
             const [key, obj] = arr[i]

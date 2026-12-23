@@ -17,7 +17,7 @@
   import { createBookSearch, MATCH_COLOR } from './bookSearch.svelte'
   import { createBookmarkController } from './bookmarkController.svelte'
   import { createCharacterController } from '../characters/characterController.svelte'
-  import { createHighlightController, hasTextLayer, withDot } from './highlightController.svelte'
+  import { createHighlightController, hasTextLayer, withMarks } from './highlightController.svelte'
   import { createZoomController } from './zoomController.svelte'
   import { createSelectionController } from './selectionController.svelte'
   import { createFootnoteLayout } from './footnoteLayout.svelte'
@@ -39,7 +39,7 @@
   import { screenBrightness } from '../platform/brightness'
   import { bookShown } from './openBook'
   import TitleBar from '../ui/TitleBar.svelte'
-  import Icon from '../ui/Icon.svelte'
+  import Icon, { type IconName } from '../ui/Icon.svelte'
   import HighlightToolbar from './HighlightToolbar.svelte'
   import StatusClock from './StatusClock.svelte'
   import { attachZoom } from './zoomGestures'
@@ -58,7 +58,7 @@
   import { settings, toggleTheme, marginValues, PAGE_TURNS, KEEP_AWAKE, pdfAcrossOf, type ReaderSettings } from '../settings/settings.svelte'
   import PluginButton from '../plugins/PluginButton.svelte'
   import { decoratePage } from '../plugins/decorations'
-  import { closePanel, pluginKey, plugins, runAction, tellPlugins, type Added } from '../plugins/plugins.svelte'
+  import { closePanel, openSign, pluginKey, plugins, runAction, signsIn, tellPlugins, type Added } from '../plugins/plugins.svelte'
   import { reading, setReading, type Position } from '../plugins/reading'
 
   let { book, startAt = null, onBack }: { book: Book; startAt?: string | null; onBack: () => void } = $props()
@@ -89,6 +89,8 @@
     getLastDetail: () => lastDetail,
     getPointer: () => pointer,
     onBeforeOpen: () => void (noteOpen && notePopup?.close()),
+    getSigns: () => signsIn(book.id),
+    onSign: openSign,
   })
 
   const zoomCtrl = createZoomController({
@@ -158,10 +160,7 @@
   // Search the whole book. The line stays up, and the matches marked in the text, until it is closed.
   const searchCtrl = createBookSearch({
     getView: () => view,
-    redrawHighlight(cfi) {
-      const own = hlCtrl.find(cfi)
-      if (own) void hlCtrl.draw(own)
-    },
+    redrawHighlight: (cfi) => void hlCtrl.redraw(cfi),
     onOpen() {
       drawer = null
       tocOpen = false
@@ -774,18 +773,19 @@
       const { draw: paint, annotation } = (
         e as CustomEvent<{
           draw: (shape: unknown, options: object) => void
-          annotation: { color: string; style: HighlightStyle; current?: boolean; noted?: boolean }
+          annotation: { color: string; style?: HighlightStyle; current?: boolean; noted?: boolean; sign?: IconName }
         }>
       ).detail
       if (annotation.current) return paint(Overlayer.highlight, { color: MATCH_COLOR })
       const color = colorValue(annotation.color)
       const underline = annotation.style === 'underline'
-      const shape = underline ? Overlayer.underline : Overlayer.highlight
-      paint(annotation.noted ? withDot(shape) : shape, underline ? { color, width: 2 } : { color })
+      // Without a style it is not highlighted: a plugin has something there.
+      const shape = !annotation.style ? null : underline ? Overlayer.underline : Overlayer.highlight
+      paint(withMarks(shape, annotation), underline ? { color, width: 2 } : { color })
     })
     v.addEventListener('show-annotation', (e) => {
-      const { value, range } = (e as CustomEvent<{ value: string; range: Range }>).detail
-      hlCtrl.showAnnotation(value, range)
+      const { value, range, sign } = (e as CustomEvent<{ value: string; range: Range; sign?: boolean }>).detail
+      hlCtrl.showAnnotation(value, range, sign)
     })
     v.addEventListener('external-link', openOutside)
     v.addEventListener('link', (e) => {
@@ -1235,6 +1235,7 @@
   {#if drawer && drawer !== 'plugin'}
     <AnnotationsPanel
       tab={drawer}
+      bookId={book.id}
       bookmarks={bookmarkCtrl.sorted}
       highlights={hlCtrl.sorted}
       bookmarked={bookmarkCtrl.bookmarked}
@@ -1338,6 +1339,8 @@
     color={tb.color}
     onStyle={hlCtrl.chooseStyle}
     onColor={hlCtrl.chooseColor}
+    words={{ bookId: book.id, cfi: tb.cfi }}
+    onSign={hlCtrl.closeToolbar}
     note={tb.mode === 'edit' ? (hlCtrl.find(tb.cfi)?.note ?? '') : ''}
     onNote={hlCtrl.writeNote}
     onCopy={hlCtrl.copySelection}
