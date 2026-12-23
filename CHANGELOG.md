@@ -9,6 +9,8 @@ each with a list.
 
 ## Unreleased
 
+## 0.16.0 — 2026-12-23
+
 ### New
 
 - PDF: 4, 6 or 8 pages on screen at once, or several in a row while scrolling, with the space between and around them
