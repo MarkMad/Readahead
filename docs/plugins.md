@@ -55,11 +55,18 @@ The app paints that with CSS highlights, so the page's structure stays the same.
 bookmarks and the reading position count its elements. Bold is drawn as a thin shadow of the letters, because a highlight
 cannot change their width.
 
-## Panels and dialogs
+## Panels, pages and dialogs
 
 A frame that is moved in the page starts again. So the frames all stay in one place (`PluginHost.svelte`) and are laid
-over the panel or the dialog, whose edges and title are the app's own: a plugin cannot pass its window off as one of the
-app's.
+over the panel, the page or the dialog, whose edges and title are the app's own: a plugin cannot pass its window off as
+one of the app's. A plugin has one frame, so it shows one of them at a time, with a dialog over the other two.
+
+## Widgets
+
+A plugin says what is on its widget at the top of the library, and the app draws it (`WidgetCard.svelte`). A frame there
+would take a moment to appear and move the books down at every start. This way what was on it last is kept
+(`widgets.ts`) and is there at once. The reader puts widgets in order and hides them in the settings, the app's own
+Continue reading with them.
 
 ## Windows
 

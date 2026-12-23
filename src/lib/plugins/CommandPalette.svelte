@@ -2,7 +2,7 @@
   import { t } from '../i18n'
   import Icon from '../ui/Icon.svelte'
   import { toBody } from '../ui/motion'
-  import { iconOf, plugins, runCommand, usable } from './plugins.svelte'
+  import { iconOf, kindOf, plugins, runCommand, usable } from './plugins.svelte'
 
   // What the plugins can do here, as a list to type in (Ctrl+P): their panels, then their commands.
   let query = $state('')
@@ -52,7 +52,7 @@
       bind:value={query}
     />
     <div class="list" id="plugin-commands" role="listbox" bind:this={list}>
-      {#each found as c, i (`${c.plugin}/${plugins.panels.includes(c) ? 'panel' : 'command'}/${c.id}`)}
+      {#each found as c, i (`${c.plugin}/${kindOf(c)}/${c.id}`)}
         <button id="plugin-command-{i}" role="option" aria-selected={i === at} class:at={i === at} tabindex="-1" onpointermove={() => (at = i)} onclick={() => runCommand(c)}>
           <Icon name={iconOf(c)} size={17} />
           <span class="name">{c.name}</span>

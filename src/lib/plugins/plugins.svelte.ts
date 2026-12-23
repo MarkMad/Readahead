@@ -7,12 +7,13 @@ import { lang } from '../i18n'
 import { isMobile } from '../platform/platform'
 import { isDark, settings } from '../settings/settings.svelte'
 import { ownBook } from '../platform/bookWindows'
-import { answer, bookFor, EVENTS, here, pressed, type AddedKind, type Host } from './calls'
+import { answer, bookFor, EVENTS, here, pressed, type AddedKind, type Host, type Where } from './calls'
 import { addDecoration, decorationCss, refreshDecoration, removeDecoration } from './decorations'
 import { hasIcon, type IconName } from '../ui/Icon.svelte'
 import { listPlugins, missing, pluginsHere, pluginStamp, pluginUrl, savePluginSettings, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
 import { onReading, reading, type Kind } from './reading'
 import { openRealm, type Realm } from './realm'
+import { CONTINUE, inOrder, isShown, keepWidgets, keptWidgets, widgetKey, type WidgetView } from './widgets'
 
 /** Something a plugin added (calls.ts, AddedKind). */
 export interface Added {
@@ -23,8 +24,9 @@ export interface Added {
   name: string
   icon: string
   hotkey: string
-  /** Of use only while a book is open. */
-  inBook: boolean
+  where: Where
+  /** From the last start: the plugin has not added it yet this time. */
+  old?: boolean
 }
 
 export type Status = 'starting' | 'on' | 'failed'
@@ -48,8 +50,14 @@ export const plugins = $state({
   actions: [] as Added[],
   bookActions: [] as Added[],
   panels: [] as Added[],
+  pages: [] as Added[],
+  widgets: [] as Added[],
+  /** What is on each widget (widgets.ts, widgetKey). */
+  views: {} as Record<string, WidgetView | undefined>,
   /** The panel on show. */
   panel: null as Added | null,
+  /** The page on show, over the whole window. */
+  page: null as Added | null,
   /** The dialog on show, and how tall what is in it is. */
   dialog: null as { plugin: string; from: string; title: string; width: number; height: number } | null,
   /** The list of commands is open. */
@@ -61,10 +69,14 @@ export const plugins = $state({
   css: {} as Record<string, string>,
 })
 
-const KINDS = { command: 'commands', action: 'actions', bookAction: 'bookActions', panel: 'panels' } as const satisfies Record<AddedKind, string>
+const KINDS = { command: 'commands', action: 'actions', bookAction: 'bookActions', panel: 'panels', page: 'pages', widget: 'widgets' } as const satisfies Record<AddedKind, string>
 
-/** The commands and panels that can be used now. */
-export const usable = () => [...plugins.panels, ...plugins.commands].filter((x) => !x.inBook || bookOpen.now)
+const isHere = (x: Added) => !x.where || (x.where === 'book') === bookOpen.now
+/** The pages, panels and commands that can be used now. */
+export const usable = () => [...plugins.pages, ...plugins.panels, ...plugins.commands].filter(isHere)
+export const pagesHere = () => plugins.pages.filter(isHere)
+/** What kind of thing it is, for a key: two kinds may use the same id. */
+export const kindOf = (x: Added) => (plugins.pages.includes(x) ? 'page' : plugins.panels.includes(x) ? 'panel' : 'command')
 /** Whether a book is open, for the screen (reading.ts is for the code). */
 const bookOpen = $state({ now: false })
 
@@ -110,7 +122,9 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
     add(kind, about) {
       const list = plugins[KINDS[kind]]
       if (list.filter((x) => x.plugin === p.id).length >= 50) throw new Error(`A plugin can add up to 50 of these`)
-      if (find(kind, about.id)) throw new Error(`There is already a ${kind} called ${about.id}`)
+      const there = find(kind, about.id)
+      if (there?.old) return void Object.assign(there, about, { from, old: false })
+      if (there) throw new Error(`There is already a ${kind} called ${about.id}`)
       const other = about.hotkey && plugins.commands.find((c) => c.hotkey === about.hotkey)
       if (other) {
         failed(p.id, `The hotkey ${about.hotkey} is already used by ${other.from}`)
@@ -120,6 +134,8 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
     },
     remove(kind, id) {
       if (kind === 'panel' && plugins.panel?.plugin === p.id && plugins.panel.id === id) closePanel()
+      if (kind === 'page' && plugins.page?.plugin === p.id && plugins.page.id === id) closePage()
+      if (kind === 'widget') dropView(key(id))
       plugins[KINDS[kind]] = plugins[KINDS[kind]].filter((x) => x.plugin !== p.id || x.id !== id)
     },
     showPanel(id, on) {
@@ -127,6 +143,19 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
       if (!panel) throw new Error(`There is no panel called ${id}`)
       if (on) openPanel(panel)
       else if (plugins.panel?.plugin === p.id && plugins.panel.id === id) closePanel()
+    },
+    showPage(id, on, given) {
+      const page = find('page', id)
+      if (!page) throw new Error(`There is no page called ${id}`)
+      if (on) openPage(page, given)
+      else if (plugins.page?.plugin === p.id && plugins.page.id === id) closePage()
+    },
+    drawWidget(id, view) {
+      const widget = find('widget', id)
+      if (!widget) throw new Error(`There is no widget called ${id}`)
+      if (!view) return dropView(key(id))
+      plugins.views[key(id)] = view
+      keepWidgets((kept) => (kept[key(id)] = { name: widget.name, icon: widget.icon, view }))
     },
     openDialog(title, width) {
       if (plugins.dialog && plugins.dialog.plugin !== p.id) throw new Error('Another plugin has a dialog open')
@@ -157,8 +186,15 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
   }
 }
 
+function dropView(key: string) {
+  delete plugins.views[key]
+  keepWidgets((kept) => delete kept[key])
+}
+
 /** Take away everything a plugin added: it may have been stopped without a chance to do so. */
 function forget(id: string) {
+  if (plugins.page?.plugin === id) plugins.page = null
+  for (const w of plugins.widgets) if (w.plugin === id) delete plugins.views[widgetKey(w)]
   if (plugins.panel?.plugin === id) plugins.panel = null
   if (plugins.dialog?.plugin === id) plugins.dialog = null
   for (const list of Object.values(KINDS)) plugins[list] = plugins[list].filter((x) => x.plugin !== id)
@@ -180,6 +216,12 @@ function start(p: Plugin, key: string) {
   const { id, manifest } = p
   plugins.status[id] = 'starting'
   plugins.errors[id] = []
+  // Its widgets as they were when the app was last closed, until it says what is on them now.
+  for (const [key, { name, icon, view }] of Object.entries(keptWidgets())) {
+    if (!key.startsWith(`${id}/`)) continue
+    plugins.widgets.push({ plugin: id, from: manifest.name, id: key.slice(id.length + 1), name, icon, hotkey: '', where: '', old: true })
+    plugins.views[key] = view
+  }
   const mine = () => runs.get(id)?.realm === realm
   const realm: Realm = openRealm({
     url: pluginUrl(p),
@@ -201,6 +243,8 @@ function start(p: Plugin, key: string) {
     onReady() {
       if (!mine()) return
       plugins.status[id] = 'on'
+      for (const w of plugins.widgets.filter((w) => w.old && w.plugin === id)) dropView(widgetKey(w))
+      plugins.widgets = plugins.widgets.filter((w) => !w.old || w.plugin !== id)
       if (reading()) send(runs.get(id)!, 'book-open', bookFor(reading()!.book))
     },
     onBroken(message) {
@@ -286,7 +330,8 @@ export function setSetting(p: Plugin, key: string, value: SettingValue) {
 
 export function runCommand(c: Added) {
   plugins.palette = false
-  if (plugins.panels.includes(c)) openPanel(c)
+  if (plugins.pages.includes(c)) openPage(c)
+  else if (plugins.panels.includes(c)) openPanel(c)
   else runs.get(c.plugin)?.realm.tell('command', c.id)
 }
 
@@ -296,6 +341,22 @@ export function runAction(a: Added, selected: Selected) {
 
 export function runBookAction(a: Added, book: Book) {
   runs.get(a.plugin)?.realm.tell('bookAction', a.id, bookFor(book))
+}
+
+/** Every widget there is for the library's page, in the reader's order; without a `widget`, the app's own. */
+export const allWidgets = (): { key: string; widget?: Added }[] =>
+  inOrder([{ key: CONTINUE }, ...plugins.widgets.map((widget) => ({ key: widgetKey(widget), widget }))], (w) => w.key)
+
+/** The ones to show now. `current`: there is a book to continue. */
+export const homeWidgets = (current: boolean) => allWidgets().filter((w) => isShown(w.key) && (w.widget ? plugins.views[w.key] : current))
+
+export function runWidget(w: Added, at: number) {
+  runs.get(w.plugin)?.realm.tell('widget', w.id, at)
+}
+
+/** The library is on show again: what its widgets say may have changed. */
+export function redrawWidgets() {
+  for (const plugin of new Set(plugins.widgets.filter((w) => !w.old).map((w) => w.plugin))) runs.get(plugin)?.realm.tell('widgets')
 }
 
 export function closeDialog() {
@@ -313,7 +374,8 @@ export const inBook = () =>
 
 export function openPanel(p: Added) {
   if (plugins.panel === p) return
-  if (plugins.panel) runs.get(plugins.panel.plugin)?.realm.tell('closePanel')
+  closePanel()
+  closePage()
   plugins.panel = p
   runs.get(p.plugin)?.realm.tell('openPanel', p.id)
 }
@@ -321,7 +383,23 @@ export function openPanel(p: Added) {
 export function closePanel() {
   const was = plugins.panel
   plugins.panel = null
-  if (was) runs.get(was.plugin)?.realm.tell('closePanel')
+  if (was) runs.get(was.plugin)?.realm.tell('closeView')
+}
+
+/** Show a page of a plugin's over the window. `given`: what the plugin wants it to open with. */
+export function openPage(p: Added, given?: unknown) {
+  closeDialog()
+  closePanel()
+  if (plugins.page && plugins.page.plugin !== p.plugin) closePage()
+  plugins.palette = false
+  plugins.page = p
+  runs.get(p.plugin)?.realm.tell('openPage', p.id, given ?? null)
+}
+
+export function closePage() {
+  const was = plugins.page
+  plugins.page = null
+  if (was) runs.get(was.plugin)?.realm.tell('closeView')
 }
 
 /** The frame a plugin runs in, among all of them. */
@@ -335,7 +413,7 @@ export function pluginKey(e: KeyboardEvent): boolean {
   // With books picked in the library, Ctrl+P pins them (SelectionBar).
   if (keys === 'ctrl+p' && usable().length && !selection.ids.length) plugins.palette = !plugins.palette
   else {
-    const c = plugins.commands.find((x) => x.hotkey === keys && (!x.inBook || bookOpen.now))
+    const c = plugins.commands.find((x) => x.hotkey === keys && isHere(x))
     if (!c) return false
     runCommand(c)
   }
@@ -380,7 +458,7 @@ export function runPlugins(into: HTMLElement): () => void {
       bookOpen.now = !!book
       if (before) tellPlugins('book-close', bookFor(before.book))
       if (book) tellPlugins('book-open', bookFor(book.book))
-      if (plugins.panel?.inBook && !book) closePanel()
+      closePage()
     }),
   )
 

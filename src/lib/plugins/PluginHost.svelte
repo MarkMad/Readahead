@@ -3,21 +3,24 @@
   import { fade } from 'svelte/transition'
   import { t } from '../i18n'
   import { openLink } from '../platform/links'
+  import BarBack from '../ui/BarBack.svelte'
   import ConfirmDialog from '../ui/ConfirmDialog.svelte'
   import Icon from '../ui/Icon.svelte'
   import { animDuration } from '../ui/motion'
+  import TitleBar from '../ui/TitleBar.svelte'
   import { settings } from '../settings/settings.svelte'
   import CommandPalette from './CommandPalette.svelte'
-  import { closeDialog, closePanel, frameOf, pluginKey, plugins, runPlugins } from './plugins.svelte'
+  import { closeDialog, closePage, closePanel, frameOf, pluginKey, plugins, runPlugins } from './plugins.svelte'
   import { reading } from './reading'
 
-  // Where a window's plugins live, for as long as the window does, and what they put over the app: a panel, a dialog, a
-  // notice, the list of commands, a link to open. A frame that is moved in the page starts again, so the plugins' frames
-  // stay where they are and are only laid over the panel or the dialog, whose edges and titles are the app's own.
+  // Where a window's plugins live, for as long as the window does, and what they put over the app: a panel, a page, a
+  // dialog, a notice, the list of commands, a link to open. A frame that is moved in the page starts again, so the
+  // plugins' frames stay where they are and are only laid over the place for them, whose edges and titles are the app's.
   let place: HTMLElement
   onMount(() => runPlugins(place))
 
   const panel = $derived(plugins.panel)
+  const page = $derived(plugins.page)
   const dialog = $derived(plugins.dialog)
   /** The title stays while the panel slides out. */
   let last = $state({ name: '', from: '' })
@@ -37,9 +40,11 @@
 
   $effect(() => {
     const inPanel = panel && frameOf(panel.plugin)
+    const inPage = page && frameOf(page.plugin)
     const inDialog = dialog && frameOf(dialog.plugin)
     for (const frame of place.querySelectorAll('iframe')) {
       frame.classList.toggle('dialog', frame === inDialog)
+      frame.classList.toggle('page', frame === inPage && frame !== inDialog)
       frame.classList.toggle('panel', frame === inPanel && frame !== inDialog)
       frame.style.cssText =
         frame === inDialog && card
@@ -50,13 +55,20 @@
   // The keyboard goes with what has just opened.
   $effect(() => {
     if (dialog) frameOf(dialog.plugin)?.focus()
+    else if (page) frameOf(page.plugin)?.focus()
     else if (panel) frameOf(panel.plugin)?.focus()
   })
 
   function keydown(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || plugins.link) return
+    if (plugins.link) return
+    if (e.key !== 'Escape') {
+      // Under a page there is still the library or a book: its keys are not for now.
+      if (page && !dialog && !plugins.palette && !/^F\d/.test(e.key)) (pluginKey(e), e.stopImmediatePropagation())
+      return
+    }
     // With a book open the reader's own Escape closes the panel, as it does the notes.
     if (dialog) closeDialog()
+    else if (page && !plugins.palette) closePage()
     else if (panel && !reading() && !plugins.palette && !document.querySelector('[aria-modal="true"]')) closePanel()
     else return
     e.stopImmediatePropagation()
@@ -74,6 +86,11 @@
     <button class="ghost nav" onclick={closePanel} title={t('ui.close')} aria-label={t('ui.close')}><Icon name="close" size={18} /></button>
   </header>
 </aside>
+
+{#if page}
+  {#snippet back()}<BarBack onclick={closePage}>{page.name}</BarBack>{/snippet}
+  <div class="sheet" role="dialog" aria-modal="true" aria-label={page.name}><TitleBar brand={false} divider={false} leading={back} /></div>
+{/if}
 
 {#if dialog && card}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -127,14 +144,22 @@
   header span { flex: 1; min-width: 0; color: var(--muted); font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   header button { margin-left: auto; flex-shrink: 0; }
   /* The frames: out of sight, or over the panel (under its header) or the dialog's card (under its title). */
-  .frames { display: contents; }
+  .frames { display: contents; --bar: 46px; }
+  :global(html.mobile) .frames { --bar: 52px; }
   .frames > :global(iframe) {
     position: fixed; top: 90px; right: 0; z-index: 13; width: min(339px, 90%); height: calc(100% - 90px); border: none;
     transform: translateX(100%); visibility: hidden; transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 220ms;
   }
   .frames > :global(iframe.panel) { transform: none; visibility: visible; transition-delay: 0s; }
   .frames > :global(iframe.dialog) { right: auto; z-index: 98; transform: none; visibility: visible; transition: none; border-radius: 0 0 18px 18px; }
-  .frames.still > :global(iframe) { transition: none; }
+  /* A page: the whole window under the title bar, which stays the app's. */
+  .sheet { position: fixed; inset: 0; z-index: 90; padding-top: env(safe-area-inset-top); background: var(--bg); }
+  .frames > :global(iframe.page) {
+    top: calc(var(--bar) + env(safe-area-inset-top)); z-index: 91; width: 100%; height: calc(100% - var(--bar) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    transform: none; visibility: visible; transition: none; animation: page 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes page { from { opacity: 0; transform: translateX(48px); } }
+  .frames.still > :global(iframe) { transition: none; animation: none; }
   .backdrop { position: fixed; inset: 0; z-index: 96; background: rgb(0 0 0 / 0.45); }
   .card {
     position: fixed; z-index: 97; overflow: hidden; border-radius: 18px; background: var(--bg); color: var(--fg);

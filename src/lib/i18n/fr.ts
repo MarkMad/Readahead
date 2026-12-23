@@ -341,6 +341,7 @@ const fr: Messages = {
   // The library page: messages, dialogs
   "quote": "« {text} »",
   "home.continueHidden": "« Reprendre la lecture » est masqué. Réactivez-le dans les Réglages.",
+  "home.widgetHidden": "« {name} » est masqué. Réactivez-le dans les réglages.",
   "home.toLibrary": "la bibliothèque",
   "home.moved": "« {title} » déplacé vers {where}",
   "home.tooDeep": "Les dossiers ont au plus {n} niveaux",
@@ -508,6 +509,9 @@ const fr: Messages = {
   "set.volumeKeys": "Tourner les pages avec les boutons de volume",
   "set.library": "Bibliothèque",
   "set.showContinue": "Afficher « Reprendre la lecture »",
+  "set.widgets": "En haut de la bibliothèque",
+  "set.moveUp": "Monter",
+  "set.moveDown": "Descendre",
   "set.ownWindow": "Ouvrir les livres dans leur propre fenêtre",
   "set.ownWindowNote": "La bibliothèque reste ouverte à côté. Tout livre peut aussi s’ouvrir dans une nouvelle fenêtre depuis son menu.",
   "set.detailsToFile": "Informations modifiées dans le fichier du livre",

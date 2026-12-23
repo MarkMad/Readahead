@@ -59,6 +59,8 @@ function run({ manifest, granted, app, settings, look }, port) {
   const actions = new Map()
   const bookActions = new Map()
   const panels = new Map()
+  const pages = new Map()
+  const widgets = new Map()
   const decorations = new Map()
   const listeners = new Map()
   const settingListeners = new Set()
@@ -129,23 +131,20 @@ function run({ manifest, granted, app, settings, look }, port) {
       const value = await call('data.load')
       for (const f of dataListeners) guarded(() => f(value))
     },
-    async openPanel(id) {
-      const panel = panels.get(id)
-      if (!panel) return
-      await asked.closePanel()
-      const el = document.createElement('div')
-      el.className = 'ra-panel'
-      document.body.append(el)
-      shown = { panel, el }
-      await panel.open(el)
-    },
-    async closePanel() {
+    openPanel: (id) => show(panels.get(id), 'ra-panel'),
+    openPage: (id, given) => show(pages.get(id), 'ra-page', given),
+    /** The panel or page on show was closed. */
+    async closeView() {
       const was = shown
       shown = null
       if (!was) return
-      await guarded(() => was.panel.close?.())
+      await guarded(() => was.view.close?.())
       was.el.remove()
     },
+    /** A widget, or one of its buttons, was clicked. */
+    widget: (id, at) => widgets.get(id)?.does[at]?.(),
+    /** The library is on show again. */
+    widgets: () => Promise.all([...widgets.keys()].map((id) => guarded(() => drawWidget(id)))),
     /** The reader closed the dialog, or it was closed from here. */
     async closeDialog() {
       const was = dialog
@@ -173,6 +172,36 @@ function run({ manifest, granted, app, settings, look }, port) {
       return out
     },
     unload: () => plugin?.onunload?.(),
+  }
+
+  /** Fill the frame with a panel or a page: one at a time. */
+  async function show(view, look, given) {
+    if (!view) return
+    await asked.closeView()
+    const el = document.createElement('div')
+    el.className = look
+    document.body.append(el)
+    shown = { view, el }
+    await view.open(el, given)
+  }
+
+  /** Ask the plugin what its widget shows now, and tell the app. What a click does stays here: the app gets its number. */
+  async function drawWidget(id) {
+    const widget = widgets.get(id)
+    if (!widget) return
+    const turn = (widget.turn = (widget.turn ?? 0) + 1)
+    const now = await widget.render()
+    if (widgets.get(id) !== widget || widget.turn !== turn) return
+    const does = []
+    const act = (f, name) => (f == null ? null : does.push(fn(f, name)) - 1)
+    let view = null
+    if (now) {
+      const { book, icon, label, title, text, progress, stats, bars, buttons = [] } = now
+      view = { book, icon, label, title, text, progress, stats, bars, open: act(now.open, 'open') }
+      view.buttons = buttons.filter(Boolean).map((b) => ({ name: b.name, icon: b.icon, run: act(b.run, 'run') }))
+    }
+    widget.does = does
+    await call('widget.draw', id, view)
   }
 
   // ---- The look
@@ -211,6 +240,7 @@ function run({ manifest, granted, app, settings, look }, port) {
     'book-open': 'library:read',
     'book-close': 'library:read',
     page: 'library:read',
+    library: 'library:read',
     section: 'reader:content',
     highlights: 'highlights:read',
     bookmarks: 'bookmarks:read',
@@ -218,14 +248,17 @@ function run({ manifest, granted, app, settings, look }, port) {
   }
 
   /** Keep `value` to be called back, tell the app about it, and give back a way to take it off again. */
-  function add(kind, map, id, value, about) {
+  function add(kind, map, id, value, about, then) {
     if (typeof id !== 'string' || !id) throw new TypeError(`A ${kind} needs an id`)
     if (map.has(id)) throw new Error(`There is already a ${kind} called ${id}`)
     map.set(id, value)
-    call(`${kind}.add`, { ...about, id }).catch((e) => {
-      map.delete(id)
-      report(e)
-    })
+    call(`${kind}.add`, { ...about, id }).then(
+      () => then && guarded(then),
+      (e) => {
+        map.delete(id)
+        report(e)
+      },
+    )
     return {
       remove() {
         if (map.get(id) !== value) return
@@ -309,6 +342,15 @@ function run({ manifest, granted, app, settings, look }, port) {
       show: () => call('panel.show', id),
       hide: () => call('panel.hide', id),
     }),
+    addPage: ({ id, name, icon, where, open, close }) => ({
+      ...add('page', pages, id, { open: fn(open, 'open'), close }, { name, icon, where }),
+      show: (given) => call('page.show', id, given ?? null),
+      hide: () => call('page.hide', id),
+    }),
+    addWidget: ({ id, name, icon, render }) => ({
+      ...add('widget', widgets, id, { render: fn(render, 'render'), does: [] }, { name, icon }, () => drawWidget(id)),
+      refresh: () => guarded(() => drawWidget(id)),
+    }),
     openDialog,
     notice: (message) => call('notice', String(message)),
 
@@ -338,6 +380,7 @@ function run({ manifest, granted, app, settings, look }, port) {
     library: {
       books: () => call('library.books'),
       book: (id) => call('library.book', id),
+      open: (id, cfi) => call('library.open', id, cfi ?? null),
     },
     highlights: {
       list: (bookId) => call('highlights.list', bookId),

@@ -41,6 +41,20 @@ export function setReading(next: Reading | null) {
   for (const f of listeners) f(next, before)
 }
 
+let opener: ((book: Book, at: string | null) => void) | null = null
+
+/** How this window opens a book (App.svelte, BookWindow.svelte), until the function given back is called. */
+export function setOpener(f: (book: Book, at: string | null) => void) {
+  opener = f
+  return () => void (opener === f && (opener = null))
+}
+
+/** Open a book for a plugin, at a place in it or where it was left. */
+export async function openBook(book: Book, at: string | null) {
+  if (now?.book.id !== book.id) opener?.(book, at)
+  else if (at) await now.goTo(at)
+}
+
 export function onReading(f: (book: Reading | null, before: Reading | null) => void) {
   listeners.add(f)
   return () => void listeners.delete(f)

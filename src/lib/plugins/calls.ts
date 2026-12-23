@@ -5,21 +5,27 @@ import { listBooks, type Book } from '../library/library'
 import { deleteBookmark, listBookmarks, saveBookmark } from '../reader/bookmarks'
 import { deleteHighlight, HIGHLIGHT_COLORS, listHighlights, saveHighlight, type HighlightColor } from '../reader/highlights'
 import { fits, savePluginSettings, valuesOf, type Plugin } from './plugins'
-import { reading, type Kind } from './reading'
+import { openBook, reading, type Kind } from './reading'
+import type { WidgetView } from './widgets'
 
 /**
  * Everything a plugin can ask the app for, and the permission each takes. This is the only door out of a plugin's frame:
  * what comes through it was written by someone else, so every call checks what it is given.
  */
 
-/** What a plugin can add: a command, a button over selected words, a line in a book's menu, a panel. */
-export type AddedKind = 'command' | 'action' | 'bookAction' | 'panel'
+/** What a plugin can add: a command, a button over selected words, a line in a book's menu, a panel, a page, a widget. */
+export type AddedKind = 'command' | 'action' | 'bookAction' | 'panel' | 'page' | 'widget'
+
+/** Where something can be used: anywhere, only while a book is open, or only in the library. */
+export type Where = '' | 'book' | 'library'
 
 /** What the store (plugins.svelte.ts) does for a plugin. */
 export interface Host {
-  add(kind: AddedKind, about: { id: string; name: string; icon: string; hotkey: string; inBook: boolean }): void
+  add(kind: AddedKind, about: { id: string; name: string; icon: string; hotkey: string; where: Where }): void
   remove(kind: AddedKind, id: string): void
   showPanel(id: string, on: boolean): void
+  showPage(id: string, on: boolean, given?: unknown): void
+  drawWidget(id: string, view: WidgetView | null): void
   openDialog(title: string, width: number): void
   sizeDialog(height: number): void
   closeDialog(): void
@@ -38,6 +44,7 @@ export const EVENTS: Record<string, string> = {
   'book-open': 'library:read',
   'book-close': 'library:read',
   page: 'library:read',
+  library: 'library:read',
   section: 'reader:content',
   highlights: 'highlights:read',
   bookmarks: 'bookmarks:read',
@@ -111,6 +118,12 @@ export function pressed(e: KeyboardEventInit): string {
   return [ctrl && 'ctrl', e.altKey && 'alt', e.shiftKey && 'shift', key].filter(Boolean).join('+')
 }
 
+const where = (v: unknown): Where => {
+  if (v == null) return ''
+  if (v !== 'book' && v !== 'library') throw new TypeError("where must be 'book' or 'library'")
+  return v
+}
+
 const thing = (v: unknown) => {
   const a = record(v, 'What is added')
   return {
@@ -118,7 +131,39 @@ const thing = (v: unknown) => {
     name: filled(a.name, 'name', 80),
     icon: optional(a.icon, 'icon', 40),
     hotkey: a.hotkey == null ? '' : hotkey(text(a.hotkey, 'hotkey', 40)),
-    inBook: a.where === 'book',
+    where: where(a.where),
+  }
+}
+
+const list = (v: unknown, what: string, most: number): unknown[] => {
+  if (v == null) return []
+  if (!Array.isArray(v) || v.length > most) throw new TypeError(`${what} must be a list of up to ${most}`)
+  return v
+}
+/** What a widget shows. The app draws it, so it is words and numbers, not a page. */
+const widgetView = (v: unknown): WidgetView => {
+  const w = record(v, 'What render gives back')
+  const act = (n: unknown) => (typeof n === 'number' ? n : null)
+  return {
+    book: w.book == null ? null : filled(w.book, 'book'),
+    icon: optional(w.icon, 'icon', 40),
+    label: optional(w.label, 'label', 80),
+    title: optional(w.title, 'title', 200),
+    text: optional(w.text, 'text', 300),
+    progress: share(w.progress, 'progress'),
+    stats: list(w.stats, 'stats', 4).map((s) => {
+      const { value, label } = record(s, 'One of the stats')
+      return { value: filled(String(value ?? ''), 'value', 20), label: optional(label, 'label', 40) }
+    }),
+    bars: list(w.bars, 'bars', 31).map((b) => {
+      const { value, label } = record(b, 'One of the bars')
+      return { value: clamp(value, 'value', 0, 1e9), label: optional(label, 'label', 20) }
+    }),
+    buttons: list(w.buttons, 'buttons', 3).map((b) => {
+      const { name, icon, run } = record(b, 'One of the buttons')
+      return { name: filled(name, 'name', 40), icon: optional(icon, 'icon', 40), run: act(run) }
+    }),
+    open: act(w.open),
   }
 }
 
@@ -179,6 +224,13 @@ const calls: Record<string, Call> = {
   'panel.remove': [null, (_, host, id: string) => host.remove('panel', id)],
   'panel.show': [null, (_, host, id: string) => host.showPanel(id, true)],
   'panel.hide': [null, (_, host, id: string) => host.showPanel(id, false)],
+  'page.add': [null, (_, host, about) => host.add('page', thing(about))],
+  'page.remove': [null, (_, host, id: string) => host.remove('page', id)],
+  'page.show': [null, (_, host, id: string, given) => host.showPage(id, true, given)],
+  'page.hide': [null, (_, host, id: string) => host.showPage(id, false)],
+  'widget.add': [null, (_, host, about) => host.add('widget', thing(about))],
+  'widget.remove': [null, (_, host, id: string) => host.remove('widget', id)],
+  'widget.draw': [null, (_, host, id: string, view) => host.drawWidget(id, view == null ? null : widgetView(view))],
   'action.add': ['reader:selection', (_, host, about) => host.add('action', thing(about))],
   'action.remove': ['reader:selection', (_, host, id: string) => host.remove('action', id)],
   'bookAction.add': ['library:read', (_, host, about) => host.add('bookAction', thing(about))],
@@ -221,6 +273,7 @@ const calls: Record<string, Call> = {
   // ---- The library
   'library.books': ['library:read', async () => (await listBooks()).map(bookFor)],
   'library.book': ['library:read', async (_p, _h, id) => bookFor(await bookOf(id))],
+  'library.open': ['library:read', async (_p, _h, id, cfi) => openBook(await bookOf(id), cfi == null ? null : place(cfi))],
 
   'highlights.list': ['highlights:read', async (_p, _h, id) => listHighlights((await bookOf(id)).id)],
   'highlights.save': [

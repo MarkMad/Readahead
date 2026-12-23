@@ -346,6 +346,7 @@ const en = {
   // The library page: messages, dialogs
   "quote": "“{text}”",
   "home.continueHidden": "Continue reading is hidden. Turn it back on in Settings.",
+  "home.widgetHidden": "“{name}” is hidden. Turn it back on in Settings.",
   "home.toLibrary": "the library",
   "home.moved": "Moved “{title}” to {where}",
   "home.tooDeep": "Folders only go {n} deep",
@@ -513,6 +514,9 @@ const en = {
   "set.volumeKeys": "Turn pages with the volume buttons",
   "set.library": "Library",
   "set.showContinue": "Show Continue reading",
+  "set.widgets": "At the top of the library",
+  "set.moveUp": "Move up",
+  "set.moveDown": "Move down",
   "set.ownWindow": "Open books in their own window",
   "set.ownWindowNote": "The library stays open beside them. Any book can also open in a new window from its menu.",
   "set.detailsToFile": "Edited details into the book's file",

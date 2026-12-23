@@ -20,6 +20,8 @@
   import { openInWindow, opensInWindows } from './lib/platform/bookWindows'
   import PluginHost from './lib/plugins/PluginHost.svelte'
   import { pluginsHere } from './lib/plugins/plugins'
+  import { setOpener } from './lib/plugins/reading'
+  import { plugins } from './lib/plugins/plugins.svelte'
 
   // The book being read, or null for the library.
   let reading = $state<Book | null>(null)
@@ -42,6 +44,8 @@
     }
     cover ? openWithCover(b.id, show) : show()
   }
+
+  onMount(() => setOpener((b, at) => read(b, at)))
 
   // Android's back button: the same as Esc in the reader (which closes whatever is open, then
   // leaves the book). In the library it closes a dialog, then leaves the notes or settings page, then goes up a folder,
@@ -79,7 +83,7 @@
       browser ? browser.open(e.payload) : window.open(e.payload)
     })
     const listener = onBackButtonPress(() => {
-      if (reading || bookMenu.id || document.querySelector('[aria-modal="true"], [role="listbox"]')) {
+      if (reading || bookMenu.id || plugins.panel || document.querySelector('[aria-modal="true"], [role="listbox"]')) {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
       } else if (libraryPage !== 'library') {
         // Up the way Esc goes (Home): a catalog's page at a time, a book's page back to where it was opened from.

@@ -2,7 +2,7 @@
   import Icon from '../ui/Icon.svelte'
   import PluginSettings from './PluginSettings.svelte'
   import { valuesOf } from './plugins'
-  import { iconOf, inBook, runCommand, setSetting } from './plugins.svelte'
+  import { iconOf, inBook, kindOf, runCommand, setSetting } from './plugins.svelte'
 
   // The plugins' tab in the settings over a book: each one's settings, so they can be changed with the page in sight,
   // and what it can do here.
@@ -16,7 +16,7 @@
     </div>
     {#if things.length}
       <div class="things">
-        {#each things as c (`${c.id}/${c.hotkey}/${c.name}`)}
+        {#each things as c (`${kindOf(c)}/${c.id}`)}
           <button onclick={() => runCommand(c)}><Icon name={iconOf(c)} size={15} /><span>{c.name}</span></button>
         {/each}
       </div>

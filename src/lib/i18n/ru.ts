@@ -341,6 +341,7 @@ const ru: Messages = {
   // The library page: messages, dialogs
   "quote": "«{text}»",
   "home.continueHidden": "«Продолжить чтение» скрыто. Вернуть можно в настройках.",
+  "home.widgetHidden": "«{name}» скрыт. Включить снова можно в настройках.",
   "home.toLibrary": "библиотеку",
   "home.moved": "«{title}» перемещена в {where}",
   "home.tooDeep": "Папки вкладываются не больше чем на {n} уровня",
@@ -508,6 +509,9 @@ const ru: Messages = {
   "set.volumeKeys": "Листать кнопками громкости",
   "set.library": "Библиотека",
   "set.showContinue": "Показывать «Продолжить чтение»",
+  "set.widgets": "Вверху библиотеки",
+  "set.moveUp": "Выше",
+  "set.moveDown": "Ниже",
   "set.ownWindow": "Открывать книги в отдельном окне",
   "set.ownWindowNote": "Библиотека остаётся открытой рядом. Любую книгу можно открыть в новом окне и из её меню.",
   "set.detailsToFile": "Изменённые сведения в файл книги",

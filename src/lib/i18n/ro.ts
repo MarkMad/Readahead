@@ -341,6 +341,7 @@ const ro: Messages = {
   // The library page: messages, dialogs
   "quote": "„{text}”",
   "home.continueHidden": "„Continuă lectura” e ascuns. Îl poți reactiva din Setări.",
+  "home.widgetHidden": "„{name}” este ascuns. Îl poți reactiva din Setări.",
   "home.toLibrary": "bibliotecă",
   "home.moved": "Am mutat „{title}” în {where}",
   "home.tooDeep": "Dosarele pot avea cel mult {n} niveluri",
@@ -508,6 +509,9 @@ const ro: Messages = {
   "set.volumeKeys": "Întoarce paginile cu butoanele de volum",
   "set.library": "Bibliotecă",
   "set.showContinue": "Arată „Continuă lectura”",
+  "set.widgets": "În partea de sus a bibliotecii",
+  "set.moveUp": "Mută mai sus",
+  "set.moveDown": "Mută mai jos",
   "set.ownWindow": "Deschide cărțile în fereastra lor",
   "set.ownWindowNote": "Biblioteca rămâne deschisă alături. Orice carte se poate deschide și într-o fereastră nouă din meniul ei.",
   "set.detailsToFile": "Detaliile modificate în fișierul cărții",

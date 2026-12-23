@@ -59,6 +59,9 @@ export interface ReaderSettings {
   footerLine: FooterLine
   /** Show the "Continue reading" card at the top of the library. */
   showContinue: boolean
+  /** The library's widgets (src/lib/plugins/widgets.ts): the order they were put in, and the ones hidden. */
+  widgetOrder: string[]
+  widgetsHidden: string[]
   /** A computer: a book opens in a window of its own, and the library stays in its window. */
   bookWindows: boolean
   /** The animation when the page turns. */
@@ -310,6 +313,8 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   footerRight: 'pagePercent',
   footerLine: 'off',
   showContinue: true,
+  widgetOrder: [],
+  widgetsHidden: [],
   bookWindows: false,
   pageTurn: 'normal',
   volumeKeys: false,
@@ -361,6 +366,7 @@ function load(): ReaderSettings {
     for (const place of ['footerLeft', 'footerMiddle', 'footerRight'] as const) if (FOOTER_ITEMS.includes(saved[place]!)) s[place] = saved[place]!
     if (FOOTER_LINES.includes(saved.footerLine!)) s.footerLine = saved.footerLine!
     if (typeof saved.showContinue === 'boolean') s.showContinue = saved.showContinue
+    for (const list of ['widgetOrder', 'widgetsHidden'] as const) if (Array.isArray(saved[list])) s[list] = saved[list].filter((k) => typeof k === 'string')
     if (typeof saved.bookWindows === 'boolean') s.bookWindows = saved.bookWindows
     if (typeof saved.animations === 'boolean') s.animations = saved.animations
     if (typeof saved.volumeKeys === 'boolean') s.volumeKeys = saved.volumeKeys

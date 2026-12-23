@@ -49,7 +49,8 @@
   import { pluginsHere } from '../plugins/plugins'
   import PluginsSection from '../plugins/PluginsSection.svelte'
   import PluginsInBook from '../plugins/PluginsInBook.svelte'
-  import { inBook } from '../plugins/plugins.svelte'
+  import { inBook, plugins } from '../plugins/plugins.svelte'
+  import WidgetList from '../plugins/WidgetList.svelte'
   import { canOpenWindows } from '../platform/bookWindows'
   import { LANGUAGES, SEARCH_ENGINES, TRANSLATORS, phoneTranslator, textApps, usableAddress } from '../lookup/lookup'
 
@@ -556,7 +557,12 @@
   {#if show('library')}
     <section>
       <h3>{t('set.library')}</h3>
-      {@render toggle(t('set.showContinue'), settings.showContinue, (showContinue) => updateSettings({ showContinue }))}
+      {#if plugins.widgets.length}
+        <p class="choice-label">{t('set.widgets')}</p>
+        <WidgetList />
+      {:else}
+        {@render toggle(t('set.showContinue'), settings.showContinue, (showContinue) => updateSettings({ showContinue }))}
+      {/if}
       {#if canOpenWindows}
         {@render toggle(t('set.ownWindow'), settings.bookWindows, (bookWindows) => updateSettings({ bookWindows }))}
         <p class="note">{t('set.ownWindowNote')}</p>
