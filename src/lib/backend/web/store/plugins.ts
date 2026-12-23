@@ -128,11 +128,11 @@ const commands: Record<string, Handler> = {
     ctx.db.run('UPDATE plugins SET granted = ?2, enabled = 1 WHERE id = ?1', id, agreed(manifest.permissions, permissions))
   },
 
-  plugin_remove(ctx, { id }) {
+  plugin_remove(ctx, { id, everywhere }) {
     ctx.db.tx(() => {
       ctx.db.run('DELETE FROM plugins WHERE id = ?1', id)
       ctx.db.run('DELETE FROM plugin_files WHERE plugin = ?1', id)
-      forgetItems(ctx.db, id)
+      forgetItems(ctx.db, id, !!everywhere)
     })
   },
 

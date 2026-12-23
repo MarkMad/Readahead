@@ -17,3 +17,4 @@ export interface Sign {
 const kept = keeper<{ name: string; icon: string; stamp: string; signs: Sign[] }>('plugin-signs')
 export const keptSigns = kept.read
 export const keepSigns = kept.change
+export const keepSignsOf = kept.onlyOf

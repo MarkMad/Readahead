@@ -34,9 +34,6 @@
       {#if m}<span class="sub">{m.version}{#if m.author}{' · '}<Developer author={m.author} url={m.authorUrl} store={fromStore(p)} />{/if}{#if status === 'starting'}{' · '}{t('plug.starting')}{/if}</span>{/if}
       {#if about}<span class="about"><About readme={p.readme} /></span>{/if}
     </span>
-    <button class="ghost nav" class:turned={open} aria-expanded={open} title={t('plug.settings')} aria-label={t('plug.settings')} onclick={() => (open = !open)}>
-      <Icon name="chevron" size={18} />
-    </button>
     <input type="checkbox" role="switch" aria-label={m?.name ?? p.id} checked={p.enabled} disabled={!m} onchange={(e) => void setPluginEnabled(p.id, e.currentTarget.checked)} />
   </div>
 
@@ -53,6 +50,13 @@
       <pre>{errors.join('\n\n')}</pre>
     </details>
   {/if}
+
+  <div class="foot">
+    <button class="small open" class:turned={open} aria-expanded={open} onclick={() => (open = !open)}>
+      {t(m?.settings.length || usesFolder ? 'plug.settings' : 'plug.permissions')}<Icon name="chevron" size={14} />
+    </button>
+    <button class="small danger" onclick={onRemove}><Icon name="trash" size={15} />{t('plug.remove')}</button>
+  </div>
 
   {#if open}
     <div class="more" transition:slide={{ duration: animDuration(200) }}>
@@ -76,10 +80,7 @@
           </ul>
         {:else}<span class="sub">{t('plug.canNothing')}</span>{/if}
       </div>
-      <div class="foot">
-        {#if p.devPath}<span class="sub path" title={p.devPath}><Icon name="folder" size={14} />{p.devPath}</span>{/if}
-        <button class="small danger" onclick={onRemove}><Icon name="trash" size={15} />{t('plug.remove')}</button>
-      </div>
+      {#if p.devPath}<span class="sub path" title={p.devPath}><Icon name="folder" size={14} />{p.devPath}</span>{/if}
     </div>
   {/if}
 </div>
@@ -97,9 +98,6 @@
   .who strong { font-weight: 600; }
   .sub { color: var(--muted); font-size: 0.8rem; line-height: 1.4; overflow-wrap: anywhere; }
   .about { font-size: 0.82rem; line-height: 1.4; }
-  .head .nav { flex-shrink: 0; width: 32px; padding: 0; justify-content: center; color: var(--muted); }
-  .head .nav > :global(svg) { transition: rotate 200ms ease; }
-  .head .nav.turned > :global(svg) { rotate: 90deg; }
   .ask, .card > .error { margin: 0.65rem 0 0; font-size: 0.84rem; line-height: 1.5; }
   .error { color: var(--danger); overflow-wrap: anywhere; }
   .errors { margin-top: 0.55rem; font-size: 0.8rem; color: var(--muted); }
@@ -114,7 +112,9 @@
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
   li { display: flex; gap: 0.5rem; font-size: 0.82rem; line-height: 1.4; }
   li > :global(svg) { flex-shrink: 0; margin-top: 0.1rem; color: var(--muted); }
-  .foot { display: flex; align-items: center; gap: 0.75rem; }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.6rem; }
+  .open > :global(svg) { rotate: 90deg; transition: rotate 200ms ease; }
+  .open.turned > :global(svg) { rotate: -90deg; }
   .path { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
   .path > :global(svg) { flex-shrink: 0; }
   .small {
@@ -122,6 +122,6 @@
     font-size: 0.8rem; font-weight: 550; color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent);
   }
   .small:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 13%, transparent); }
-  .small.danger { margin-left: auto; background: none; color: var(--muted); }
+  .small.danger { background: none; color: var(--muted); }
   .small.danger:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
 </style>

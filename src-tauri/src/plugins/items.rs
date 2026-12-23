@@ -109,9 +109,17 @@ pub(crate) fn take_settings(db: &Connection, plugin: &str) -> Result<(), String>
     Ok(())
 }
 
-/// Forget what a removed plugin kept. With sync on it stays: other devices may use it, and adding it again brings it back.
-pub(super) fn forget(db: &Connection, plugin: &str) -> Result<(), String> {
+/// Forget what a removed plugin kept. With sync on it stays: other devices may use it, and adding it again brings it
+/// back. Unless it is to be gone `everywhere`: then it is remembered as removed, which the next sync tells the others.
+pub(super) fn forget(db: &Connection, plugin: &str, everywhere: bool) -> Result<(), String> {
     if crate::sync::is_set_up(db) {
+        if everywhere {
+            db.execute(
+                "UPDATE plugin_items SET value = NULL, updated_at = MAX(?2, updated_at + 1) WHERE plugin = ?1 AND value IS NOT NULL",
+                params![plugin, now()],
+            )
+            .map_err(err)?;
+        }
         return Ok(());
     }
     db.execute("DELETE FROM plugin_items WHERE plugin = ?1", [plugin]).map_err(err)?;
@@ -234,6 +242,31 @@ mod tests {
         assert_eq!(at(), ahead + 1);
         put(&db, "P", DATA, "k", None).unwrap();
         assert_eq!(at(), ahead + 2);
+    }
+
+    #[test]
+    fn what_a_removed_plugin_kept_goes_unless_it_syncs_and_then_only_if_asked() {
+        let lib = library("items-forget");
+        let db = lib.db().unwrap();
+        let fill = || {
+            db.execute("DELETE FROM plugin_items", []).unwrap();
+            put(&db, "MyPlugin", DATA, "a", Some("1")).unwrap();
+            put(&db, "MyPlugin", SETTING, "size", Some("2")).unwrap();
+            put(&db, "Another", DATA, "a", Some("1")).unwrap();
+        };
+        let count = |what: &str| db.query_row(&format!("SELECT COUNT(*) FROM plugin_items WHERE {what}"), [], |r| r.get::<_, i64>(0)).unwrap();
+        fill();
+        forget(&db, "MyPlugin", false).unwrap();
+        assert_eq!((count("plugin = 'MyPlugin'"), count("plugin = 'Another'")), (0, 1));
+
+        db.execute("INSERT INTO meta (key, value) VALUES ('sync.provider', 'gdrive')", []).unwrap();
+        assert!(crate::sync::is_set_up(&db));
+        fill();
+        forget(&db, "MyPlugin", false).unwrap();
+        assert_eq!(count("plugin = 'MyPlugin' AND value IS NOT NULL"), 2, "for the other devices");
+        forget(&db, "MyPlugin", true).unwrap();
+        assert_eq!(count("plugin = 'MyPlugin' AND value IS NULL"), 2, "removed, and remembered as such");
+        assert_eq!(count("plugin = 'Another' AND value IS NOT NULL"), 1);
     }
 
     #[test]

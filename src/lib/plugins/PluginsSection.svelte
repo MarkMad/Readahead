@@ -69,6 +69,11 @@
       error = String(e)
     }
   }
+  function remove(p: Plugin, everywhere = false) {
+    removing = null
+    error = ''
+    void removePlugin(p.id, everywhere).catch((e) => (error = String(e)))
+  }
   async function agree() {
     if (!agreeing?.manifest) return
     await agreeToPlugin(agreeing.id, $state.snapshot(agreeing.manifest.permissions)).then(() => (agreeing = null), (e) => (error = String(e)))
@@ -129,11 +134,14 @@
 {/if}
 {#if removing}
   {@const p = removing}
+  {@const synced = syncSetUp()}
   <ConfirmDialog
     title={t('plug.removeTitle', { name: p.manifest?.name ?? p.id })}
-    message={t(syncSetUp() ? 'plug.removeSynced' : 'plug.removeText')}
-    confirmLabel={t('plug.remove')}
-    onConfirm={() => ((removing = null), void removePlugin(p.id).catch((e) => (error = String(e))))}
+    message={t(synced ? 'plug.removeSynced' : 'plug.removeText')}
+    confirmLabel={t(synced ? 'plug.removeAll' : 'plug.remove')}
+    altLabel={synced ? t('plug.removeHere') : undefined}
+    onAlt={() => remove(p)}
+    onConfirm={() => remove(p, synced)}
     onCancel={() => (removing = null)}
   />
 {/if}

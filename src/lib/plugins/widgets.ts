@@ -56,3 +56,4 @@ export function moveWidget(keys: string[], key: string, by: -1 | 1) {
 const kept = keeper<{ name: string; icon: string; view: WidgetView }>('plugin-widgets')
 export const keptWidgets = kept.read
 export const keepWidgets = kept.change
+export const keepWidgetsOf = kept.onlyOf

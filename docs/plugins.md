@@ -129,7 +129,7 @@ alone, and a problem with it holds up nothing else. It has, for each plugin:
 What stays on the device: what is kept with `api.data`, which is one piece and could only overwrite the other device's;
 the folder picked for the plugin; whether it is on. All of it is in `plugin_items` and `plugin_devices` in the library's
 database, for plugins that are not here too, so one that is added has its things at once. Removing a plugin while sync is
-set up leaves them there. After a sync, `plugins-synced` has every running plugin compare its items with the ones it saw.
+set up leaves them there, or deletes them on every device, as the reader chooses. After a sync, `plugins-synced` has every running plugin compare its items with the ones it saw.
 
 ## Starting only when needed
 

@@ -24,7 +24,7 @@ function device(...plugins) {
   const db = { all: (sql, ...p) => run(sql, p), one: (sql, ...p) => run(sql, p)[0], run: (sql, ...p) => void run(sql, p), exec: (sql) => raw.exec(sql), tx: (fn) => fn() }
   migrate(db)
   db.add = (id) => (db.run('INSERT INTO plugins (id, origin, added_at) VALUES (?1, ?2, 1)', id, 'someone/store'), takeSettings(db, id))
-  db.remove = (id) => (db.run('DELETE FROM plugins WHERE id = ?1', id), forgetItems(db, id))
+  db.remove = (id, everywhere = false) => (db.run('DELETE FROM plugins WHERE id = ?1', id), forgetItems(db, id, everywhere))
   plugins.forEach(db.add)
   return db
 }
@@ -80,6 +80,14 @@ test('a new device hears of a plugin, and has its things once it is added', asyn
   assert.deepEqual(words(b), { sea: 1 }, 'taken off one device, it stays on the other')
   a.add('Words')
   assert.deepEqual(words(a), { sea: 1 }, 'and is back with everything when added again')
+
+  a.remove('Words', true)
+  await all(place, a, b, a)
+  for (const d of [a, b]) assert.deepEqual(words(d), {}, 'what it saved is gone from every device when asked')
+  assert.equal(b.all('SELECT id FROM plugins').length, 1, 'which keep the plugin')
+  assert.ok(!new TextDecoder().decode(place.files.get('plugins.json')).includes('"value":"1"'))
+  a.add('Words')
+  assert.deepEqual([words(a), settings(a)], [{}, {}], 'and it starts empty when added again')
 })
 
 test('without sync, a removed plugin leaves nothing', () => {

@@ -18,5 +18,10 @@ export function keeper<T>(name: string) {
       // No room: it comes a moment later at the next start.
     }
   }
-  return { read, change }
+  /** Let go of what plugins showed that are no longer here. */
+  function onlyOf(plugins: Set<string>) {
+    const gone = Object.keys(read()).filter((key) => !plugins.has(key.split('/')[0]!))
+    if (gone.length) change((kept) => gone.forEach((key) => delete kept[key]))
+  }
+  return { read, change, onlyOf }
 }

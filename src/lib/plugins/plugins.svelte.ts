@@ -15,8 +15,9 @@ import { STORE } from './github'
 import { onReading, reading, type Kind } from './reading'
 import { openRealm, type Realm } from './realm'
 import { dropRecording, endRecording, recorder } from './recorder.svelte'
-import { keepSigns, keptSigns, type Sign } from './signs'
-import { CONTINUE, inOrder, isShown, keepWidgets, keptWidgets, widgetKey, type WidgetView } from './widgets'
+import { keeper } from './kept'
+import { keepSigns, keepSignsOf, keptSigns, type Sign } from './signs'
+import { CONTINUE, inOrder, isShown, keepWidgets, keepWidgetsOf, keptWidgets, widgetKey, type WidgetView } from './widgets'
 
 /** Something a plugin added (calls.ts, AddedKind). */
 export interface Added {
@@ -342,8 +343,7 @@ function showKept({ id, manifest }: Plugin) {
 
 // ---- Resting: what a plugin with `onDemand` added at its last start is shown without starting it
 
-const THINGS = 'plugin-things'
-type Things = Record<string, { key: string; things: Partial<Record<AddedKind, Omit<Added, 'plugin' | 'from'>[]>> }>
+const lastThings = keeper<{ key: string; things: Partial<Record<AddedKind, Omit<Added, 'plugin' | 'from'>[]>> }>('plugin-things')
 /** The key each resting plugin would be started with. */
 const resting = new Map<string, string>()
 
@@ -352,26 +352,18 @@ const canRest = (p: Plugin) => !!p.manifest!.onDemand && !p.devPath
 /** Its names are in the app's language, and the app may have a newer version of it. */
 const thingsKey = (key: string) => [key, lang, version].join()
 
-function keptThings(): Things {
-  try {
-    return JSON.parse(localStorage.getItem(THINGS) ?? '{}') as Things
-  } catch {
-    return {}
-  }
-}
-
 function keepThings(id: string, key: string) {
-  const things: Things[string]['things'] = {}
+  const things: ReturnType<typeof lastThings.read>[string]['things'] = {}
   for (const [kind, list] of Object.entries(KINDS) as [AddedKind, (typeof KINDS)[AddedKind]][])
     if (kind !== 'widget' && kind !== 'sign') things[kind] = plugins[list].filter((x) => x.plugin === id).map(({ id, name, icon, hotkey, where }) => ({ id, name, icon, hotkey, where }))
-  localStorage.setItem(THINGS, JSON.stringify({ ...keptThings(), [id]: { key: thingsKey(key), things } }))
+  lastThings.change((all) => (all[id] = { key: thingsKey(key), things }))
 }
 
 /** Show what the plugin adds without starting it. False if that is not known yet. */
 function rest(p: Plugin, key: string): boolean {
-  const kept = canRest(p) && keptThings()[p.id]
-  if (!kept || kept.key !== thingsKey(key)) return false
-  for (const [kind, list] of Object.entries(kept.things) as [AddedKind, Added[]][])
+  const last = canRest(p) && lastThings.read()[p.id]
+  if (!last || last.key !== thingsKey(key)) return false
+  for (const [kind, list] of Object.entries(last.things) as [AddedKind, Added[]][])
     plugins[KINDS[kind]].push(...list.map((x) => ({ ...x, plugin: p.id, from: p.manifest!.name, old: true })))
   showKept(p)
   resting.set(p.id, key)
@@ -440,6 +432,8 @@ async function load() {
   plugins.list = list
   plugins.elsewhere = elsewhere.filter((p) => p.origin === STORE).map((p) => p.id)
   plugins.loaded = true
+  const here = new Set(list.map((p) => p.id))
+  for (const only of [keepWidgetsOf, keepSignsOf, lastThings.onlyOf]) only(here)
   reconcile()
   wakeForSigns().catch(console.error)
 }

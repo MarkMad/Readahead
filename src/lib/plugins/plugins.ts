@@ -96,7 +96,8 @@ export const listPlugins = () => invoke<Plugin[]>('plugins_list')
 export const inspectPlugin = (source: Source) => invoke<Offer>('plugin_inspect', { source })
 export const installPlugin = (source: Source, permissions: string[]) => invoke<string>('plugin_install', { source, permissions })
 export const agreeToPlugin = (id: string, permissions: string[]) => invoke<void>('plugin_agree', { id, permissions })
-export const removePlugin = (id: string) => invoke<void>('plugin_remove', { id })
+/** `everywhere`: what it saved is deleted on the reader's other devices too, and not only taken off this one. */
+export const removePlugin = (id: string, everywhere = false) => invoke<void>('plugin_remove', { id, everywhere })
 /** The app waits for a plugin, or no longer does. Kept only where one that is stuck takes the app with it: on a phone. */
 export const setBusy = (id: string, busy: boolean) => void invoke('plugin_busy', { id, busy }).catch(console.error)
 export const setPluginEnabled = (id: string, enabled: boolean) => invoke<void>('plugin_set_enabled', { id, enabled })

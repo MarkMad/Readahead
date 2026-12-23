@@ -291,9 +291,10 @@ pub async fn plugin_agree(app: AppHandle, lib: State<'_, Library>, id: String, p
     Ok(())
 }
 
-/// Remove a plugin with its settings and what it kept. A folder it was loaded from is its author's, and stays.
+/// Remove a plugin with its settings and what it kept (`everywhere`: items.rs, `forget`). A folder it was loaded from is
+/// its author's, and stays.
 #[tauri::command]
-pub async fn plugin_remove(app: AppHandle, lib: State<'_, Library>, id: String) -> Result<(), String> {
+pub async fn plugin_remove(app: AppHandle, lib: State<'_, Library>, id: String, everywhere: bool) -> Result<(), String> {
     // The id becomes a path: only ever one the app gave out.
     if !is_id(&id) {
         return Err(format!("There is no plugin called {id} to remove"));
@@ -301,13 +302,14 @@ pub async fn plugin_remove(app: AppHandle, lib: State<'_, Library>, id: String) 
     {
         let db = lib.db()?;
         db.execute("DELETE FROM plugins WHERE id = ?1", [&id]).map_err(err)?;
-        forget(&db, &id)?;
+        forget(&db, &id, everywhere)?;
     }
+    // It is gone from the list, whether or not its files could be deleted.
+    changed(&app, &id, false);
     let files = lib.root.join("plugins").join(&id);
     if files.exists() {
         fs::remove_dir_all(files).map_err(err)?;
     }
-    changed(&app, &id, false);
     Ok(())
 }
 

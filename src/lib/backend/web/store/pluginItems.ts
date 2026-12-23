@@ -82,9 +82,16 @@ export function takeSettings(db: Db, plugin: string) {
   if (mine) db.run('UPDATE plugins SET settings = ?2 WHERE id = ?1', plugin, JSON.stringify({ ...JSON.parse(mine.settings), ...listItems(db, plugin, SETTING) }))
 }
 
-/** Forget what a removed plugin kept. With sync on it stays: other devices may use it, and adding it again brings it back. */
-export function forgetItems(db: Db, plugin: string) {
-  if (db.one("SELECT value FROM meta WHERE key = 'sync.provider'")) return
+/**
+ * Forget what a removed plugin kept. With sync on it stays: other devices may use it, and adding it again brings it back.
+ * Unless it is to be gone `everywhere`: then it is remembered as removed, which the next sync tells the others.
+ */
+export function forgetItems(db: Db, plugin: string, everywhere: boolean) {
+  if (db.one("SELECT value FROM meta WHERE key = 'sync.provider'")) {
+    if (everywhere)
+      db.run('UPDATE plugin_items SET value = NULL, updated_at = MAX(?2, updated_at + 1) WHERE plugin = ?1 AND value IS NOT NULL', plugin, Date.now())
+    return
+  }
   db.run('DELETE FROM plugin_items WHERE plugin = ?1', plugin)
   db.run('DELETE FROM plugin_devices WHERE plugin = ?1', plugin)
 }
