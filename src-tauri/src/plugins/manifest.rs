@@ -21,6 +21,7 @@ pub const PERMISSIONS: &[&str] = &[
     "characters:read",
     "characters:write",
     "fs:folder",
+    "microphone",
 ];
 const NETWORK: &str = "network:";
 

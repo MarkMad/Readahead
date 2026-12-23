@@ -22,6 +22,7 @@ gets only what the reader agreed to when adding it.
 | `src/lib/plugins/plugins.svelte.ts` | What runs, what the plugins added, starting and stopping |
 | `src/lib/plugins/decorations.ts` | Marking words in the book |
 | `src/lib/backend/web/plugins/` | What Rust does, for the web version |
+| `src/lib/plugins/recorder.svelte.ts` | The microphone, for plugins that may record |
 | `src/lib/plugins/reading.ts` | What the reader (`Reader.svelte`) lets plugins do with the open book |
 
 ## The wall around a plugin
@@ -69,6 +70,19 @@ A plugin says what is on its widget at the top of the library, and the app draws
 would take a moment to appear and move the books down at every start. This way what was on it last is kept
 (`widgets.ts`) and is there at once. The reader puts widgets in order and hides them in the settings, the app's own
 Continue reading with them.
+
+## The microphone
+
+A page without an origin never gets a microphone from the browser, and a plugin should not have one to itself anyway. So
+the app records (`recorder.svelte.ts`) and hands over what was recorded. It does so only while a dialog, panel or page of
+the plugin's is on screen, says so beside the title, where a plugin cannot draw, and lets go when that closes.
+
+The system or the webview asks the reader too: Android by the manifest's `RECORD_AUDIO`, Apple's by
+`NSMicrophoneUsageDescription` in `Info.plist` and `Info.ios.plist`. Linux's webview has no such question and would
+refuse, so there the app answers for it (`lib.rs`).
+
+A recording is kept as any other item, so it syncs, and counts towards the 5 MB of `api.items`: about 16 minutes of speech
+at 32 kbit/s, as text (base64) takes a third more than the sound.
 
 ## Plugins from GitHub
 

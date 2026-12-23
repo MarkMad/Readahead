@@ -8,5 +8,8 @@
 	<!-- A book opened from Files is read where it is, then copied into the library. -->
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<!-- Said by the system when a plugin that records, such as voice notes, first does. -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>To record voice notes, when you press record.</string>
 </dict>
 </plist>

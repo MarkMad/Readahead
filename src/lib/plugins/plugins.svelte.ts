@@ -14,6 +14,7 @@ import { listElsewhere, listPlugins, framePages, codeOf, foldersHere, fromStore,
 import { STORE } from './github'
 import { onReading, reading, type Kind } from './reading'
 import { openRealm, type Realm } from './realm'
+import { dropRecording, endRecording, recorder } from './recorder.svelte'
 import { CONTINUE, inOrder, isShown, keepWidgets, keptWidgets, widgetKey, type WidgetView } from './widgets'
 
 /** Something a plugin added (calls.ts, AddedKind). */
@@ -175,6 +176,7 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
     closeDialog() {
       if (plugins.dialog?.plugin === p.id) plugins.dialog = null
     },
+    isShown: () => isShowing(p.id),
     stepAside() {
       if (plugins.dialog?.plugin === p.id) closeDialog()
       if (plugins.page?.plugin === p.id) closePage()
@@ -197,6 +199,9 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
   }
 }
 
+/** Whether something of a plugin's is on screen: its dialog, panel or page. */
+const isShowing = (id: string) => [plugins.dialog, plugins.panel, plugins.page].some((x) => x?.plugin === id)
+
 function dropView(key: string) {
   delete plugins.views[key]
   keepWidgets((kept) => delete kept[key])
@@ -218,6 +223,7 @@ function stop(id: string) {
   if (!run) return
   runs.delete(id)
   forget(id)
+  dropRecording(id)
   delete plugins.status[id]
   void run.realm.stop()
 }
@@ -573,6 +579,10 @@ export function runPlugins(into: HTMLElement): () => void {
       $effect(() => {
         void settings.pluginDeveloper
         untrack(reconcile)
+      })
+      // No plugin listens on behind the reader's back.
+      $effect(() => {
+        if (recorder.plugin && !isShowing(recorder.plugin)) untrack(endRecording)
       })
       $effect(() => {
         void [settings.theme, settings.animations, settings.customTheme?.bg, settings.customTheme?.fg, settings.customTheme?.accent]

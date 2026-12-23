@@ -495,6 +495,21 @@ function run({ manifest, granted, app, settings, look, code }, port) {
       style: (css) => call('reader.style', String(css ?? '')),
     },
 
+    microphone: {
+      async record(options = {}) {
+        const { type, refused } = await call('microphone.start', options)
+        if (refused) throw Object.assign(new Error(`There is no microphone to record with (${refused})`), { reason: refused })
+        return Object.freeze({
+          type,
+          now: () => call('microphone.now'),
+          pause: () => call('microphone.pause', true),
+          resume: () => call('microphone.pause', false),
+          stop: () => call('microphone.stop'),
+          cancel: () => call('microphone.cancel'),
+        })
+      },
+    },
+
     async fetch(url, { method, headers, body } = {}) {
       const plain = headers instanceof Headers ? Object.fromEntries(headers) : headers
       const r = await call('fetch', { url: String(url), method, headers: plain ?? {}, body })

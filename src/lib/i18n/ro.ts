@@ -1021,6 +1021,8 @@ const ro: Messages = {
   "plug.charactersRead": "Citi personajele pe care le urmărești",
   "plug.charactersWrite": "Adăuga, modifica și șterge personaje",
   "plug.fsFolder": "Citi și scrie fișiere text într-un singur dosar ales de tine",
+  "plug.microphone": "Înregistra cu microfonul, doar cât timp este deschis",
+  "plug.recording": "Se înregistrează",
   "plug.network": "Comunica cu {site} și trimite acolo orice vede",
 }
 

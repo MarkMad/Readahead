@@ -1021,6 +1021,8 @@ const fr: Messages = {
   "plug.charactersRead": "Lire les personnages que vous suivez",
   "plug.charactersWrite": "Ajouter, modifier et supprimer des personnages",
   "plug.fsFolder": "Lire et écrire des fichiers texte dans un seul dossier de votre choix",
+  "plug.microphone": "Enregistrer avec le micro, seulement pendant qu’elle est ouverte",
+  "plug.recording": "Enregistrement",
   "plug.network": "Communiquer avec {site} et lui envoyer tout ce qu’elle voit",
 }
 

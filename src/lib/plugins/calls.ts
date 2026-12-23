@@ -6,6 +6,7 @@ import { deleteBookmark, listBookmarks, saveBookmark } from '../reader/bookmarks
 import { deleteHighlight, HIGHLIGHT_COLORS, listHighlights, saveHighlight, type HighlightColor } from '../reader/highlights'
 import { fits, savePluginSettings, valuesOf, type Plugin } from './plugins'
 import { openBook, reading, type Kind } from './reading'
+import { dropRecording, pauseRecording, recordingNow, startRecording, takeRecording } from './recorder.svelte'
 import type { WidgetView } from './widgets'
 
 /**
@@ -29,6 +30,8 @@ export interface Host {
   openDialog(title: string, width: number): void
   sizeDialog(height: number): void
   closeDialog(): void
+  /** Whether its dialog, panel or page is on screen. */
+  isShown(): boolean
   /** Close its page and dialog, as what is under them is wanted. */
   stepAside(): void
   decorate(id: string, styles: Record<string, unknown>[]): void
@@ -416,6 +419,31 @@ const calls: Record<string, Call> = {
   ],
   'decoration.remove': ['reader:content', (_, host, id: string) => host.undecorate(id)],
   'decoration.refresh': ['reader:content', (_, host, id: string) => host.refresh(id)],
+
+  // ---- The microphone: the app has it, and lets go of it when nothing of the plugin's is on screen
+  'microphone.start': [
+    'microphone',
+    (p, host, options) => {
+      const o = record(options, 'What to record')
+      const format = o.format ?? 'opus'
+      if (format !== 'opus' && format !== 'aac') throw new TypeError("format must be 'opus' or 'aac'")
+      if (!host.isShown()) throw new Error('A plugin can record only while its dialog, panel or page is open')
+      return startRecording(
+        p.id,
+        {
+          format,
+          bitrate: clamp(o.bitrate ?? 32_000, 'bitrate', 8000, 256_000),
+          noiseReduction: o.noiseReduction !== false,
+          most: clamp(o.most ?? 300, 'most', 1, 3600),
+        },
+        host.isShown,
+      )
+    },
+  ],
+  'microphone.now': ['microphone', (p) => recordingNow(p.id)],
+  'microphone.pause': ['microphone', (p, _, on) => pauseRecording(p.id, on === true)],
+  'microphone.stop': ['microphone', (p) => takeRecording(p.id)],
+  'microphone.cancel': ['microphone', (p) => dropRecording(p.id)],
 
   // ---- Outside the app: Rust checks these two again (plugins/net.rs, plugins/folder.rs)
   fetch: [null, (p, _, ask) => invoke('plugin_fetch', { id: p.id, ask })],

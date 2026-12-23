@@ -1026,6 +1026,8 @@ const en = {
   "plug.charactersRead": "Read the characters you keep track of",
   "plug.charactersWrite": "Add, change and delete characters",
   "plug.fsFolder": "Read and write text files in one folder you pick",
+  "plug.microphone": "Record with the microphone, only while you have it open",
+  "plug.recording": "Recording",
   "plug.network": "Talk to {site}, and send it anything it can see",
 } as const satisfies Record<string, string | Plural>
 

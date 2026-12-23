@@ -12,6 +12,7 @@
   import CommandPalette from './CommandPalette.svelte'
   import { closeDialog, closePage, closePanel, frameOf, pluginKey, plugins, runPlugins } from './plugins.svelte'
   import { reading } from './reading'
+  import { recorder } from './recorder.svelte'
 
   // Where a window's plugins live, for as long as the window does, and what they put over the app: a panel, a page, a
   // dialog, a notice, the list of commands, a link to open. A frame that is moved in the page starts again, so the
@@ -80,18 +81,23 @@
 
 <svelte:window onkeydowncapture={keydown} onkeydown={pluginKey} onresize={() => (win = { width: innerWidth, height: innerHeight })} />
 
+{#snippet listening(plugin: string | undefined)}
+  {#if recorder.plugin && recorder.plugin === plugin}<em class="listening" role="status">{t('plug.recording')}</em>{/if}
+{/snippet}
+
 <div class="frames" class:still={!settings.animations} bind:this={place}></div>
 
 <aside class:open={!!panel} class:still={!settings.animations} inert={!panel} aria-label={last.name}>
   <header>
     <h2>{last.name}</h2>
     {#if last.from !== last.name}<span>{last.from}</span>{/if}
+    {@render listening(panel?.plugin)}
     <button class="ghost nav" onclick={closePanel} title={t('ui.close')} aria-label={t('ui.close')}><Icon name="close" size={18} /></button>
   </header>
 </aside>
 
 {#if page}
-  {#snippet back()}<BarBack onclick={closePage}>{page.name}</BarBack>{/snippet}
+  {#snippet back()}<BarBack onclick={closePage}>{page.name}</BarBack>{@render listening(page.plugin)}{/snippet}
   <div class="sheet" role="dialog" aria-modal="true" aria-label={page.name}><TitleBar brand={false} divider={false} leading={back} /></div>
 {/if}
 
@@ -108,6 +114,7 @@
     <header>
       <h2>{dialog.title}</h2>
       <span>{dialog.from}</span>
+      {@render listening(dialog.plugin)}
       <button class="ghost nav" onclick={closeDialog} title="{t('ui.close')} (Esc)" aria-label={t('ui.close')}><Icon name="close" size={18} /></button>
     </header>
   </div>
@@ -149,6 +156,11 @@
   h2 { margin: 0; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   header span { flex: 1; min-width: 0; color: var(--muted); font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   header button { margin-left: auto; flex-shrink: 0; }
+  /* The microphone is on: said by the app, where a plugin cannot draw. */
+  .listening { display: inline-flex; align-items: center; gap: 0.4rem; flex-shrink: 0; font-style: normal; font-size: 0.78rem; font-weight: 600; color: var(--danger); }
+  .listening::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: listening 1.4s ease-in-out infinite; }
+  :global(html.no-motion) .listening::before { animation: none; }
+  @keyframes listening { 50% { opacity: 0.3; } }
   /* The frames: out of sight, or over the panel (under its header) or the dialog's card (under its title). */
   .frames { display: contents; }
   .frames > :global(iframe) {
