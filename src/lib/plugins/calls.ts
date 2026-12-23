@@ -280,6 +280,14 @@ const calls: Record<string, Call> = {
       await emit('plugin-data', { id: p.id, from: here })
     },
   ],
+  'items.all': [null, (p) => invoke('plugin_items', { id: p.id })],
+  'items.set': [
+    null,
+    async (p, _, key, value) => {
+      await invoke('plugin_set_item', { id: p.id, key: text(key, 'The key', 200), value })
+      await emit('plugin-items', { id: p.id, from: here })
+    },
+  ],
 
   // ---- The library
   'library.books': ['library:read', async () => (await listBooks()).map(bookFor)],

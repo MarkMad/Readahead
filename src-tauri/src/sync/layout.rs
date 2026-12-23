@@ -7,6 +7,7 @@
 //! <sync-root>/
 //! ├── version.txt                     ("v2\n")
 //! ├── state.json                      (SyncState JSON)
+//! ├── plugins.json                    (PluginsState JSON, once there is a plugin)
 //! ├── books/
 //! │   └── Title - Author [id8].epub   (only books, readable and collision-free)
 //! ├── covers/
@@ -20,6 +21,7 @@ pub const CURRENT_VERSION: u32 = 2;
 
 pub const VERSION_FILE: &str = "version.txt";
 pub const STATE_FILE: &str = "state.json";
+pub const PLUGINS_FILE: &str = "plugins.json";
 pub const LEGACY_STATE_FILE: &str = "readahead-sync.json";
 pub const LEGACY_BLOBS_DIR: &str = "readahead-books";
 

@@ -22,6 +22,13 @@ export const isPermission = (name: string) => PERMISSIONS.includes(name) || (nam
 export const allowsHost = (granted: string[], host: string) =>
   granted.some((p) => p.startsWith(NETWORK) && p.slice(NETWORK.length).toLowerCase() === host.toLowerCase())
 
+/** A plain https address. One with a name before an @ looks like a website that it is not. */
+function isLink(url: string): boolean {
+  if (url.length > 300 || !url.startsWith('https://') || /[\s\p{Cc}]/u.test(url) || !URL.canParse(url)) return false
+  const { hostname, username, password } = new URL(url)
+  return !username && !password && !/^[\d.]+$|^\[/.test(hostname)
+}
+
 const numbers = (version: string) => (/^\d{1,9}\.\d{1,9}\.\d{1,9}$/.test(version) ? version.split('.').map(Number) : null)
 
 // ---- The shape
@@ -115,12 +122,14 @@ export function readManifest(json: Uint8Array, app: string): Manifest {
   }
   const from = fields(given, 'it')
   const least = from.minAppVersion == null ? undefined : one<string>(from, 'minAppVersion', 'string')
+  const authorUrl = from.authorUrl == null ? undefined : one<string>(from, 'authorUrl', 'string')
   const onDemand = one<boolean>(from, 'onDemand', 'boolean', false)
   const m: Manifest = {
     id: one(from, 'id', 'string'),
     name: one(from, 'name', 'string'),
     version: one(from, 'version', 'string'),
     author: one(from, 'author', 'string', ''),
+    ...(authorUrl !== undefined && { authorUrl }),
     ...(least !== undefined && { minAppVersion: least }),
     ...(onDemand && { onDemand }),
     permissions: many(from, 'permissions').map((p) => {
@@ -134,6 +143,7 @@ export function readManifest(json: Uint8Array, app: string): Manifest {
   if (!m.name.trim()) throw 'The plugin needs a name'
   short('The name', m.name, 60)
   short('The author', m.author, 60)
+  if (authorUrl !== undefined && !isLink(authorUrl)) throw 'authorUrl must be a link that starts with https://'
   if (!numbers(m.version)) throw `The version ${JSON.stringify(m.version)} must look like 1.0.0`
   if (least !== undefined) {
     const need = numbers(least)

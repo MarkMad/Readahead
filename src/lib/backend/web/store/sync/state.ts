@@ -9,7 +9,7 @@
 // this write and read the same document, so what is written here must stay readable there.
 
 /** Deleted items are remembered this long (so a device that was off for a month still learns about it), then forgotten. */
-const TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000
+export const TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000
 
 export interface CatalogState {
   name: string
@@ -178,7 +178,7 @@ function bookJson(b: BookState): Json {
 }
 
 /** The same data with every object's keys in order, so the text of two equal documents is equal whoever wrote them. */
-function canon(v: unknown): unknown {
+export function canon(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(canon)
   if (v && typeof v === 'object') {
     return Object.fromEntries(
@@ -247,8 +247,9 @@ function mergeTags(a: TagState[], b: TagState[], now: number): TagState[] {
   return [...out].sort(([x], [y]) => compare(x, y)).map(([, t]) => t).filter((t) => !t.removed || now - t.updatedAt < TOMBSTONE_TTL_MS).map((t) => ({ ...t }))
 }
 
-function mergeRecords<T extends { updatedAt: number }>(a: Record<string, T>, b: Record<string, T>, ranked: (t: T) => (string | number | boolean | null)[], gone: (t: T) => boolean, now: number): Record<string, T> {
-  const out: Record<string, T> = { ...a }
+export function mergeRecords<T extends { updatedAt: number }>(a: Record<string, T>, b: Record<string, T>, ranked: (t: T) => (string | number | boolean | null)[], gone: (t: T) => boolean, now: number): Record<string, T> {
+  // Without a prototype: a key may be any word, "constructor" too.
+  const out: Record<string, T> = Object.assign(Object.create(null), a)
   for (const [id, item] of Object.entries(b)) {
     const have = out[id]
     if (!have || rank(ranked(item), ranked(have)) > 0) out[id] = item

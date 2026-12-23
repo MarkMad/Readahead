@@ -4,6 +4,7 @@
   import { t } from '../i18n'
   import { openLink } from '../platform/links'
   import { settings, updateSettings } from '../settings/settings.svelte'
+  import { syncSetUp } from '../sync/sync.svelte'
   import ConfirmDialog from '../ui/ConfirmDialog.svelte'
   import Icon from '../ui/Icon.svelte'
   import PluginCard from './PluginCard.svelte'
@@ -130,7 +131,7 @@
   {@const p = removing}
   <ConfirmDialog
     title={t('plug.removeTitle', { name: p.manifest?.name ?? p.id })}
-    message={t('plug.removeText')}
+    message={t(syncSetUp() ? 'plug.removeSynced' : 'plug.removeText')}
     confirmLabel={t('plug.remove')}
     onConfirm={() => ((removing = null), void removePlugin(p.id).catch((e) => (error = String(e))))}
     onCancel={() => (removing = null)}

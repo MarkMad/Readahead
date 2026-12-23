@@ -5,9 +5,11 @@
   import Icon from '../ui/Icon.svelte'
   import { animDuration } from '../ui/motion'
   import { settings } from '../settings/settings.svelte'
+  import About from './About.svelte'
+  import Developer from './Developer.svelte'
   import { inWords } from './permissions'
   import PluginSettings from './PluginSettings.svelte'
-  import { bannerOf, missing, setPluginEnabled, shortDescription, valuesOf, type Plugin } from './plugins'
+  import { bannerOf, fromStore, missing, setPluginEnabled, shortDescription, valuesOf, type Plugin } from './plugins'
   import { plugins, restartPlugin, setSetting } from './plugins.svelte'
 
   // One plugin in the settings: what it is, whether it is on, and, opened, its settings and what it may do.
@@ -17,7 +19,7 @@
   const m = $derived(p.manifest)
   const status = $derived(plugins.status[p.id])
   const errors = $derived(plugins.errors[p.id] ?? [])
-  const about = $derived(shortDescription(p.readme))
+  const about = $derived(shortDescription(p.readme).length > 0)
   const more = $derived(missing(p).length > 0)
   const usesFolder = $derived(p.granted.includes('fs:folder'))
 </script>
@@ -29,8 +31,8 @@
     </span>
     <span class="who">
       <strong>{m?.name ?? p.id}</strong>
-      {#if m}<span class="sub">{m.version}{#if m.author}{' · '}{m.author}{/if}{#if status === 'starting'}{' · '}{t('plug.starting')}{/if}</span>{/if}
-      {#if about}<span class="about">{about}</span>{/if}
+      {#if m}<span class="sub">{m.version}{#if m.author}{' · '}<Developer author={m.author} url={m.authorUrl} store={fromStore(p)} />{/if}{#if status === 'starting'}{' · '}{t('plug.starting')}{/if}</span>{/if}
+      {#if about}<span class="about"><About readme={p.readme} /></span>{/if}
     </span>
     <button class="ghost nav" class:turned={open} aria-expanded={open} title={t('plug.settings')} aria-label={t('plug.settings')} onclick={() => (open = !open)}>
       <Icon name="chevron" size={18} />

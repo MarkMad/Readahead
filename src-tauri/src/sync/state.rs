@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 
 /// Deleted items are remembered this long (so a device that was off for a month
 /// still learns about the deletion), then forgotten.
-const TOMBSTONE_TTL_MS: i64 = 90 * 24 * 60 * 60 * 1000;
+pub(super) const TOMBSTONE_TTL_MS: i64 = 90 * 24 * 60 * 60 * 1000;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
@@ -254,7 +254,7 @@ fn merge_tags(a: &[TagState], b: &[TagState], now: i64) -> Vec<TagState> {
 }
 
 /// Merge two keyed maps by rank, dropping deleted/removed entries older than `TOMBSTONE_TTL_MS`.
-fn merge_records<V: Clone, R: Ord>(
+pub(super) fn merge_records<V: Clone, R: Ord>(
     a: &BTreeMap<String, V>,
     b: &BTreeMap<String, V>,
     now: i64,

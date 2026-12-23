@@ -22,6 +22,7 @@ import {
   parseLegacyBlob,
   parseVersion,
 } from './layout'
+import { syncPlugins } from './plugins'
 import {
   type BookState, type SyncState, emptyBook as emptyBookState, emptyState, isRemoved, merge, parseState, same, sameBook, serialize,
 } from './state'
@@ -540,6 +541,9 @@ export async function run(c: Ctx, provider: Provider): Promise<SyncReport> {
       await provider.deleteArea('edits', name).catch((e) => problems.push(text(e)))
     }
   }
+
+  // 7. Plugins: a document of their own, which holds up nothing else.
+  await syncPlugins(db, provider).catch((e) => problems.push(text(e)))
 
   if (problems.length) {
     const more = problems.length > 1 ? ` (and ${problems.length - 1} more problems)` : ''

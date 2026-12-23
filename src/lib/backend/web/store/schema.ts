@@ -1,7 +1,7 @@
 // The library's tables: the same as the desktop app's (src-tauri/src/library.rs), with every column it has added over
 // time already in place. Keeping them the same lets the sync code work on either.
 
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS books (
@@ -112,6 +112,22 @@ CREATE TABLE IF NOT EXISTS plugins (
     stuck     INTEGER NOT NULL DEFAULT 0,
     origin    TEXT
 );
+CREATE TABLE IF NOT EXISTS plugin_items (
+    plugin     TEXT NOT NULL,
+    kind       TEXT NOT NULL,
+    key        TEXT NOT NULL,
+    value      TEXT,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (plugin, kind, key)
+);
+CREATE TABLE IF NOT EXISTS plugin_devices (
+    plugin     TEXT NOT NULL,
+    device     TEXT NOT NULL,
+    origin     TEXT,
+    installed  INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (plugin, device)
+);
 -- The desktop app has these in a folder.
 CREATE TABLE IF NOT EXISTS plugin_files (
     plugin  TEXT NOT NULL,
@@ -121,7 +137,8 @@ CREATE TABLE IF NOT EXISTS plugin_files (
 );
 `
 
-/** Create the tables, or bring an older set up to date: 2 added the plugins' tables, 3 where a plugin is from. */
+/** Create the tables, or bring an older set up to date: 2 added the plugins' tables, 3 where a plugin is from, 4
+ * what plugins sync (new tables, which the schema makes). */
 export function migrate(db: { exec(sql: string): void; one<T>(sql: string): T | undefined }) {
   const have = db.one<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0
   if (have >= SCHEMA_VERSION) return

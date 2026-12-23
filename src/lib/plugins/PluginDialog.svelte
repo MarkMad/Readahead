@@ -2,6 +2,8 @@
   import { t } from '../i18n'
   import Dialog from '../ui/Dialog.svelte'
   import Icon from '../ui/Icon.svelte'
+  import About from './About.svelte'
+  import Developer from './Developer.svelte'
   import { inWords } from './permissions'
   import { shortDescription, type Manifest } from './plugins'
 
@@ -35,7 +37,7 @@
 
   let busy = $state(false)
   const title = $derived(t(kind === 'agree' ? 'plug.agreeTitle' : installed ? 'plug.updateTitle' : 'plug.installTitle', { name: manifest.name }))
-  const about = $derived(shortDescription(readme))
+  const about = $derived(shortDescription(readme).length > 0)
   const known = $derived(!!installed || kind === 'agree')
 
   async function accept() {
@@ -52,8 +54,8 @@
 >
   <div class="offer">
     {#if banner}<img src={banner} alt="" />{/if}
-    <p class="who">{t('plug.version', { version: manifest.version })}{#if manifest.author}{' '}{t('plug.by', { author: manifest.author })}{/if}</p>
-    {#if about}<p>{about}</p>{/if}
+    <p class="who">{t('plug.version', { version: manifest.version })}{#if manifest.author}{' · '}<Developer author={manifest.author} url={manifest.authorUrl} {store} />{/if}</p>
+    {#if about}<p><About {readme} /></p>{/if}
     {#if manifest.permissions.length}
       <h3>{t('plug.can')}</h3>
       <ul>

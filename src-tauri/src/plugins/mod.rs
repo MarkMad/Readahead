@@ -8,9 +8,11 @@
 //!
 //! Layout under the app data dir:
 //!   plugins/<id>/       an installed plugin's files
-//!   library.db          the `plugins` table: what the reader allowed and chose, and what the plugin keeps
+//!   library.db          the `plugins` table: what the reader allowed and chose, and what the plugin keeps; and
+//!                       `plugin_items` (items.rs), which other devices get too
 
 mod folder;
+mod items;
 mod manifest;
 mod net;
 mod package;
@@ -31,6 +33,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::library::{err, now, Library};
 pub use folder::*;
+pub use items::*;
 use manifest::{is_id, Manifest};
 pub use net::*;
 use package::Package;
@@ -272,6 +275,7 @@ pub async fn plugin_install(
             params![id, granted, dev_path, origin, now()],
         )
         .map_err(err)?;
+    take_settings(&*lib.db()?, &id)?;
     changed(&app, &id, true);
     Ok(id)
 }
@@ -294,7 +298,11 @@ pub async fn plugin_remove(app: AppHandle, lib: State<'_, Library>, id: String) 
     if !is_id(&id) {
         return Err(format!("There is no plugin called {id} to remove"));
     }
-    lib.db()?.execute("DELETE FROM plugins WHERE id = ?1", [&id]).map_err(err)?;
+    {
+        let db = lib.db()?;
+        db.execute("DELETE FROM plugins WHERE id = ?1", [&id]).map_err(err)?;
+        forget(&db, &id)?;
+    }
     let files = lib.root.join("plugins").join(&id);
     if files.exists() {
         fs::remove_dir_all(files).map_err(err)?;
@@ -343,24 +351,7 @@ fn set_stuck(db: &Connection, id: &str, stuck: bool) -> Result<(), String> {
     db.execute("UPDATE plugins SET stuck = ?2 WHERE id = ?1 AND stuck <> ?2", params![id, stuck]).map(|_| ()).map_err(err)
 }
 
-/// Keep the plugin's settings: every value, by its key.
-#[tauri::command]
-pub async fn plugin_save_settings(
-    app: AppHandle,
-    lib: State<'_, Library>,
-    id: String,
-    settings: serde_json::Map<String, serde_json::Value>,
-) -> Result<(), String> {
-    let json = serde_json::to_string(&settings).map_err(err)?;
-    if json.len() > MAX_DATA {
-        return Err("That is too much to keep".into());
-    }
-    lib.db()?.execute("UPDATE plugins SET settings = ?2 WHERE id = ?1", params![id, json]).map_err(err)?;
-    changed(&app, &id, false);
-    Ok(())
-}
-
-/// What the plugin kept for itself, as the JSON it gave.
+/// What the plugin kept for itself on this device, as the JSON it gave.
 #[tauri::command]
 pub async fn plugin_data(lib: State<'_, Library>, id: String) -> Result<serde_json::Value, String> {
     let json: String = lib.db()?.query_row("SELECT data FROM plugins WHERE id = ?1", [&id], |r| r.get(0)).map_err(err)?;

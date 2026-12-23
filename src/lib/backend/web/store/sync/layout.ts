@@ -6,6 +6,7 @@ export const CURRENT_VERSION = 2
 
 export const VERSION_FILE = 'version.txt'
 export const STATE_FILE = 'state.json'
+export const PLUGINS_FILE = 'plugins.json'
 export const LEGACY_STATE_FILE = 'readahead-sync.json'
 
 /**

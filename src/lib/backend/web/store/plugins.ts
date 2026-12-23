@@ -6,10 +6,10 @@ import { link } from '../plugins/link'
 import { allowsHost, readManifest } from '../plugins/manifest'
 import { readPackage, type Files } from '../plugins/package'
 import type { Ctx, Handler } from './context'
+import { DATA, forgetItems, listItems, MAX_DATA, noteSettings, setItem, takeSettings } from './pluginItems'
 
 declare const __APP_VERSION__: string
 
-const MAX_DATA = 5 * 1024 * 1024
 const MAX_BANNER = 500 * 1024
 
 /** How long a plugin may take before it is written down, and what will write it. */
@@ -117,6 +117,7 @@ const commands: Record<string, Handler> = {
       )
       ctx.db.run('DELETE FROM plugin_files WHERE plugin = ?1', manifest.id)
       for (const [path, content] of files) ctx.db.run('INSERT INTO plugin_files (plugin, path, content) VALUES (?1, ?2, ?3)', manifest.id, path, content)
+      takeSettings(ctx.db, manifest.id)
     })
     return manifest.id
   },
@@ -131,13 +132,27 @@ const commands: Record<string, Handler> = {
     ctx.db.tx(() => {
       ctx.db.run('DELETE FROM plugins WHERE id = ?1', id)
       ctx.db.run('DELETE FROM plugin_files WHERE plugin = ?1', id)
+      forgetItems(ctx.db, id)
     })
   },
 
   plugin_set_enabled: (ctx, { id, enabled }) => ctx.db.run('UPDATE plugins SET enabled = ?2, stuck = 0 WHERE id = ?1', id, !!enabled),
-  plugin_save_settings: (ctx, { id, settings }) => ctx.db.run('UPDATE plugins SET settings = ?2 WHERE id = ?1', id, toKeep(settings)),
+  plugin_save_settings(ctx, { id, settings }) {
+    const { manifest, settings: old } = describe(ctx, row(ctx, id))
+    ctx.db.tx(() => {
+      noteSettings(ctx.db, id, manifest, old, settings)
+      ctx.db.run('UPDATE plugins SET settings = ?2 WHERE id = ?1', id, toKeep(settings))
+    })
+  },
   plugin_data: (ctx, { id }) => JSON.parse(ctx.db.one<{ data: string }>('SELECT data FROM plugins WHERE id = ?1', id)?.data ?? 'null'),
   plugin_save_data: (ctx, { id, data }) => ctx.db.run('UPDATE plugins SET data = ?2 WHERE id = ?1', id, toKeep(data)),
+  plugin_items: (ctx, { id }) => listItems(ctx.db, id, DATA),
+  plugin_set_item: (ctx, { id, key, value }) => setItem(ctx.db, id, key, value),
+  plugins_elsewhere: (ctx) =>
+    ctx.db.all(
+      `SELECT DISTINCT plugin AS id, origin FROM plugin_devices
+       WHERE installed = 1 AND origin IS NOT NULL AND plugin NOT IN (SELECT id FROM plugins) ORDER BY plugin`,
+    ),
 
   /** The page may be stuck by now: this worker is not (see `plugin_busy` in src-tauri/src/plugins/mod.rs). */
   plugin_busy(ctx, { id, busy }) {

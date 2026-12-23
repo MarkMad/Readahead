@@ -67,6 +67,9 @@ function run({ manifest, granted, app, settings, look, code }, port) {
   const listeners = new Map()
   const settingListeners = new Set()
   const dataListeners = new Set()
+  const itemListeners = new Set()
+  /** Every item as it was last seen, as JSON by its key. */
+  let known = null
   let values = settings
   let plugin = null
   let shown = null
@@ -112,6 +115,19 @@ function run({ manifest, granted, app, settings, look, code }, port) {
   addEventListener('error', (e) => report(e.error ?? e.message))
   addEventListener('unhandledrejection', (e) => report(e.reason))
 
+  // ---- Items
+
+  async function allItems() {
+    const all = await call('items.all')
+    known = new Map(Object.entries(all).map(([k, v]) => [k, JSON.stringify(v)]))
+    return all
+  }
+  async function setItem(key, value) {
+    await call('items.set', key, value)
+    if (value === null) known?.delete(key)
+    else known?.set(key, JSON.stringify(value))
+  }
+
   // ---- What the app asks for
 
   const asked = {
@@ -132,6 +148,15 @@ function run({ manifest, granted, app, settings, look, code }, port) {
       if (!dataListeners.size) return
       const value = await call('data.load')
       for (const f of dataListeners) guarded(() => f(value))
+    },
+    /** An item changed in another window, or a sync may have brought some. */
+    async items() {
+      if (!itemListeners.size) return
+      const before = known ?? new Map()
+      await allItems()
+      const now = known
+      const changed = [...new Set([...before.keys(), ...now.keys()])].filter((k) => before.get(k) !== now.get(k))
+      if (changed.length) for (const f of itemListeners) guarded(() => f(changed))
     },
     openPanel: (id) => show(panels.get(id), 'ra-panel'),
     openPage: (id, given) => show(pages.get(id), 'ra-page', given),
@@ -418,6 +443,16 @@ function run({ manifest, granted, app, settings, look, code }, port) {
       onChange(handler) {
         dataListeners.add(fn(handler, 'The handler'))
         return () => void dataListeners.delete(handler)
+      },
+    },
+    items: {
+      all: allItems,
+      set: (key, value) => setItem(key, value ?? null),
+      remove: (key) => setItem(key, null),
+      onChange(handler) {
+        itemListeners.add(fn(handler, 'The handler'))
+        if (!known) guarded(allItems) // to know later what changed
+        return () => void itemListeners.delete(handler)
       },
     },
 

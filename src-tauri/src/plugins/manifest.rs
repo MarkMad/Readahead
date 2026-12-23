@@ -35,6 +35,9 @@ pub struct Manifest {
     pub version: String,
     #[serde(default)]
     pub author: String,
+    /// The author's website, which their name leads to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author_url: Option<String>,
     /// The oldest Readahead it works with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_app_version: Option<String>,
@@ -99,6 +102,21 @@ fn one() -> f64 {
     1.0
 }
 
+impl Manifest {
+    /// The settings that may go to the reader's other devices, with what each is until it is chosen: all but secrets.
+    pub fn shared_settings(&self) -> serde_json::Map<String, serde_json::Value> {
+        let own = |s: &Setting| match &s.kind {
+            SettingKind::Toggle { default } => Some((*default).into()),
+            SettingKind::Text { secret: true, .. } => None,
+            SettingKind::Text { default, .. } | SettingKind::Select { default, .. } | SettingKind::Color { default } => {
+                Some(default.clone().into())
+            }
+            SettingKind::Number { default, .. } => Some((*default).into()),
+        };
+        self.settings.iter().filter_map(|s| Some((s.key.clone(), own(s)?))).collect()
+    }
+}
+
 /// The plugin's name in PascalCase, which is also the name of its folder.
 pub fn is_id(id: &str) -> bool {
     (2..=64).contains(&id.len())
@@ -107,6 +125,14 @@ pub fn is_id(id: &str) -> bool {
         && !RESERVED.contains(&id.to_ascii_lowercase().as_str())
         // COM1, LPT1 and so on.
         && !(id.len() == 4 && (id.to_ascii_lowercase().starts_with("com") || id.to_ascii_lowercase().starts_with("lpt")))
+}
+
+/// A plain https address. One with a name before an @ looks like a website that it is not.
+fn is_link(url: &str) -> bool {
+    url.len() <= MAX_TEXT
+        && url.starts_with("https://")
+        && !url.contains(|c: char| c.is_whitespace() || c.is_control())
+        && reqwest::Url::parse(url).is_ok_and(|u| u.domain().is_some() && u.username().is_empty() && u.password().is_none())
 }
 
 /// `1.2.3`, as numbers.
@@ -203,6 +229,9 @@ impl Manifest {
         }
         short("The name", &m.name, MAX_NAME)?;
         short("The author", &m.author, MAX_NAME)?;
+        if m.author_url.as_deref().is_some_and(|url| !is_link(url)) {
+            return Err("authorUrl must be a link that starts with https://".into());
+        }
         if numbers(&m.version).is_none() {
             return Err(format!("The version {:?} must look like 1.0.0", m.version));
         }

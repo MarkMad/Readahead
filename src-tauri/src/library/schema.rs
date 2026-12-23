@@ -102,6 +102,25 @@ CREATE TABLE IF NOT EXISTS plugins (
     dev_path  TEXT,
     added_at  INTEGER NOT NULL
 );
+-- What plugins keep item by item (`kind` 'data') and the settings chosen for them ('setting'), as JSON; no `value` once
+-- removed. Unlike the columns above these are synced, so a plugin that is only on another device may have some too.
+CREATE TABLE IF NOT EXISTS plugin_items (
+    plugin     TEXT NOT NULL,
+    kind       TEXT NOT NULL,
+    key        TEXT NOT NULL,
+    value      TEXT,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (plugin, kind, key)
+);
+-- Which of the reader's devices have which plugin.
+CREATE TABLE IF NOT EXISTS plugin_devices (
+    plugin     TEXT NOT NULL,
+    device     TEXT NOT NULL,
+    origin     TEXT,
+    installed  INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (plugin, device)
+);
 ";
 
 /// Add a column to an existing table if it isn't there yet.

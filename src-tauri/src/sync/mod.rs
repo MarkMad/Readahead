@@ -17,6 +17,7 @@ pub(crate) mod gdrive;
 mod gdrive_oauth;
 pub mod layout;
 mod places;
+mod plugins;
 pub mod state;
 mod store;
 mod webdav;
@@ -183,6 +184,11 @@ pub async fn sync_disconnect(lib: State<'_, Library>, id: String) -> Result<(), 
     places::forget(&lib, &id)
 }
 
+/// Whether there is anywhere to sync with, turned on or not.
+pub(crate) fn is_set_up(db: &rusqlite::Connection) -> bool {
+    places::load(db).is_ok_and(|p| !p.is_empty())
+}
+
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
 struct Running;
@@ -240,7 +246,7 @@ mod tests {
 
     /// A provider that keeps root files, v2 areas, and optional legacy v1 blobs in memory.
     #[derive(Default)]
-    struct Memory {
+    pub(super) struct Memory {
         root: Mutex<BTreeMap<String, Vec<u8>>>,
         areas: Mutex<BTreeMap<(u8, String), Vec<u8>>>,
         legacy: Mutex<BTreeMap<String, Vec<u8>>>,

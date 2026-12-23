@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
+import { emit } from '@tauri-apps/api/event'
 import { t as tr, locale } from '../i18n'
 
 /** "5 min ago" in the reader's language. */
@@ -112,6 +113,7 @@ export async function syncNow() {
   await loadSyncStatus()
   // Even a sync that ended in an error may have fetched books, so the library reloads either way.
   sync.changes++
+  void emit('plugins-synced').catch(console.error)
   if (report) sync.summary = summarize(report)
   return report
 }

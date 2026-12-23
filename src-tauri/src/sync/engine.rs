@@ -8,7 +8,7 @@ use super::{
     },
     state::{merge, BookState, SyncState},
     store::{apply, local_books, read_local},
-    Provider,
+    plugins, Provider,
 };
 use crate::library::{err, now, write_atomic, Library, Removal};
 use rusqlite::params;
@@ -44,7 +44,10 @@ pub(super) struct Outcome {
 /// Sync with each place in turn. What a later one brought is then taken to those before it, so all of them end up the
 /// same. One that fails holds nothing up: the others sync without it.
 pub(super) async fn run_all(lib: &Library, places: &[(String, &dyn Provider)]) -> Result<(SyncReport, Vec<Outcome>), String> {
-    let snapshot = || read_local(&*lib.db()?);
+    let snapshot = || {
+        let db = lib.db()?;
+        Ok::<_, String>((read_local(&db)?, plugins::read_local(&db)?))
+    };
     let mut total = SyncReport { at: now(), ..Default::default() };
     let mut outcomes = vec![];
     // The places before this one lack something that came after them.
@@ -514,6 +517,11 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
                 problems.push(e);
             }
         }
+    }
+
+    // 7. Plugins: a document of their own, which holds up nothing else.
+    if let Err(e) = plugins::run(lib, provider).await {
+        problems.push(e);
     }
 
     if !problems.is_empty() {

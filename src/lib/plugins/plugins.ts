@@ -30,6 +30,8 @@ export interface Manifest {
   name: string
   version: string
   author: string
+  /** The author's website. */
+  authorUrl?: string
   minAppVersion?: string
   /** Started only when something it adds is first used. */
   onDemand?: boolean
@@ -73,6 +75,12 @@ export type Source =
 /** Whether a plugin is from the store: the others run only in developer mode. */
 export const fromStore = (p: Plugin) => p.origin === STORE
 
+/**
+ * Whether a plugin is made by Readahead itself. Anyone can write that name in a manifest, so it counts only in the store,
+ * where every plugin is read before it is added.
+ */
+export const isOfficial = (inStore: boolean, author: string) => inStore && author === 'Readahead'
+
 /** A plugin that is about to be added. */
 export interface Offer {
   manifest: Manifest
@@ -93,6 +101,8 @@ export const removePlugin = (id: string) => invoke<void>('plugin_remove', { id }
 export const setBusy = (id: string, busy: boolean) => void invoke('plugin_busy', { id, busy }).catch(console.error)
 export const setPluginEnabled = (id: string, enabled: boolean) => invoke<void>('plugin_set_enabled', { id, enabled })
 export const savePluginSettings = (id: string, settings: Values) => invoke<void>('plugin_save_settings', { id, settings })
+/** The plugins the reader's other devices have and this one does not, with the repository each is from. */
+export const listElsewhere = () => invoke<{ id: string; origin: string }[]>('plugins_elsewhere')
 export const pluginStamp = (id: string) => invoke<string>('plugin_stamp', { id })
 
 /** The address of a plugin's file; '' is the page it runs in. Each plugin has a site of its own (serve.rs). */
@@ -131,8 +141,34 @@ export function fits(s: Setting, value: unknown): value is SettingValue {
 export const valuesOf = (p: Plugin): Values =>
   Object.fromEntries((p.manifest?.settings ?? []).map((s) => [s.key, fits(s, p.settings[s.key]) ? p.settings[s.key]! : s.default]))
 
-/** The first of a README's two sections, which says what the plugin does (the store's README has the format). */
-export function shortDescription(readme: string): string {
+/** A piece of a description: words, or a link. */
+export interface Piece {
+  text: string
+  url?: string
+}
+
+const MAX_ABOUT = 400
+
+/**
+ * The first of a README's two sections, which says what the plugin does (the store's README has the format). Its links,
+ * `[words](https://...)`, stay links.
+ */
+export function shortDescription(readme: string): Piece[] {
   const found = /^##\s+Short description\s*$([\s\S]*?)(?=^##\s|(?![\s\S]))/im.exec(readme)
-  return (found?.[1] ?? '').replace(/\s+/g, ' ').replace(/[*_`]/g, '').trim().slice(0, 400)
+  const all = (found?.[1] ?? '').replace(/\s+/g, ' ').trim()
+  const plain = (text: string) => text.replace(/[*_`]/g, '')
+  const out: Piece[] = []
+  let [at, left] = [0, MAX_ABOUT]
+  const add = (text: string, url?: string) => {
+    const short = plain(text).slice(0, left)
+    left -= short.length
+    if (short) out.push(url ? { text: short, url } : { text: short })
+  }
+  for (const m of all.matchAll(/\[([^\]]+)\]\((https:\/\/[^\s()]+)\)/g)) {
+    add(all.slice(at, m.index))
+    add(m[1]!, m[2])
+    at = m.index + m[0].length
+  }
+  add(all.slice(at))
+  return out
 }

@@ -10,7 +10,8 @@ import { ownBook } from '../platform/bookWindows'
 import { answer, bookFor, EVENTS, here, pressed, type AddedKind, type Host, type Where } from './calls'
 import { addDecoration, decorationCss, refreshDecoration, removeDecoration } from './decorations'
 import { hasIcon, type IconName } from '../ui/Icon.svelte'
-import { listPlugins, framePages, codeOf, foldersHere, fromStore, missing, pluginsHere, pluginStamp, savePluginSettings, setBusy, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
+import { listElsewhere, listPlugins, framePages, codeOf, foldersHere, fromStore, missing, pluginsHere, pluginStamp, savePluginSettings, setBusy, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
+import { STORE } from './github'
 import { onReading, reading, type Kind } from './reading'
 import { openRealm, type Realm } from './realm'
 import { CONTINUE, inOrder, isShown, keepWidgets, keptWidgets, widgetKey, type WidgetView } from './widgets'
@@ -44,6 +45,8 @@ export interface Selected {
 export const plugins = $state({
   list: [] as Plugin[],
   loaded: false,
+  /** The ones in the store that the reader's other devices have and this one does not. */
+  elsewhere: [] as string[],
   status: {} as Record<string, Status | undefined>,
   /** What went wrong in each lately, newest last. */
   errors: {} as Record<string, string[] | undefined>,
@@ -372,7 +375,9 @@ function reconcile() {
 }
 
 async function load() {
-  plugins.list = await listPlugins()
+  const [list, elsewhere] = await Promise.all([listPlugins(), listElsewhere()])
+  plugins.list = list
+  plugins.elsewhere = elsewhere.filter((p) => p.origin === STORE).map((p) => p.id)
   plugins.loaded = true
   reconcile()
 }
@@ -529,6 +534,14 @@ export function runPlugins(into: HTMLElement): () => void {
   // The same plugin in another window kept something: what this one holds is old.
   keep(listen<{ id: string; from: string }>('plugin-data', ({ payload }) => {
     if (payload.from !== here) runs.get(payload.id)?.realm.tell('data')
+  }))
+  keep(listen<{ id: string; from: string }>('plugin-items', ({ payload }) => {
+    if (payload.from !== here) runs.get(payload.id)?.realm.tell('items')
+  }))
+  // A sync may have brought settings, items, or word of a plugin on another device.
+  keep(listen('plugins-synced', () => {
+    void load().catch(console.error)
+    for (const run of runs.values()) run.realm.tell('items')
   }))
 
   offs.push(

@@ -12,6 +12,8 @@
   import { openLink } from '../platform/links'
   import Icon from '../ui/Icon.svelte'
   import { compareVersions } from '../updates/changelog'
+  import About from './About.svelte'
+  import Developer from './Developer.svelte'
   import { STORE } from './github'
   import { shortDescription } from './plugins'
   import { plugins } from './plugins.svelte'
@@ -20,6 +22,8 @@
   let { onPick }: { onPick: (plugin: Listed) => Promise<void> } = $props()
 
   let list = $state.raw(kept?.list ?? null)
+  const elsewhere = $derived((list ?? []).filter((p) => plugins.elsewhere.includes(p.id)))
+  const rest = $derived((list ?? []).filter((p) => !elsewhere.includes(p)))
   let error = $state('')
   /** The one being downloaded. */
   let getting = $state('')
@@ -48,6 +52,32 @@
   }
 </script>
 
+{#snippet rows(listed: Listed[])}
+  <ul>
+    {#each listed as p (p.id)}
+      {@const state = stateOf(p)}
+      <li>
+        <span class="picture">{#if p.banner}<img src={p.banner} alt="" loading="lazy" referrerpolicy="no-referrer" />{:else}<Icon name="puzzle" size={24} />{/if}</span>
+        <span class="who">
+          <strong>{p.name}</strong>
+          <span class="sub">{p.version}{#if p.author}{' · '}<Developer author={p.author} url={p.authorUrl} store />{/if}</span>
+          {#if shortDescription(p.readme).length}<span class="about"><About readme={p.readme} /></span>{/if}
+        </span>
+        {#if state === 'here'}<span class="sub">{t('plug.installed')}</span>
+        {:else}<button class="get" disabled={!!getting} aria-busy={getting === p.id} aria-label={`${t(state === 'old' ? 'plug.update' : 'plug.install')}: ${p.name}`} onclick={() => pick(p)}>{t(state === 'old' ? 'plug.update' : 'plug.install')}</button>{/if}
+      </li>
+    {/each}
+  </ul>
+{/snippet}
+
+{#if elsewhere.length}
+  <section>
+    <h3>{t('plug.elsewhere')}</h3>
+    <p class="note">{t('plug.elsewhereNote')}</p>
+    {@render rows(elsewhere)}
+  </section>
+{/if}
+
 <section>
   <h3>{t('plug.store')}</h3>
   <p class="note">
@@ -55,22 +85,7 @@
     <button class="link" onclick={() => openLink(`https://github.com/${STORE}`)}>GitHub<Icon name="external" size={13} /></button>
   </p>
   {#if list}
-    <ul>
-      {#each list as p (p.id)}
-        {@const state = stateOf(p)}
-        {@const about = shortDescription(p.readme)}
-        <li>
-          <span class="picture">{#if p.banner}<img src={p.banner} alt="" loading="lazy" referrerpolicy="no-referrer" />{:else}<Icon name="puzzle" size={24} />{/if}</span>
-          <span class="who">
-            <strong>{p.name}</strong>
-            <span class="sub">{p.version}{#if p.author}{' · '}{p.author}{/if}</span>
-            {#if about}<span class="about">{about}</span>{/if}
-          </span>
-          {#if state === 'here'}<span class="sub">{t('plug.installed')}</span>
-          {:else}<button class="get" disabled={!!getting} aria-busy={getting === p.id} aria-label={`${t(state === 'old' ? 'plug.update' : 'plug.install')}: ${p.name}`} onclick={() => pick(p)}>{t(state === 'old' ? 'plug.update' : 'plug.install')}</button>{/if}
-        </li>
-      {/each}
-    </ul>
+    {@render rows(rest)}
   {:else if !error}
     <p class="note" aria-busy="true">{t('cat.loading')}</p>
   {/if}
