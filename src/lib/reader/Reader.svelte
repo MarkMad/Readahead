@@ -55,7 +55,7 @@
   import { newCharacter, withAlias } from '../characters/characters'
   import { colorValue, type HighlightStyle } from './highlights'
   import { exitFullscreen, fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
-  import { settings, toggleTheme, marginValues, PAGE_TURNS, KEEP_AWAKE, type ReaderSettings } from '../settings/settings.svelte'
+  import { settings, toggleTheme, marginValues, PAGE_TURNS, KEEP_AWAKE, pdfAcrossOf, type ReaderSettings } from '../settings/settings.svelte'
   import PluginButton from '../plugins/PluginButton.svelte'
   import { decoratePage } from '../plugins/decorations'
   import { closePanel, pluginKey, plugins, runAction, tellPlugins, type Added } from '../plugins/plugins.svelte'
@@ -672,20 +672,26 @@
     untrack(() => view?.renderer.getContents?.().forEach((c) => c.doc && darkenPage(c.doc, on)))
   })
 
-  /** PDF pages side by side (a wide window shows two), one at a time and centred, or in one scrolling column. */
-  const pdfLayout = (mode: ReaderSettings['pdfLayout']) => view?.renderer.setLayout?.(mode)
-  /** Side by side, the first page alone like a cover, or beside the second. */
-  $effect(() => {
-    const alone = settings.pdfCoverAlone
-    untrack(() => {
-      if (book.format === 'pdf') view?.renderer.setCover?.(alone)
-    })
+  /** PDF pages: side by side or in a grid, one at a time and centred, or scrolling in rows; and the space around them. */
+  const pdfOptions = () => ({
+    across: pdfAcrossOf(settings),
+    cover: settings.pdfCoverAlone,
+    gap: settings.pdfGap,
+    rowGap: settings.pdfRowGap,
+    sides: settings.pdfSides,
   })
+  const pdfLayout = (mode: ReaderSettings['pdfLayout'], options?: ReturnType<typeof pdfOptions>) =>
+    view?.renderer.setLayout?.(mode, options)
+  let arranged = ''
   $effect(() => {
     const mode = settings.pdfLayout
+    const options = pdfOptions()
     untrack(() => {
-      if (view?.isFixedLayout) zoomCtrl.fitPage(view) // a layout is fitted to the window anew
-      pdfLayout(mode)
+      // Another arrangement is fitted to the window anew; more or less space keeps the zoom.
+      const now = `${mode} ${options.across} ${options.cover}`
+      if (view?.isFixedLayout && now !== arranged) zoomCtrl.fitPage(view)
+      arranged = now
+      pdfLayout(mode, book.format === 'pdf' ? options : undefined)
     })
   })
 
@@ -876,8 +882,7 @@
     await v.open(file)
     fixedLayout = !!v.isFixedLayout
     if (book.format === 'pdf') {
-      await view?.renderer.setCover?.(settings.pdfCoverAlone)
-      await pdfLayout(settings.pdfLayout) // before the first page shows
+      await pdfLayout(settings.pdfLayout, pdfOptions()) // before the first page shows
       fitScrollArea()
     }
     // The selection handles follow the page while it moves (a swipe, a turn).

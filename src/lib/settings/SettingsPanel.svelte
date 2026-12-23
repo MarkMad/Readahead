@@ -19,6 +19,7 @@
     PAGE_TURNS,
     KEEP_AWAKE,
     PDF_ACROSS,
+    pdfAcrossOf,
     PDF_LAYOUTS,
     PDF_GAP,
     PDF_SIDES,
@@ -196,7 +197,7 @@
   const pdfScroll = $derived(settings.pdfLayout === 'scroll')
   /** A phone's screen is too narrow for more than a few pages. */
   const acrossChoices = $derived(PDF_ACROSS[pdfScroll ? 'scroll' : 'turn'].filter((n) => !isMobile || n <= 4))
-  const pdfAcross = $derived(acrossChoices.filter((n) => n <= settings.pdfAcross).at(-1) ?? 1)
+  const pdfAcross = $derived(pdfAcrossOf(settings))
   /** The view and the number of pages together, and what of it today's renderer knows. */
   function setPdfView(scroll: boolean, across: number) {
     updateSettings({ pdfLayout: scroll ? 'scroll' : across === 1 ? 'single' : 'pages', pdfAcross: across })

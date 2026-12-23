@@ -166,6 +166,12 @@ export const PDF_LAYOUTS: { id: PdfLayoutName; label: string }[] = [
 
 /** The numbers of pages offered: turning (a screen of them), and scrolling (a row of them). */
 export const PDF_ACROSS = { turn: [1, 2, 4, 6, 8], scroll: [1, 2, 3, 4, 6, 8] }
+/** The pages in view together as the view has them: one of the counts offered (a phone's narrow screen takes few). */
+export function pdfAcrossOf(s: Pick<ReaderSettings, 'pdfLayout' | 'pdfAcross'>): number {
+  if (s.pdfLayout === 'single') return 1
+  const offered = PDF_ACROSS[s.pdfLayout === 'scroll' ? 'scroll' : 'turn'].filter((n) => !isMobile || n <= 4)
+  return offered.filter((n) => n <= s.pdfAcross).at(-1) ?? 1
+}
 export const PDF_GAP = { min: 0, max: 48, step: 4 }
 export const PDF_SIDES = { min: 0, max: 20, step: 2 }
 
