@@ -12,7 +12,7 @@ const RELEASES_URL: &str = "https://github.com/TimurCravtov/Readahead/releases/l
 
 /// Set for the store builds, Google Play's (`.github/workflows/play.yml`), the App Store's (`ios.yml`) and the
 /// Microsoft Store's (`scripts/msix.mjs`): the store updates those, and allows no other way.
-const FROM_STORE: bool = option_env!("VITE_READAHEAD_STORE").is_some() || cfg!(target_os = "ios");
+const FROM_STORE: bool = option_env!("VITE_READAHEAD_STORE").is_some();
 
 /// Whether the app can put the update in place itself. On Linux it can as an AppImage, a .deb or an .rpm; a copy built
 /// or packaged another way (a distribution's own, say) is sent to the release page instead.
@@ -21,7 +21,7 @@ fn installs_itself() -> bool {
     !cfg!(target_os = "linux") || tauri::utils::platform::bundle_type().is_some()
 }
 
-/// Update metadata returned to the frontend on both desktop and Android.
+/// Update metadata returned to the frontend on computers and phones.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateInfo {
@@ -30,7 +30,7 @@ pub struct UpdateInfo {
     pub notes: String,
     pub pub_date: Option<String>,
     /// `"in-app"` on desktop (signed download + install + restart),
-    /// `"external"` on Android (opens the signed APK download in the browser) and for a copy that cannot
+    /// `"external"` on Android and iOS (opens the APK's or the .ipa's download in the browser) and for a copy that cannot
     /// replace itself (opens the release page).
     pub mode: &'static str,
     pub download_url: Option<String>,
@@ -54,7 +54,7 @@ pub fn update_current_version() -> &'static str {
 ///
 /// - Desktop: delegates to `tauri-plugin-updater` (which reads `latest.json`
 ///   configured in `tauri.conf.json` and verifies minisign signatures on install).
-/// - Android: fetches `latest.json` directly via `reqwest` and compares semver.
+/// - Android, and iOS when sideloaded: fetches `latest.json` directly via `reqwest` and compares semver.
 #[tauri::command]
 pub async fn update_check(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
     if FROM_STORE {
@@ -67,7 +67,7 @@ pub async fn update_check(app: AppHandle) -> Result<Option<UpdateInfo>, String> 
     #[cfg(not(desktop))]
     {
         let _ = app;
-        check_android().await
+        check_phone().await
     }
 }
 
@@ -75,8 +75,8 @@ pub async fn update_check(app: AppHandle) -> Result<Option<UpdateInfo>, String> 
 ///
 /// - Desktop: downloads with `update-progress` events, verifies the minisign
 ///   signature, installs the update, and restarts the app.
-/// - Android: opens the signed APK URL (or the GitHub release page) in the
-///   system browser so Android's package installer can upgrade in place.
+/// - Android and iOS: opens the APK's or the .ipa's URL (or the GitHub release page) in the
+///   system browser; Android's package installer or the sideloading app then upgrades in place.
 #[tauri::command]
 pub async fn update_install(app: AppHandle, download_url: Option<String>) -> Result<(), String> {
     if FROM_STORE {
@@ -172,6 +172,8 @@ struct ReleaseManifest {
     /// Added by the release workflow beside `platforms` (not inside it: the desktop updater
     /// requires a signature in every entry of `platforms`, and an APK has none).
     android: Option<ManifestPlatform>,
+    /// The .ipa to sideload, beside `platforms` for the same reason.
+    ios: Option<ManifestPlatform>,
 }
 
 #[cfg(not(desktop))]
@@ -181,7 +183,7 @@ struct ManifestPlatform {
 }
 
 #[cfg(not(desktop))]
-async fn check_android() -> Result<Option<UpdateInfo>, String> {
+async fn check_phone() -> Result<Option<UpdateInfo>, String> {
     let client = reqwest::Client::builder()
         .user_agent(concat!("Readahead/", env!("CARGO_PKG_VERSION")))
         .build()
@@ -207,7 +209,8 @@ async fn check_android() -> Result<Option<UpdateInfo>, String> {
         return Ok(None);
     }
 
-    let download_url = manifest.android.map(|p| p.url);
+    let package = if cfg!(target_os = "ios") { manifest.ios } else { manifest.android };
+    let download_url = package.map(|p| p.url);
 
     let clean_ver = manifest.version.trim_start_matches('v');
     Ok(Some(UpdateInfo {
