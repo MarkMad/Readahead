@@ -92,6 +92,7 @@ export class FixedLayout extends HTMLElement {
             justify-content: safe center;
             align-items: safe center;
             overflow: auto;
+            position: relative; /* for the pages a turn is taking away (see #lift) */
         }
         :host([scroll]), :host([grid]) {
             display: grid;
@@ -108,6 +109,7 @@ export class FixedLayout extends HTMLElement {
         }`)
 
         this.#observer.observe(this)
+        this.#listenSwipe(this) // the room around the pages; each page's frame is listened to as it loads
     }
     attributeChangedCallback(name, _, value) {
         switch (name) {
@@ -149,6 +151,7 @@ export class FixedLayout extends HTMLElement {
             iframe.addEventListener('load', () => {
                 const doc = iframe.contentDocument
                 this.dispatchEvent(new CustomEvent('load', { detail: { doc, index } }))
+                this.#listenSwipe(doc)
                 // Readahead patch: a page with a text layer (PDF) takes highlights. It says when the text is in
                 // place, and again after each zoom, when what is drawn over it has to be measured anew.
                 element.sectionIndex = index
@@ -261,10 +264,145 @@ export class FixedLayout extends HTMLElement {
             transform(right)
         }
     }
+    // Readahead patch: a page turn is a slide, or a cross-fade (`animation="fade"`), while `animated` is set.
+    get #turnMs() {
+        return this.hasAttribute('animated') && !document.hidden
+            ? Number(this.getAttribute('animation-duration')) || 300 : 0
+    }
+    /** Take these pages out of the layout, staying where they are on screen, so that they can be animated away. */
+    #lift(elements) {
+        const host = this.getBoundingClientRect()
+        const places = elements.map(element => [element, element.getBoundingClientRect()])
+        this.scrollTo(0, 0)
+        return places.filter(([element, rect]) => {
+            if (!rect.width) return false
+            element.dataset.gone = ''
+            Object.assign(element.style, {
+                position: 'absolute', margin: '0', zIndex: '1', transform: '',
+                left: `${rect.left - host.left}px`, top: `${rect.top - host.top}px`,
+            })
+            return true
+        }).map(([element]) => element)
+    }
+    /** A page that has left: removed, or only hidden when it is the other half of the spread on show (`away`). */
+    #putAway(element) {
+        delete element.dataset.gone
+        if (element.dataset.away === undefined) return element.remove()
+        delete element.dataset.away
+        Object.assign(element.style, { display: 'none', position: '', margin: '', marginBlock: 'auto', zIndex: '', left: '', top: '' })
+    }
+    /** End a turn's animation at once. */
+    #settle() {
+        for (const element of [...this.#root.children]) {
+            for (const run of element.getAnimations()) run.cancel()
+            if (element.dataset.gone !== undefined) this.#putAway(element)
+        }
+        this.style.overflow = ''
+    }
+    #animate(leaving, entering, fromRight, ms) {
+        const fade = this.getAttribute('animation') === 'fade'
+        const x = fromRight ? this.clientWidth : -this.clientWidth
+        const slide = (from, to) => [{ transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }]
+        const timing = { duration: ms, easing: 'ease-out' }
+        this.style.overflow = 'hidden'
+        const runs = leaving.map(element => element.animate(
+            fade ? [{ opacity: 1 }, { opacity: 0 }] : slide(0, -x), { ...timing, fill: 'forwards' }))
+        if (!fade) runs.push(...entering.map(element => element.animate(slide(x + this.#dragged, 0), timing)))
+        for (const element of entering) element.style.transform = ''
+        Promise.allSettled(runs.map(run => run.finished)).then(() => {
+            for (const element of leaving) if (element.dataset.gone !== undefined) this.#putAway(element)
+            for (const run of runs) run.cancel()
+            if (!this.#root.querySelector('[data-gone]')) this.style.overflow = ''
+        })
+    }
+    /** A phone held upright: the other page of the spread comes on. */
+    #flip(from, fromRight) {
+        const ms = this.#turnMs
+        this.#settle()
+        const leaving = ms && from?.element ? this.#lift([from.element]) : []
+        this.#render()
+        if (!leaving.length) return
+        for (const element of leaving) {
+            element.dataset.away = ''
+            Object.assign(element.style, { display: 'block', margin: '0' })
+        }
+        const entering = [...this.#root.children].filter(element =>
+            element.dataset.gone === undefined && element.style.display !== 'none')
+        this.#animate(leaving, entering, fromRight, ms)
+    }
+    // Readahead patch: turning by swiping, the pages following the finger. Not while scrolling, zoomed in (the finger
+    // moves the page then) or choosing text.
+    #swipe = null
+    #dragged = 0 // how far the pages were swiped, for the turn that follows to carry on from
+    #listenSwipe(target) {
+        target.addEventListener('touchstart', event => this.#swipeStart(event), { passive: true })
+        target.addEventListener('touchmove', event => this.#swipeMove(event), { passive: false })
+        target.addEventListener('touchend', () => this.#swipeEnd())
+        target.addEventListener('touchcancel', () => this.#swipeEnd(true))
+    }
+    #swipeStart(event) {
+        if (event.touches.length > 1) return this.#swipeEnd(true)
+        this.#swipe = null
+        if (this.#scroll || this.scrollWidth > this.clientWidth + 2 || (globalThis.visualViewport?.scale ?? 1) > 1
+            || event.target.ownerDocument?.getSelection()?.isCollapsed === false) return
+        const { screenX: x, screenY: y } = event.touches[0]
+        this.#swipe = { x, y, start: event.timeStamp, last: event.timeStamp, dx: 0, speed: 0, on: false }
+    }
+    #swipeMove(event) {
+        const swipe = this.#swipe
+        if (!swipe) return
+        if (event.touches.length > 1) return this.#swipeEnd(true)
+        const dx = event.touches[0].screenX - swipe.x
+        const dy = event.touches[0].screenY - swipe.y
+        if (!swipe.on) {
+            if (Math.hypot(dx, dy) < 10) return
+            // A slow start is a long press (choosing text), a steep one a pull for a bookmark.
+            if (Math.abs(dx) < Math.abs(dy) * 1.5 || event.timeStamp - swipe.start > 500) {
+                this.#swipe = null
+                return
+            }
+            swipe.on = true
+            this.#settle()
+            this.style.overflow = 'hidden'
+        }
+        event.preventDefault()
+        swipe.speed = (dx - swipe.dx) / Math.max(1, event.timeStamp - swipe.last)
+        swipe.dx = dx
+        swipe.last = event.timeStamp
+        for (const element of this.#root.children) element.style.transform = `translateX(${dx}px)`
+    }
+    #swipeEnd(cancelled) {
+        const swipe = this.#swipe
+        this.#swipe = null
+        if (!swipe?.on) return
+        const { dx, speed } = swipe
+        const toRight = dx < 0 // the finger went left: what is on the right comes on
+        const forward = toRight !== this.rtl
+        const other = toRight ? this.#right : this.#left
+        const half = this.#portrait && !this.#center && !other?.blank && other?.element?.style.display === 'none'
+        const there = half || (forward ? this.#index < this.#spreads.length - 1 : this.#index > 0)
+        const far = Math.abs(dx) > this.clientWidth * 0.2 || Math.abs(speed) > 0.3 && Math.sign(speed) === Math.sign(dx)
+        if (cancelled || !there || !far) {
+            for (const element of this.#root.children) {
+                element.style.transform = ''
+                element.animate([{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0)' }],
+                    { duration: 160, easing: 'ease-out' })
+            }
+            this.style.overflow = ''
+            return
+        }
+        this.#dragged = dx
+        Promise.resolve(forward ? this.next() : this.prev()).finally(() => {
+            this.#dragged = 0
+            for (const element of this.#root.children) element.style.transform = ''
+            if (!this.#root.querySelector('[data-gone]')) this.style.overflow = ''
+        })
+    }
     // Readahead patch: the pages on screen stay until the next ones are drawn, so a turn does not flash an empty page.
     // Returns false if another turn started meanwhile.
-    async #showSpread({ left, right, center, grid, side }) {
+    async #showSpread({ left, right, center, grid, side, fromRight }) {
         const turn = ++this.#turn
+        this.#settle()
         for (const element of [...this.#root.children])
             if ('next' in element.dataset) element.remove() // from a turn that never finished
         const old = [...this.#root.children]
@@ -294,13 +432,18 @@ export class FixedLayout extends HTMLElement {
         }
         await this.#drawn(turn)
         if (turn !== this.#turn) return false
-        for (const element of old) element.remove()
+        // `fromRight` says this is a turn, and which side the new pages come from.
+        const ms = fromRight === undefined ? 0 : this.#turnMs
+        const leaving = ms ? this.#lift(old) : []
+        for (const element of old) if (!leaving.includes(element)) element.remove()
         this.#arrange()
-        for (const element of this.#root.children) {
+        const entering = [...this.#root.children].filter(element => element.dataset.gone === undefined)
+        for (const element of entering) {
             delete element.dataset.next
             Object.assign(element.style, { position: '', visibility: '' })
         }
         this.scrollTo(0, 0)
+        if (leaving.length) this.#animate(leaving, entering, fromRight, ms)
         return true
     }
     // Pages that draw themselves (PDF) are empty when loaded: wait for their first picture, but not forever. Only for
@@ -317,7 +460,7 @@ export class FixedLayout extends HTMLElement {
         if (this.#center || this.#left?.blank) return
         if (this.#portrait && this.#left?.element?.style?.display === 'none') {
             this.#side = 'left'
-            this.#render()
+            this.#flip(this.#right, false)
             this.#reportLocation('page')
             return true
         }
@@ -326,7 +469,7 @@ export class FixedLayout extends HTMLElement {
         if (this.#center || this.#right?.blank) return
         if (this.#portrait && this.#right?.element?.style?.display === 'none') {
             this.#side = 'right'
-            this.#render()
+            this.#flip(this.#left, true)
             this.#reportLocation('page')
             return true
         }
@@ -709,17 +852,18 @@ export class FixedLayout extends HTMLElement {
             if (this.#grid) this.#reportLocation(reason)
             return
         }
+        const fromRight = reason === 'page' && this.#index >= 0 ? (index > this.#index) !== this.rtl : undefined
         this.#index = index
         const spread = this.#spreads[index]
         if (spread.grid) {
             const grid = []
             for (const section of spread.grid)
                 grid.push(section ? { index: this.book.sections.indexOf(section), src: await section.load?.() } : {})
-            if (!await this.#showSpread({ grid })) return
+            if (!await this.#showSpread({ grid, fromRight })) return
         } else if (spread.center) {
             const index = this.book.sections.indexOf(spread.center)
             const src = await spread.center?.load?.()
-            if (!await this.#showSpread({ center: { index, src } })) return
+            if (!await this.#showSpread({ center: { index, src }, fromRight })) return
         } else {
             const indexL = this.book.sections.indexOf(spread.left)
             const indexR = this.book.sections.indexOf(spread.right)
@@ -727,7 +871,7 @@ export class FixedLayout extends HTMLElement {
             const srcR = await spread.right?.load?.()
             const left = { index: indexL, src: srcL }
             const right = { index: indexR, src: srcR }
-            if (!await this.#showSpread({ left, right, side })) return
+            if (!await this.#showSpread({ left, right, side, fromRight })) return
         }
         this.#reportLocation(reason)
     }

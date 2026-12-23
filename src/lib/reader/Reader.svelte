@@ -599,7 +599,7 @@
 
   type LayoutSettings = Pick<
     ReaderSettings,
-    'theme' | 'font' | 'fontSize' | 'layout' | 'margins' | 'lineHeight' | 'paragraphSpacing' | 'indent' | 'align' | 'pageTurn' | 'animations' | 'bookCss'
+    'theme' | 'font' | 'fontSize' | 'layout' | 'margins' | 'lineHeight' | 'paragraphSpacing' | 'indent' | 'align' | 'pageTurn' | 'turnStyle' | 'animations' | 'bookCss'
   >
 
   /** Push the theme, font and layout settings into the open book. */
@@ -611,6 +611,7 @@
     if (ms) {
       r.setAttribute('animated', '')
       r.setAttribute('animation-duration', String(ms))
+      r.setAttribute('animation', s.turnStyle)
     } else {
       r.removeAttribute('animated')
     }
@@ -654,6 +655,7 @@
       indent: settings.indent,
       align: settings.align,
       pageTurn: settings.pageTurn,
+      turnStyle: settings.turnStyle,
       animations: settings.animations,
       bookCss: settings.bookCss,
     }

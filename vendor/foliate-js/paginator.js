@@ -925,6 +925,19 @@ export class Paginator extends HTMLElement {
         }
         // FIXME: vertical-rl only, not -lr
         if (this.scrolled && this.#vertical) offset = -offset
+        // Readahead patch: a page turn may be a fade instead of a slide (`animation="fade"`).
+        if (smooth && !this.scrolled && this.hasAttribute('animated') && this.getAttribute('animation') === 'fade'
+            && !document.hidden) {
+            const half = (Number(this.getAttribute('animation-duration')) || 300) / 2
+            const out = element.animate([{ opacity: 1 }, { opacity: 0 }], { duration: half, fill: 'forwards' })
+            return out.finished.then(() => {
+                element[scrollProp] = offset
+                this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
+                this.#afterScroll(reason)
+                out.cancel()
+                element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: half })
+            })
+        }
         // Readahead patch: the duration comes from the `animation-duration` attribute (ms).
         if ((reason === 'snap' || smooth) && this.hasAttribute('animated')) return animate(
             element[scrollProp], offset, Number(this.getAttribute('animation-duration')) || 300, easeOutQuad,
