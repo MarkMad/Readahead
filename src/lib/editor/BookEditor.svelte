@@ -1599,7 +1599,7 @@
               <span class="where">
                 <span class="where-name">{nameOf(chapters[at]!)}</span>
                 <small>
-                  {#if chapters.length > 1}{t('editor.chapterOf', { n: at + 1, total: chapters.length })} · {/if}{t('editor.wordCount', { n: chapterWords.toLocaleString() })}
+                  {#if chapters.length > 1}{t('editor.chapterOf', { n: at + 1, total: chapters.length })}{' · '}{/if}{t('editor.wordCount', { n: chapterWords.toLocaleString() })}
                 </small>
               </span>
               {#if chapters.length > 1}
