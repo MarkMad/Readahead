@@ -12,8 +12,8 @@
 
 {#if asking?.kind === 'pick'}
   <PickBook
-    title={asking.beside ? t('tab.beside') : t('tab.new')}
-    onPick={(book) => (openTab(book, null, asking.beside), done())}
+    title={asking.place ? t('tab.choose') : t('tab.new')}
+    onPick={(book) => (openTab(book, null, asking.place && 'place'), done())}
     onClose={done}
   />
 {:else if asking?.kind === 'save'}

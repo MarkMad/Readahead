@@ -1,8 +1,10 @@
+import { innerHeight, innerWidth } from 'svelte/reactivity/window'
 import { listBooks, progressSaved, type Book } from '../library/library'
 import { ownBook } from '../platform/bookWindows'
 import { settings } from '../settings/settings.svelte'
+import { countOf, LAYOUTS, mendSizes, shapeOf, USUAL, type Sizes } from './tabLayout'
 import * as list from './tabList'
-import { mend, openIn, paneOf, shownIn, type TabGroup, type Tabs } from './tabList'
+import { mend, MOST_PANES, openIn, paneOf, shownIn, type TabGroup, type Tabs } from './tabList'
 
 // The books open in tabs, and the groups of them that were saved. Kept on this device, so they are there after a restart.
 // A book in a window of its own (a computer) can have tabs beside it too; those go with the window.
@@ -11,7 +13,7 @@ import { mend, openIn, paneOf, shownIn, type TabGroup, type Tabs } from './tabLi
 
 const TABS = 'rh.tabs'
 const GROUPS = 'rh.tabGroups'
-const SIZES = 'rh.tabSizes'
+const LAYOUT = 'rh.tabLayouts'
 
 function saved(key: string): unknown {
   try {
@@ -26,14 +28,9 @@ const savedGroups = () => {
     .filter((g) => g && typeof g.id === 'string' && typeof g.name === 'string')
     .map((g): TabGroup => ({ id: g.id!, name: g.name!, panes: mend({ open: g.books, panes: g.panes }).panes }))
 }
-/** How much of the width and of the height the first of two gets. */
-export const EVEN = { x: 0.5, y: 0.5 }
-const share = (n: unknown) => (typeof n === 'number' && n >= 0.2 && n <= 0.8 ? n : 0.5)
-const sizes = saved(SIZES) as Partial<typeof EVEN> | null
-
 type Asking =
-  /** Which book to open, in a new tab or beside those on screen. */
-  | { kind: 'pick'; beside: boolean }
+  /** Which book to open, in a new tab or in an empty place on the screen. */
+  | { kind: 'pick'; place: boolean }
   | { kind: 'save' }
   | { kind: 'rename' | 'delete' | 'open'; group: TabGroup }
 
@@ -42,7 +39,8 @@ export const tabs = $state({
   groups: savedGroups(),
   /** The library is up. The tabs are only in a book. */
   library: true,
-  sizes: { x: share(sizes?.x), y: share(sizes?.y) },
+  /** Places on the screen, after the books, that have none yet. */
+  empty: 0,
   /** What is being asked, about a new tab or a group (TabDialogs). */
   asking: null as Asking | null,
   /** The book being read aloud: one at a time. */
@@ -70,8 +68,11 @@ export const bookOf = (id: string) => books.get(id)
 export const allBooks = () => [...books.values()]
 
 function set(now: Tabs) {
+  // A new pane takes an empty place, if there is one.
+  const more = now.panes.length - tabs.now.panes.length
   tabs.now = now
   if (!now.panes.length) tabs.library = true
+  tabs.empty = now.panes.length ? Math.max(0, Math.min(tabs.empty - Math.max(0, more), MOST_PANES - now.panes.length)) : 0
   if (!ownBook) localStorage.setItem(TABS, JSON.stringify(now))
 }
 const change = (f: (t: Tabs) => Tabs) => set(f($state.snapshot(tabs.now)))
@@ -90,10 +91,10 @@ export async function learnAgain() {
 if (tabs.now.panes.length && tabbed()) void learnAgain().catch(console.error)
 
 /** Places in books to open them at, for readers that are not there yet. */
-const places = new Map<string, string>()
+const startAt = new Map<string, string>()
 export function takePlace(id: string) {
-  const at = places.get(id) ?? null
-  places.delete(id)
+  const at = startAt.get(id) ?? null
+  startAt.delete(id)
   return at
 }
 /** Goes to a place in a book whose reader is there (TabView); says whether it was. */
@@ -103,12 +104,13 @@ export function setGoTo(f: NonNullable<typeof goTo>) {
   return () => void (goTo === f && (goTo = null))
 }
 
-/** Open a book in a tab, or go to its tab. `beside`: next to the books on screen. Without tabs, in place of the last one. */
-export function openTab(book: Book, at: string | null = null, beside = false) {
+/** Open a book in a tab, or go to its tab. `beside`: next to the book in use, or in the first empty place on the screen.
+ *  Without tabs, in place of the last one. */
+export function openTab(book: Book, at: string | null = null, beside: boolean | 'place' = false) {
   if (!books.has(book.id)) books = new Map(books).set(book.id, book)
-  if (tabbed()) change((t) => (beside ? list.showBeside(t, book.id) : list.show(t, book.id)))
+  if (tabbed()) change((t) => (beside ? list.showBeside(t, book.id, beside === 'place') : list.show(t, book.id)))
   else set({ panes: [{ open: [book.id], shown: book.id }], active: book.id })
-  if (at && !goTo?.(book.id, at)) places.set(book.id, at)
+  if (at && !goTo?.(book.id, at)) startAt.set(book.id, at)
   tabs.library = false
 }
 
@@ -122,8 +124,10 @@ export function takeBarUp() {
 
 /** What is done in the bar: it stays up. */
 function inBar(f: (t: Tabs) => Tabs) {
-  barUp = true
+  const was = tabs.now.active
   change(f)
+  // Another book takes over the bar.
+  barUp = tabs.now.active !== was
 }
 export const pickTab = (id: string) => inBar((t) => list.show(t, id))
 /** This one of those on screen is the one in use. `keepBar`: it was picked by its tabs, which stay up. */
@@ -150,13 +154,42 @@ export const moveTab = (id: string, pane: number, at: number) => inBar((t) => li
 /** The tabs as they are with one of them dropped (tabDrag). */
 export const dropTab = (next: Tabs) => inBar(() => next)
 /** Another book from the library, picked over this one. */
-export const askForBook = (beside = false) => void (tabs.asking = { kind: 'pick', beside })
+export const askForBook = (place = false) => void (tabs.asking = { kind: 'pick', place })
 
-/** The size the first of two gets, from 0 to 1, across (`x`) or down (`y`). */
-export function resize(which: 'x' | 'y', to: number) {
-  tabs.sizes[which] = Math.min(0.8, Math.max(0.2, to))
-  localStorage.setItem(SIZES, JSON.stringify(tabs.sizes))
+// ---- Layouts: one for each number of books, and for a wide window, a tall one and a narrow one (a phone held upright)
+
+const laid = saved(LAYOUT) as { chosen?: Record<string, string>; sizes?: Record<string, Sizes> } | null
+const layouts = $state({ chosen: { ...laid?.chosen }, sizes: { ...laid?.sizes } })
+const keepLayouts = () => localStorage.setItem(LAYOUT, JSON.stringify(layouts))
+
+const shapeNow = $derived(shapeOf(innerWidth.current ?? 1280, innerHeight.current ?? 720))
+export const shape = () => shapeNow
+/** The layout for so many books. */
+export function layoutFor(count: number): string {
+  if (count < 2) return 'x1'
+  const id = layouts.chosen[shapeNow + count]
+  return id && LAYOUTS[count]!.includes(id) ? id : USUAL[shapeNow][count]!
 }
+export function keepLayout(id: string) {
+  if (countOf(id) < 2) return
+  layouts.chosen[shapeNow + countOf(id)] = id
+  keepLayouts()
+}
+export const sizesFor = (id: string): Sizes => mendSizes(id, layouts.sizes[`${shapeNow} ${id}`])
+export function keepSizes(id: string, sizes: Sizes) {
+  layouts.sizes[`${shapeNow} ${id}`] = sizes
+  keepLayouts()
+}
+
+/** How many places there are on the screen, empty ones too. */
+export const places = () => Math.max(1, showing.panes.length + (tabbed() ? tabs.empty : 0))
+/** Lay the screen out like this. Tabs that do not show yet come out to the places there are more of. */
+export function chooseLayout(id: string) {
+  keepLayout(id)
+  inBar((t) => list.fill(t, countOf(id)))
+  tabs.empty = Math.max(0, countOf(id) - tabs.now.panes.length)
+}
+export const removePlace = () => void (tabs.empty = Math.max(0, tabs.empty - 1))
 
 // ---- Groups
 
@@ -191,5 +224,7 @@ export const groupBooks = (g: TabGroup) => openIn(g).filter((id) => books.has(id
 export function openGroup(g: TabGroup, sure = false) {
   if (!sure && openIn(tabs.now).length > 1 && !groupNow()) return void (tabs.asking = { kind: 'open', group: g })
   const now = list.openGroup($state.snapshot(g), (id) => books.has(id))
-  if (now.panes.length) inBar(() => now)
+  if (!now.panes.length) return
+  tabs.empty = 0
+  inBar(() => now)
 }

@@ -6,6 +6,9 @@
   let { children }: { children: Snippet } = $props()
 
   let menuEl = $state<HTMLElement>()
+  // It may grow while it is open.
+  let width = $state(0)
+  let height = $state(0)
   // Where it was opened. It stays there while it fades away, though the next menu may be opening elsewhere.
   const id = untrack(() => bookMenu.id)
   const now = () => ({ x: bookMenu.x, y: bookMenu.y, fromButton: bookMenu.fromButton, above: bookMenu.above, up: bookMenu.up })
@@ -15,9 +18,9 @@
   })
   // Keep the menu on screen: it opens down and right of the point, flipping when there is no room. From a button it
   // opens below it in the upper half of the screen and above it in the lower half, clear of the button either way.
-  const left = $derived(Math.max(8, Math.min(spot.x, innerWidth - (menuEl?.offsetWidth ?? 250) - 8)))
+  const left = $derived(Math.max(8, Math.min(spot.x, innerWidth - (width || 250) - 8)))
   const top = $derived.by(() => {
-    const h = menuEl?.offsetHeight ?? 260
+    const h = height || 260
     if (!spot.fromButton) return spot.y + h + 8 > innerHeight ? Math.max(8, spot.y - h) : spot.y
     const fitsAbove = spot.above - h >= 8
     const fitsBelow = spot.y + h + 8 <= innerHeight
@@ -53,6 +56,8 @@
   role="menu"
   tabindex="-1"
   bind:this={menuEl}
+  bind:offsetWidth={width}
+  bind:offsetHeight={height}
   style="left: {left}px; top: {top}px; transform-origin: {origin}; outline: none"
   transition:popIn|global
   onclick={(e) => e.stopPropagation()}

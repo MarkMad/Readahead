@@ -68,10 +68,11 @@ export function split(t: Tabs, id: string, at: number, after = true): Tabs {
   panes.splice(at + (after ? 1 : 0), 0, { open: [id], shown: id })
   return settle(panes, id, 0)
 }
-/** Show a book beside the one in use. With no room for another, or beside it already, it only shows. */
-export function showBeside(t: Tabs, id: string): Tabs {
+/** Show a book beside the one in use, or (`last`) after all the others. With no room for another, or on screen in a pane
+ *  of its own already, it only shows. */
+export function showBeside(t: Tabs, id: string, last = false): Tabs {
   if (t.panes[paneOf(t, id)]?.open.length === 1) return show(t, id)
-  const beside = split(t, id, paneOf(t, t.active))
+  const beside = split(t, id, last ? t.panes.length - 1 : paneOf(t, t.active))
   return beside === t ? show(t, id) : beside
 }
 
@@ -100,6 +101,25 @@ export function join(t: Tabs, at: number): Tabs {
 
 /** Only this book on screen, with every tab in one pane. */
 export const showAlone = (t: Tabs, id: string): Tabs => show({ panes: t.panes.length ? [{ open: openIn(t), shown: t.panes[0]!.shown }] : [], active: t.panes[0]?.shown ?? null }, id)
+
+/** As many panes as asked for, if there are the tabs: those that do not show yet come out to panes of their own, the ones
+ *  next to the book in use first. With fewer panes the last ones go, and their tabs to the one before. */
+export function fill(t: Tabs, count: number): Tabs {
+  if (!t.active) return t
+  if (count < 2) return showAlone(t, t.active)
+  let now = t
+  while (now.panes.length > count) {
+    const last = now.panes.length - 1
+    now = join(now, now.panes[last]!.shown === t.active ? last - 1 : last)
+  }
+  while (now.panes.length < count) {
+    const from = [now.panes[paneOf(now, t.active)]!, ...now.panes].find((p) => p.open.length > 1)
+    if (!from) break
+    const at = from.open.indexOf(from.shown)
+    now = { ...split(now, from.open[at + 1] ?? from.open[at - 1]!, now.panes.length - 1), active: t.active }
+  }
+  return now
+}
 
 /** Close a tab. A pane goes with its last one. */
 export function close(t: Tabs, id: string): Tabs {
@@ -156,39 +176,3 @@ export const openGroup = (g: TabGroup, has: (id: string) => boolean): Tabs => on
 export const isGroup = (t: Tabs, g: TabGroup) =>
   t.panes.length === g.panes.length &&
   t.panes.every((p, i) => p.shown === g.panes[i]!.shown && p.open.join('\n') === g.panes[i]!.open.join('\n'))
-
-/** Where the panes go. `rows`: one under another, for a screen held upright. */
-export interface Place {
-  row: string
-  column: string
-}
-export function places(count: number, rows: boolean): Place[] {
-  const at = (row: string, column: string) => ({ row, column })
-  if (count < 2) return [at('1', '1')]
-  if (rows) return Array.from({ length: count }, (_, i) => at(`${i + 1}`, '1'))
-  if (count === 2) return [at('1', '1'), at('1', '2')]
-  // Three: the first is as tall as the two others together.
-  if (count === 3) return [at('1 / span 2', '1'), at('1', '2'), at('2', '2')]
-  return [at('1', '1'), at('1', '2'), at('2', '1'), at('2', '2')]
-}
-
-/** The same as parts of the whole, from 0 to 1. `sizes`: what the first of two gets. */
-export interface Box {
-  x: number
-  y: number
-  width: number
-  height: number
-}
-export function boxes(count: number, rows: boolean, sizes: { x: number; y: number }): Box[] {
-  const part = (place: string, n: number, first: number) => {
-    if (place.includes('span')) return [0, 1] as const
-    const i = Number(place) - 1
-    if (n === 1) return [0, 1] as const
-    return n === 2 ? ([i ? first : 0, i ? 1 - first : first] as const) : ([i / n, 1 / n] as const)
-  }
-  return places(count, rows).map((p) => {
-    const [x, width] = part(p.column, rows || count < 2 ? 1 : 2, sizes.x)
-    const [y, height] = part(p.row, rows ? Math.max(1, count) : count > 2 ? 2 : 1, sizes.y)
-    return { x, y, width, height }
-  })
-}

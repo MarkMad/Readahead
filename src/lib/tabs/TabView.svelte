@@ -12,34 +12,52 @@
   import TabBar from './TabBar.svelte'
   import { bar } from '../ui/barHeight.svelte'
   import { tabDrag } from './tabDrag.svelte'
-  import { boxes, openIn, paneOf, places, shownIn, type Place } from './tabList'
-  import { activate, askForBook, bookOf, closeTab, EVEN, learnAgain, resize, setGoTo, stepTab, tabbed, TABS_BELOW, takePlace, tabs, view } from './tabs.svelte'
+  import { boxes, type Box } from './tabLayout'
+  import { openIn, paneOf, shownIn } from './tabList'
+  import LayoutPicker from './LayoutPicker.svelte'
+  import SplitButton from './SplitButton.svelte'
+  import TabLines from './TabLines.svelte'
+  import TabMenu from './TabMenu.svelte'
+  import Icon from '../ui/Icon.svelte'
+  import { bookMenu } from '../ui/menuState.svelte'
+  import { activate, askForBook, bookOf, closeTab, keepSizes, layoutFor, learnAgain, removePlace, setGoTo, sizesFor, stepTab, tabbed, TABS_BELOW, takePlace, tabs, view } from './tabs.svelte'
 
   // The books on screen: one, or up to four side by side. The readers of tabs gone back to often are kept, out of sight,
-  // so that going between two books does not open them again each time.
+  // so that going between two books does not open them again each time. How the books share the screen is the layout picked
+  // for so many of them; it may have places left without one.
   let { onLibrary }: { onLibrary: () => void } = $props()
 
   /** How many readers there are at most, the ones on screen among them. Each holds a whole book in memory. */
   const MOST_READERS = isMobile ? 2 : 5
-  /** Side by side, a book is at least this wide; with less room, they go one under another. */
-  const NARROWEST = 340
   const GAP = 8
 
-  let area = $state({ width: innerWidth, height: innerHeight })
   /** The readers there are, in the order they came: one that is moved in the page would start again. */
-  let readers = $state<{ book: Book; at: string | null; place: Place; up: boolean }[]>([])
+  let readers = $state<{ book: Book; at: string | null; place: Box; up: boolean }[]>([])
   /** What is on screen. It follows the tabs once the readers for them are there. */
   let panes = $state<string[]>([])
   /** The one the bar and the keys are for. */
   let lead = $state<string | null>(null)
   const refs: Record<string, ReturnType<typeof Reader> | undefined> = $state({})
 
-  const inRows = (count: number) => area.width < 2 * NARROWEST || (count === 2 && area.width < area.height)
-  const rows = $derived(inRows(panes.length))
-  const cells = $derived(places(panes.length, rows))
-  const split = $derived(panes.length > 1)
-  const across = $derived(split && !rows)
-  const down = $derived(rows ? panes.length === 2 : panes.length > 2)
+  /** The places after them that have no book yet. */
+  let empty = $state(0)
+  const WHOLE: Box = { x: 0, y: 0, width: 1, height: 1 }
+  const layout = $derived(layoutFor(panes.length + empty))
+  const sizes = $derived(sizesFor(layout))
+  const cells = $derived(boxes(layout, sizes))
+  const split = $derived(cells.length > 1)
+  /** The book in the corner at the top right. */
+  const corner = $derived(cells.reduce((best, c, i) => (i < panes.length && c.y === 0 && c.x >= cells[best]!.x ? i : best), 0))
+  /** Half the gap is taken from each side that is not at the window's edge. */
+  const inset = (at: number, long: number) => {
+    const before = at > 0.001 ? GAP / 2 : 0
+    return [`calc(${at * 100}% + ${before}px)`, `calc(${long * 100}% - ${before + (at + long < 0.999 ? GAP / 2 : 0)}px)`]
+  }
+  const spread = (b: Box) => {
+    const [left, width] = inset(b.x, b.width)
+    const [top, height] = inset(b.y, b.height)
+    return `left: ${left}; top: ${top}; width: ${width}; height: ${height}`
+  }
 
   let lately: string[] = []
   let turn = 0
@@ -56,8 +74,9 @@
     // The one in use stays until the next has taken over: its buttons are in the bar.
     const stay = readers.filter((r) => keep.includes(r.book.id) || r.book.id === lead)
     const come = wanted.filter((id) => !stay.some((r) => r.book.id === id) && bookOf(id))
-    readers = [...stay, ...come.map((id) => ({ book: bookOf(id)!, at: takePlace(id), place: places(1, true)[0]!, up: false }))]
+    readers = [...stay, ...come.map((id) => ({ book: bookOf(id)!, at: takePlace(id), place: WHOLE, up: false }))]
     panes = wanted
+    empty = tabbed() ? tabs.empty : 0
     // One is let go before the next takes over: the keys, the screen and the plugins belong to one book at a time.
     if (lead !== active) {
       lead = null
@@ -70,6 +89,7 @@
   }
   $effect(() => {
     void view()
+    void tabs.empty
     untrack(() => void follow())
   })
   // Out of sight a reader keeps the place it had, if there still is one: another size would lay the book out again.
@@ -78,7 +98,7 @@
     void panes
     void readers.length
     untrack(() => {
-      const there = (p: Place) => now.some((c) => c.row === p.row && c.column === p.column)
+      const there = (p: Box) => now.some((c) => c.x === p.x && c.y === p.y && c.width === p.width && c.height === p.height)
       for (const r of readers) {
         const i = panes.indexOf(r.book.id)
         if (i >= 0) r.place = now[i]!
@@ -108,8 +128,8 @@
 
   const tabsBelow = new MediaQuery(TABS_BELOW)
   const parts = $derived(readerBar.parts)
-  /** The bar, and in split view the tabs over each book, are up; for as long as a tab is dragged too. */
-  const up = $derived(readerBar.up || !!tabDrag.id)
+  /** The bar, and in split view the tabs over each book, are up; for as long as a tab is dragged or a layout picked too. */
+  const up = $derived(readerBar.up || !!tabDrag.id || bookMenu.id === 'split')
   const strips = $derived(split && tabbed())
   $effect.pre(() => {
     if (!strips) return
@@ -128,8 +148,9 @@
   const spot = $derived.by(() => {
     const { drop, next, id } = tabDrag
     if (!drop || !next || !('side' in drop)) return null
-    const count = next.panes.length
-    return boxes(count, inRows(count), tabs.sizes)[paneOf(next, id)] ?? null
+    // A new one takes an empty place, if there is one.
+    const id2 = layoutFor(Math.max(next.panes.length, Math.min(next.panes.length, panes.length) + empty))
+    return boxes(id2, sizesFor(id2))[paneOf(next, id)] ?? null
   })
   // The readers go with this view, and their buttons with them.
   onMount(() => () => {
@@ -137,58 +158,14 @@
     readerBar.up = false
   })
 
-  let grid: HTMLDivElement
-  /** Where the line between two is while it is dragged, from 0 to 1. The books are laid out again only at the end. */
-  let dragged = $state<{ which: 'x' | 'y'; at: number } | null>(null)
-  function drag(e: PointerEvent, which: 'x' | 'y') {
-    if (e.buttons !== 1) return
-    const r = grid.getBoundingClientRect()
-    const at = which === 'x' ? (e.clientX - r.left) / r.width : (e.clientY - r.top) / r.height
-    dragged = { which, at: Math.min(0.8, Math.max(0.2, at)) }
-  }
-  function drop() {
-    if (dragged) resize(dragged.which, dragged.at)
-    dragged = null
-  }
-  function nudge(e: KeyboardEvent, which: 'x' | 'y') {
-    const by = { ArrowLeft: -0.05, ArrowUp: -0.05, ArrowRight: 0.05, ArrowDown: 0.05 }[e.key]
-    if (!by) return
-    e.preventDefault()
-    e.stopPropagation() // not a page turn
-    resize(which, tabs.sizes[which] + by)
-  }
   /** Between two books at the top edge: the bar is there too. (Over the tabs of a book, see `over`.) */
   function overGap(e: PointerEvent) {
-    if (e.pointerType !== 'touch' && !dragged && lead && !(e.target as Element).closest('.pane, .pane-tabs')) refs[lead]?.pointerAtTop(e.clientY < 46)
+    if (e.pointerType !== 'touch' && lead && !(e.target as Element).closest('.pane, .pane-tabs')) refs[lead]?.pointerAtTop(e.clientY < 46)
   }
-  const sizes = (first: number) => `minmax(0, ${first}fr) minmax(0, ${1 - first}fr)`
 </script>
 
-{#snippet divider(which: 'x' | 'y')}
-  {@const at = dragged?.which === which ? dragged.at : tabs.sizes[which]}
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a separator that moves is a control) -->
-  <div
-    class="divider {which}"
-    class:part={which === 'y' && !rows && panes.length === 3}
-    class:dragged={dragged?.which === which}
-    style:--at="{at * 100}%"
-    style:--other="{tabs.sizes.x * 100}%"
-    role="separator"
-    tabindex="0"
-    aria-label={t('tab.resize')}
-    aria-orientation={which === 'x' ? 'vertical' : 'horizontal'}
-    aria-valuenow={Math.round(at * 100)}
-    onpointerdown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-    onpointermove={(e) => drag(e, which)}
-    onpointerup={drop}
-    onpointercancel={() => (dragged = null)}
-    ondblclick={() => resize(which, EVEN[which])}
-    onkeydown={(e) => nudge(e, which)}
-  ></div>
-{/snippet}
-
-{#snippet tabLine()}<TabBar />{/snippet}
-{#snippet tabRow()}<TabBar row />{/snippet}
+{#snippet tabLine()}{#if split}<span class="space" data-tauri-drag-region></span>{:else}<TabBar />{/if}<SplitButton />{/snippet}
+{#snippet tabRow()}<TabBar row splitButton />{/snippet}
 {#if parts}
   <TitleBar
     brand={false}
@@ -199,7 +176,7 @@
     actions={parts.actions}
     onenter={(e) => over(e, true)}
     onleave={parts.onleave}
-    middle={parts.middle ?? (tabbed() && !split && !tabsBelow.current ? tabLine : undefined)}
+    middle={parts.middle ?? (tabbed() && !tabsBelow.current ? tabLine : undefined)}
     below={tabbed() && !split && tabsBelow.current && !parts.middle ? tabRow : undefined}
   />
 {/if}
@@ -208,13 +185,7 @@
   class="panes"
   class:split
   role="presentation"
-  bind:this={grid}
   onpointermove={overGap}
-  bind:clientWidth={area.width}
-  bind:clientHeight={area.height}
-  style:--gap="{GAP}px"
-  style:grid-template-columns={across ? sizes(tabs.sizes.x) : 'minmax(0, 1fr)'}
-  style:grid-template-rows={down ? sizes(tabs.sizes.y) : `repeat(${rows ? panes.length || 1 : 1}, minmax(0, 1fr))`}
 >
   {#each readers as r (r.book.id)}
     {@const id = r.book.id}
@@ -226,8 +197,7 @@
       class:away={!shown}
       inert={!shown}
       aria-label={r.book.title}
-      style:grid-row={r.place.row}
-      style:grid-column={r.place.column}
+      style={spread(r.place)}
       onpointerdowncapture={() => activate(id)}
     >
       <Reader
@@ -237,7 +207,7 @@
         active={id === lead}
         {shown}
         {split}
-        clock={at === (across ? 1 : 0)}
+        clock={at === corner}
         {tabKey}
         onActivate={() => activate(id)}
         onTop={(near) => lead && refs[lead]?.pointerAtTop(near)}
@@ -253,17 +223,22 @@
   {/each}
   {#each cells as cell, i (i)}
     <!-- Over a book: its own tabs, and where a dragged tab is let go. -->
-    <div class="cell" data-cell={i} data-rows={rows || undefined} style:grid-row={cell.row} style:grid-column={cell.column}>
+    <div class="cell" data-cell={i} style={spread(cell)}>
       {#if strips && tabs.now.panes[i]}
         <div
           class="pane-tabs"
           class:up
           role="presentation"
-          style:--from-top="{cell.row.startsWith('1') ? bar.height : 0}px"
+          style:--from-top="{cell.y === 0 ? bar.height : 0}px"
           onpointerenter={(e) => over(e, true)}
           onpointerleave={(e) => over(e, false)}
         >
-          <TabBar pane={i} />
+          <TabBar pane={i} splitButton={tabsBelow.current && i === corner} />
+        </div>
+      {:else if i >= panes.length && strips}
+        <div class="free">
+          <button onclick={() => askForBook(true)}><Icon name="plus" size={18} /> {t('tab.choose')}</button>
+          <button class="ghost remove" aria-label={t('tab.removePlace')} title={t('tab.removePlace')} onclick={removePlace}><Icon name="close" size={16} /></button>
         </div>
       {/if}
     </div>
@@ -271,18 +246,28 @@
   {#if spot}
     <div class="spot" style:left="{spot.x * 100}%" style:top="{spot.y * 100}%" style:width="{spot.width * 100}%" style:height="{spot.height * 100}%"></div>
   {/if}
-  {#if across}{@render divider('x')}{/if}
-  {#if split && down}{@render divider('y')}{/if}
+  {#if split}<TabLines id={layout} {sizes} onsizes={(to) => keepSizes(layout, to)} />{/if}
 </div>
 
+{#if bookMenu.id === 'split'}
+  <TabMenu>
+    <span class="title">{t('tab.split')}</span>
+    <LayoutPicker live />
+  </TabMenu>
+{/if}
+
 <style>
-  .panes { position: relative; display: grid; flex: 1; min-height: 0; gap: var(--gap); }
+  .panes { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  .space { flex: 1; align-self: stretch; }
   .split { background: color-mix(in srgb, var(--fg) 9%, var(--bg)); }
-  .pane { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--bg); }
+  .pane { position: absolute; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--bg); }
   .away { visibility: hidden; pointer-events: none; }
   /* The one the bar is for. */
   .lead::after { content: ''; position: absolute; top: 0; left: 0; right: 0; z-index: 8; height: 2px; background: var(--accent); pointer-events: none; }
-  .cell { position: relative; min-width: 0; min-height: 0; overflow: hidden; pointer-events: none; }
+  .cell { position: absolute; overflow: hidden; pointer-events: none; }
+  /* A place without a book. */
+  .free { position: absolute; inset: 0; display: grid; place-items: center; background: var(--bg); pointer-events: auto; }
+  .free .remove { position: absolute; right: 0.5rem; bottom: 0.5rem; }
   /* With the bar: under it at the top of the window, at the top of the book elsewhere. */
   .pane-tabs {
     position: absolute; top: var(--from-top); left: 0; right: 0; z-index: 14; display: flex; box-sizing: border-box; height: 40px; padding: 0 0.5rem;
@@ -296,19 +281,4 @@
   .opening img { max-width: min(46%, 220px); max-height: 60%; border-radius: 4px; box-shadow: 0 12px 34px rgb(0 0 0 / 0.28); }
   @keyframes come { from { opacity: 0; } }
   :global(html.no-motion) .opening { animation: none; }
-
-  /* As wide as the gap, and a finger's width to take hold of. */
-  .divider { position: absolute; z-index: 11; touch-action: none; outline: none; }
-  .divider.x { top: 0; bottom: 0; left: calc(var(--at) - 8px); width: 16px; cursor: col-resize; }
-  .divider.y { left: 0; right: 0; top: calc(var(--at) - 8px); height: 16px; cursor: row-resize; }
-  .divider.y.part { left: calc(var(--other) + var(--gap) / 2); }
-  :global(html.mobile) .divider.x { left: calc(var(--at) - 12px); width: 24px; }
-  :global(html.mobile) .divider.y { top: calc(var(--at) - 12px); height: 24px; }
-  .divider::before { content: ''; position: absolute; inset: 0; margin: auto; border-radius: 3px; background: color-mix(in srgb, var(--fg) 35%, transparent); transition: background 140ms ease; }
-  .divider.x::before { width: 4px; height: 36px; }
-  .divider.y::before { width: 36px; height: 4px; }
-  .divider:hover::before, .divider:focus-visible::before { background: var(--accent); }
-  .divider.dragged::before { width: 100%; height: 100%; border-radius: 0; background: var(--accent); }
-  .divider.x.dragged::before { width: 4px; }
-  .divider.y.dragged::before { height: 4px; }
 </style>

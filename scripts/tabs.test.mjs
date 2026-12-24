@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { NO_TABS, boxes, close, fit, isGroup, join, mend, move, only, openGroup, openIn, places, show, showAlone, showBeside, split, step } from '../src/lib/tabs/tabList.ts'
+import { NO_TABS, close, fill, fit, isGroup, join, mend, move, only, openGroup, openIn, show, showAlone, showBeside, split, step } from '../src/lib/tabs/tabList.ts'
 
 /** of('aBc|D', 'D'): two panes, a capital for the tab that shows in each, and the active one. */
 const of = (panes, active) => ({
@@ -69,6 +69,17 @@ test('taking a pane away keeps its tabs', () => {
   assert.deepEqual(showAlone(of('aB|Cd|E', 'e'), 'c'), of('abCde', 'c'))
 })
 
+test('as many panes as asked for, as far as there are tabs', () => {
+  assert.deepEqual(fill(of('aBcd', 'b'), 2), of('aBd|C', 'b'))
+  assert.deepEqual(fill(of('aBcd', 'b'), 4), of('B|C|D|A', 'b'))
+  assert.deepEqual(fill(of('A|Bc', 'a'), 3), of('A|B|C', 'a'))
+  assert.deepEqual(fill(of('A|B', 'a'), 4), of('A|B', 'a'))
+  assert.deepEqual(fill(of('A|bC|D|E', 'c'), 2), of('A|bCde', 'c'))
+  assert.equal(fill(of('A|bC|D|E', 'e'), 2).active, 'e')
+  assert.deepEqual(fill(of('A|bC|D', 'd'), 1), of('abcD', 'd'))
+  assert.deepEqual(fill(NO_TABS, 3), NO_TABS)
+})
+
 test('closing a tab', () => {
   assert.deepEqual(close(of('aBc', 'b'), 'b'), of('aC', 'c'))
   assert.deepEqual(close(of('abC', 'c'), 'c'), of('aB', 'b'))
@@ -125,21 +136,8 @@ test('no tab is ever lost or doubled, whatever is done', () => {
   let t = of('abC|dE|F', 'c')
   for (let i = 0; i < 4000; i++) {
     const id = 'abcdef'[any(6)]
-    t = [() => show(t, id), () => showBeside(t, id), () => split(t, id, any(4), !any(2)), () => move(t, id, any(4), any(5)), () => join(t, any(4)), () => step(t, any(2) ? 1 : -1), () => (any(9) ? t : showAlone(t, id))][any(7)]()
+    t = [() => show(t, id), () => showBeside(t, id), () => split(t, id, any(4), !any(2)), () => move(t, id, any(4), any(5)), () => join(t, any(4)), () => fill(t, 1 + any(4)), () => step(t, any(2) ? 1 : -1), () => (any(9) ? t : showAlone(t, id))][any(8)]()
     assert.deepEqual([...openIn(t)].sort(), [...'abcdef'])
     assert.ok(t.panes.length >= 1 && t.panes.length <= 4 && t.panes.every((p) => p.open.includes(p.shown)) && t.panes.some((p) => p.shown === t.active))
   }
-})
-
-test('where the panes go on screen', () => {
-  assert.equal(places(1, false).length, 1)
-  assert.deepEqual(places(2, false).map((p) => p.column), ['1', '2'])
-  assert.deepEqual(places(3, false)[0], { row: '1 / span 2', column: '1' })
-  assert.deepEqual(places(4, true).map((p) => p.row), ['1', '2', '3', '4'])
-  const sizes = { x: 0.6, y: 0.25 }
-  assert.deepEqual(boxes(1, false, sizes), [{ x: 0, y: 0, width: 1, height: 1 }])
-  assert.deepEqual(boxes(2, true, sizes)[1], { x: 0, y: 0.25, width: 1, height: 0.75 })
-  assert.deepEqual(boxes(3, false, sizes)[0], { x: 0, y: 0, width: 0.6, height: 1 })
-  assert.deepEqual(boxes(4, true, sizes)[2], { x: 0, y: 0.5, width: 1, height: 0.25 })
-  for (const n of [1, 2, 3, 4]) for (const rows of [true, false]) assert.ok(Math.abs(boxes(n, rows, sizes).reduce((s, b) => s + b.width * b.height, 0) - 1) < 1e-9)
 })

@@ -1,5 +1,6 @@
+import { axisOf } from './tabLayout'
 import { MOST_PANES, move, paneOf, split, type Tabs } from './tabList'
-import { dropTab, tabs } from './tabs.svelte'
+import { dropTab, layoutFor, places, tabs } from './tabs.svelte'
 
 // A tab dragged with the mouse or a finger: to another place among its own, to the tabs of another book on screen, onto a
 // book (it goes to that one's tabs), or to the side of one (it gets a place of its own there).
@@ -24,7 +25,7 @@ function dropped(t: Tabs, id: string, drop: Drop): Tabs {
 }
 
 const inside = (r: DOMRect, x: number, y: number, more = 0) => x >= r.left && x <= r.right && y >= r.top - more && y <= r.bottom + more
-/** How much of a book's width (or height, with the books one under another) is its side. */
+/** How much of a book's width (or height, where the next one goes under it) is its side. */
 const SIDE = 0.28
 
 function under(t: Tabs, id: string, x: number, y: number): Drop | null {
@@ -44,9 +45,12 @@ function under(t: Tabs, id: string, x: number, y: number): Drop | null {
     const r = cell.getBoundingClientRect()
     if (!inside(r, x, y)) continue
     const pane = Number(cell.dataset.cell)
-    const far = cell.dataset.rows ? (y - r.top) / r.height : (x - r.left) / r.width
+    // A place without a book.
+    if (pane >= t.panes.length) return { pane: t.panes.length - 1, side: 'after' }
     const from = paneOf(t, id)
     const alone = t.panes[from]?.open.length === 1
+    const down = axisOf(layoutFor(alone || tabs.empty ? places() : places() + 1), pane) === 'y'
+    const far = down ? (y - r.top) / r.height : (x - r.left) / r.width
     if ((t.panes.length < MOST_PANES || alone) && !(alone && from === pane)) {
       if (far < SIDE) return { pane, side: 'before' }
       if (far > 1 - SIDE) return { pane, side: 'after' }

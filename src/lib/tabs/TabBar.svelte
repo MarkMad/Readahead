@@ -6,6 +6,7 @@
   import Icon from '../ui/Icon.svelte'
   import { bookMenu, closeBookMenu, menuAction as act, openMenuAtPointer, toggleMenuAtButton } from '../ui/menuState.svelte'
   import { toBody } from '../ui/motion'
+  import SplitButton from './SplitButton.svelte'
   import { dragTab, endDrag, tabDrag } from './tabDrag.svelte'
   import TabMenu from './TabMenu.svelte'
   import TabOrder from './TabOrder.svelte'
@@ -33,14 +34,15 @@
   // The tabs of a pane: in the top bar, or (`row`) in a row of their own under it, on a phone or in a narrow window. In
   // split view each book has its own over its top. As many as there is room for, up to a limit; all of them are in the list
   // behind the arrow, with the groups. Tabs are dragged along, to another book's, or to the side of a book (tabDrag).
-  let { pane = 0, row = false }: { pane?: number; row?: boolean } = $props()
+  // `splitButton`: it has the one for split view at its end.
+  let { pane = 0, row = false, splitButton = false }: { pane?: number; row?: boolean; splitButton?: boolean } = $props()
 
   /** However wide the window: more than this, and the names say too little. */
   const MOST_SHOWN = 7
   const NARROWEST = isMobile ? 96 : 118
   /** What is after the tabs: the + (on a phone it is in the arrow's list, to leave them the room), the arrow with the
    *  number of the others, and split view. */
-  const TOOLS = isMobile ? 98 : 134
+  const TOOLS = $derived((isMobile ? 56 : 92) + (splitButton ? 42 : 0))
 
   /** A plugin's panel is outside the reader, and starts under this row too (PluginHost). */
   function tellRow(node: HTMLElement) {
@@ -55,7 +57,6 @@
   const own = $derived(now.panes[pane] ?? { open: [], shown: '' })
   const split = $derived(now.panes.length > 1)
   const parts = $derived(fit(own.open, own.shown, width ? Math.min(MOST_SHOWN, Math.floor((width - TOOLS) / NARROWEST)) : 1))
-  const others = $derived(own.open.filter((id) => id !== own.shown))
   const room = $derived(now.panes.length < MOST_PANES)
   const titleOf = (id: string) => bookOf(id)?.title ?? '…'
   /** Its format, when another open book has the same title (a PDF and the EPUB made of it). */
@@ -193,17 +194,7 @@
   >
     {#if parts.rest.length}<b>{parts.rest.length}</b>{/if}<Icon name="chevronDown" size={16} />
   </button>
-  <button
-    class="ghost tool"
-    class:on={split}
-    aria-haspopup="menu"
-    aria-expanded={bookMenu.id === `split:${pane}`}
-    aria-label={t('tab.split')}
-    title={t('tab.split')}
-    onclick={(e) => toggleMenuAtButton(`split:${pane}`, e)}
-  >
-    <Icon name="panes" size={18} />
-  </button>
+  {#if splitButton}<SplitButton />{/if}
 </div>
 
 {#if dragging && tabDrag.id}
@@ -241,21 +232,6 @@
     {/if}
     <button role="menuitem" onclick={act(closeAll)}><Icon name="close" /> {t('tab.closeAll')}</button>
   </TabMenu>
-{:else if bookMenu.id === `split:${pane}`}
-  <TabMenu>
-    {#if room}
-      <span class="title">{t('tab.beside')}</span>
-      {#each others as id (id)}{@render book(id, () => besideTab(id))}{/each}
-      <button role="menuitem" onclick={act(() => askForBook(true))}><Icon name="plus" /> {t('tab.another')}</button>
-    {:else}
-      <p class="empty">{t('tab.most')}</p>
-    {/if}
-    {#if split}
-      <hr />
-      <button role="menuitem" onclick={act(() => onlyTab(own.shown))}><Icon name="layoutSingle" /> {t('tab.alone')}</button>
-      <button role="menuitem" onclick={act(() => joinPane(pane))}><Icon name="minus" /> {t('tab.takeOff')}</button>
-    {/if}
-  </TabMenu>
 {:else if bookMenu.id.startsWith('tab:') && own.open.includes(bookMenu.id.slice(4))}
   <TabMenu>
     {#if room && own.open.length > 1}
@@ -268,6 +244,7 @@
     {/each}
     {#if split}
       <button role="menuitem" onclick={tabAct(onlyTab)}><Icon name="layoutSingle" /> {t('tab.alone')}</button>
+      {#if own.shown === bookMenu.id.slice(4)}<button role="menuitem" onclick={act(() => joinPane(pane))}><Icon name="minus" /> {t('tab.takeOff')}</button>{/if}
     {/if}
     <button role="menuitem" onclick={tabAct(closeTab)}><Icon name="close" /> {t('tab.close')}</button>
     {#if own.open.length > 1}<button role="menuitem" onclick={tabAct(closeOthers)}><Icon name="minus" /> {t('tab.closeOthers')}</button>{/if}
@@ -276,6 +253,7 @@
 
 <style>
   .tabs { display: flex; flex: 1; align-items: center; gap: 0.15rem; min-width: 0; }
+  .tabs > :global(.split-button) { margin-left: auto; }
   .strip { display: flex; flex: 0 1 auto; align-items: center; gap: 4px; min-width: 0; height: 36px; overflow: hidden; }
   .tab {
     /* A width of its own, not its name's: the name in use is bolder, and would push the others along. */
@@ -313,7 +291,6 @@
   .shut:hover { opacity: 1; color: inherit; background: color-mix(in srgb, var(--fg) 12%, transparent); }
   .tool { flex-shrink: 0; gap: 1px; min-width: 34px; padding: 0 0.35rem; justify-content: center; }
   .tool b { font-size: 0.78rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .tool.on { color: var(--accent); }
   .row .strip { flex: 1; }
   .row { box-sizing: border-box; height: 40px; padding: 0 0.6rem 4px; }
   :global(html.mobile) .row { height: 46px; padding: 0 0.4rem 6px; }

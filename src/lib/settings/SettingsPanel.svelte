@@ -56,6 +56,7 @@
   import PluginsInBook from '../plugins/PluginsInBook.svelte'
   import { inBook, plugins } from '../plugins/plugins.svelte'
   import WidgetList from '../plugins/WidgetList.svelte'
+  import LayoutPicker from '../tabs/LayoutPicker.svelte'
   import { canOpenWindows } from '../platform/bookWindows'
   import { LANGUAGES, SEARCH_ENGINES, TRANSLATORS, phoneTranslator, textApps, usableAddress } from '../lookup/lookup'
 
@@ -243,6 +244,10 @@
 {#snippet inTabs()}
   {@render toggle(t('set.tabs'), settings.tabs, (tabs) => updateSettings(tabs ? { tabs, bookWindows: false } : { tabs }))}
   <p class="note">{t('set.tabsNote')}</p>
+  {#if settings.tabs}
+    <p class="choice-label">{t('tab.layouts')}</p>
+    <LayoutPicker live={!page} />
+  {/if}
 {/snippet}
 {#snippet toggle(label: string, checked: boolean, onChange: (checked: boolean) => void)}
   <label class="switch">
@@ -774,7 +779,10 @@
   /* A panel of one fixed height (it does not grow or shrink from tab to tab) with tabs along its top, an icon over
      each name; only the chosen tab's settings scroll inside it, each group on a card of its own. */
   .panel {
-    position: absolute; right: 0.75rem; bottom: calc(100% + 0.5rem); width: min(352px, calc(100% - 1.5rem)); height: min(64dvh, 500px, calc(var(--stage-height, 100dvh) - 60px));
+    /* Clear of the bar and the book's tabs, except in a book so low that little would be left. */
+    --room: calc(var(--stage-height, 100dvh) - 60px);
+    --most: max(calc(var(--room) - var(--bar-room, 0px)), min(var(--room), 180px));
+    position: absolute; right: 0.75rem; bottom: calc(100% + 0.5rem); width: min(352px, calc(100% - 1.5rem)); height: min(64dvh, 500px, var(--most));
     overflow: hidden; display: flex; flex-direction: column;
     border-radius: 14px; background: var(--bg);
     border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
@@ -970,7 +978,8 @@
 
   /* Phones: a sheet across the whole width above the bar, shorter than the full sheet so the page above can be seen. */
   :global(html.mobile) .panel {
-    left: 0; right: 0; width: auto; bottom: 100%; height: min(46dvh, 380px, calc(var(--stage-height, 100dvh) - 70px));
+    --room: calc(var(--stage-height, 100dvh) - 70px);
+    left: 0; right: 0; width: auto; bottom: 100%; height: min(46dvh, 380px, var(--most));
     border-radius: 18px 18px 0 0; border-width: 1px 0 0; font-size: 1rem;
   }
   :global(html.mobile) .panel .body :global(section h3) { font-size: 0.95rem; }
