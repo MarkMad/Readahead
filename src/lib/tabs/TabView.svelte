@@ -133,7 +133,7 @@
   const strips = $derived(split && tabbed())
   $effect.pre(() => {
     if (!strips) return
-    const height = isMobile ? 46 : 40
+    const height = isMobile ? 42 : 40
     const root = document.documentElement
     bar.strip = height
     root.style.setProperty('--pane-tabs', `${height}px`)
@@ -142,6 +142,15 @@
       root.style.removeProperty('--pane-tabs')
     }
   })
+  /** Where the books begin: under a phone's status bar, which the top bar's height counts too. */
+  let from = $state(0)
+  function watchTop(node: HTMLElement) {
+    const look = () => (from = node.getBoundingClientRect().top)
+    look()
+    const seen = new ResizeObserver(look)
+    seen.observe(node)
+    return () => seen.disconnect()
+  }
   /** The mouse resting on the bar or the tabs keeps them all up. */
   const over = (e: PointerEvent, on: boolean) => e.pointerType === 'mouse' && lead && refs[lead]?.pointerAtTop(on)
   /** Where the dragged tab's book would be. */
@@ -185,6 +194,7 @@
   class="panes"
   class:split
   role="presentation"
+  {@attach watchTop}
   onpointermove={overGap}
 >
   {#each readers as r (r.book.id)}
@@ -229,7 +239,7 @@
           class="pane-tabs"
           class:up
           role="presentation"
-          style:--from-top="{cell.y === 0 ? bar.height : 0}px"
+          style:--from-top="{cell.y === 0 ? Math.max(0, bar.height - from) : 0}px"
           onpointerenter={(e) => over(e, true)}
           onpointerleave={(e) => over(e, false)}
         >
@@ -275,7 +285,7 @@
     transform: translateY(calc(-100% - var(--from-top))); visibility: hidden; transition: transform 160ms ease, visibility 0s 160ms;
   }
   .pane-tabs.up { transform: none; visibility: visible; pointer-events: auto; transition: transform 160ms ease; }
-  :global(html.mobile) .pane-tabs { height: 46px; padding: 0 0.4rem; }
+  :global(html.mobile) .pane-tabs { height: 42px; padding: 0 0.4rem; }
   .spot { position: absolute; z-index: 13; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 20%, transparent); pointer-events: none; transition: left 120ms ease, top 120ms ease, width 120ms ease, height 120ms ease; }
   .opening { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; background: var(--bg); animation: come 300ms ease both 120ms; }
   .opening img { max-width: min(46%, 220px); max-height: 60%; border-radius: 4px; box-shadow: 0 12px 34px rgb(0 0 0 / 0.28); }

@@ -1456,6 +1456,7 @@
   <ReaderControls
     {book}
     narrow={place.width <= 640}
+    {split}
     {atOnce}
     visible={controlsVisible}
     {settingsOpen}

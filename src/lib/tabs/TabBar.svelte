@@ -146,6 +146,7 @@
 <div
   class="tabs"
   class:row
+  class:split
   data-tabs-of={pane}
   role="presentation"
   {@attach row && tellRow}
@@ -297,6 +298,9 @@
   :global(html.mobile) .strip { height: 40px; }
   /* A finger drags them; there is nothing to scroll. */
   :global(html.mobile) .tab { height: 38px; touch-action: none; }
+  /* Over a book of several, a little lower. */
+  :global(html.mobile) .split .strip { height: 34px; }
+  :global(html.mobile) .split .tab { height: 32px; }
   :global(html.mobile) .name { padding-left: 0.6rem; font-size: 0.8rem; }
   :global(html.mobile) .tool { height: 40px; min-width: 40px; }
   /* A finger needs the room: only the tab in use has its cross, and the others are closed from their menu or the list. */

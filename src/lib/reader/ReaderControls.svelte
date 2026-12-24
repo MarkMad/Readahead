@@ -4,12 +4,14 @@
   import ProgressBar from './ProgressBar.svelte'
   import SettingsPanel from '../settings/SettingsPanel.svelte'
   import { formatPage, formatPercent } from './pageinfo'
+  import { isMobile } from '../platform/platform'
   import type { PageInfo } from '../formats/foliate'
   import type { Book } from '../library/library'
 
   let {
     book,
     narrow = false,
+    split = false,
     atOnce = false,
     visible,
     settingsOpen,
@@ -34,6 +36,8 @@
     book: Book
     /** The book has too little width for the three parts side by side. */
     narrow?: boolean
+    /** One of several books on screen. */
+    split?: boolean
     /** Come up without moving. */
     atOnce?: boolean
     visible: boolean
@@ -56,13 +60,17 @@
     onPointerEnter: () => void
     onPointerLeave: () => void
   } = $props()
+
+  /** A small book has no height for two rows either, and its title is on its tab: one row, the line and the settings. */
+  const slim = $derived(split && (narrow || isMobile))
 </script>
 
 <div
   class="controls"
   bind:this={el}
   class:visible
-  class:narrow
+  class:narrow={narrow && !slim}
+  class:slim
   class:at-once={atOnce}
   class:settings={settingsOpen}
   role="toolbar"
@@ -92,8 +100,10 @@
     </div>
     <div class="side right">
       {#if hoverShown || scrub !== null}
-        <span class="num">{formatPage(previewPage ?? page)}</span>
-        <span class="num pct">{formatPercent(previewPage ?? page)}</span>
+        <span class="nums">
+          <span class="num">{formatPage(previewPage ?? page)}</span>
+          <span class="num pct">{formatPercent(previewPage ?? page)}</span>
+        </span>
       {/if}
       <button
         class="aa"
@@ -142,6 +152,7 @@
   .about span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .book-title { color: var(--fg); font-size: 0.82rem; }
   .book-author { font-size: 0.72rem; }
+  .nums { display: contents; }
   .labels .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .pct { min-width: 3.5em; text-align: right; }
   .aa {
@@ -170,4 +181,16 @@
   :global(html:not(.mobile)) .narrow .side { display: contents; }
   :global(html:not(.mobile)) .narrow .track-slot { order: -1; flex: 1 1 100%; }
   :global(html:not(.mobile)) .narrow .hist { margin-right: 0; }
+
+  .controls.slim .labels { display: flex; flex-wrap: nowrap; gap: 0 0.5rem; padding: 0; }
+  .controls.slim .side { display: contents; }
+  .controls.slim .about, .controls.slim .hist button:disabled, .controls.slim .hist:not(:has(:enabled)) { display: none; }
+  .controls.slim .track-slot { order: 0; flex: 1 1 0; margin-left: 4px; }
+  .controls.slim .aa { margin-left: auto; }
+  /* The page gone to is over the line: beside it, it would make the line shorter under the finger. */
+  .controls.slim .nums {
+    position: absolute; bottom: calc(100% + 6px); left: 50%; display: flex; gap: 0.6rem; padding: 0.25rem 0.7rem; border-radius: 9px;
+    background: var(--bg); border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent); transform: translateX(-50%); pointer-events: none;
+  }
+  .controls.slim .pct { min-width: 0; }
 </style>
