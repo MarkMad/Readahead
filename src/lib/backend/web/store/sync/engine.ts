@@ -3,7 +3,7 @@
 
 import type { Ctx } from '../context'
 import type { Db } from '../db'
-import { removeBook } from '../library'
+import { leaveSync, removeBook } from '../library'
 import {
   type Area,
   CURRENT_VERSION,
@@ -24,7 +24,7 @@ import {
 } from './layout'
 import { syncPlugins } from './plugins'
 import {
-  type BookState, type SyncState, emptyBook as emptyBookState, emptyState, isRemoved, merge, parseState, same, sameBook, serialize,
+  type BookState, type SyncState, emptyBook as emptyBookState, emptyState, hasLeft, isGone, isRemoved, merge, parseState, same, sameBook, serialize,
 } from './state'
 
 /**
@@ -80,7 +80,7 @@ export function readLocal(db: Db): SyncState {
   for (const r of rows) {
     const id = r.id as string
     state.books[id] = {
-      title: r.title, author: r.author, format: r.format, addedAt: r.added, removedAt: null,
+      title: r.title, author: r.author, format: r.format, addedAt: r.added, removedAt: null, leftAt: 0,
       progress: r.location !== null && r.last_read_at !== null ? { location: r.location, progress: r.progress ?? 0, page: r.page, totalPages: r.total_pages, lastReadAt: r.last_read_at } : null,
       highlights: db.all<Record<string, any>>('SELECT cfi, section, color, style, text, progress, created_at, updated_at, note FROM highlights WHERE book_id = ?1 ORDER BY created_at', id)
         .map((h) => ({ cfi: h.cfi, section: h.section, color: h.color, style: h.style, text: h.text, progress: h.progress, createdAt: h.created_at, updatedAt: h.updated_at, note: h.note })),
@@ -88,7 +88,7 @@ export function readLocal(db: Db): SyncState {
         .map((m) => ({ cfi: m.cfi, name: m.name, section: m.section, label: m.label, excerpt: m.excerpt, progress: m.progress, createdAt: m.created_at, updatedAt: m.updated_at })),
       characters: db.all<Record<string, any>>('SELECT id, name, aliases, about, quotes, cfi, progress, created_at, updated_at FROM characters WHERE book_id = ?1 ORDER BY created_at', id)
         .map((c) => ({ id: c.id, name: c.name, aliases: c.aliases, about: c.about, quotes: c.quotes, cfi: c.cfi, progress: c.progress, createdAt: c.created_at, updatedAt: c.updated_at })),
-      tombstones: db.all<Record<string, any>>("SELECT kind, cfi, deleted_at FROM tombstones WHERE book_id = ?1 AND kind != 'book'", id)
+      tombstones: db.all<Record<string, any>>("SELECT kind, cfi, deleted_at FROM tombstones WHERE book_id = ?1 AND kind NOT IN ('book', 'left')", id)
         .map((t) => ({ kind: t.kind, cfi: t.cfi, deletedAt: t.deleted_at })),
       folderId: r.folder_id, folderAt: r.folder_at,
       tags: db.all<Record<string, any>>('SELECT name, removed, updated_at FROM book_tags WHERE book_id = ?1 ORDER BY key', id)
@@ -102,6 +102,10 @@ export function readLocal(db: Db): SyncState {
   // Books removed on this device, so they go from the others too.
   for (const t of db.all<{ book_id: string; deleted_at: number }>("SELECT book_id, deleted_at FROM tombstones WHERE kind = 'book'")) {
     state.books[t.book_id] ??= { ...emptyBookState(), removedAt: t.deleted_at }
+  }
+  // Books taken out of sync, here or on a device this one followed, so they stay out.
+  for (const t of db.all<{ book_id: string; deleted_at: number }>("SELECT book_id, deleted_at FROM tombstones WHERE kind = 'left'")) {
+    (state.books[t.book_id] ??= emptyBookState()).leftAt = t.deleted_at
   }
   for (const f of db.all<Record<string, any>>('SELECT id, name, parent_id, deleted, updated_at FROM folders')) {
     state.folders[f.id] = { name: f.name, parentId: f.parent_id, deleted: f.deleted !== 0, updatedAt: f.updated_at }
@@ -145,7 +149,8 @@ export function apply(db: Db, local: SyncState, merged: SyncState): number {
 
     for (const [id, book] of Object.entries(merged.books)) {
       const mine = local.books[id]
-      if (isRemoved(book) || (mine && sameBook(mine, book))) continue
+      // One that left sync has nothing in the document: what is here must not be replaced by that.
+      if (isGone(book) || (mine && sameBook(mine, book))) continue
       // Only books this device has and keeps in sync.
       const enabled = db.one<{ sync_enabled: number }>('SELECT sync_enabled FROM books WHERE id = ?1', id)
       if (!enabled || enabled.sync_enabled === 0) continue
@@ -195,7 +200,7 @@ export function apply(db: Db, local: SyncState, merged: SyncState): number {
           id, c.id, c.name, c.aliases, c.about, c.quotes, c.cfi, c.progress, c.createdAt, c.updatedAt,
         )
       }
-      db.run("DELETE FROM tombstones WHERE book_id = ?1 AND kind != 'book'", id)
+      db.run("DELETE FROM tombstones WHERE book_id = ?1 AND kind NOT IN ('book', 'left')", id)
       for (const t of book.tombstones) {
         db.run('INSERT INTO tombstones (book_id, kind, cfi, deleted_at) VALUES (?1, ?2, ?3, ?4)', id, t.kind, t.cfi, t.deletedAt)
       }
@@ -341,7 +346,7 @@ async function downloadBook(
     'INSERT OR IGNORE INTO books (id, title, author, format, cover, added_at, synced_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)',
     id, book.title || 'Untitled', book.author, book.format, cover, Math.max(book.addedAt, 1), now(),
   )
-  c.db.run("DELETE FROM tombstones WHERE book_id = ?1 AND kind = 'book'", id)
+  c.db.run("DELETE FROM tombstones WHERE book_id = ?1 AND kind IN ('book', 'left')", id)
   if (at > 0) c.db.run('UPDATE books SET file_at = ?2, file_stored_at = ?2 WHERE id = ?1', id, at)
 }
 
@@ -385,7 +390,7 @@ export async function run(c: Ctx, provider: Provider): Promise<SyncReport> {
   const have = localBooks(db)
   const excluded = new Set(db.all<{ book_id: string }>('SELECT book_id FROM excluded').map((r) => r.book_id))
   for (const [id, book] of Object.entries(merged.books)) {
-    if (isRemoved(book) || have.has(id) || excluded.has(id) || !book.format) continue
+    if (isGone(book) || have.has(id) || excluded.has(id) || !book.format) continue
     const origName = findBookBlob(booksBlobs, id, book.format)
     if (!origName) continue // its device hasn't uploaded it yet
     try {
@@ -407,13 +412,17 @@ export async function run(c: Ctx, provider: Provider): Promise<SyncReport> {
       }
     }
   }
+  // And those another device took out of sync: this one keeps its copy, for itself.
+  for (const [id, book] of Object.entries(merged.books)) {
+    if (hasLeft(book) && have.get(id)?.enabled && leaveSync(db, id, book.leftAt)) report.booksUpdated++
+  }
 
   // 3. Book files edited here: stored before the sync document tells other devices about them.
   const edits = db.all<{ id: string; format: string; file_at: number }>('SELECT id, format, file_at FROM books WHERE sync_enabled = 1 AND file_at > file_stored_at')
   let uploadedEdits = false
   for (const { id, format, file_at } of edits) {
     const b = merged.books[id]
-    if (!b || isRemoved(b) || b.fileAt > file_at) continue
+    if (!b || isGone(b) || b.fileAt > file_at) continue
     const bytes = await c.blobs.read('books', `${id}.${format}`)
     if (!bytes) {
       problems.push('Could not read the edited book')
@@ -433,7 +442,7 @@ export async function run(c: Ctx, provider: Provider): Promise<SyncReport> {
 
   // 4. Book files and covers another device changed later than this one did.
   for (const [id, book] of Object.entries(merged.books)) {
-    if (isRemoved(book) || !have.get(id)?.enabled || (book.fileAt === 0 && book.coverAt === 0)) continue
+    if (isGone(book) || !have.get(id)?.enabled || (book.fileAt === 0 && book.coverAt === 0)) continue
     const row = db.one<{ file_at: number; cover_at: number }>('SELECT file_at, cover_at FROM books WHERE id = ?1', id)
     if (!row) continue
     const editName = editFileName(id, book.fileAt, book.format)
@@ -471,7 +480,7 @@ export async function run(c: Ctx, provider: Provider): Promise<SyncReport> {
 
   // 6. Upload missing local books/covers and prune removed or superseded files.
   for (const [id, b] of localBooks(db)) {
-    if (!b.enabled || (merged.books[id] && isRemoved(merged.books[id]!))) continue
+    if (!b.enabled || (merged.books[id] && isGone(merged.books[id]!))) continue
     let isStored = findBookBlob(booksBlobs, id, b.format) !== null
     if (!isStored) {
       const name = bookFileName(id, b.title, b.author, b.format)
@@ -501,24 +510,24 @@ export async function run(c: Ctx, provider: Provider): Promise<SyncReport> {
     }
   }
 
-  // Prune books whose IDs are marked removed.
+  // Prune books whose IDs are marked removed, or taken out of sync.
   const mergedEntries = Object.entries(merged.books)
   for (const name of booksBlobs) {
     const parsed = parseBookFile(name)
     if (!parsed) continue
     const [tag] = parsed
-    const anyActive = mergedEntries.some(([id, b]) => idTag(id) === tag && !isRemoved(b))
-    const anyRemoved = mergedEntries.some(([id, b]) => idTag(id) === tag && isRemoved(b))
-    if (!anyActive && anyRemoved) {
+    const anyActive = mergedEntries.some(([id, b]) => idTag(id) === tag && !isGone(b))
+    const anyGone = mergedEntries.some(([id, b]) => idTag(id) === tag && isGone(b))
+    if (!anyActive && anyGone) {
       await provider.deleteArea('books', name).catch((e) => problems.push(text(e)))
     }
   }
 
-  // Prune covers of removed books and superseded covers once the newer cover is stored.
+  // Prune covers of books that are gone and superseded covers once the newer cover is stored.
   for (const name of coversBlobs) {
     const book = merged.books[coverBookId(name)]
     if (!book) continue
-    if (isRemoved(book)) {
+    if (isGone(book)) {
       await provider.deleteArea('covers', name).catch((e) => problems.push(text(e)))
       continue
     }
@@ -530,14 +539,14 @@ export async function run(c: Ctx, provider: Provider): Promise<SyncReport> {
     }
   }
 
-  // Prune edits of removed books and edits older than the latest stored edit.
+  // Prune edits of books that are gone and edits older than the latest stored edit.
   for (const name of editsBlobs) {
     const parsed = parseEditFile(name)
     if (!parsed) continue
     const [id, fileAt] = parsed
     const book = merged.books[id]
     if (!book) continue
-    if (isRemoved(book) || (fileAt < book.fileAt && editsBlobs.includes(editFileName(id, book.fileAt, book.format)))) {
+    if (isGone(book) || (fileAt < book.fileAt && editsBlobs.includes(editFileName(id, book.fileAt, book.format)))) {
       await provider.deleteArea('edits', name).catch((e) => problems.push(text(e)))
     }
   }

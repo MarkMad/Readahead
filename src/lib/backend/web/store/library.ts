@@ -2,6 +2,7 @@
 // bookmarks. The SQL is the desktop app's.
 
 import type { Ctx, Handler, Raw } from './context'
+import type { Db } from './db'
 import { SUPPORTED, UNTITLED, bookId, downloadFormat, nameParts, sniffFormat } from './format'
 import { Tree, allTags } from './organize'
 
@@ -136,7 +137,7 @@ export async function addBook(c: Ctx, bytes: Uint8Array, format: string, title: 
   c.db.tx(() => {
     c.db.run('INSERT INTO books (id, title, format, added_at) VALUES (?1, ?2, ?3, ?4)', id, title, format, now())
     // Imported again after being removed: it is wanted after all.
-    c.db.run("DELETE FROM tombstones WHERE book_id = ?1 AND kind = 'book'", id)
+    c.db.run("DELETE FROM tombstones WHERE book_id = ?1 AND kind IN ('book', 'left')", id)
     c.db.run('DELETE FROM excluded WHERE book_id = ?1', id)
   })
   return { book: (await getBook(c, id))!, isNew: true }
@@ -149,7 +150,9 @@ export async function removeBook(c: Ctx, id: string, why: Removal) {
   const format = formatOf(c, id)
   const cover = c.db.one<{ cover: string | null }>('SELECT cover FROM books WHERE id = ?1', id)?.cover
   c.db.tx(() => {
-    for (const table of ['highlights', 'bookmarks', 'characters', 'book_tags', 'tombstones']) c.db.run(`DELETE FROM ${table} WHERE book_id = ?1`, id)
+    for (const table of ['highlights', 'bookmarks', 'characters', 'book_tags']) c.db.run(`DELETE FROM ${table} WHERE book_id = ?1`, id)
+    // That it was taken out of sync is still to be told, or its copy would stay stored.
+    c.db.run("DELETE FROM tombstones WHERE book_id = ?1 AND kind != 'left'", id)
     c.db.run('DELETE FROM books WHERE id = ?1', id)
     if (why === 'everywhere') c.db.run("INSERT INTO tombstones (book_id, kind, cfi, deleted_at) VALUES (?1, 'book', '', ?2)", id, now())
     if (why === 'this-device') c.db.run('INSERT OR IGNORE INTO excluded (book_id) VALUES (?1)', id)
@@ -164,6 +167,34 @@ export async function removeBook(c: Ctx, id: string, why: Removal) {
     c.covers.forget(cover)
     await c.blobs.remove('covers', cover).catch(() => {})
   }
+}
+
+/** Keep a book in sync from now on. */
+export function startSync(db: Db, id: string) {
+  db.tx(() => {
+    // It counts as added now, so a removal made elsewhere meanwhile doesn't take it away. And as added after it was taken
+    // out of sync, even by a device whose clock is ahead.
+    db.run(
+      `UPDATE books SET sync_enabled = 1, synced_at = NULL, sync_since = MAX(?2, COALESCE(
+           (SELECT deleted_at + 1 FROM tombstones WHERE book_id = ?1 AND kind = 'left'), 0)) WHERE id = ?1`,
+      id, now(),
+    )
+    db.run("DELETE FROM tombstones WHERE book_id = ?1 AND kind = 'left'", id)
+  })
+}
+
+/**
+ * Take a book out of sync at this time: what is stored of it is deleted, and the other devices keep their copy without
+ * syncing it. Not if it was added later than that, or is not synced here; tells whether it was done.
+ */
+export function leaveSync(db: Db, id: string, at: number): boolean {
+  return db.tx(() => {
+    const synced = db.one('SELECT id FROM books WHERE id = ?1 AND sync_enabled = 1 AND COALESCE(sync_since, added_at) <= ?2', id, at)
+    if (!synced) return false
+    db.run('UPDATE books SET sync_enabled = 0, synced_at = NULL, file_stored_at = 0 WHERE id = ?1', id)
+    db.run("INSERT OR REPLACE INTO tombstones (book_id, kind, cfi, deleted_at) VALUES (?1, 'left', '', ?2)", id, at)
+    return true
+  })
 }
 
 /** Put the edited `bytes` in place of the book's file, keeping the file as it came the first time. */
@@ -349,11 +380,16 @@ const commands: Record<string, Handler> = {
     return removeBook(c, id, everywhere ? 'everywhere' : 'this-device')
   },
 
-  /** Keep a book in sync (or stop: it then stays on this device only). */
-  set_book_sync(c, { id, enabled }: { id: string; enabled: boolean }) {
+  /**
+   * Keep a book in sync, or stop: it then stays on this device only. What is stored of it stays too, and other devices go
+   * on syncing it, unless `deleteStored`: the next sync then deletes that, and they keep their copy unsynced.
+   */
+  set_book_sync(c, { id, enabled, deleteStored }: { id: string; enabled: boolean; deleteStored?: boolean }) {
     if (enabled) {
-      // It counts as added now, so a removal made elsewhere meanwhile doesn't take it away.
-      c.db.run('UPDATE books SET sync_enabled = 1, synced_at = NULL, sync_since = ?2 WHERE id = ?1', id, now())
+      startSync(c.db, id)
+    } else if (deleteStored) {
+      const since = c.db.one<{ at: number }>('SELECT COALESCE(sync_since, added_at) AS at FROM books WHERE id = ?1', id)?.at ?? 0
+      leaveSync(c.db, id, Math.max(now(), since))
     } else {
       c.db.run('UPDATE books SET sync_enabled = 0 WHERE id = ?1', id)
     }

@@ -89,6 +89,8 @@ export interface BookState {
   addedAt: number
   /** Latest time any device removed it. Adding it again later brings it back. */
   removedAt: number | null
+  /** When a device took it out of sync and out of the store; 0 if none did, or it was added again since. */
+  leftAt: number
   progress: ProgressState | null
   highlights: HighlightState[]
   bookmarks: BookmarkState[]
@@ -119,7 +121,7 @@ export interface SyncState {
 }
 
 export const emptyBook = (): BookState => ({
-  title: '', author: '', format: '', addedAt: 0, removedAt: null, progress: null, highlights: [], bookmarks: [], characters: [],
+  title: '', author: '', format: '', addedAt: 0, removedAt: null, leftAt: 0, progress: null, highlights: [], bookmarks: [], characters: [],
   tombstones: [], folderId: null, folderAt: 0, tags: [], read: null, readAt: 0, details: null, metaAt: 0, fileAt: 0, cover: null, coverAt: 0,
 })
 
@@ -127,6 +129,12 @@ export const emptyState = (): SyncState => ({ version: 1, books: {}, folders: {}
 
 /** Removed more recently than it was added, so it should not be on any device. */
 export const isRemoved = (b: BookState) => b.removedAt !== null && b.removedAt >= b.addedAt
+
+/** Taken out of sync more recently than it was added: no device syncs it, and those that have it keep it. */
+export const hasLeft = (b: BookState) => b.leftAt > 0 && b.leftAt >= b.addedAt && !isRemoved(b)
+
+/** Nothing of it should be stored, for either reason. */
+export const isGone = (b: BookState) => isRemoved(b) || hasLeft(b)
 
 // ----- reading and writing the document ---------------------------------------
 
@@ -141,7 +149,7 @@ export function parseState(json: string): SyncState {
   const state = emptyState()
   for (const [id, b] of Object.entries<Json>(raw.books ?? {})) {
     state.books[id] = {
-      title: b.title ?? '', author: b.author ?? '', format: b.format ?? '', addedAt: b.addedAt ?? 0, removedAt: orNull(b.removedAt),
+      title: b.title ?? '', author: b.author ?? '', format: b.format ?? '', addedAt: b.addedAt ?? 0, removedAt: orNull(b.removedAt), leftAt: b.leftAt ?? 0,
       progress: b.progress ? { location: b.progress.location, progress: b.progress.progress, page: orNull(b.progress.page), totalPages: orNull(b.progress.totalPages), lastReadAt: b.progress.lastReadAt } : null,
       highlights: (b.highlights ?? []).map((h: Json): HighlightState => ({ ...h, progress: orNull(h.progress), note: orNull(h.note) }) as HighlightState),
       bookmarks: b.bookmarks ?? [],
@@ -167,6 +175,7 @@ function bookJson(b: BookState): Json {
     highlights: b.highlights.map((h) => (h.note === null ? { ...h, note: undefined } : h)),
     bookmarks: b.bookmarks, characters: b.characters, tombstones: b.tombstones, folderId: b.folderId, folderAt: b.folderAt, tags: b.tags,
   }
+  if (b.leftAt) out.leftAt = b.leftAt
   if (b.read !== null) out.read = b.read
   if (b.readAt) out.readAt = b.readAt
   if (b.details !== null) out.details = b.details
@@ -259,6 +268,15 @@ export function mergeRecords<T extends { updatedAt: number }>(a: Record<string, 
 }
 
 export function mergeBook(a: BookState, b: BookState, now: number): BookState {
+  const addedAt = Math.max(a.addedAt, b.addedAt)
+  const removedAt = a.removedAt === null ? b.removedAt : b.removedAt === null ? a.removedAt : Math.max(a.removedAt, b.removedAt)
+  // Forgotten once the book is added again.
+  const left = Math.max(a.leftAt, b.leftAt)
+  const leftAt = left >= addedAt ? left : 0
+  // Its title, notes and the rest leave the document too. Each device has its own.
+  const gone = { ...emptyBook(), addedAt, removedAt, leftAt }
+  if (hasLeft(gone)) return gone
+
   // The most recently read position wins.
   const progress = a.progress && b.progress ? (b.progress.lastReadAt > a.progress.lastReadAt ? b.progress : a.progress) : (a.progress ?? b.progress)
 
@@ -308,8 +326,7 @@ export function mergeBook(a: BookState, b: BookState, now: number): BookState {
     cover: b.coverAt > a.coverAt ? b.cover : a.cover,
     coverAt: Math.max(a.coverAt, b.coverAt),
     format: prefer(a.format, b.format),
-    addedAt: Math.max(a.addedAt, b.addedAt),
-    removedAt: a.removedAt === null ? b.removedAt : b.removedAt === null ? a.removedAt : Math.max(a.removedAt, b.removedAt),
+    addedAt, removedAt, leftAt,
     progress: progress && { ...progress },
     highlights, bookmarks, characters, tombstones,
     folderId: moved.folderId, folderAt: moved.folderAt,

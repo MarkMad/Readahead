@@ -10,7 +10,7 @@
     "dev:web": "vite --mode web",
     "build:web": "vite build --mode web",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "node --test scripts/plugins.test.mjs scripts/github.test.mjs scripts/plugin-sync.test.mjs scripts/manifest.test.mjs scripts/pdf-cover.test.mjs scripts/pdf-crop.test.mjs scripts/speech-text.test.mjs scripts/webm.test.mjs scripts/tabs.test.mjs scripts/tabLayout.test.mjs",
+    "test": "node --test scripts/plugins.test.mjs scripts/github.test.mjs scripts/plugin-sync.test.mjs scripts/book-sync.test.mjs scripts/manifest.test.mjs scripts/pdf-cover.test.mjs scripts/pdf-crop.test.mjs scripts/speech-text.test.mjs scripts/webm.test.mjs scripts/tabs.test.mjs scripts/tabLayout.test.mjs",
     "tauri": "tauri",
     "app": "tauri dev --config src-tauri/tauri.dev.conf.json",
     "icon": "node scripts/set-icon.mjs icon-bw.svg",
