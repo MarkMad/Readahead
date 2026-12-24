@@ -10,6 +10,7 @@
   import { onMount } from 'svelte'
   import { t } from '../i18n'
   import { openLink } from '../platform/links'
+  import Dots from '../ui/Dots.svelte'
   import Icon from '../ui/Icon.svelte'
   import { compareVersions } from '../updates/changelog'
   import Developer from './Developer.svelte'
@@ -59,7 +60,7 @@
         {#snippet sub()}{p.version}{#if p.author}{' · '}<Developer author={p.author} url={p.authorUrl} store />{/if}{/snippet}
         <PluginHead banner={p.banner} name={p.name} readme={p.readme} {sub}>
           {#if state === 'here'}<span class="here">{t('plug.installed')}</span>
-          {:else}<button class="get" disabled={!!getting} aria-busy={getting === p.id} aria-label={`${t(state === 'old' ? 'plug.update' : 'plug.install')}: ${p.name}`} onclick={() => pick(p)}>{t(state === 'old' ? 'plug.update' : 'plug.install')}</button>{/if}
+          {:else}<button class="get" disabled={!!getting} aria-busy={getting === p.id} aria-label={`${t(state === 'old' ? 'plug.update' : 'plug.install')}: ${p.name}`} onclick={() => pick(p)}><span>{t(state === 'old' ? 'plug.update' : 'plug.install')}</span>{#if getting === p.id}<Dots small />{/if}</button>{/if}
         </PluginHead>
       </li>
     {/each}
@@ -83,7 +84,7 @@
   {#if list}
     {@render rows(rest)}
   {:else if !error}
-    <p class="note" aria-busy="true">{t('cat.loading')}</p>
+    <Dots />
   {/if}
   {#if error}<p class="error" role="alert">{error}. <button class="link" onclick={load}>{t('cat.tryAgain')}</button></p>{/if}
 </section>
@@ -101,5 +102,10 @@
   }
   .get:hover:not(:disabled) { color: var(--fg); background: color-mix(in srgb, var(--fg) 13%, transparent); }
   .get:disabled { opacity: 0.55; }
+  /* The dots take the place of the word, and the button keeps its width. */
+  .get { display: inline-grid; place-items: center; }
+  .get > :global(*) { grid-area: 1 / 1; }
+  .get[aria-busy='true'] { opacity: 1; }
+  .get[aria-busy='true'] > span:first-child { visibility: hidden; }
   .error { margin: 0.6rem 0 0; color: var(--danger); font-size: 0.84rem; line-height: 1.45; overflow-wrap: anywhere; }
 </style>
