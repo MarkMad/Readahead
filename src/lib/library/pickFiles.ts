@@ -2,16 +2,15 @@ import { open } from '@tauri-apps/plugin-dialog'
 import { t } from '../i18n'
 import { isContentUri, SUPPORTED_EXTENSIONS } from './library'
 
-/** Asks for book files, with the system's own window. None, when it is closed without picking. */
-export async function pickFiles(): Promise<string[]> {
+/** Asks for book files (or one), with the system's own window. None, when it is closed without picking. */
+export async function pickFiles(multiple = true): Promise<string[]> {
   // On Android the extension filter turns into a MIME filter that hides most formats, so it is left off there.
   const android = /Android/i.test(navigator.userAgent)
-  return (
-    (await open({
-      multiple: true,
-      filters: android ? undefined : [{ name: t('home.filterBooks'), extensions: SUPPORTED_EXTENSIONS }],
-    })) ?? []
-  )
+  const picked: string | string[] | null = await open({
+    multiple,
+    filters: android ? undefined : [{ name: t('home.filterBooks'), extensions: SUPPORTED_EXTENSIONS }],
+  })
+  return picked ? [picked].flat() : []
 }
 
 /** Those that can be read. Android's picker gives content:// links with no file name to judge by; Rust checks those by

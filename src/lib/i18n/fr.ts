@@ -978,6 +978,7 @@ const fr: Messages = {
   "tab.tabs": "Livres ouverts",
   "tab.new": "Nouvel onglet",
   "tab.isOpen": "Dans un onglet",
+  "tab.openFile": "Ouvrir un fichier…",
   "tab.close": "Fermer l’onglet",
   "tab.closeOthers": "Fermer les autres onglets",
   "tab.closeAll": "Fermer tous les onglets",

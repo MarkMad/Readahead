@@ -983,6 +983,7 @@ const en = {
   "tab.tabs": "Open books",
   "tab.new": "New tab",
   "tab.isOpen": "In a tab",
+  "tab.openFile": "Open a file…",
   "tab.close": "Close tab",
   "tab.closeOthers": "Close the other tabs",
   "tab.closeAll": "Close all tabs",
