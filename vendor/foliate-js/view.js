@@ -332,11 +332,12 @@ export class View extends HTMLElement {
     #emit(name, detail, cancelable) {
         return this.dispatchEvent(new CustomEvent(name, { detail, cancelable }))
     }
-    #onRelocate({ reason, range, index, fraction, size }) {
+    // Readahead patch: `place`, where the page has no range of its own but is not at its top (see fixed-layout.js).
+    #onRelocate({ reason, range, place, index, fraction, size }) {
         const progress = this.#sectionProgress?.getProgress(index, fraction, size) ?? {}
         const tocItem = this.#tocProgress?.getProgress(index, range)
         const pageItem = this.#pageProgress?.getProgress(index, range)
-        const cfi = this.getCFI(index, range)
+        const cfi = this.getCFI(index, range ?? place)
         this.lastLocation = { ...progress, tocItem, pageItem, cfi, range, reason }
         if (reason === 'snap' || reason === 'page' || reason === 'scroll')
             this.history.replaceState(cfi)
@@ -376,12 +377,10 @@ export class View extends HTMLElement {
         if (value.startsWith(SEARCH_PREFIX)) {
             const cfi = value.replace(SEARCH_PREFIX, '')
             const { index, anchor } = await this.resolveNavigation(cfi)
-            const obj = this.#getOverlayer(index)
-            if (obj) {
-                const { overlayer, doc } = obj
+            for (const { overlayer, doc } of this.#getOverlayers(index)) {
                 if (remove) {
                     overlayer.remove(value)
-                    return
+                    continue
                 }
                 const range = doc ? anchor(doc) : anchor
                 overlayer.add(value, range, this.#searchDraw, this.#searchDrawOptions)
@@ -389,9 +388,7 @@ export class View extends HTMLElement {
             return
         }
         const { index, anchor } = await this.resolveNavigation(value)
-        const obj = this.#getOverlayer(index)
-        if (obj) {
-            const { overlayer, doc } = obj
+        for (const { overlayer, doc } of this.#getOverlayers(index)) {
             overlayer.remove(value)
             if (!remove) {
                 const range = doc ? anchor(doc) : anchor
@@ -405,9 +402,10 @@ export class View extends HTMLElement {
     deleteAnnotation(annotation) {
         return this.addAnnotation(annotation, true)
     }
-    #getOverlayer(index) {
+    // Readahead patch: more than one, where a page is open once for each of its areas (see fixed-layout.js).
+    #getOverlayers(index) {
         return this.renderer.getContents()
-            .find(x => x.index === index && x.overlayer)
+            .filter(x => x.index === index && x.overlayer)
     }
     #createOverlayer({ doc, index }) {
         const overlayer = new Overlayer()
@@ -429,8 +427,9 @@ export class View extends HTMLElement {
         const resolved = await this.goTo(value)
         if (resolved) {
             const { index, anchor } = resolved
-            const { doc } =  this.#getOverlayer(index)
-            const range = anchor(doc)
+            const { doc } =  this.#getOverlayers(index)[0]
+            const found = anchor(doc)
+            const range = this.renderer.inSight?.(found) ?? found
             this.#emit('show-annotation', { value, index, range })
         }
     }

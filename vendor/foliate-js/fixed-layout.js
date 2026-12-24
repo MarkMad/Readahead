@@ -34,6 +34,23 @@ const GAP = 12 // between rows of pages, px, unless set otherwise (see setLayout
 const FIT_MAX = 1000 // the widest a page gets when it fits the window
 const FIT_PAD = 16 // room left at the sides when it does
 
+// Readahead patch: the same words of the same page, open in another document (see `inSight`); null if they are not there yet.
+const inDocument = (range, doc) => {
+    const same = node => {
+        const path = []
+        for (let n = node; n.parentNode; n = n.parentNode) path.unshift([...n.parentNode.childNodes].indexOf(n))
+        return path.reduce((n, i) => n?.childNodes[i], doc)
+    }
+    try {
+        const copy = doc.createRange()
+        copy.setStart(same(range.startContainer), range.startOffset)
+        copy.setEnd(same(range.endContainer), range.endOffset)
+        return copy
+    } catch {
+        return null
+    }
+}
+
 export class FixedLayout extends HTMLElement {
     static observedAttributes = ['zoom']
     #root = this.attachShadow({ mode: 'closed' })
@@ -57,7 +74,12 @@ export class FixedLayout extends HTMLElement {
     // Readahead patch: how the pages are arranged (see setLayout). `across`: the pages in a row when scrolling, or on
     // the screen when turning (more than two make a grid of two rows). `cover`: with more than one, the first page is
     // alone. `gap`, `rowGap`: px between pages and between rows. `sides`: percent of the width left at each side.
-    #options = { across: 1, cover: true, gap: 0, rowGap: GAP, sides: 0 }
+    // `crop`: which part of each page is shown (src/lib/formats/pdfCrop.ts, PageCrop), or null for all of it.
+    #options = { across: 1, cover: true, gap: 0, rowGap: GAP, sides: 0, crop: null }
+    // Readahead patch: what is laid out: `{ section, index, part }`, in the order it is read. A page each, or where pages
+    // are cropped to two areas, two for one page: `part` 0 and 1. `blank`: an empty place, so that the two share a row.
+    #units = []
+    #shown = 0 // the scale the pages were last given
     #arranged = false // whether options were given: the books that give none are sized as they always were
     #grid = null // the frames of a screen of more than two pages
     #focus = null // the section asked for, among the pages of such a screen
@@ -124,7 +146,7 @@ export class FixedLayout extends HTMLElement {
                 break
         }
     }
-    async #createFrame({ index, src: srcOption, into }) {
+    async #createFrame({ index, src: srcOption, into, part = 0, area = null }) {
         const srcOptionIsString = typeof srcOption === 'string'
         const src = srcOptionIsString ? srcOption : srcOption?.src
         const onZoom = srcOptionIsString ? null : srcOption?.onZoom
@@ -158,7 +180,9 @@ export class FixedLayout extends HTMLElement {
                 // Readahead patch: a page with a text layer (PDF) takes highlights. It says when the text is in
                 // place, and again after each zoom, when what is drawn over it has to be measured anew.
                 element.sectionIndex = index
+                element.areaIndex = part
                 doc.addEventListener('readahead:text', () => {
+                    this.#tellPlace(index, part)
                     if (element.overlayer) return element.overlayer.redraw()
                     const attach = overlayer => {
                         doc.body.append(overlayer.element)
@@ -166,12 +190,13 @@ export class FixedLayout extends HTMLElement {
                     }
                     this.dispatchEvent(new CustomEvent('create-overlayer', { detail: { doc, index, attach } }))
                 })
-                const { width, height } = getViewport(doc, this.defaultViewport)
+                const viewport = getViewport(doc, this.defaultViewport)
+                const [pageWidth, pageHeight] = [parseFloat(viewport.width), parseFloat(viewport.height)]
                 resolve({
-                    element, iframe,
-                    width: parseFloat(width),
-                    height: parseFloat(height),
-                    onZoom,
+                    element, iframe, onZoom, area, pageWidth, pageHeight,
+                    // of what is shown of it
+                    width: pageWidth * (area?.width ?? 1),
+                    height: pageHeight * (area?.height ?? 1),
                 })
             }, { once: true })
             iframe.src = src
@@ -196,22 +221,28 @@ export class FixedLayout extends HTMLElement {
             height: Math.max(1, height - (rows - 1) * rowGap),
         }
     }
-    #sizeFrame(frame, scale, blankWidth, blankHeight) {
-        const { element, iframe, width, height, blank, onZoom } = frame
-        if (!iframe) return
-        if (onZoom) onZoom({ doc: iframe.contentDocument, scale })
-        const iframeScale = onZoom ? scale : 1
+    /** The page in its box. Cropped, it keeps its size and is moved, so that all that is measured on it stays right. */
+    #place({ iframe, pageWidth, pageHeight, area, onZoom }, scale) {
+        if (onZoom) onZoom({ doc: iframe.contentDocument, scale, area, areas: this.#options.crop?.of })
+        const k = onZoom ? scale : 1
         Object.assign(iframe.style, {
-            width: `${width * iframeScale}px`,
-            height: `${height * iframeScale}px`,
+            width: `${pageWidth * k}px`,
+            height: `${pageHeight * k}px`,
             transform: onZoom ? 'none' : `scale(${scale})`,
             transformOrigin: 'top left',
-            display: blank ? 'none' : 'block',
+            display: 'block',
+            ...area ? { position: 'relative', left: `${-area.x * pageWidth * k}px`, top: `${-area.y * pageHeight * k}px` } : {},
         })
+    }
+    #sizeFrame(frame, scale, blankWidth, blankHeight) {
+        const { element, iframe, width, height, blank, area } = frame
+        if (!iframe) return
+        if (!blank && !frame.waits) this.#place(frame, scale)
         Object.assign(element.style, {
             width: `${(width ?? blankWidth) * scale}px`,
             height: `${(height ?? blankHeight) * scale}px`,
-            overflow: 'hidden',
+            // Not `hidden`, which the browser would still scroll to show words that are cropped away.
+            overflow: area ? 'clip' : 'hidden',
             display: 'block',
             flexShrink: '0',
             marginBlock: 'auto',
@@ -220,13 +251,33 @@ export class FixedLayout extends HTMLElement {
     #renderGrid() {
         const frames = this.#grid
         const columns = frames.length / 2
-        const widest = Math.max(1, ...frames.map(frame => frame.width || 0))
-        const tallest = Math.max(1, ...frames.map(frame => frame.height || 0))
+        const usual = this.#usual
+        const widest = usual?.width ?? Math.max(1, ...frames.map(frame => frame.width || 0))
+        const tallest = usual?.height ?? Math.max(1, ...frames.map(frame => frame.height || 0))
         const room = this.#room(columns, 2)
         this.#fit = Math.min(room.width / (columns * widest), room.height / (2 * tallest)) || 1
         const scale = typeof this.#zoom === 'number' && !isNaN(this.#zoom) ? this.#zoom
             : this.#zoom === 'fit-width' ? room.width / (columns * widest) : this.#fit
-        for (const frame of frames) this.#sizeFrame(frame, scale, widest, tallest)
+        this.#shown = scale
+        for (const frame of frames) this.#sizeFrame(frame, scale * this.#shrunk(frame, true), widest, tallest)
+    }
+    /** Cropped: the size of most of the pages, or of their two areas. */
+    get #usual() {
+        const { crop } = this.#options
+        if (!crop) return null
+        const page = this.book.defaultPage ?? { width: 612, height: 792 }
+        // One from the middle: the first may be a cover, which is shown whole.
+        const areas = crop.guess(Math.floor(this.book.sections.length / 2))
+        return {
+            width: page.width * Math.max(...areas.map(area => area.width)),
+            height: page.height * Math.max(...areas.map(area => area.height)),
+        }
+    }
+    /** Among cropped pages, one with more on show than most is made smaller, or it would not fit its place. */
+    #shrunk({ width, height }, both) {
+        const usual = this.#usual
+        if (!usual || !width) return 1
+        return Math.min(1, usual.width / width, both ? usual.height / height : 1)
     }
     #render(side = this.#side) {
         if (!side) return
@@ -235,7 +286,8 @@ export class FixedLayout extends HTMLElement {
         const right = this.#center ?? this.#right ?? {}
         const target = side === 'left' ? left : right
         const { width, height } = this.getBoundingClientRect()
-        const portrait = this.spread !== 'both' && this.spread !== 'portrait'
+        // Two areas of a page that are shown one at a time take turns as two pages do on a phone held upright.
+        const portrait = !!this.#spreads[this.#index]?.turns || this.spread !== 'both' && this.spread !== 'portrait'
             && height > width
         this.#portrait = portrait
         const blankWidth = left.width ?? right.width ?? 0
@@ -252,13 +304,17 @@ export class FixedLayout extends HTMLElement {
         const scale = typeof this.#zoom === 'number' && !isNaN(this.#zoom)
             ? this.#zoom
             : (this.#zoom === 'fit-width' ? across : this.#fit) || 1
+        this.#shown = scale
 
         const transform = frame => {
             if (!frame.iframe) return
+            const hidden = frame.element.style.display === 'none'
             this.#sizeFrame(frame, scale, blankWidth, blankHeight)
             if (portrait && frame !== target) {
                 frame.element.style.display = 'none'
             }
+            // Out of sight there was nothing to measure its highlights by.
+            else if (hidden) frame.element.overlayer?.redraw()
         }
         if (this.#center) {
             transform(this.#center)
@@ -409,7 +465,7 @@ export class FixedLayout extends HTMLElement {
     }
     // Readahead patch: the pages on screen stay until the next ones are drawn, so a turn does not flash an empty page.
     // Returns false if another turn started meanwhile.
-    async #showSpread({ left, right, center, grid, side, fromRight }) {
+    async #showSpread({ left, right, center, grid, side, fromRight, turns }) {
         const turn = ++this.#turn
         this.#settle()
         for (const element of [...this.#root.children])
@@ -440,6 +496,8 @@ export class FixedLayout extends HTMLElement {
             this.#right = await this.#createFrame(right)
             this.#side = this.#left.blank ? 'right'
                 : this.#right.blank ? 'left' : side
+            // The page's other area is drawn once this one is there.
+            if (turns) (this.#side === 'left' ? this.#right : this.#left).waits = true
             this.#render()
         }
         await this.#drawn(turn)
@@ -456,6 +514,10 @@ export class FixedLayout extends HTMLElement {
         }
         this.scrollTo(0, 0)
         if (leaving.length) this.#animate(leaving, entering, fromRight, ms)
+        if (turns) {
+            this.#left.waits = this.#right.waits = false
+            this.#render()
+        }
         return true
     }
     // Pages that draw themselves (PDF) are empty when loaded: wait for their first picture, but not forever. Only for
@@ -501,24 +563,36 @@ export class FixedLayout extends HTMLElement {
         const { rendition } = book
         const rtl = this.rtl
         const ltr = !rtl
-        const { across, cover } = this.#options
+        const { across } = this.#options
+        this.#layUnits()
+        const units = this.#units
+        const cover = this.#cover
 
-        if (rendition?.spread === 'none')
-            this.#spreads = book.sections.map(section => ({ center: section }))
+        if (this.#scroll) this.#spreads = units.map(unit => ({ center: unit }))
+        else if (this.#halved && across <= 2) {
+            // Each page is a screen of its two areas: side by side, or taking turns where one page is shown at a time.
+            const turns = rendition?.spread === 'none'
+            this.#spreads = book.sections.map((_, index) => {
+                const [first, second] = [0, 1].map(part => units[this.#firsts[index] + part])
+                return second?.index !== index ? { center: first } : rtl ? { left: second, right: first, turns } : { left: first, right: second, turns }
+            })
+        }
+        else if (rendition?.spread === 'none')
+            this.#spreads = units.map(unit => ({ center: unit }))
         else if (across > 2) {
             // Readahead patch: a screen of two rows. `pages` is in reading order, `grid` as they sit, row by row.
             const columns = across / 2
-            this.#spreads = cover && book.sections.length ? [{ center: book.sections[0] }] : []
-            for (let i = this.#spreads.length; i < book.sections.length; i += across) {
-                const pages = book.sections.slice(i, i + across)
+            this.#spreads = cover && units.length ? [{ center: units[0] }] : []
+            for (let i = this.#spreads.length; i < units.length; i += across) {
+                const pages = units.slice(i, i + across)
                 const cells = Array.from({ length: across }, (_, j) => pages[j] ?? null)
                 const rows = [cells.slice(0, columns), cells.slice(columns)]
                 this.#spreads.push({ pages, grid: rows.flatMap(row => rtl ? row.reverse() : row) })
             }
         }
-        else this.#spreads = book.sections.reduce((arr, section, i) => {
+        else this.#spreads = units.reduce((arr, section, i) => {
             const last = arr[arr.length - 1]
-            const { pageSpread } = section
+            const { pageSpread } = section.section
             const newSpread = () => {
                 const spread = {}
                 arr.push(spread)
@@ -549,6 +623,50 @@ export class FixedLayout extends HTMLElement {
             return arr
         }, [{}])
     }
+    #layUnits() {
+        const { across, crop } = this.#options
+        const { sections } = this.book
+        this.#units = []
+        this.#firsts = []
+        this.#halved = !!crop && sections.some((_, index) => crop.parts(index) > 1)
+        // Two areas of a page stay in one row, where the rows are even.
+        const row = this.#scroll ? across : across > 2 ? across / 2 : 0
+        const paired = this.#halved && row > 0 && row % 2 === 0
+        for (const [index, section] of sections.entries()) {
+            const parts = crop?.parts(index) ?? 1
+            if (paired && parts > 1 && this.#units.length && (this.#units.length + this.#lead) % 2)
+                this.#units.push({ section: sections[index - 1], index: index - 1, part: 0, blank: true })
+            this.#firsts.push(this.#units.length)
+            for (let part = 0; part < parts; part++) this.#units.push({ section, index, part })
+        }
+    }
+    #halved = false // whether pages are cropped to two areas
+    #firsts = [] // where among the units each page begins
+    /** Whether the first page is alone. Of pages in two areas each, when it is not in two itself. */
+    get #cover() {
+        const { cover, crop } = this.#options
+        return this.#halved ? crop.parts(0) === 1 : cover
+    }
+    #unitOf(index, part = 0) {
+        const unit = this.#units[this.#firsts[index] + part]
+        return unit?.index === index && !unit.blank ? unit : this.#units[this.#firsts[index]]
+    }
+    /** The areas of a page, and null for one that is not cropped. */
+    async #areasOf(index) {
+        try {
+            return await this.#options.crop?.of(index) ?? null
+        } catch (e) {
+            console.warn('The page is not cropped', e)
+            return null
+        }
+    }
+    /** What a page needs to be shown: `unit` is it, or its area. */
+    async #load(unit) {
+        if (!unit || unit.blank) return {}
+        const { section, index, part } = unit
+        const [src, areas] = await Promise.all([section.load?.(), this.#areasOf(index)])
+        return { index, src, part, area: areas?.[part] ?? null }
+    }
     /**
      * Readahead patch: how the pages are laid out: 'pages' (side by side where there is room, or a grid of more than
      * two), 'single' (one at a time, centred) or 'scroll' (in rows, scrolled like a page in a browser). `options`: see
@@ -562,7 +680,7 @@ export class FixedLayout extends HTMLElement {
         if (options) this.#arranged = true
         const changed = key => next[key] !== this.#options[key]
         const rebuild = scroll !== this.#scroll || (rendition.spread === 'none') !== none
-            || (scroll || !none) && (changed('across') || changed('cover'))
+            || (scroll || !none) && (changed('across') || changed('cover')) || next.crop?.key !== this.#options.crop?.key
         if (!rebuild) {
             const spaced = changed('gap') || changed('rowGap') || changed('sides')
             this.#options = next
@@ -572,7 +690,7 @@ export class FixedLayout extends HTMLElement {
             else this.#render()
             return
         }
-        const section = this.#reading()
+        const reading = this.#reading()
         if (this.#scroll) this.#leaveScroll()
         this.#options = next
         this.#scroll = scroll
@@ -582,15 +700,16 @@ export class FixedLayout extends HTMLElement {
         this.#layOut()
         this.#index = -1
         this.#grid = null
-        this.#focus = section
-        const at = section && this.getSpreadOf(section)
+        const unit = reading && this.#unitOf(reading.index, reading.part)
+        this.#focus = unit
+        const at = unit && this.getSpreadOf(unit)
         if (at) await this.goToSpread(at.index, at.side, 'page')
     }
-    /** The page being read: the first of those in view, or the one shown where only one is. */
+    /** The page (or area) being read: the first of those in view, or the one shown where only one is. */
     #reading() {
         if (this.#index < 0) return null
         const spread = this.#spreads[this.#index]
-        if (this.#scroll || this.#portrait || spread?.grid) return this.book.sections[this.index] ?? null
+        if (this.#scroll || this.#portrait || spread?.grid) return this.#unit() ?? null
         return spread?.center ?? (this.rtl ? spread?.right ?? spread?.left : spread?.left ?? spread?.right) ?? null
     }
     /** The scale at which a page fits the window's width in the scrolling layout (undefined in the others). */
@@ -603,16 +722,16 @@ export class FixedLayout extends HTMLElement {
         const whole = (this.clientHeight - 2 * GAP) / this.#sizeOfFirstPage().height
         return Math.max(0.1, Math.min(this.#fit, whole) * 0.6)
     }
-    /** The scale the pages are shown at in the scrolling layout (undefined in the others). */
+    /** The scale the pages are shown at in the scrolling layout, and where they are cropped (undefined elsewhere). */
     get scale() {
-        return this.#scroll && this.#scale ? this.#scale : undefined
+        return (this.#scroll ? this.#scale : this.#options.crop && this.#index >= 0 && this.#shown) || undefined
     }
     #sizeOfFirstPage() {
-        return this.#slots[0] ?? this.book.defaultPage ?? { width: 612, height: 792 }
+        return this.#usual ?? this.#slots[0] ?? this.book.defaultPage ?? { width: 612, height: 792 }
     }
     /** Empty places before the first page, so that it is alone in its row and pages 2 and 3 share the next. */
     get #lead() {
-        return this.#options.cover ? this.#options.across - 1 : 0
+        return this.#cover ? this.#options.across - 1 : 0
     }
     #rowOf(i) {
         return Math.floor((i + this.#lead) / this.#options.across)
@@ -639,6 +758,7 @@ export class FixedLayout extends HTMLElement {
         this.#left = this.#right = this.#center = null
         for (const element of [...this.#root.children]) element.remove()
         const page = this.book.defaultPage ?? { width: 612, height: 792 }
+        const { crop } = this.#options
         // Only the pages near the window are elements; the rest are the room the two spacers keep.
         const spacer = () => {
             const element = document.createElement('div')
@@ -648,9 +768,14 @@ export class FixedLayout extends HTMLElement {
         }
         this.#spaceBefore = spacer()
         this.#spaceAfter = spacer()
-        this.#slots = this.book.sections.map(() => ({
-            element: null, frame: null, loading: null, dead: false, width: page.width, height: page.height, top: 0,
-        }))
+        this.#slots = this.#units.map(({ index, part }) => {
+            const area = crop?.guess(index)[part]
+            const slot = {
+                element: null, frame: null, loading: null, dead: false, top: 0,
+                width: page.width * (area?.width ?? 1), height: page.height * (area?.height ?? 1),
+            }
+            return Object.assign(slot, { k: this.#shrunk(slot) }) // the slot's own scale, times that of all
+        })
         this.#mounted = [0, -1]
         this.#near = -1
         this.#scale = 0
@@ -679,8 +804,11 @@ export class FixedLayout extends HTMLElement {
         const { across, gap, sides } = this.#options
         const width = this.#viewWidth || this.getBoundingClientRect().width
         const share = 1 - sides / 50
-        const page = Math.min((width * share - 2 * FIT_PAD - (across - 1) * gap) / across, FIT_MAX * share)
-        this.#fit = Math.max(0.05, page / first.width)
+        // Cropped, a page may take all of a narrow window, but in a wide one its words do not grow without end.
+        const cropped = !!this.#options.crop
+        const room = (width * share - 2 * (cropped ? 4 : FIT_PAD) - (across - 1) * gap) / across
+        const most = cropped ? Math.max(first.width, (this.book.defaultPage?.width ?? 612) * 0.7) : first.width
+        this.#fit = Math.max(0.05, Math.min(room / first.width, FIT_MAX * share / most))
         const scale = typeof this.#zoom === 'number' && !isNaN(this.#zoom) ? this.#zoom : this.#fit
         const still = this.#stays()
         let anchor = null
@@ -692,7 +820,7 @@ export class FixedLayout extends HTMLElement {
         let top = 0
         for (let i = 0; i < slots.length; i = this.#rowEnd(i) + 1) {
             const row = slots.slice(i, this.#rowEnd(i) + 1)
-            const height = Math.max(...row.map(slot => slot.height))
+            const height = Math.max(...row.map(slot => slot.height * slot.k))
             for (const slot of row) Object.assign(slot, { top, rowHeight: height })
             top += height * scale + this.#options.rowGap
         }
@@ -720,12 +848,12 @@ export class FixedLayout extends HTMLElement {
             const slot = slots[i]
             const column = (i + this.#lead) % across
             Object.assign(slot.element.style, {
-                width: `${slot.width * scale}px`, height: `${slot.height * scale}px`, marginBottom: `${rowGap}px`,
+                width: `${slot.width * slot.k * scale}px`, height: `${slot.height * slot.k * scale}px`, marginBottom: `${rowGap}px`,
                 gridRow: `${this.#rowOf(i) - firstRow + 2}`,
                 // A cover of two across is where a right-hand page is; of more, in the middle.
                 gridColumn: !i && this.#lead > 1 ? '1 / -1' : `${this.rtl ? across - column : column + 1}`,
             })
-            if (slot.frame) this.#place(slot.frame, scale)
+            if (slot.frame) this.#place(slot.frame, scale * slot.k)
         }
         Object.assign(this.#spaceBefore.style, {
             gridRow: '1', gridColumn: '1 / -1', height: `${to < from ? 0 : slots[from].top}px`,
@@ -751,8 +879,8 @@ export class FixedLayout extends HTMLElement {
             if (slot.element) continue
             const element = document.createElement('div')
             Object.assign(element.style, {
-                position: 'relative', flexShrink: '0', overflow: 'hidden',
-                background: 'color-mix(in srgb, currentColor 8%, transparent)',
+                position: 'relative', flexShrink: '0', overflow: this.#options.crop ? 'clip' : 'hidden',
+                background: this.#units[i].blank ? 'none' : 'color-mix(in srgb, currentColor 8%, transparent)',
             })
             let next = this.#spaceAfter
             for (let j = i + 1; j <= to; j++) if (slots[j].element) { next = slots[j].element; break }
@@ -761,17 +889,6 @@ export class FixedLayout extends HTMLElement {
         }
         this.#mounted = [from, to]
         this.#fitMounted()
-    }
-    #place({ iframe, width, height, onZoom }, scale) {
-        if (onZoom) onZoom({ doc: iframe.contentDocument, scale })
-        const k = onZoom ? scale : 1
-        Object.assign(iframe.style, {
-            width: `${width * k}px`,
-            height: `${height * k}px`,
-            transform: onZoom ? 'none' : `scale(${scale})`,
-            transformOrigin: 'top left',
-            display: 'block',
-        })
     }
     /** The pages near the window are drawn, those far away let go, and the one being read is reported. */
     #visible() {
@@ -817,11 +934,10 @@ export class FixedLayout extends HTMLElement {
     async #loadPage(i) {
         const slot = this.#slots[i]
         const { element } = slot
-        if (slot.frame || !element || slot.loading === element) return
+        if (slot.frame || !element || slot.loading === element || this.#units[i].blank) return
         slot.loading = element
         try {
-            const src = await this.book.sections[i].load?.()
-            const frame = await this.#createFrame({ index: i, src, into: element })
+            const frame = await this.#createFrame({ ...await this.#load(this.#units[i]), into: element })
             if (slot.dead || slot.element !== element) return frame.element.remove()
             slot.frame = frame
             // A page of another size than the first: make room for it, staying where we are.
@@ -829,22 +945,94 @@ export class FixedLayout extends HTMLElement {
             if (frame.width && frame.height && changed) {
                 slot.width = frame.width
                 slot.height = frame.height
+                slot.k = this.#shrunk(slot)
                 this.#layoutScroll(true)
-            } else this.#place(frame, this.#scale)
+            } else this.#place(frame, this.#scale * slot.k)
         } finally {
             if (slot.loading === element) slot.loading = null
         }
     }
-    get index() {
+    /** The page being read, or the area of it. */
+    #unit() {
         const spread = this.#spreads[this.#index]
-        if (spread?.grid) return this.book.sections.indexOf(spread.pages.includes(this.#focus) ? this.#focus : spread.pages[0])
-        const section = spread?.center ?? (this.#side === 'left'
-            ? spread.left ?? spread.right : spread.right ?? spread.left)
-        return this.book.sections.indexOf(section)
+        if (spread?.grid) return spread.pages.includes(this.#focus) ? this.#focus : spread.pages[0]
+        // Both areas of one page, side by side: from its top.
+        if (!this.#portrait && spread?.left && spread.left.index === spread.right?.index) return this.rtl ? spread.right : spread.left
+        return spread?.center ?? (this.#side === 'left'
+            ? spread?.left ?? spread?.right : spread?.right ?? spread?.left)
     }
+    get index() {
+        return this.#unit()?.index ?? -1
+    }
+    // Readahead patch: a page's second area is a place of its own, to come back to: `place`, its first words. They may
+    // not be there yet when the page is turned; then the place is told when they are.
+    #told = null
     #reportLocation(reason) {
+        const unit = this.#unit()
+        const place = unit?.part ? this.#wordsOf(unit) : null
+        this.#told = place && unit
         this.dispatchEvent(new CustomEvent('relocate', { detail:
-            { reason, range: null, index: this.index, fraction: 0, size: 1 } }))
+            { reason, range: null, place, index: this.index, fraction: 0, size: 1 } }))
+    }
+    #tellPlace(index, part) {
+        const unit = this.#index >= 0 && part ? this.#unit() : null
+        if (!unit || unit.index !== index || unit.part !== part || this.#told === unit) return
+        this.#reportLocation('page')
+        this.#told = unit // even if there are no words on it (a scan)
+    }
+    /** The first words of a page's area, on the page as it is open. */
+    #wordsOf({ index, part }) {
+        const areas = this.#options.crop?.guess(index)
+        const element = this.#pages().find(page => page.sectionIndex === index && page.areaIndex === part)
+        const doc = element?.querySelector('iframe').contentDocument
+        return doc && areas?.length > 1 ? this.book.words?.first(doc, areas, part) ?? null : null
+    }
+    /** The words that reading begins at when that is not the top of the page: its second area is on show. */
+    get start() {
+        const unit = this.#index >= 0 ? this.#unit() : null
+        return unit?.part ? this.#wordsOf(unit) : null
+    }
+    /** The boxes of the pages that are open. */
+    #pages() {
+        return this.#scroll ? this.#slots.filter(slot => slot.frame).map(slot => slot.frame.element)
+            : Array.from(this.#root.children).filter(element => !('leaving' in element.dataset) && element.sectionIndex >= 0)
+    }
+    /** Which of its page's areas some words are in, 0 where it is not in two. */
+    #partOf(index, range) {
+        const areas = this.#options.crop?.guess(index)
+        const node = range?.startContainer ?? range
+        const place = areas?.length > 1 && node?.nodeType ? this.book.words?.placeOf(node) : null
+        return place ? this.book.words.areaAt(areas, place) : 0
+    }
+    /** Of a page that is open twice, once for each of its areas: these words where they are on show. */
+    inSight(range) {
+        const from = range.startContainer.ownerDocument
+        const pages = this.#pages()
+        const here = pages.find(page => page.querySelector('iframe').contentDocument === from)
+        if (!this.#halved || !here) return range
+        const part = this.#partOf(here.sectionIndex, range)
+        const there = pages.find(page => page.sectionIndex === here.sectionIndex && page.areaIndex === part)
+        return here === there || !there ? range : inDocument(range, there.querySelector('iframe').contentDocument) ?? range
+    }
+    /** Bring words of a page that is open into view. */
+    async showWords(range) {
+        const from = range.startContainer.ownerDocument
+        const index = this.#pages().find(page => page.querySelector('iframe').contentDocument === from)?.sectionIndex
+        if (index === undefined) return
+        const unit = this.#unitOf(index, this.#partOf(index, range))
+        const { index: at, side } = this.getSpreadOf(unit)
+        const there = this.#unit()
+        if (at !== this.#index || this.#portrait && there !== unit) await this.goToSpread(at, side, 'page')
+        const shown = this.inSight(range)
+        const frame = shown.startContainer.ownerDocument.defaultView?.frameElement
+        const words = shown.getBoundingClientRect()
+        if (!frame || !words.height) return
+        const [page, box] = [frame.getBoundingClientRect(), this.getBoundingClientRect()]
+        const [left, top] = [page.left + words.left - box.left, page.top + words.top - box.top]
+        this.scrollBy({
+            left: left < 0 || left + Math.min(words.width, box.width / 2) > box.width ? left - box.width * 0.1 : 0,
+            top: top < 0 || top + words.height > box.height ? top - box.height / 4 : 0,
+        })
     }
     getSpreadOf(section) {
         const spreads = this.#spreads
@@ -872,8 +1060,15 @@ export class FixedLayout extends HTMLElement {
             return
         }
         if (index === this.#index) {
+            const other = this.#portrait && (side === 'left' || side === 'right') && side !== this.#side
+                && !this.#left?.blank && !this.#right?.blank
+            if (other) {
+                this.#settle()
+                this.#side = side
+            }
             this.#render(side)
-            if (this.#grid) this.#reportLocation(reason)
+            if (other) this.scrollTo(0, 0)
+            if (this.#grid || other) this.#reportLocation(reason)
             return
         }
         const fromRight = reason === 'page' && this.#index >= 0 ? (index > this.#index) !== this.rtl : undefined
@@ -881,21 +1076,15 @@ export class FixedLayout extends HTMLElement {
         const spread = this.#spreads[index]
         if (spread.grid) {
             const grid = []
-            for (const section of spread.grid)
-                grid.push(section ? { index: this.book.sections.indexOf(section), src: await section.load?.() } : {})
+            for (const unit of spread.grid) grid.push(await this.#load(unit))
             if (!await this.#showSpread({ grid, fromRight })) return
         } else if (spread.center) {
-            const index = this.book.sections.indexOf(spread.center)
-            const src = await spread.center?.load?.()
-            if (!await this.#showSpread({ center: { index, src }, fromRight })) return
+            const center = await this.#load(spread.center)
+            if (!await this.#showSpread({ center, fromRight })) return
         } else {
-            const indexL = this.book.sections.indexOf(spread.left)
-            const indexR = this.book.sections.indexOf(spread.right)
-            const srcL = await spread.left?.load?.()
-            const srcR = await spread.right?.load?.()
-            const left = { index: indexL, src: srcL }
-            const right = { index: indexR, src: srcR }
-            if (!await this.#showSpread({ left, right, side, fromRight })) return
+            const left = await this.#load(spread.left)
+            const right = await this.#load(spread.right)
+            if (!await this.#showSpread({ left, right, side, fromRight, turns: spread.turns })) return
         }
         this.#reportLocation(reason)
     }
@@ -908,9 +1097,20 @@ export class FixedLayout extends HTMLElement {
         const resolved = await target
         const section = book.sections[resolved.index]
         if (!section) return
-        this.#focus = section
-        const { index, side } = this.getSpreadOf(section)
+        const unit = this.#unitOf(resolved.index, await this.#partAt(resolved))
+        this.#focus = unit
+        const { index, side } = this.getSpreadOf(unit)
         await this.goToSpread(index, side)
+    }
+    /** Which of a page's two areas an address is in. The words are looked up in the page's text, as it may not be open. */
+    async #partAt({ index, anchor }) {
+        const crop = this.#options.crop
+        if (typeof anchor !== 'function' || !(crop?.parts(index) > 1)) return 0
+        try {
+            return this.#partOf(index, anchor(await this.book.sections[index].createDocument()))
+        } catch {
+            return 0
+        }
     }
     /** Scrolling: to the start of the row `by` rows from the one being read. */
     #goRow(by) {

@@ -1,4 +1,5 @@
 // foliate-js ships plain JS with no types; declare just what we use.
+import type { PageCrop } from './pdfCrop'
 
 /** A zero-based position out of a total, as foliate reports it. */
 export interface PageInfo {
@@ -92,8 +93,14 @@ export interface FoliateView extends HTMLElement {
     /** PDFs: side by side, one page at a time, or all in one scrolling column (vendor/foliate-js/fixed-layout.js). */
     setLayout?: (
       mode: 'pages' | 'single' | 'scroll',
-      options?: { across: number; cover: boolean; gap: number; rowGap: number; sides: number },
+      options?: { across: number; cover: boolean; gap: number; rowGap: number; sides: number; crop: PageCrop | null },
     ) => Promise<void>
+    /** PDFs: where reading begins, if not at the top of the page: its second area (see PageCrop) is on show. */
+    start?: Range | null
+    /** PDFs: a page in two areas is open twice. These words, on the one that shows them. */
+    inSight?(range: Range): Range
+    /** PDFs: bring words of a page that is open into view. */
+    showWords?(range: Range): Promise<void>
     /** The scale at which the pages just fit: the window's width when scrolling, the whole window when turning. */
     fitScale?: number
     /** The scrolling layout: the scale the pages are shown at. */

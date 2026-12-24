@@ -34,15 +34,36 @@ const WHOLE_PIXELS = PHONE ? 2_621_440 : 4_194_304
 const MARGIN = PHONE ? 0.15 : 0.25 // drawn beyond the screen on each side, as a share of the screen
 const DETAIL_DELAY = 120 // quiet time after scrolling before the part on screen is drawn again
 
-/** The viewport the whole page is drawn at for `zoom`: the zoom on this screen, or less where that would be too big. */
-const viewportFor = (page, zoom) => {
+// Readahead patch: a cropped page (see fixed-layout.js) is only drawn where it is shown, its `area`: in shares of the
+// page (`{ x, y, width, height }`, 0 to 1), or null for all of it.
+const WHOLE = { x: 0, y: 0, width: 1, height: 1 }
+
+/**
+ * How the whole page, or its area, is drawn for `zoom`: at the zoom on this screen, or less where that would be too big.
+ * `x`, `y`, `width`, `height`: the part of the viewport that is drawn, in pixels.
+ */
+const viewportFor = (page, zoom, area) => {
+    const { x, y, width, height } = area ?? WHOLE
     const base = page.getViewport({ scale: 1 })
-    const fit = Math.sqrt(WHOLE_PIXELS / (base.width * base.height))
-    return page.getViewport({ scale: Math.min(zoom * devicePixelRatio, fit) })
+    const fit = Math.sqrt(WHOLE_PIXELS / (base.width * width * base.height * height))
+    const viewport = page.getViewport({ scale: Math.min(zoom * devicePixelRatio, fit) })
+    if (!area) return { viewport, x: 0, y: 0, width: viewport.width, height: viewport.height }
+    const [left, top] = [Math.floor(viewport.width * x), Math.floor(viewport.height * y)]
+    return {
+        viewport, x: left, y: top,
+        width: Math.max(1, Math.ceil(viewport.width * (x + width)) - left),
+        height: Math.max(1, Math.ceil(viewport.height * (y + height)) - top),
+    }
+}
+/** What pdf.js is to draw on `canvas`, made as big as `part` of the page. */
+const drawing = (canvas, { viewport, x, y, width, height }) => {
+    canvas.width = width
+    canvas.height = height
+    return { canvasContext: canvas.getContext('2d'), viewport, ...x || y ? { transform: [1, 0, 0, 1, -x, -y] } : {} }
 }
 
 /** Whether the whole page is drawn smaller than it is shown, so the part on screen needs drawing sharp. */
-const needsDetail = (page, zoom) => viewportFor(page, zoom).scale < zoom * devicePixelRatio * 0.95
+const needsDetail = (page, zoom, area) => viewportFor(page, zoom, area).viewport.scale < zoom * devicePixelRatio * 0.95
 
 // Readahead patch: turning a page is instant. Pages are kept as pictures once drawn (the last few, at the size they
 // were drawn), and after a page is shown the ones after it (and the one before) are drawn in the background at the
@@ -50,11 +71,14 @@ const needsDetail = (page, zoom) => viewportFor(page, zoom).scale < zoom * devic
 const KEEP = PHONE ? 6 : 10
 const MAX_KEPT_PIXELS = WHOLE_PIXELS
 const AHEAD = [1, 2, 3, -1]
-const keyOf = (page, viewport) => `${page.pageNumber}@${Math.floor(viewport.width)}x${Math.floor(viewport.height)}`
+const keyOf = (page, { viewport, x, y, width, height }) =>
+    `${page.pageNumber}@${Math.floor(viewport.width)}x${Math.floor(viewport.height)}+${x},${y}+${Math.floor(width)}x${Math.floor(height)}`
 const makePictures = pdf => {
     const kept = new Map() // key -> ImageBitmap, least recently used first
     let queue = []
     let zoom = 1
+    let areas = null // of cropped pages: gives those of a page, by its place from 0
+    let around = 0 // the page on screen
     let running = null // the page being drawn ahead: { task, number }
     let busy = 0 // pages on screen being drawn
     const keep = (key, bitmap) => {
@@ -73,14 +97,14 @@ const makePictures = pdf => {
         running = { task: null, number }
         try {
             const page = await pdf.getPage(number)
-            const viewport = viewportFor(page, zoom)
-            const key = keyOf(page, viewport)
+            // Of a page in two parts, the one that comes next: its first, or going back its last.
+            const area = (await areas?.(number - 1))?.at(number < around ? -1 : 0)
+            const part = viewportFor(page, zoom, area)
+            const key = keyOf(page, part)
             if (busy) return void queue.unshift(number)
-            if (kept.has(key) || viewport.width * viewport.height > MAX_KEPT_PIXELS) return
+            if (kept.has(key) || part.width * part.height > MAX_KEPT_PIXELS) return
             const canvas = document.createElement('canvas')
-            canvas.width = viewport.width
-            canvas.height = viewport.height
-            running.task = page.render({ canvasContext: canvas.getContext('2d'), viewport })
+            running.task = page.render(drawing(canvas, part))
             await running.task.promise
             keep(key, await createImageBitmap(canvas))
         } catch {
@@ -92,9 +116,9 @@ const makePictures = pdf => {
         }
     }
     return {
-        /** A picture of the page drawn at this viewport, if one is kept. */
-        get(page, viewport) {
-            const key = keyOf(page, viewport)
+        /** A picture of this part of the page, if one is kept. */
+        get(page, part) {
+            const key = keyOf(page, part)
             const bitmap = kept.get(key)
             if (bitmap) {
                 kept.delete(key)
@@ -102,9 +126,9 @@ const makePictures = pdf => {
             }
             return bitmap
         },
-        keep(page, viewport, canvas) {
-            if (viewport.width * viewport.height > MAX_KEPT_PIXELS) return
-            createImageBitmap(canvas).then(bitmap => keep(keyOf(page, viewport), bitmap), () => {})
+        keep(page, part, canvas) {
+            if (part.width * part.height > MAX_KEPT_PIXELS) return
+            createImageBitmap(canvas).then(bitmap => keep(keyOf(page, part), bitmap), () => {})
         },
         /** A page on screen is being drawn: the background waits. */
         pause() {
@@ -116,7 +140,9 @@ const makePictures = pdf => {
             setTimeout(next, 0)
         },
         /** Page `number` is on screen at `zoom`: draw its neighbours. */
-        around(number, at) {
+        around(number, at, areasOf) {
+            around = number
+            areas = areasOf
             zoom = at
             queue = AHEAD.map(d => number + d).filter(n => n >= 1 && n <= pdf.numPages)
             setTimeout(next, 0)
@@ -130,17 +156,18 @@ const makePictures = pdf => {
     }
 }
 
-const render = (page, doc, zoom, pictures) => {
+const render = (page, doc, zoom, pictures, area, areas) => {
     const root = doc.documentElement
     let state = pageState.get(doc)
     if (!state) pageState.set(doc, state = {
+        area, areas, // which stay the same for as long as the page is open
         timer: 0, task: null, token: 0, layers: false, zoom: 0,
         detail: null, detailTask: null, scroller: null, scrollTimer: 0,
     })
     if (!state.scroller) watchScrolling(page, doc, state, pictures)
     const first = !doc.querySelector('#canvas canvas')
     // Laid out again (a turn to the other page of a spread, a window that did not change size): nothing to redraw.
-    if (zoom === state.zoom && (!first || state.task)) return
+    if (zoom === state.zoom && (!first || state.task)) return void state.look?.()
     state.zoom = zoom
     root.style.transform = `scale(${1 / devicePixelRatio})`
     root.style.transformOrigin = 'top left'
@@ -162,7 +189,7 @@ const render = (page, doc, zoom, pictures) => {
 
 const draw = async (page, doc, zoom, state, token, pictures) => {
     const first = !doc.querySelector('#canvas canvas')
-    const sharp = needsDetail(page, zoom)
+    const sharp = needsDetail(page, zoom, state.area)
     // A zoom: the part on screen first, as that is what is looked at. A page just opened: the whole page first, as it is
     // still out of sight (and where it will be on screen is not known yet).
     if (!first && sharp) {
@@ -171,7 +198,7 @@ const draw = async (page, doc, zoom, state, token, pictures) => {
     }
     if (!await drawWhole(page, doc, zoom, state, token, pictures)) return
     doc.documentElement.classList.remove('zooming')
-    pictures?.around(page.pageNumber, zoom)
+    pictures?.around(page.pageNumber, zoom, state.areas)
     if (!sharp) {
         doc.querySelector('#canvas .detail')?.remove()
         state.detail = null
@@ -187,27 +214,28 @@ const draw = async (page, doc, zoom, state, token, pictures) => {
     if (first && sharp && token === state.token) await drawDetail(page, doc, zoom, state, token, pictures)
 }
 
-/** Draws the whole page; false if a newer zoom made it stale. */
+/** Draws the whole page, or all of its area; false if a newer zoom made it stale. */
 const drawWhole = async (page, doc, zoom, state, token, pictures) => {
-    const base = page.getViewport({ scale: 1 })
-    const viewport = viewportFor(page, zoom)
+    const part = viewportFor(page, zoom, state.area)
+    const { scale } = part.viewport
 
     // the canvas must be in the `PDFDocument`'s `ownerDocument`
     // (`globalThis.document` by default); that's where the fonts are loaded
     const canvas = document.createElement('canvas')
     canvas.className = 'whole'
-    canvas.height = viewport.height
-    canvas.width = viewport.width
+    const what = drawing(canvas, part)
     // Its size on the page follows the zoom, whatever scale it was drawn at.
+    const onPage = pixels => `calc(var(--scale-factor) * ${pixels / scale}px)`
     Object.assign(canvas.style, {
         display: 'block',
-        width: `calc(var(--scale-factor) * ${base.width}px)`,
-        height: `calc(var(--scale-factor) * ${base.height}px)`,
+        width: onPage(part.width),
+        height: onPage(part.height),
+        ...state.area ? { position: 'relative', left: onPage(part.x), top: onPage(part.y) } : {},
     })
-    const picture = pictures?.get(page, viewport)
+    const picture = pictures?.get(page, part)
     if (picture) canvas.getContext('2d').drawImage(picture, 0, 0)
     else {
-        const task = page.render({ canvasContext: canvas.getContext('2d'), viewport })
+        const task = page.render(what)
         state.task = task
         pictures?.pause()
         try {
@@ -217,7 +245,7 @@ const drawWhole = async (page, doc, zoom, state, token, pictures) => {
         } finally {
             pictures?.resume()
         }
-        pictures?.keep(page, viewport, canvas)
+        pictures?.keep(page, part, canvas)
     }
     if (token !== state.token) return false
     state.task = null
@@ -233,10 +261,11 @@ const onScreen = (doc, state, zoom) => {
     if (!frame || !state.scroller) return null
     const f = frame.getBoundingClientRect()
     const s = state.scroller.getBoundingClientRect()
-    const x0 = Math.max(0, s.left - f.left)
-    const y0 = Math.max(0, s.top - f.top)
-    const x1 = Math.min(f.width, s.right - f.left)
-    const y1 = Math.min(f.height, s.bottom - f.top)
+    const a = state.area ?? WHOLE
+    const x0 = Math.max(f.width * a.x, s.left - f.left)
+    const y0 = Math.max(f.height * a.y, s.top - f.top)
+    const x1 = Math.min(f.width * (a.x + a.width), s.right - f.left)
+    const y1 = Math.min(f.height * (a.y + a.height), s.bottom - f.top)
     if (x1 <= x0 || y1 <= y0) return null
     return { x0: x0 / zoom, y0: y0 / zoom, x1: x1 / zoom, y1: y1 / zoom, mx: s.width / zoom * MARGIN, my: s.height / zoom * MARGIN }
 }
@@ -253,11 +282,12 @@ const drawDetail = async (page, doc, zoom, state, token, pictures) => {
     if (d && d.zoom === zoom && d.x0 <= seen.x0 && d.y0 <= seen.y0 && d.x1 >= seen.x1 && d.y1 >= seen.y1) return
 
     const base = page.getViewport({ scale: 1 })
+    const a = state.area ?? WHOLE
     const k = zoom * devicePixelRatio // device pixels per unit of the page
-    const x = Math.floor(Math.max(0, seen.x0 - seen.mx) * k)
-    const y = Math.floor(Math.max(0, seen.y0 - seen.my) * k)
-    const width = Math.ceil(Math.min(base.width, seen.x1 + seen.mx) * k) - x
-    const height = Math.ceil(Math.min(base.height, seen.y1 + seen.my) * k) - y
+    const x = Math.floor(Math.max(base.width * a.x, seen.x0 - seen.mx) * k)
+    const y = Math.floor(Math.max(base.height * a.y, seen.y0 - seen.my) * k)
+    const width = Math.ceil(Math.min(base.width * (a.x + a.width), seen.x1 + seen.mx) * k) - x
+    const height = Math.ceil(Math.min(base.height * (a.y + a.height), seen.y1 + seen.my) * k) - y
     const canvas = document.createElement('canvas')
     canvas.className = 'detail'
     canvas.width = width
@@ -298,15 +328,20 @@ const watchScrolling = (page, doc, state, pictures) => {
     const scroller = doc.defaultView?.frameElement?.parentElement?.getRootNode()?.host
     if (!scroller) return
     state.scroller = scroller
-    const onScroll = () => {
-        if (!doc.defaultView) return scroller.removeEventListener('scroll', onScroll) // the page was turned
+    const look = delay => {
         clearTimeout(state.scrollTimer)
         state.scrollTimer = setTimeout(() => {
-            if (state.task || !needsDetail(page, state.zoom) || !doc.querySelector('#canvas .whole')) return
+            if (state.task || !needsDetail(page, state.zoom, state.area) || !doc.querySelector('#canvas .whole')) return
             drawDetail(page, doc, state.zoom, state, state.token, pictures)
-        }, DETAIL_DELAY)
+        }, delay)
+    }
+    const onScroll = () => {
+        if (!doc.defaultView) return scroller.removeEventListener('scroll', onScroll) // the page was turned
+        look(DETAIL_DELAY)
     }
     scroller.addEventListener('scroll', onScroll, { passive: true })
+    // A page that comes into sight without a scroll: the other one of two that take turns on the screen.
+    state.look = () => look(0)
 }
 
 const renderLayers = async (page, doc, viewport) => {
@@ -346,6 +381,31 @@ const renderLayers = async (page, doc, viewport) => {
     }
     await new pdfjsLib.AnnotationLayer({ page, viewport, div, linkService })
         .render({ annotations: await page.getAnnotations() })
+}
+
+// Readahead patch: where the words of a page are on it, as pdf.js writes it on their elements: in shares of its size.
+const wordsIn = doc => doc.querySelectorAll('.textLayer span[style*="left"]')
+const placeOf = node => {
+    const word = (node.nodeType === 1 ? node : node.parentElement)?.closest('.textLayer span[style*="left"]')
+    if (!word?.style.left.endsWith('%')) return null
+    return { x: parseFloat(word.style.left) / 100, y: parseFloat(word.style.top) / 100 }
+}
+/** How far a place is from an area. (A little into the word, which may begin on the area's very edge.) */
+const farFrom = (a, { x, y }) =>
+    Math.hypot(Math.max(a.x - x - 0.005, 0, x + 0.005 - a.x - a.width), Math.max(a.y - y - 0.005, 0, y + 0.005 - a.y - a.height))
+/** Which of the page's areas has this place, or is the nearest to it. */
+const areaAt = (areas, place) =>
+    areas.reduce((best, area, i) => farFrom(area, place) < farFrom(areas[best], place) ? i : best, 0)
+/** The first words of a page in one of its areas, by the order they are in the file. */
+const firstWords = (doc, areas, part) => {
+    for (const word of wordsIn(doc)) {
+        const place = word.textContent.trim() && placeOf(word)
+        if (!place || farFrom(areas[part], place) > 0) continue
+        const range = doc.createRange()
+        range.selectNodeContents(word.firstChild) // its letters, as in a selection
+        return range
+    }
+    return null
 }
 
 // Readahead patch: a page's text for the search, laid out in the same elements as the page on screen (renderPage), so
@@ -423,7 +483,7 @@ const renderPage = async (page, getImageBlob, pictures) => {
         <div class="textLayer"></div>
         <div class="annotationLayer"></div>
     `], { type: 'text/html' }))
-    const onZoom = ({ doc, scale }) => render(page, doc, scale, pictures)
+    const onZoom = ({ doc, scale, area, areas }) => render(page, doc, scale, pictures, area, areas)
     return { src, onZoom }
 }
 
@@ -451,7 +511,7 @@ export const makePDF = async file => {
     }).promise
 
     // Readahead patch: `pdf`, for what the app wants to know of the file itself (src/lib/formats/pdfCover.ts).
-    const book = { rendition: { layout: 'pre-paginated' }, pdf }
+    const book = { rendition: { layout: 'pre-paginated' }, pdf, words: { placeOf, areaAt, first: firstWords } }
 
     const { metadata, info } = await pdf.getMetadata() ?? {}
     // TODO: for better results, parse `metadata.getRaw()`
