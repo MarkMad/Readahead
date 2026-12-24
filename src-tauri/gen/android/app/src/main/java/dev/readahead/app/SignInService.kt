@@ -55,7 +55,8 @@ class SignInService : Service() {
   }
 
   companion object {
-    private const val NOTIFICATION = 1
+    // Not 1: that is the reading reminder's (Reminder.kt), which would take this one's place, and go with it.
+    private const val NOTIFICATION = 2
     private const val CHANNEL = "sign-in"
 
     /** From the app while it is in front, which is when Android allows a foreground service to start. */
