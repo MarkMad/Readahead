@@ -105,9 +105,13 @@ export function createBookSearch(opts: {
     // The page's text arrives a moment after its picture.
     for (let i = 0; i < 20; i++) {
       const doc = v.renderer.getContents?.().find((c) => c.index === index)?.doc
-      const frame = doc ? frameRect(doc) : null
-      if (doc && frame && doc.querySelector('.textLayer span')) {
-        const r = anchor(doc).getBoundingClientRect()
+      if (doc?.querySelector('.textLayer span')) {
+        const found = anchor(doc)
+        // A page in two areas is open twice: the one with the match on show.
+        const range = v.renderer.inSight?.(found) ?? found
+        const frame = frameRect(range.startContainer.ownerDocument!)
+        if (!frame) return
+        const r = range.getBoundingClientRect()
         const box = v.renderer.getBoundingClientRect()
         const x = frame.left + r.left + r.width / 2
         const y = frame.top + r.top + r.height / 2

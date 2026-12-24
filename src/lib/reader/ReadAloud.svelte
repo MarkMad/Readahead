@@ -83,9 +83,11 @@
   )
 
   /** Mark the sentence being said, and bring it into view when the voice has gone past the page. */
-  function highlight(range: Range) {
-    saying = range
-    onPlace?.(range, pace(), lines.map((l) => l.text).join(' '))
+  function highlight(said: Range) {
+    saying = said
+    onPlace?.(said, pace(), lines.map((l) => l.text).join(' '))
+    // A PDF page cropped to two areas is open twice: the mark goes where the words are to be seen.
+    const range = view.renderer.inSight?.(said) ?? said
     const win = range.startContainer.ownerDocument?.defaultView as (Window & typeof globalThis) | null
     if (!win?.CSS?.highlights) return
     if (marked && marked !== win) (marked as Window & typeof globalThis).CSS.highlights.delete(MARK)
@@ -152,6 +154,7 @@
       if (top >= box.top - 2 && f.top + r.bottom * sy <= box.bottom + 2 && left >= box.left - 2 && left < box.right) return
     }
     if (view.renderer.scrollToAnchor) void view.renderer.scrollToAnchor(range)
+    else if (view.renderer.showWords) void view.renderer.showWords(range)
     else void view.renderer.goTo({ index: section })
   }
 
@@ -162,9 +165,10 @@
     marked = null
   }
 
-  /** Get ready to read chapter `index`, as it is on screen now. */
-  function setUp(index: number) {
-    const content = view.renderer.getContents?.().find((c) => c.index === index)
+  /** Get ready to read chapter `index`, as it is on screen now (in `from`, if it is open more than once). */
+  function setUp(index: number, from?: Document | null) {
+    const open = view.renderer.getContents?.().filter((c) => c.index === index)
+    const content = open?.find((c) => c.doc === from) ?? open?.[0]
     if (!content) return false
     doc = content.doc
     section = index
@@ -254,11 +258,11 @@
 
   /** Start from the top of the page on screen. */
   function fromPage() {
-    const range = view.lastLocation?.range
+    const range = view.renderer.start ?? view.lastLocation?.range
     const owner = range?.startContainer.ownerDocument
     const content = view.renderer.getContents?.() ?? []
     const here = content.find((c) => c.doc === owner) ?? content[0]
-    if (!here || !setUp(here.index ?? 0)) return null
+    if (!here || !setUp(here.index ?? 0, owner)) return null
     try {
       if (range && range.startContainer.ownerDocument === doc) return tts!.from(range)
     } catch {
@@ -330,7 +334,7 @@
   /** Read from `range` (text picked on the page), whatever was being read. */
   export function readFrom(range: Range) {
     const content = view.renderer.getContents?.().find((c) => c.doc === range.startContainer.ownerDocument)
-    if (!voice || !content || !setUp(content.index ?? 0)) return
+    if (!voice || !content || !setUp(content.index ?? 0, content.doc)) return
     round++
     voice.stop()
     failed = ''
