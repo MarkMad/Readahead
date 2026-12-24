@@ -284,7 +284,7 @@ impl Library {
         )
         .map_err(err)?;
         // Imported again after being removed: it is wanted after all.
-        db.execute("DELETE FROM tombstones WHERE book_id = ?1 AND kind = 'book'", [&id]).map_err(err)?;
+        db.execute("DELETE FROM tombstones WHERE book_id = ?1 AND kind IN ('book', 'left')", [&id]).map_err(err)?;
         db.execute("DELETE FROM excluded WHERE book_id = ?1", [&id]).map_err(err)?;
         let book = self.get(&db, &id).map_err(err)?.ok_or("Import failed")?;
         Ok(ImportResult { book, is_new: true })
@@ -315,7 +315,8 @@ impl Library {
             db.execute("DELETE FROM bookmarks WHERE book_id = ?1", [id]).map_err(err)?;
             db.execute("DELETE FROM characters WHERE book_id = ?1", [id]).map_err(err)?;
             db.execute("DELETE FROM book_tags WHERE book_id = ?1", [id]).map_err(err)?;
-            db.execute("DELETE FROM tombstones WHERE book_id = ?1", [id]).map_err(err)?;
+            // That it was taken out of sync is still to be told, or its copy would stay stored.
+            db.execute("DELETE FROM tombstones WHERE book_id = ?1 AND kind != 'left'", [id]).map_err(err)?;
             db.execute("DELETE FROM books WHERE id = ?1", [id]).map_err(err)?;
             match why {
                 Removal::Everywhere => db.execute(
@@ -339,6 +340,53 @@ impl Library {
             let _ = fs::remove_file(self.root.join("covers").join(c));
         }
         Ok(())
+    }
+
+    /// Keep a book in sync from now on.
+    pub(crate) fn start_sync(&self, id: &str) -> Result<(), String> {
+        let mut db = self.db()?;
+        let tx = db.transaction().map_err(err)?;
+        // It counts as added now, so a removal made elsewhere meanwhile doesn't take it away. And as added after it was
+        // taken out of sync, even by a device whose clock is ahead.
+        tx.execute(
+            "UPDATE books SET sync_enabled = 1, synced_at = NULL, sync_since = MAX(?2, COALESCE(
+                 (SELECT deleted_at + 1 FROM tombstones WHERE book_id = ?1 AND kind = 'left'), 0)) WHERE id = ?1",
+            params![id, now()],
+        )
+        .map_err(err)?;
+        tx.execute("DELETE FROM tombstones WHERE book_id = ?1 AND kind = 'left'", [id]).map_err(err)?;
+        tx.commit().map_err(err)
+    }
+
+    /// Take a book out of sync at this time: every place deletes what it stores of it, and the other devices keep their
+    /// copy without syncing it. Not if it was added later than that, or is not synced here; tells whether it was done.
+    pub(crate) fn leave_sync(&self, id: &str, at: i64) -> Result<bool, String> {
+        let mut db = self.db()?;
+        let tx = db.transaction().map_err(err)?;
+        let left = tx
+            .execute(
+                "UPDATE books SET sync_enabled = 0, synced_at = NULL, file_stored_at = 0
+                 WHERE id = ?1 AND sync_enabled = 1 AND COALESCE(sync_since, added_at) <= ?2",
+                params![id, at],
+            )
+            .map_err(err)?
+            > 0;
+        if left {
+            tx.execute(
+                "INSERT OR REPLACE INTO tombstones (book_id, kind, cfi, deleted_at) VALUES (?1, 'left', '', ?2)",
+                params![id, at],
+            )
+            .map_err(err)?;
+        }
+        tx.commit().map_err(err)?;
+        Ok(left)
+    }
+
+    /// When a book was added, or last put in sync.
+    fn synced_since(&self, id: &str) -> Result<i64, String> {
+        self.db()?
+            .query_row("SELECT COALESCE(sync_since, added_at) FROM books WHERE id = ?1", [id], |r| r.get(0))
+            .map_err(err)
     }
 }
 
@@ -539,22 +587,22 @@ pub(crate) enum Removal {
     Follow(i64),
 }
 
-/// Keep a book in sync (or stop: it then stays on this device only). Nothing in the
-/// store or on other devices is touched either way.
+/// Keep a book in sync, or stop: it then stays on this device only. What is stored of it stays too, and other devices
+/// go on syncing it, unless `delete_stored`: the next sync then deletes that, and they keep their copy unsynced.
 #[tauri::command]
-pub async fn set_book_sync(lib: State<'_, Library>, id: String, enabled: bool) -> Result<(), String> {
-    let db = lib.db()?;
+pub async fn set_book_sync(
+    lib: State<'_, Library>,
+    id: String,
+    enabled: bool,
+    delete_stored: Option<bool>,
+) -> Result<(), String> {
     if enabled {
-        // It counts as added now, so a removal made elsewhere meanwhile doesn't take it away.
-        db.execute(
-            "UPDATE books SET sync_enabled = 1, synced_at = NULL, sync_since = ?2 WHERE id = ?1",
-            params![id, now()],
-        )
+        lib.start_sync(&id)
+    } else if delete_stored == Some(true) {
+        lib.leave_sync(&id, now().max(lib.synced_since(&id)?)).map(|_| ())
     } else {
-        db.execute("UPDATE books SET sync_enabled = 0 WHERE id = ?1", [&id])
+        lib.db()?.execute("UPDATE books SET sync_enabled = 0 WHERE id = ?1", [&id]).map_err(err).map(|_| ())
     }
-    .map_err(err)?;
-    Ok(())
 }
 
 #[cfg(test)]

@@ -122,7 +122,7 @@ pub(super) fn read_local(db: &Connection) -> Result<SyncState, String> {
     )?;
     let mut tombstones_by_book = load_grouped(
         db,
-        "SELECT book_id, kind, cfi, deleted_at FROM tombstones WHERE kind != 'book'",
+        "SELECT book_id, kind, cfi, deleted_at FROM tombstones WHERE kind NOT IN ('book', 'left')",
         |r| {
             Ok((
                 r.get(0)?,
@@ -218,6 +218,18 @@ pub(super) fn read_local(db: &Connection) -> Result<SyncState, String> {
     for (id, at) in removed {
         books.entry(id).or_insert_with(|| BookState { removed_at: Some(at), ..Default::default() });
     }
+    // Books taken out of sync, here or on a device this one followed, so they go from every place and stay out.
+    let mut q = db
+        .prepare("SELECT book_id, deleted_at FROM tombstones WHERE kind = 'left'")
+        .map_err(err)?;
+    let left = q
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))
+        .map_err(err)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(err)?;
+    for (id, at) in left {
+        books.entry(id).or_default().left_at = at;
+    }
     let mut q = db
         .prepare("SELECT id, name, parent_id, deleted, updated_at FROM folders")
         .map_err(err)?;
@@ -288,7 +300,8 @@ pub(super) fn apply(db: &mut Connection, local: &SyncState, merged: &SyncState) 
         tx.execute("DELETE FROM folders WHERE id = ?1 AND deleted = 1", [id]).map_err(err)?;
     }
     for (id, book) in &merged.books {
-        if book.is_removed() || local.books.get(id) == Some(book) {
+        // One that left sync has nothing in the document: what is here must not be replaced by that.
+        if book.is_gone() || local.books.get(id) == Some(book) {
             continue;
         }
         let enabled = tx
@@ -363,7 +376,7 @@ pub(super) fn apply(db: &mut Connection, local: &SyncState, merged: &SyncState) 
             )
             .map_err(err)?;
         }
-        tx.execute("DELETE FROM tombstones WHERE book_id = ?1 AND kind != 'book'", [id]).map_err(err)?;
+        tx.execute("DELETE FROM tombstones WHERE book_id = ?1 AND kind NOT IN ('book', 'left')", [id]).map_err(err)?;
         for t in &book.tombstones {
             tx.execute(
                 "INSERT INTO tombstones (book_id, kind, cfi, deleted_at) VALUES (?1, ?2, ?3, ?4)",
