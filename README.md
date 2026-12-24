@@ -146,9 +146,9 @@ Or put them in a `.env` at the project root (git-ignored): the client ID on the 
 
 ### The web version
 
-A version that runs in a browser is under way. It is the same app without Tauri: `vite --mode web` swaps the modules that
-reach the Rust backend for ones that run in the page (`src/lib/backend/web`), so the desktop and Android builds are not
-touched.
+Readahead also runs in a browser, at https://online.readaheadnow.com. It is the same app without Tauri: `vite --mode web`
+swaps the modules that reach the Rust backend for ones that run in the page (`src/lib/backend/web`), so the other builds
+are not touched.
 
 ```
 npm run dev:web     # http://127.0.0.1:1421

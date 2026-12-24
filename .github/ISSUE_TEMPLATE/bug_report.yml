@@ -23,24 +23,30 @@ body:
     id: platform
     attributes:
       label: Platform
+      description: Pick every one where you have seen it.
+      multiple: true
       options:
         - Windows
+        - Mac
+        - Linux
         - Android
-        - Other (built from source)
+        - iPhone or iPad
+        - Web version
     validations:
       required: true
   - type: input
     id: version
     attributes:
       label: Readahead version
-      description: In Settings, under About
+      description: In the library, open Settings → About → About Readahead
     validations:
       required: true
   - type: input
     id: system
     attributes:
       label: System or phone
-      placeholder: Windows 11, or Android 15 on a Pixel 8
+      description: The system and its version. On Linux, the distribution and the package you installed (.deb, .rpm or AppImage). For the web version, the browser too.
+      placeholder: Android 15 on a Pixel 8, Ubuntu 24.04 with the .deb, or Firefox on Windows 11
   - type: dropdown
     id: format
     attributes:
@@ -53,6 +59,7 @@ body:
         - FB2
         - CBZ
         - Text or Markdown
+        - Word, PowerPoint or a spreadsheet
   - type: textarea
     id: more
     attributes:
