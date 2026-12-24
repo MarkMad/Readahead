@@ -8,9 +8,11 @@
   import { settings } from '../settings/settings.svelte'
   import { isMobile } from '../platform/platform'
 
-  // A dialog with a bar on top: ✕ (or ← for a page inside it) at the left, its title, and its main button (Save,
-  // Create) at the right. On a phone it fills the screen, as the phone's own apps do; `compact` (a single field) docks
-  // it at the bottom instead, over the keyboard. On a computer it is a card in the middle.
+  // A dialog, drawn as the device's own apps draw one.
+  // A phone: it fills the screen, with a bar on top: ✕ (or ← for a page inside it), its title, and its main button
+  // (Save, Create) at the right. `compact` (a single field) docks it at the bottom instead, over the keyboard.
+  // A computer: a card in the middle, its title at the top left, ✕ at the top right, and Cancel and the main button at
+  // the bottom right; a `compact` one with a Cancel has no ✕.
   //
   // Escape and a tap outside close it, Ctrl+Enter presses its main button, and the field typed in is kept in sight
   // (the content scrolls; nothing else does, so the bar stays put when the keyboard comes up).
@@ -26,13 +28,13 @@
   }: {
     title: string
     onClose: () => void
-    /** Back from a page inside the dialog: the bar's ✕ becomes ←, which does this. */
+    /** Back from a page inside the dialog: a ← at the left does this (on a phone in place of the ✕). */
     onBack?: () => void
-    /** The main button, at the right of the bar. */
+    /** The main button. */
     action?: { label: string; run: () => void; disabled?: boolean }
-    /** Icon buttons for less used actions, in the bar before the main button. */
+    /** Icon buttons for less used actions, beside the title. */
     tools?: Snippet
-    /** Only a field or two: a phone shows it docked at the bottom, not over the whole screen. */
+    /** Only a field or two: a small dialog. */
     compact?: boolean
     /** A computer's card is at most this wide, in pixels. */
     width?: number
@@ -127,72 +129,95 @@
     role="dialog" aria-modal="true" aria-label={title} in:enter out:leave>
     <header>
       {#if onBack}
-        <button type="button" class="icon" aria-label={t('ui.back')} title="{t('ui.back')} (Esc)" onclick={onBack}><Icon name="back" size={20} /></button>
-      {:else}
-        <button type="button" class="icon" aria-label={t('ui.close')} title="{t('ui.close')} (Esc)" onclick={onClose}><Icon name="close" size={20} /></button>
+        <button type="button" class="icon" aria-label={t('ui.back')} title="{t('ui.back')} (Esc)" onclick={onBack}><Icon name="back" size={isMobile ? 20 : 17} /></button>
+      {:else if isMobile}
+        {@render close()}
       {/if}
       <h2>{title}</h2>
       {#if tools}{@render tools()}{/if}
-      {#if action}
-        <button type="button" class="action" title="{action.label} (Ctrl+Enter)" disabled={action.disabled} onclick={action.run}>
-          {action.label}
-        </button>
-      {/if}
+      {#if isMobile}{@render main()}{:else if !(compact && action)}{@render close()}{/if}
     </header>
     <div class="body" bind:this={body} onfocusin={keepInView}>
       {@render children()}
     </div>
+    {#if action && !isMobile}
+      <footer>
+        <button type="button" class="cancel" onclick={onClose}>{t('ui.cancel')}</button>
+        {@render main()}
+      </footer>
+    {/if}
   </div>
 </div>
+
+{#snippet close()}
+  <button type="button" class="icon" aria-label={t('ui.close')} title={onBack ? t('ui.close') : `${t('ui.close')} (Esc)`} onclick={onClose}>
+    <Icon name="close" size={isMobile ? 20 : 17} />
+  </button>
+{/snippet}
+
+{#snippet main()}
+  {#if action}
+    <button type="button" class="action" title="{action.label} (Ctrl+Enter)" disabled={action.disabled} onclick={action.run}>{action.label}</button>
+  {/if}
+{/snippet}
 
 <style>
   .layer { display: contents; }
   .backdrop { position: fixed; inset: 0; z-index: 100; background: rgb(0 0 0 / 0.45); }
   .dialog {
     --fill: color-mix(in srgb, var(--fg) 6%, transparent);
+    /* Text fields (.filled): their edge, and what marks the one typed in, before its colour: a ring around it. */
+    --mark: inset 0 0 0 1.5px; --edge: inset 0 0 0 1px color-mix(in srgb, var(--fg) 14%, transparent);
+    --field-pad: 0.55rem 0.75rem; --field-round: 7px;
     position: fixed; z-index: 101; left: 50%; top: 50%; translate: -50% -50%; width: min(var(--width), calc(100% - 2rem));
     max-height: calc(100% - 3rem); display: flex; flex-direction: column; overflow: clip;
-    border-radius: 22px; color: var(--fg); background: color-mix(in srgb, var(--fg) 4%, var(--bg));
-    box-shadow: 0 24px 70px rgb(0 0 0 / 0.4);
+    border-radius: 12px; color: var(--fg); background: color-mix(in srgb, var(--fg) 4%, var(--bg));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 12%, transparent), 0 24px 70px rgb(0 0 0 / 0.4);
   }
 
-  header { display: flex; align-items: center; gap: 0.25rem; flex-shrink: 0; padding: 0.5rem 0.6rem; }
+  header { display: flex; align-items: center; gap: 0.25rem; flex-shrink: 0; min-height: 32px; padding: 0.8rem 0.8rem 0.5rem 1.3rem; }
+  header:has(> .icon:first-child) { padding-left: 0.8rem; }
   h2 { flex: 1; min-width: 0; margin: 0; font-size: 1.05rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .icon {
-    display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; min-height: 0; padding: 0; border: none; border-radius: 50%;
-    color: var(--fg); background: none;
+    display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; min-height: 0; padding: 0; border: none; border-radius: 7px;
+    color: var(--muted); background: none;
   }
   .icon:hover, header :global(.tool:hover) { color: var(--fg); background: var(--fill); }
   header :global(.tool) {
-    display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; min-height: 0; padding: 0; border: none; border-radius: 50%;
+    display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; min-height: 0; padding: 0; border: none; border-radius: 7px;
     color: var(--muted); background: none;
   }
   header :global(.tool:disabled) { opacity: 0.4; }
-  .action {
-    flex-shrink: 0; padding: 0.5rem 1.1rem; border: none; border-radius: 999px; font-weight: 600; font-size: 0.92rem;
-    color: color-mix(in srgb, var(--accent) 85%, var(--fg)); background: color-mix(in srgb, var(--accent) 14%, transparent);
-  }
-  .action:hover:not(:disabled) { color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, transparent); }
+  footer { display: flex; justify-content: flex-end; gap: 0.5rem; flex-shrink: 0; padding: 0.9rem 1.3rem 1.2rem; }
+  .action, .cancel { flex-shrink: 0; min-width: 5.5rem; padding: 0.45rem 1rem; border: none; border-radius: 7px; font-size: 0.9rem; }
+  .cancel { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+  .cancel:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 13%, transparent); }
+  .action { font-weight: 600; color: #fff; background: var(--accent); }
+  .action:hover:not(:disabled) { color: #fff; filter: brightness(1.08); }
   .action:disabled { opacity: 0.45; cursor: default; }
 
   .body {
-    flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.4rem 1.2rem 1.3rem;
+    flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.4rem 1.3rem 1.3rem;
     display: flex; flex-direction: column; gap: 1.1rem;
   }
 
-  /* Filled text fields, for any dialog: no box drawn around them, a line in the accent under the one typed in. */
+  .body:has(+ footer) { padding-bottom: 0.4rem; }
+
+  /* Filled text fields, for any dialog. The one typed in is marked in the accent: a ring around it, or on a phone, where
+     fields are rounder and have no edge, a line under it. */
   .dialog :global(.filled) {
-    display: block; width: 100%; box-sizing: border-box; padding: 0.75rem 0.9rem; border: none; border-radius: 14px; outline: none;
-    font: inherit; font-size: 0.98rem; color: var(--fg); background: var(--fill);
-    box-shadow: inset 0 -2px 0 transparent; transition: box-shadow 200ms ease, background 200ms ease;
+    display: block; width: 100%; box-sizing: border-box; padding: var(--field-pad); border: none; border-radius: var(--field-round); outline: none;
+    font: inherit; font-size: 0.92rem; color: var(--fg); background: var(--fill);
+    box-shadow: var(--edge); transition: box-shadow 200ms ease, background 200ms ease;
   }
   .dialog :global(.filled:focus), .dialog :global(.filled:focus-within) {
-    box-shadow: inset 0 -2px 0 var(--accent); background: color-mix(in srgb, var(--fg) 8%, transparent);
+    box-shadow: var(--mark) var(--accent); background: color-mix(in srgb, var(--fg) 8%, transparent);
   }
   .dialog :global(.field-label) { padding-left: 0.2rem; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.02em; color: var(--muted); }
 
   /* A phone: the whole screen, under the status bar, its bar on top as in its own apps. */
   :global(html.mobile) .dialog {
+    --mark: inset 0 -2px 0; --edge: var(--mark) transparent; --field-pad: 0.75rem 0.9rem; --field-round: 14px;
     inset: var(--seen-top) 0 var(--seen-bottom); translate: none; width: auto; max-height: none; border-radius: 0; box-shadow: none;
     padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); background: var(--bg);
   }
@@ -205,10 +230,15 @@
     box-shadow: 0 -8px 30px rgb(0 0 0 / 0.22), 0 80px 0 0 var(--sheet);
   }
   :global(html.mobile) .dialog.compact .body { padding-bottom: 1.1rem; }
-  :global(html.mobile) header { padding: 0.4rem 0.5rem; min-height: 56px; }
+  :global(html.mobile) header, :global(html.mobile) header:has(> .icon:first-child) { padding: 0.4rem 0.5rem; min-height: 56px; }
   :global(html.mobile) h2 { font-size: 1.15rem; }
-  :global(html.mobile) .icon { width: 44px; height: 44px; }
-  :global(html.mobile) .action { min-height: 40px; padding: 0 1.3rem; font-size: 1rem; }
+  :global(html.mobile) .icon { width: 44px; height: 44px; border-radius: 50%; color: var(--fg); }
+  :global(html.mobile) header :global(.tool) { width: 40px; height: 40px; border-radius: 50%; }
+  :global(html.mobile) .action {
+    min-width: 0; min-height: 40px; padding: 0 1.3rem; border-radius: 999px; font-size: 1rem;
+    color: color-mix(in srgb, var(--accent) 85%, var(--fg)); background: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+  :global(html.mobile) .action:hover:not(:disabled) { color: var(--accent); filter: none; background: color-mix(in srgb, var(--accent) 22%, transparent); }
   :global(html.mobile) .body { padding: 0.8rem 1.1rem 2rem; gap: 1.3rem; }
   :global(html.mobile) .dialog :global(.filled) { font-size: 1.05rem; }
 </style>
