@@ -140,7 +140,7 @@
 
 <style>
   /* Under the title bar, which is taller on a phone. The reader's may have a row of tabs under it as well. */
-  aside, .frames { --bar: calc(46px + env(safe-area-inset-top)); --reader-bar: calc(var(--bar) + var(--tab-row, 0px)); }
+  aside, .frames { --bar: calc(46px + env(safe-area-inset-top)); --reader-bar: calc(var(--bar) + var(--tab-row, 0px) + var(--pane-tabs, 0px)); }
   :global(html.mobile) aside, :global(html.mobile) .frames { --bar: calc(52px + env(safe-area-inset-top)); }
   /* As the reader's own side panels (reader/SidePanel.svelte). */
   aside {

@@ -984,7 +984,7 @@ const ro: Messages = {
   "tab.all": "Toate filele și grupurile",
   "tab.move": "Schimbă ordinea",
   "tab.split": "Ecran împărțit",
-  "tab.onScreen": "Pe ecran",
+  "tab.moveTo": "Mută lângă „{title}”",
   "tab.beside": "Deschide alături",
   "tab.another": "Altă carte…",
   "tab.alone": "Doar această carte",

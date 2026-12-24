@@ -1,13 +1,17 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte'
   import { coverUrl, titleHue } from '../library/library'
   import { t } from '../i18n'
   import { isMobile } from '../platform/platform'
   import Icon from '../ui/Icon.svelte'
   import { bookMenu, closeBookMenu, menuAction as act, openMenuAtPointer, toggleMenuAtButton } from '../ui/menuState.svelte'
+  import { toBody } from '../ui/motion'
+  import { dragTab, endDrag, tabDrag } from './tabDrag.svelte'
   import TabMenu from './TabMenu.svelte'
   import TabOrder from './TabOrder.svelte'
-  import { fit, MOST_PANES } from './tabList'
+  import { fit, MOST_PANES, openIn } from './tabList'
   import {
+    activate,
     askForBook,
     besideTab,
     bookOf,
@@ -17,7 +21,8 @@
     groupBooks,
     groupChanged,
     groupNow,
-    hideTab,
+    joinPane,
+    moveTab,
     onlyTab,
     openGroup,
     pickTab,
@@ -25,16 +30,17 @@
     updateGroup,
   } from './tabs.svelte'
 
-  // The open books: in the top bar, or (`row`) in a row of their own under it, on a phone or in a narrow window. As many
-  // as there is room for, up to a limit; all of them are in the list behind the arrow, with the groups.
-  let { row = false }: { row?: boolean } = $props()
+  // The tabs of a pane: in the top bar, or (`row`) in a row of their own under it, on a phone or in a narrow window. In
+  // split view each book has its own over its top. As many as there is room for, up to a limit; all of them are in the list
+  // behind the arrow, with the groups. Tabs are dragged along, to another book's, or to the side of a book (tabDrag).
+  let { pane = 0, row = false }: { pane?: number; row?: boolean } = $props()
 
   /** However wide the window: more than this, and the names say too little. */
   const MOST_SHOWN = 7
   const NARROWEST = isMobile ? 96 : 118
   /** What is after the tabs: the + (on a phone it is in the arrow's list, to leave them the room), the arrow with the
    *  number of the others, and split view. */
-  const TOOLS = $derived(tabs.library ? 56 : isMobile ? 98 : 134)
+  const TOOLS = isMobile ? 98 : 134
 
   /** A plugin's panel is outside the reader, and starts under this row too (PluginHost). */
   function tellRow(node: HTMLElement) {
@@ -45,19 +51,74 @@
 
   let width = $state(0)
   const now = $derived(tabs.now)
-  const split = $derived(!tabs.library && now.panes.length > 1)
-  const parts = $derived(fit(now, width ? Math.min(MOST_SHOWN, Math.floor((width - TOOLS) / NARROWEST)) : 1))
-  const others = $derived(now.open.filter((id) => !now.panes.includes(id)))
+  const all = $derived(openIn(now))
+  const own = $derived(now.panes[pane] ?? { open: [], shown: '' })
+  const split = $derived(now.panes.length > 1)
+  const parts = $derived(fit(own.open, own.shown, width ? Math.min(MOST_SHOWN, Math.floor((width - TOOLS) / NARROWEST)) : 1))
+  const others = $derived(own.open.filter((id) => id !== own.shown))
+  const room = $derived(now.panes.length < MOST_PANES)
   const titleOf = (id: string) => bookOf(id)?.title ?? '…'
   /** Its format, when another open book has the same title (a PDF and the EPUB made of it). */
   function kindOf(id: string) {
     const book = bookOf(id)
-    return book && now.open.some((other) => other !== id && bookOf(other)?.title === book.title) ? book.format.toUpperCase() : ''
+    return book && all.some((other) => other !== id && bookOf(other)?.title === book.title) ? book.format.toUpperCase() : ''
   }
   const nameOf = (id: string) => titleOf(id) + (kindOf(id) && ` (${kindOf(id)})`)
   const groups = $derived(tabs.groups.filter((g) => groupBooks(g).length))
   const changed = $derived(groupChanged())
+
+  /** A tab pressed, which may come to be dragged. A finger wobbles more than a mouse. */
+  let press: { id: string; x: number; y: number; far: number } | null = null
+  let dragging = $state(false)
+  /** The click that comes with letting go is not one on the tab, also after Escape. */
+  let dragged = false
+  function onpointerdown(e: PointerEvent, id: string) {
+    dragged = false
+    if (e.button || (e.target as Element).closest('.shut')) return
+    press = { id, x: e.clientX, y: e.clientY, far: e.pointerType === 'mouse' ? 5 : 10 }
+    // From here on it is this tab's, however fast it goes: over a book, its page would take it. The name's, for its click.
+    ;(e.target as Element).closest('.name')?.setPointerCapture(e.pointerId)
+  }
+  function onpointermove(e: PointerEvent) {
+    if (!press) return
+    if (!dragging) {
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < press.far) return
+      closeBookMenu()
+      dragging = true
+      dragged = true
+    }
+    dragTab(press.id, e.clientX, e.clientY)
+  }
+  function end(keep: boolean) {
+    press = null
+    if (!dragging) return
+    dragging = false
+    endDrag(keep)
+  }
+  function onkeydowncapture(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || !tabDrag.id || !dragging) return
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    end(false)
+  }
+  onDestroy(() => dragging && endDrag(false))
+
+  /** An item of a tab's menu. Which tab it is goes with the menu, so it is looked at first. */
+  const tabAct = (run: (id: string) => void) => () => {
+    const id = bookMenu.id.slice(4)
+    closeBookMenu()
+    run(id)
+  }
+
+  /** The tab that the dragged one would be before; '' at the end of those in sight. */
+  const mark = $derived.by(() => {
+    const d = tabDrag.drop
+    if (!d || !('at' in d) || d.pane !== pane) return null
+    return parts.shown.find((id) => own.open.indexOf(id) >= d.at) ?? ''
+  })
 </script>
+
+<svelte:window {onkeydowncapture} />
 
 {#snippet cover(id: string)}
   {@const book = bookOf(id)}
@@ -71,7 +132,7 @@
 <!-- A book in a menu: what picking it does, and (`off`) what the cross at its end does. -->
 {#snippet book(id: string, go: () => void, off?: { label: string; run: () => void })}
   <div class="line">
-    <button role="menuitem" class="go" class:now={!tabs.library && id === now.active} title={nameOf(id)} onclick={act(go)}>
+    <button role="menuitem" class="go" class:now={id === now.active} title={nameOf(id)} onclick={act(go)}>
       {@render cover(id)}{@render name(id)}
     </button>
     {#if off}
@@ -81,16 +142,34 @@
 {/snippet}
 
 <!-- In the top bar, what is left of its width moves the window. -->
-<div class="tabs" class:row {@attach row && tellRow} bind:clientWidth={width} data-tauri-drag-region={row ? undefined : ''}>
+<div
+  class="tabs"
+  class:row
+  data-tabs-of={pane}
+  role="presentation"
+  {@attach row && tellRow}
+  bind:clientWidth={width}
+  data-tauri-drag-region={row || split ? undefined : ''}
+  onpointerdowncapture={() => activate(own.shown, true)}
+>
   <div class="strip" role="tablist" aria-label={t('tab.tabs')}>
-    {#each parts.shown as id (id)}
-      {@const active = !tabs.library && id === now.active}
+    {#each parts.shown as id, i (id)}
+      {@const active = id === now.active}
       <div
         class="tab"
         class:active
-        class:shown={split && now.panes.includes(id)}
+        class:shown={id === own.shown && !active}
+        class:dragged={tabDrag.id === id}
+        class:before={mark === id}
+        class:after={mark === '' && i === parts.shown.length - 1}
+        data-tab={id}
         role="presentation"
-        oncontextmenu={(e) => openMenuAtPointer(`tab:${id}`, e)}
+        onpointerdown={(e) => onpointerdown(e, id)}
+        {onpointermove}
+        onpointerup={() => end(true)}
+        onpointercancel={() => end(false)}
+        onclickcapture={(e) => dragged && e.stopPropagation()}
+        oncontextmenu={(e) => (dragging ? e.preventDefault() : openMenuAtPointer(`tab:${id}`, e))}
         onauxclick={(e) => e.button === 1 && (e.preventDefault(), closeTab(id))}
         onmousedown={(e) => e.button === 1 && e.preventDefault() /* no scrolling with the wheel button */}
       >
@@ -100,48 +179,47 @@
         </button>
       </div>
     {/each}
-    <!-- In the library, the books are there to pick from. -->
-    {#if !tabs.library && !isMobile}
+    {#if !isMobile}
       <button class="ghost tool" aria-label={t('tab.new')} title="{t('tab.new')} (Ctrl+T)" onclick={() => askForBook()}><Icon name="plus" size={18} /></button>
     {/if}
   </div>
   <button
     class="ghost tool"
     aria-haspopup="menu"
-    aria-expanded={bookMenu.id === 'tabs'}
+    aria-expanded={bookMenu.id === `tabs:${pane}`}
     aria-label={t('tab.all')}
     title={t('tab.all')}
-    onclick={(e) => toggleMenuAtButton('tabs', e)}
+    onclick={(e) => toggleMenuAtButton(`tabs:${pane}`, e)}
   >
     {#if parts.rest.length}<b>{parts.rest.length}</b>{/if}<Icon name="chevronDown" size={16} />
   </button>
-  {#if !tabs.library}
-    <button
-      class="ghost tool"
-      class:on={split}
-      aria-haspopup="menu"
-      aria-expanded={bookMenu.id === 'split'}
-      aria-label={t('tab.split')}
-      title={t('tab.split')}
-      onclick={(e) => toggleMenuAtButton('split', e)}
-    >
-      <Icon name="panes" size={18} />
-    </button>
-  {/if}
+  <button
+    class="ghost tool"
+    class:on={split}
+    aria-haspopup="menu"
+    aria-expanded={bookMenu.id === `split:${pane}`}
+    aria-label={t('tab.split')}
+    title={t('tab.split')}
+    onclick={(e) => toggleMenuAtButton(`split:${pane}`, e)}
+  >
+    <Icon name="panes" size={18} />
+  </button>
 </div>
 
-{#if bookMenu.id === 'tabs'}
+{#if dragging && tabDrag.id}
+  <div class="ghost-tab" {@attach toBody} style:left="{tabDrag.x}px" style:top="{tabDrag.y}px">{@render cover(tabDrag.id)}<span>{titleOf(tabDrag.id)}</span></div>
+{/if}
+
+{#if bookMenu.id === `tabs:${pane}`}
   <TabMenu>
-    {#if isMobile && !tabs.library}
+    {#if isMobile}
       <button role="menuitem" onclick={act(() => askForBook())}><Icon name="plus" /> {t('tab.new')}</button>
       <hr />
     {/if}
-    {#if now.open.length}
-      <TabOrder {nameOf}>
-        {#snippet line(id)}{@render book(id, () => pickTab(id), { label: t('tab.close'), run: () => closeTab(id) })}{/snippet}
-      </TabOrder>
-      <hr />
-    {/if}
+    <TabOrder ids={own.open} {pane} {nameOf}>
+      {#snippet line(id)}{@render book(id, () => pickTab(id), { label: t('tab.close'), run: () => closeTab(id) })}{/snippet}
+    </TabOrder>
+    <hr />
     {#if groups.length}
       <span class="title">{t('tab.groups')}</span>
       {#each groups as g (g.id)}
@@ -158,40 +236,41 @@
     {#if changed}
       <button role="menuitem" onclick={act(() => updateGroup(changed.id))}><Icon name="save" /> {t('tab.updateGroup', { name: changed.name })}</button>
     {/if}
-    {#if now.open.length && !groupNow()}
+    {#if !groupNow()}
       <button role="menuitem" onclick={act(() => (tabs.asking = { kind: 'save' }))}><Icon name="folderPlus" /> {t('tab.saveGroup')}</button>
     {/if}
-    {#if now.open.length}<button role="menuitem" onclick={act(closeAll)}><Icon name="close" /> {t('tab.closeAll')}</button>{/if}
+    <button role="menuitem" onclick={act(closeAll)}><Icon name="close" /> {t('tab.closeAll')}</button>
   </TabMenu>
-{:else if bookMenu.id === 'split'}
+{:else if bookMenu.id === `split:${pane}`}
   <TabMenu>
-    {#if split}
-      <span class="title">{t('tab.onScreen')}</span>
-      {#each now.panes as id (id)}{@render book(id, () => pickTab(id), { label: t('tab.takeOff'), run: () => hideTab(id) })}{/each}
-      <button role="menuitem" onclick={act(() => onlyTab(now.active!))}><Icon name="layoutSingle" /> {t('tab.alone')}</button>
-      <hr />
-    {/if}
-    {#if now.panes.length < MOST_PANES}
+    {#if room}
       <span class="title">{t('tab.beside')}</span>
       {#each others as id (id)}{@render book(id, () => besideTab(id))}{/each}
       <button role="menuitem" onclick={act(() => askForBook(true))}><Icon name="plus" /> {t('tab.another')}</button>
     {:else}
       <p class="empty">{t('tab.most')}</p>
     {/if}
+    {#if split}
+      <hr />
+      <button role="menuitem" onclick={act(() => onlyTab(own.shown))}><Icon name="layoutSingle" /> {t('tab.alone')}</button>
+      <button role="menuitem" onclick={act(() => joinPane(pane))}><Icon name="minus" /> {t('tab.takeOff')}</button>
+    {/if}
   </TabMenu>
-{:else if bookMenu.id.startsWith('tab:') && now.open.includes(bookMenu.id.slice(4))}
-  {@const id = bookMenu.id.slice(4)}
-  {@const onScreen = !tabs.library && now.panes.includes(id)}
+{:else if bookMenu.id.startsWith('tab:') && own.open.includes(bookMenu.id.slice(4))}
   <TabMenu>
-    {#if !onScreen && !tabs.library && now.panes.length < MOST_PANES}
-      <button role="menuitem" onclick={act(() => besideTab(id))}><Icon name="panes" /> {t('tab.beside')}</button>
+    {#if room && own.open.length > 1}
+      <button role="menuitem" onclick={tabAct(besideTab)}><Icon name="panes" /> {t('tab.beside')}</button>
     {/if}
-    {#if split && onScreen}
-      <button role="menuitem" onclick={act(() => onlyTab(id))}><Icon name="layoutSingle" /> {t('tab.alone')}</button>
-      <button role="menuitem" onclick={act(() => hideTab(id))}><Icon name="minus" /> {t('tab.takeOff')}</button>
+    {#each now.panes as other, i (other.shown)}
+      {#if i !== pane}
+        <button role="menuitem" class="to" onclick={tabAct((id) => moveTab(id, i, Infinity))}><Icon name="moveTo" /> <span>{t('tab.moveTo', { title: titleOf(other.shown) })}</span></button>
+      {/if}
+    {/each}
+    {#if split}
+      <button role="menuitem" onclick={tabAct(onlyTab)}><Icon name="layoutSingle" /> {t('tab.alone')}</button>
     {/if}
-    <button role="menuitem" onclick={act(() => closeTab(id))}><Icon name="close" /> {t('tab.close')}</button>
-    {#if now.open.length > 1}<button role="menuitem" onclick={act(() => closeOthers(id))}><Icon name="minus" /> {t('tab.closeOthers')}</button>{/if}
+    <button role="menuitem" onclick={tabAct(closeTab)}><Icon name="close" /> {t('tab.close')}</button>
+    {#if own.open.length > 1}<button role="menuitem" onclick={tabAct(closeOthers)}><Icon name="minus" /> {t('tab.closeOthers')}</button>{/if}
   </TabMenu>
 {/if}
 
@@ -203,9 +282,24 @@
     position: relative; display: flex; flex: 0 1 auto; width: 190px; align-items: center; min-width: 0; height: 32px; border-radius: 9px; overflow: hidden;
     color: var(--muted); background: color-mix(in srgb, var(--fg) 5%, transparent); transition: background 140ms ease, color 140ms ease;
   }
+  /* Where the dragged one would go. */
+  .tab.before, .tab.after { overflow: visible; }
+  .tab.before::before, .tab.after::after { content: ''; position: absolute; top: 3px; bottom: 3px; z-index: 1; width: 3px; border-radius: 2px; background: var(--accent); }
+  .tab.before::before { left: -3px; }
+  .tab.after::after { right: -1px; }
+  .tab.dragged { opacity: 0.45; }
+  .ghost-tab {
+    position: fixed; z-index: 120; display: flex; align-items: center; gap: 0.5rem; max-width: 220px; padding: 0.4rem 0.7rem 0.4rem 0.45rem; border-radius: 9px;
+    font-size: 0.83rem; font-weight: 600; color: var(--fg); background: color-mix(in srgb, var(--fg) 12%, var(--bg)); box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+    pointer-events: none; transform: translate(-24px, -50%);
+  }
+  /* Above the finger, which would hide it. */
+  :global(html.mobile) .ghost-tab { transform: translate(-50%, calc(-100% - 22px)); }
+  .ghost-tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ghost-tab img, .ghost-tab .blank { flex-shrink: 0; width: 16px; height: 23px; border-radius: 2px; object-fit: cover; }
   .tab:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 9%, transparent); }
-  /* On screen beside the one in use. */
-  .tab.shown { color: var(--fg); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+  /* The one that shows, beside the book in use. */
+  .tab.shown { color: var(--fg); background: color-mix(in srgb, var(--fg) 14%, transparent); }
   .tab.active { color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
   .name {
     display: flex; flex: 1; align-items: center; min-width: 0; height: 100%; padding: 0 0.2rem 0 0.7rem; border: none; border-radius: 0;
@@ -224,7 +318,8 @@
   .row { box-sizing: border-box; height: 40px; padding: 0 0.6rem 4px; }
   :global(html.mobile) .row { height: 46px; padding: 0 0.4rem 6px; }
   :global(html.mobile) .strip { height: 40px; }
-  :global(html.mobile) .tab { height: 38px; }
+  /* A finger drags them; there is nothing to scroll. */
+  :global(html.mobile) .tab { height: 38px; touch-action: none; }
   :global(html.mobile) .name { padding-left: 0.6rem; font-size: 0.8rem; }
   :global(html.mobile) .tool { height: 40px; min-width: 40px; }
   /* A finger needs the room: only the tab in use has its cross, and the others are closed from their menu or the list. */

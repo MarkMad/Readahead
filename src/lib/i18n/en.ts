@@ -989,7 +989,7 @@ const en = {
   "tab.all": "All tabs and groups",
   "tab.move": "Change the order",
   "tab.split": "Split view",
-  "tab.onScreen": "On screen",
+  "tab.moveTo": "Move next to “{title}”",
   "tab.beside": "Open beside",
   "tab.another": "Another book…",
   "tab.alone": "Only this book",

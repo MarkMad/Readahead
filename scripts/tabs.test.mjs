@@ -2,97 +2,144 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { NO_TABS, close, fit, hide, isGroup, mend, move, only, openGroup, places, show, showAlone, showBeside, step, swap } from '../src/lib/tabs/tabList.ts'
+import { NO_TABS, boxes, close, fit, isGroup, join, mend, move, only, openGroup, openIn, places, show, showAlone, showBeside, split, step } from '../src/lib/tabs/tabList.ts'
 
-const of = (open, panes, active) => ({ open: [...open], panes: [...panes], active })
+/** of('aBc|D', 'D'): two panes, a capital for the tab that shows in each, and the active one. */
+const of = (panes, active) => ({
+  panes: panes.split('|').map((p) => ({ open: [...p.toLowerCase()], shown: (p.match(/[A-Z]/)?.[0] ?? p[0]).toLowerCase() })),
+  active: active.toLowerCase(),
+})
 const open = (...ids) => ids.reduce(show, NO_TABS)
 
-test('a book gets one tab, beside the active one', () => {
-  assert.deepEqual(open('a', 'b', 'c'), of('abc', 'c', 'c'))
-  assert.deepEqual(show(open('a', 'b', 'c'), 'a'), of('abc', 'a', 'a'))
-  assert.deepEqual(show(of('abc', 'a', 'a'), 'd'), of('adbc', 'd', 'd'))
+test('a book gets one tab, beside the one that shows', () => {
+  assert.deepEqual(open('a', 'b', 'c'), of('abC', 'c'))
+  assert.deepEqual(show(of('abC', 'c'), 'a'), of('Abc', 'a'))
+  assert.deepEqual(show(of('Abc', 'a'), 'd'), of('aDbc', 'd'))
 })
 
-test('up to four side by side; a fifth takes the active place', () => {
+test('each pane has its own tabs: a new one comes in the pane in use, an open one shows where it is', () => {
+  assert.deepEqual(show(of('aB|C', 'c'), 'd'), of('aB|cD', 'd'))
+  assert.deepEqual(show(of('aB|C', 'b'), 'd'), of('abD|C', 'd'))
+  assert.deepEqual(show(of('aB|C', 'c'), 'a'), of('Ab|C', 'a'))
+})
+
+test('up to four side by side; a fifth shows in the pane in use', () => {
   let t = open('a')
   for (const id of 'bcd') t = showBeside(t, id)
-  assert.deepEqual(t, of('abcd', 'abcd', 'd'))
-  assert.deepEqual(showBeside(t, 'e'), of('abcde', 'abce', 'e'))
-  assert.deepEqual(showBeside(t, 'a'), of('abcd', 'abcd', 'a'))
-  assert.deepEqual(showBeside(NO_TABS, 'a'), of('a', 'a', 'a'))
+  assert.deepEqual(t, of('A|B|C|D', 'd'))
+  assert.deepEqual(showBeside(t, 'e'), of('A|B|C|dE', 'e'))
+  assert.deepEqual(showBeside(t, 'a'), of('A|B|C|D', 'a'))
+  assert.deepEqual(showBeside(NO_TABS, 'a'), of('A', 'a'))
+  assert.deepEqual(showBeside(open('a'), 'a'), of('A', 'a'))
 })
 
-test('a tab picked in split view goes where the active book is', () => {
-  assert.deepEqual(show(of('abcd', 'ab', 'a'), 'c'), of('abcd', 'cb', 'c'))
-  assert.deepEqual(show(of('abcd', 'ab', 'a'), 'b'), of('abcd', 'ab', 'b'))
+test('a tab goes beside with its book, on either side', () => {
+  assert.deepEqual(split(of('abC', 'c'), 'c', 0), of('aB|C', 'c'))
+  assert.deepEqual(split(of('abC', 'c'), 'a', 0, false), of('A|bC', 'a'))
+  assert.deepEqual(split(of('A|bC', 'a'), 'b', 0), of('A|B|C', 'b'))
+  assert.deepEqual(split(of('A|bC', 'a'), 'a', 1), of('bC|A', 'a'))
+  const alone = of('A|bC', 'a')
+  assert.equal(split(alone, 'a', 0), alone)
+  const full = of('A|B|C|dE', 'a')
+  assert.equal(split(full, 'd', 0), full)
+  // The last of a pane may go: there are four again.
+  assert.deepEqual(split(full, 'a', 2), of('B|C|A|dE', 'a'))
 })
 
-test('a place can be given another book, or trade with another place', () => {
-  assert.deepEqual(swap(of('abcd', 'ab', 'a'), 'b', 'd'), of('abcd', 'ad', 'd'))
-  assert.deepEqual(swap(of('abcd', 'abc', 'a'), 'a', 'c'), of('abcd', 'cba', 'c'))
-  assert.deepEqual(swap(of('ab', 'a', 'a'), 'b', 'a'), of('ab', 'a', 'a'))
+test('a tab goes to another place in its pane; what is on screen stays', () => {
+  assert.deepEqual(move(of('abcD', 'd'), 'a', 0, 2), of('bcaD', 'd'))
+  assert.deepEqual(move(of('aBcd', 'b'), 'd', 0, 0), of('daBc', 'b'))
+  assert.deepEqual(move(of('aBc', 'b'), 'a', 0, 9), of('Bca', 'b'))
+  assert.deepEqual(move(of('aBc', 'b'), 'a', 0, -1), of('aBc', 'b'))
+  assert.deepEqual(move(of('aBc', 'b'), 'x', 0, 1), of('aBc', 'b'))
 })
 
-test('taking a book off the screen keeps its tab; the last one stays', () => {
-  assert.deepEqual(hide(of('abc', 'abc', 'b'), 'b'), of('abc', 'ac', 'c'))
-  assert.deepEqual(hide(of('abc', 'abc', 'c'), 'c'), of('abc', 'ab', 'b'))
-  assert.deepEqual(hide(of('abc', 'abc', 'a'), 'c'), of('abc', 'ab', 'a'))
-  assert.deepEqual(hide(of('ab', 'a', 'a'), 'a'), of('ab', 'a', 'a'))
-  assert.deepEqual(showAlone(of('abc', 'abc', 'a'), 'b'), of('abc', 'b', 'b'))
+test('a tab goes to another pane and shows there; its last one takes the pane with it', () => {
+  assert.deepEqual(move(of('aBc|dE', 'b'), 'b', 1, 1), of('aC|dBe', 'b'))
+  assert.deepEqual(move(of('aBc|dE', 'e'), 'a', 1, 9), of('Bc|deA', 'a'))
+  assert.deepEqual(move(of('A|bC', 'a'), 'a', 1, 0), of('Abc', 'a'))
+  assert.deepEqual(move(of('A|bC', 'a'), 'a', 7, 0), of('A|bC', 'a'))
+})
+
+test('taking a pane away keeps its tabs', () => {
+  assert.deepEqual(join(of('aB|Cd|E', 'c'), 1), of('aBcd|E', 'b'))
+  assert.deepEqual(join(of('aB|Cd|E', 'b'), 0), of('abCd|E', 'c'))
+  assert.deepEqual(join(of('aB|Cd|E', 'c'), 2), of('aB|Cde', 'c'))
+  assert.deepEqual(join(of('aB', 'b'), 0), of('aB', 'b'))
+  assert.deepEqual(showAlone(of('aB|Cd|E', 'e'), 'c'), of('abCde', 'c'))
 })
 
 test('closing a tab', () => {
-  assert.deepEqual(close(of('abc', 'b', 'b'), 'b'), of('ac', 'c', 'c'))
-  assert.deepEqual(close(of('abc', 'c', 'c'), 'c'), of('ab', 'b', 'b'))
-  assert.deepEqual(close(of('abc', 'b', 'b'), 'a'), of('bc', 'b', 'b'))
-  assert.deepEqual(close(of('abc', 'ab', 'a'), 'a'), of('bc', 'b', 'b'))
+  assert.deepEqual(close(of('aBc', 'b'), 'b'), of('aC', 'c'))
+  assert.deepEqual(close(of('abC', 'c'), 'c'), of('aB', 'b'))
+  assert.deepEqual(close(of('aBc', 'b'), 'a'), of('Bc', 'b'))
+  assert.deepEqual(close(of('A|B|C', 'b'), 'b'), of('A|C', 'c'))
+  assert.deepEqual(close(of('A|B|C', 'c'), 'c'), of('A|B', 'b'))
+  assert.deepEqual(close(of('A|bC', 'a'), 'c'), of('A|B', 'a'))
   assert.deepEqual(close(open('a'), 'a'), NO_TABS)
   assert.deepEqual(close(open('a'), 'x'), open('a'))
-  assert.deepEqual(only(of('abcd', 'ac', 'a'), (id) => id !== 'a' && id !== 'd'), of('bc', 'c', 'c'))
+  assert.deepEqual(only(of('Ad|bC', 'a'), (id) => id !== 'a' && id !== 'd'), of('bC', 'c'))
 })
 
-test('going round the tabs', () => {
-  assert.deepEqual(step(of('abc', 'c', 'c'), 1), of('abc', 'a', 'a'))
-  assert.deepEqual(step(of('abc', 'a', 'a'), -1), of('abc', 'c', 'c'))
+test('going round the tabs of a pane, or the panes', () => {
+  assert.deepEqual(step(of('abC|D', 'c'), 1), of('Abc|D', 'a'))
+  assert.deepEqual(step(of('Abc|D', 'a'), -1), of('abC|D', 'c'))
+  assert.deepEqual(step(of('Abc|D', 'd'), 1), of('Abc|D', 'a'))
   assert.deepEqual(step(open('a'), 1), open('a'))
-})
-
-test('a tab goes to another place in the order; what is on screen stays', () => {
-  assert.deepEqual(move(of('abcd', 'bd', 'd'), 'a', 2), of('bcad', 'bd', 'd'))
-  assert.deepEqual(move(of('abcd', 'b', 'b'), 'd', 0), of('dabc', 'b', 'b'))
-  assert.deepEqual(move(of('abc', 'b', 'b'), 'a', 9), of('bca', 'b', 'b'))
-  assert.deepEqual(move(of('abc', 'b', 'b'), 'a', -1), of('abc', 'b', 'b'))
-  assert.deepEqual(move(of('abc', 'b', 'b'), 'x', 1), of('abc', 'b', 'b'))
+  assert.deepEqual(step(NO_TABS, 1), NO_TABS)
 })
 
 test('what was saved is made whole', () => {
-  for (const bad of [null, 1, 'x', {}, { open: 5 }, { open: [], panes: ['a'] }]) assert.deepEqual(mend(bad), NO_TABS)
-  assert.deepEqual(mend({ open: ['a', 'a', 3, 'b'], panes: ['x', 'b'], active: 'x' }), of('ab', 'b', 'b'))
-  assert.deepEqual(mend({ open: ['a', 'b'], panes: [], active: 'b' }), of('ab', 'a', 'a'))
-  assert.deepEqual(mend(of('abcdef', 'abcdef', 'f')), of('abcdef', 'abcd', 'a'))
+  for (const bad of [null, 1, 'x', {}, { panes: 5 }, { panes: [null, 3, {}] }, { panes: [{ open: [] }] }]) assert.deepEqual(mend(bad), NO_TABS)
+  assert.deepEqual(mend({ panes: [{ open: ['a', 'a', 3, 'b'], shown: 'x' }, { open: ['b', 'c'], shown: 'b' }], active: 'x' }), of('Ab|C', 'a'))
+  assert.deepEqual(mend(of('aB|C', 'c')), of('aB|C', 'c'))
+  assert.deepEqual(mend(of('A|B|C|D|eF', 'f')), of('A|B|C|Def', 'a'))
 })
 
-test('the tabs there is room for: the active one always, then those on screen, in their order', () => {
-  assert.deepEqual(fit(of('abc', 'a', 'a'), 3), { shown: [...'abc'], rest: [] })
-  assert.deepEqual(fit(of('abcdef', 'e', 'e'), 3), { shown: [...'abe'], rest: [...'cdf'] })
-  assert.deepEqual(fit(of('abcdef', 'cf', 'f'), 3), { shown: [...'acf'], rest: [...'bde'] })
-  assert.deepEqual(fit(of('abcdef', 'cf', 'f'), 1), { shown: ['f'], rest: [...'abcde'] })
-  assert.deepEqual(fit(of('ab', 'b', 'b'), 0), { shown: ['b'], rest: ['a'] })
+test('what was saved before each pane had its own tabs', () => {
+  assert.deepEqual(mend({ open: ['a', 'b', 'c'], panes: ['b'], active: 'b' }), of('aBc', 'b'))
+  assert.deepEqual(mend({ open: ['a', 'b', 'c', 'd'], panes: ['b', 'd'], active: 'd' }), of('aBc|D', 'd'))
+  assert.deepEqual(mend({ open: ['a', 'b'], panes: [], active: 'b' }), of('Ab', 'a'))
+})
+
+test('the tabs there is room for: the one that shows always, in their order', () => {
+  assert.deepEqual(fit([...'abcdef'], 'f', 3), { shown: [...'abf'], rest: [...'cde'] })
+  assert.deepEqual(fit([...'ab'], 'b', 7), { shown: [...'ab'], rest: [] })
+  assert.deepEqual(fit([...'ab'], 'b', 0), { shown: ['b'], rest: ['a'] })
+  assert.deepEqual(fit([...'abc'], null, 2), { shown: [...'ab'], rest: ['c'] })
 })
 
 test('a group brings its books back as they were, without those that are gone', () => {
-  const g = { id: '1', name: 'Law', books: [...'abcd'], panes: [...'bd'] }
-  assert.deepEqual(openGroup(g, () => true), of('abcd', 'bd', 'b'))
-  assert.deepEqual(openGroup(g, (id) => id !== 'b'), of('acd', 'd', 'd'))
+  const g = { id: '1', name: 'Law', panes: of('aB|cD', 'b').panes }
+  assert.deepEqual(openGroup(g, () => true), of('aB|cD', 'b'))
+  assert.deepEqual(openGroup(g, (id) => id !== 'b'), of('A|cD', 'a'))
   assert.deepEqual(openGroup(g, () => false), NO_TABS)
-  assert.ok(isGroup(of('abcd', 'bd', 'd'), g))
-  assert.ok(!isGroup(of('abcd', 'db', 'd'), g))
-  assert.ok(!isGroup(of('abc', 'b', 'b'), g))
+  assert.ok(isGroup(of('aB|cD', 'd'), g))
+  assert.ok(!isGroup(of('aB|Cd', 'b'), g))
+  assert.ok(!isGroup(of('aBcd', 'b'), g))
 })
 
-test('where the books go on screen', () => {
+test('no tab is ever lost or doubled, whatever is done', () => {
+  let seed = 7
+  const any = (n) => (seed = (seed * 48271) % 2147483647) % n
+  let t = of('abC|dE|F', 'c')
+  for (let i = 0; i < 4000; i++) {
+    const id = 'abcdef'[any(6)]
+    t = [() => show(t, id), () => showBeside(t, id), () => split(t, id, any(4), !any(2)), () => move(t, id, any(4), any(5)), () => join(t, any(4)), () => step(t, any(2) ? 1 : -1), () => (any(9) ? t : showAlone(t, id))][any(7)]()
+    assert.deepEqual([...openIn(t)].sort(), [...'abcdef'])
+    assert.ok(t.panes.length >= 1 && t.panes.length <= 4 && t.panes.every((p) => p.open.includes(p.shown)) && t.panes.some((p) => p.shown === t.active))
+  }
+})
+
+test('where the panes go on screen', () => {
   assert.equal(places(1, false).length, 1)
   assert.deepEqual(places(2, false).map((p) => p.column), ['1', '2'])
   assert.deepEqual(places(3, false)[0], { row: '1 / span 2', column: '1' })
   assert.deepEqual(places(4, true).map((p) => p.row), ['1', '2', '3', '4'])
+  const sizes = { x: 0.6, y: 0.25 }
+  assert.deepEqual(boxes(1, false, sizes), [{ x: 0, y: 0, width: 1, height: 1 }])
+  assert.deepEqual(boxes(2, true, sizes)[1], { x: 0, y: 0.25, width: 1, height: 0.75 })
+  assert.deepEqual(boxes(3, false, sizes)[0], { x: 0, y: 0, width: 0.6, height: 1 })
+  assert.deepEqual(boxes(4, true, sizes)[2], { x: 0, y: 0.5, width: 1, height: 0.25 })
+  for (const n of [1, 2, 3, 4]) for (const rows of [true, false]) assert.ok(Math.abs(boxes(n, rows, sizes).reduce((s, b) => s + b.width * b.height, 0) - 1) < 1e-9)
 })

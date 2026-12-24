@@ -7,6 +7,7 @@
   import { isMobile } from '../platform/platform'
   import { SearchBox } from '../ui'
   import Dialog from '../ui/Dialog.svelte'
+  import { openIn } from './tabList'
   import { allBooks, learnAgain, tabs } from './tabs.svelte'
 
   // Another book from the library, picked over the one being read: for a new tab, or to go beside it.
@@ -15,6 +16,7 @@
   /** A long library is searched, not scrolled to its end. */
   const MOST = 80
   let query = $state('')
+  const open = $derived(openIn(tabs.now))
   const found = $derived(visibleBooks(allBooks(), query, 'recent', pins.ids).slice(0, MOST))
   let list: HTMLElement
 
@@ -48,7 +50,7 @@
         <button onclick={() => onPick(book)}>
           {#if url}<img src={url} alt="" loading="lazy" />{:else}<i style:background="hsl({titleHue(book.title)} 35% 45%)"></i>{/if}
           <span class="names"><span>{book.title}</span><small>{book.author}</small></span>
-          <small class="end">{tabs.now.open.includes(book.id) ? t('tab.isOpen') : book.lastReadAt ? `${Math.round(book.progress * 100)}%` : book.format.toUpperCase()}</small>
+          <small class="end">{open.includes(book.id) ? t('tab.isOpen') : book.lastReadAt ? `${Math.round(book.progress * 100)}%` : book.format.toUpperCase()}</small>
         </button>
       {:else}
         <p>{t('lib.noMatch')}</p>

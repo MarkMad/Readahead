@@ -10,7 +10,9 @@
   import { animDuration } from '../ui/motion'
   import TitleBar from '../ui/TitleBar.svelte'
   import TabBar from './TabBar.svelte'
-  import { places, type Place } from './tabList'
+  import { bar } from '../ui/barHeight.svelte'
+  import { tabDrag } from './tabDrag.svelte'
+  import { boxes, openIn, paneOf, places, shownIn, type Place } from './tabList'
   import { activate, askForBook, bookOf, closeTab, EVEN, learnAgain, resize, setGoTo, stepTab, tabbed, TABS_BELOW, takePlace, tabs, view } from './tabs.svelte'
 
   // The books on screen: one, or up to four side by side. The readers of tabs gone back to often are kept, out of sight,
@@ -32,7 +34,8 @@
   let lead = $state<string | null>(null)
   const refs: Record<string, ReturnType<typeof Reader> | undefined> = $state({})
 
-  const rows = $derived(area.width < 2 * NARROWEST || (panes.length === 2 && area.width < area.height))
+  const inRows = (count: number) => area.width < 2 * NARROWEST || (count === 2 && area.width < area.height)
+  const rows = $derived(inRows(panes.length))
   const cells = $derived(places(panes.length, rows))
   const split = $derived(panes.length > 1)
   const across = $derived(split && !rows)
@@ -42,13 +45,13 @@
   let turn = 0
   async function follow() {
     const mine = ++turn
-    const wanted = [...view().panes]
+    const wanted = shownIn(view())
     const active = view().active
     if (wanted.some((id) => !readers.some((r) => r.book.id === id))) {
       await learnAgain().catch(console.error)
       if (mine !== turn) return
     }
-    lately = [...new Set([...(active ? [active] : []), ...wanted, ...lately])].filter((id) => view().open.includes(id))
+    lately = [...new Set([...(active ? [active] : []), ...wanted, ...lately])].filter((id) => openIn(view()).includes(id))
     const keep = lately.slice(0, Math.max(wanted.length, MOST_READERS))
     // The one in use stays until the next has taken over: its buttons are in the bar.
     const stay = readers.filter((r) => keep.includes(r.book.id) || r.book.id === lead)
@@ -105,6 +108,29 @@
 
   const tabsBelow = new MediaQuery(TABS_BELOW)
   const parts = $derived(readerBar.parts)
+  /** The bar, and in split view the tabs over each book, are up; for as long as a tab is dragged too. */
+  const up = $derived(readerBar.up || !!tabDrag.id)
+  const strips = $derived(split && tabbed())
+  $effect.pre(() => {
+    if (!strips) return
+    const height = isMobile ? 46 : 40
+    const root = document.documentElement
+    bar.strip = height
+    root.style.setProperty('--pane-tabs', `${height}px`)
+    return () => {
+      bar.strip = 0
+      root.style.removeProperty('--pane-tabs')
+    }
+  })
+  /** The mouse resting on the bar or the tabs keeps them all up. */
+  const over = (e: PointerEvent, on: boolean) => e.pointerType === 'mouse' && lead && refs[lead]?.pointerAtTop(on)
+  /** Where the dragged tab's book would be. */
+  const spot = $derived.by(() => {
+    const { drop, next, id } = tabDrag
+    if (!drop || !next || !('side' in drop)) return null
+    const count = next.panes.length
+    return boxes(count, inRows(count), tabs.sizes)[paneOf(next, id)] ?? null
+  })
   // The readers go with this view, and their buttons with them.
   onMount(() => () => {
     readerBar.parts = null
@@ -166,14 +192,15 @@
 {#if parts}
   <TitleBar
     brand={false}
-    reveal={readerBar.up}
+    reveal={up}
     overlay
     fullscreenButton={false}
     leading={parts.leading}
     actions={parts.actions}
+    onenter={(e) => over(e, true)}
     onleave={parts.onleave}
-    middle={parts.middle ?? (tabbed() && !tabsBelow.current ? tabLine : undefined)}
-    below={tabbed() && tabsBelow.current && !parts.middle ? tabRow : undefined}
+    middle={parts.middle ?? (tabbed() && !split && !tabsBelow.current ? tabLine : undefined)}
+    below={tabbed() && !split && tabsBelow.current && !parts.middle ? tabRow : undefined}
   />
 {/if}
 
@@ -224,6 +251,26 @@
       {/if}
     </section>
   {/each}
+  {#each cells as cell, i (i)}
+    <!-- Over a book: its own tabs, and where a dragged tab is let go. -->
+    <div class="cell" data-cell={i} data-rows={rows || undefined} style:grid-row={cell.row} style:grid-column={cell.column}>
+      {#if strips && tabs.now.panes[i]}
+        <div
+          class="strip"
+          class:up
+          role="presentation"
+          style:--from-top="{cell.row.startsWith('1') ? bar.height : 0}px"
+          onpointerenter={(e) => over(e, true)}
+          onpointerleave={(e) => over(e, false)}
+        >
+          <TabBar pane={i} />
+        </div>
+      {/if}
+    </div>
+  {/each}
+  {#if spot}
+    <div class="spot" style:left="{spot.x * 100}%" style:top="{spot.y * 100}%" style:width="{spot.width * 100}%" style:height="{spot.height * 100}%"></div>
+  {/if}
   {#if across}{@render divider('x')}{/if}
   {#if split && down}{@render divider('y')}{/if}
 </div>
@@ -235,6 +282,16 @@
   .away { visibility: hidden; pointer-events: none; }
   /* The one the bar is for. */
   .lead::after { content: ''; position: absolute; top: 0; left: 0; right: 0; z-index: 8; height: 2px; background: var(--accent); pointer-events: none; }
+  .cell { position: relative; min-width: 0; min-height: 0; overflow: hidden; pointer-events: none; }
+  /* With the bar: under it at the top of the window, at the top of the book elsewhere. */
+  .strip {
+    position: absolute; top: var(--from-top); left: 0; right: 0; z-index: 14; display: flex; box-sizing: border-box; height: 40px; padding: 0 0.5rem;
+    background: var(--bg); border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+    transform: translateY(calc(-100% - var(--from-top))); visibility: hidden; transition: transform 160ms ease, visibility 0s 160ms;
+  }
+  .strip.up { transform: none; visibility: visible; pointer-events: auto; transition: transform 160ms ease; }
+  :global(html.mobile) .strip { height: 46px; padding: 0 0.4rem; }
+  .spot { position: absolute; z-index: 13; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 20%, transparent); pointer-events: none; transition: left 120ms ease, top 120ms ease, width 120ms ease, height 120ms ease; }
   .opening { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; background: var(--bg); animation: come 300ms ease both 120ms; }
   .opening img { max-width: min(46%, 220px); max-height: 60%; border-radius: 4px; box-shadow: 0 12px 34px rgb(0 0 0 / 0.28); }
   @keyframes come { from { opacity: 0; } }

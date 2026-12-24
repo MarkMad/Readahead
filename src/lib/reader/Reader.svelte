@@ -497,8 +497,8 @@
     }
     const r = stage.getBoundingClientRect()
     if (x < r.left || x > r.right) return
-    // The title bar is at the top of the window, wherever the book is in it.
-    const atTop = y < (split ? 0 : r.top) + EDGE_TOP
+    // Its tabs are there, and the title bar comes up with them.
+    const atTop = y < r.top + EDGE_TOP
     if (!active) onTop?.(atTop)
     if (y > r.bottom - EDGE_BOTTOM || (active && atTop)) showAtEdge()
     else if (controlsVisible) armHide()
@@ -509,7 +509,7 @@
     hoverShown = true
     clearTimeout(hideTimer)
   }
-  /** The pointer is at the top of the window (or has left it) over one of the other books: the bar there is this one's. */
+  /** The pointer is over the bar or the tabs, or at the top of one of the other books (or has left it): the bar is this one's. */
   export function pointerAtTop(near: boolean) {
     if (near && !(tocOpen || drawer)) showAtEdge()
     else if (controlsVisible) armHide()
@@ -1300,7 +1300,7 @@
 </BarButtons>
 <div
   class="stage"
-  style:--bar-room="{Math.max(0, bar.height - place.top)}px"
+  style:--bar-room="{Math.max(0, bar.height - place.top) + bar.strip}px"
   style:--stage-height="{place.height}px"
   role="presentation"
   bind:this={stage}

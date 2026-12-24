@@ -984,7 +984,7 @@ const ru: Messages = {
   "tab.all": "Все вкладки и группы",
   "tab.move": "Изменить порядок",
   "tab.split": "Разделить экран",
-  "tab.onScreen": "На экране",
+  "tab.moveTo": "Переместить к «{title}»",
   "tab.beside": "Открыть рядом",
   "tab.another": "Другую книгу…",
   "tab.alone": "Только эта книга",

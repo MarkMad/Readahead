@@ -19,6 +19,7 @@
     below,
     reveal = false,
     overlay = false,
+    onenter,
     onleave,
   }: {
     title?: string
@@ -39,7 +40,8 @@
     /** Keep the bar off the page until `reveal` (the reader: it comes up with the other controls). The library's bar
      *  always shows, in full screen too. */
     overlay?: boolean
-    /** The pointer left the bar. */
+    /** The pointer came over the bar, and left it. */
+    onenter?: (e: PointerEvent) => void
     onleave?: () => void
   } = $props()
 
@@ -66,7 +68,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions (the handler only reports the pointer leaving) -->
-<div class="shell" class:overlay class:reveal onpointerleave={onleave} bind:offsetHeight={height}>
+<div class="shell" class:overlay class:reveal onpointerenter={onenter} onpointerleave={onleave} bind:offsetHeight={height}>
   <div class={custom ? 'titlebar' : 'toolbar'} class:maximized={custom && maximized} class:divider data-tauri-drag-region={custom ? '' : undefined}>
     {#if leading}<div class="leading">{@render leading()}</div>{/if}
     {#if custom && brand}

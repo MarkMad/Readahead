@@ -50,9 +50,7 @@
   import NotesPage from './NotesPage.svelte'
   import { currentBook, isFinished, visibleBooks, type Sort, type Layout } from './libraryView'
   import { remindAbout } from '../settings/reminder'
-  import { MediaQuery } from 'svelte/reactivity'
-  import TabBar from '../tabs/TabBar.svelte'
-  import { learn, tabbed, tabs, TABS_BELOW } from '../tabs/tabs.svelte'
+  import { learn } from '../tabs/tabs.svelte'
   import PullToSync from '../sync/PullToSync.svelte'
   import { sync, autoSync, syncNow, syncSetUp, loadSyncStatus } from '../sync/sync.svelte'
   import { pins, isPinned, togglePin } from './pins.svelte'
@@ -199,8 +197,6 @@
   const current = $derived(currentBook(books))
   // A phone's search is in the title bar.
   /** The open books stay in reach here, as in the reader; a group can bring some back. */
-  const withTabs = $derived(tabbed() && page === 'library' && (tabs.now.open.length > 0 || tabs.groups.length > 0))
-  const tabsBelow = new MediaQuery(TABS_BELOW)
   const barBrand = $derived(isMobile && page === 'library' && (books.length > 0 || folders.length > 0))
   const shown = $derived(
     visibleBooks(
@@ -620,16 +616,7 @@
   </BarBack>
 {/snippet}
 
-{#snippet tabLine()}<TabBar />{/snippet}
-{#snippet tabRow()}<TabBar row />{/snippet}
-
-<TitleBar
-  brand={false}
-  divider={false}
-  leading={page === 'library' ? undefined : back}
-  middle={barBrand ? brand : withTabs && !tabsBelow.current ? tabLine : undefined}
-  below={withTabs && (barBrand || tabsBelow.current) ? tabRow : undefined}
->
+<TitleBar brand={false} divider={false} leading={page === 'library' ? undefined : back} middle={barBrand ? brand : undefined}>
   {#snippet actions()}
     <button
       class="ghost nav"

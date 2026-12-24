@@ -984,7 +984,7 @@ const fr: Messages = {
   "tab.all": "Tous les onglets et groupes",
   "tab.move": "Changer l’ordre",
   "tab.split": "Vue partagée",
-  "tab.onScreen": "À l’écran",
+  "tab.moveTo": "Déplacer à côté de « {title} »",
   "tab.beside": "Ouvrir à côté",
   "tab.another": "Un autre livre…",
   "tab.alone": "Seulement ce livre",

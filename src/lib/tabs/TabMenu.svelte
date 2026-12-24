@@ -14,6 +14,7 @@
   .tab-menu :global(.popover) { width: 300px; }
   .tab-menu :global(.title) { padding: 0.35rem 0.65rem 0.2rem; color: var(--muted); font-size: 0.75rem; font-weight: 600; }
   .tab-menu :global(.empty) { margin: 0; padding: 0.35rem 0.65rem 0.5rem; color: var(--muted); font-size: 0.85rem; line-height: 1.4; }
+  .tab-menu :global(.to > span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* A book or a group, with what can be done to it at its end. */
   .tab-menu :global(.line) { display: flex; flex-shrink: 0; align-items: center; }
   .tab-menu :global(.line .go) { flex: 1; min-width: 0; }

@@ -26,6 +26,7 @@
     layoutDouble: '<rect x="3.5" y="5" width="7.5" height="14" rx="2"/><rect x="13" y="5" width="7.5" height="14" rx="2"/>',
     panes: '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M12 5v14"/>',
     minus: '<path d="M6 12h12"/>',
+    moveTo: '<path d="M5 12h13.5M13 6.5l5.5 5.5-5.5 5.5"/>',
     grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',
     undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
     redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',

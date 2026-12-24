@@ -2,13 +2,12 @@
   import type { Snippet } from 'svelte'
   import { t } from '../i18n'
   import Icon from '../ui/Icon.svelte'
-  import { moveTab, tabs } from './tabs.svelte'
+  import { moveTab } from './tabs.svelte'
 
-  // Every open tab, one to a line, to be dragged into another order by the handle at its start (or moved with the arrow
+  // Every tab of a pane, one to a line, to be dragged into another order by the handle at its start (or moved with the arrow
   // keys there). The first ones are those with room in the bar.
-  let { nameOf, line }: { nameOf: (id: string) => string; line: Snippet<[id: string]> } = $props()
+  let { ids, pane, nameOf, line }: { ids: string[]; pane: number; nameOf: (id: string) => string; line: Snippet<[id: string]> } = $props()
 
-  const ids = $derived(tabs.now.open)
   let list: HTMLElement
   /** The line being dragged: where it was, how far it has come, and the place it would take. */
   let drag = $state<{ id: string; from: number; to: number; by: number; height: number } | null>(null)
@@ -56,7 +55,7 @@
     cancelAnimationFrame(frame)
     const d = drag
     drag = null
-    if (keep && d && d.to !== d.from) moveTab(d.id, d.to)
+    if (keep && d && d.to !== d.from) moveTab(d.id, pane, d.to)
   }
   $effect(() => () => cancelAnimationFrame(frame))
 
@@ -66,7 +65,7 @@
     e.preventDefault()
     e.stopPropagation()
     const handle = e.currentTarget as HTMLElement
-    moveTab(id, ids.indexOf(id) + by)
+    moveTab(id, pane, ids.indexOf(id) + by)
     // Its line has moved in the page, which can take the keyboard from it.
     requestAnimationFrame(() => handle.focus())
   }
