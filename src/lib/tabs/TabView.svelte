@@ -32,7 +32,7 @@
   const GAP = 8
 
   /** The readers there are, in the order they came: one that is moved in the page would start again. */
-  let readers = $state<{ book: Book; at: string | null; place: Box; up: boolean }[]>([])
+  let readers = $state<{ id: string; book: Book; at: string | null; place: Box; up: boolean }[]>([])
   /** What is on screen. It follows the tabs once the readers for them are there. */
   let panes = $state<string[]>([])
   /** The one the bar and the keys are for. */
@@ -65,16 +65,16 @@
     const mine = ++turn
     const wanted = shownIn(view())
     const active = view().active
-    if (wanted.some((id) => !readers.some((r) => r.book.id === id))) {
+    if (wanted.some((id) => !readers.some((r) => r.id === id))) {
       await learnAgain().catch(console.error)
       if (mine !== turn) return
     }
     lately = [...new Set([...(active ? [active] : []), ...wanted, ...lately])].filter((id) => openIn(view()).includes(id))
     const keep = lately.slice(0, Math.max(wanted.length, MOST_READERS))
     // The one in use stays until the next has taken over: its buttons are in the bar.
-    const stay = readers.filter((r) => keep.includes(r.book.id) || r.book.id === lead)
-    const come = wanted.filter((id) => !stay.some((r) => r.book.id === id) && bookOf(id))
-    readers = [...stay, ...come.map((id) => ({ book: bookOf(id)!, at: takePlace(id), place: WHOLE, up: false }))]
+    const stay = readers.filter((r) => keep.includes(r.id) || r.id === lead)
+    const come = wanted.filter((id) => !stay.some((r) => r.id === id) && bookOf(id))
+    readers = [...stay, ...come.map((id) => ({ id, book: bookOf(id)!, at: takePlace(id), place: WHOLE, up: false }))]
     panes = wanted
     empty = tabbed() ? tabs.empty : 0
     // One is let go before the next takes over: the keys, the screen and the plugins belong to one book at a time.
@@ -85,7 +85,7 @@
       lead = active
       await tick()
     }
-    if (mine === turn && readers.some((r) => !keep.includes(r.book.id))) readers = readers.filter((r) => keep.includes(r.book.id))
+    if (mine === turn && readers.some((r) => !keep.includes(r.id))) readers = readers.filter((r) => keep.includes(r.id))
   }
   $effect(() => {
     void view()
@@ -100,7 +100,7 @@
     untrack(() => {
       const there = (p: Box) => now.some((c) => c.x === p.x && c.y === p.y && c.width === p.width && c.height === p.height)
       for (const r of readers) {
-        const i = panes.indexOf(r.book.id)
+        const i = panes.indexOf(r.id)
         if (i >= 0) r.place = now[i]!
         else if (!there(r.place)) r.place = now[Math.max(0, panes.indexOf(lead ?? ''))]!
       }
@@ -109,7 +109,7 @@
 
   onMount(() =>
     setGoTo((id, at) => {
-      const reader = readers.some((r) => r.book.id === id) && refs[id]
+      const reader = readers.some((r) => r.id === id) && refs[id]
       if (reader) void reader.jump(at)
       return !!reader
     }),
@@ -197,8 +197,8 @@
   {@attach watchTop}
   onpointermove={overGap}
 >
-  {#each readers as r (r.book.id)}
-    {@const id = r.book.id}
+  {#each readers as r (r.id)}
+    {@const id = r.id}
     {@const at = panes.indexOf(id)}
     {@const shown = at >= 0}
     <section
@@ -212,6 +212,7 @@
     >
       <Reader
         bind:this={refs[id]}
+        tab={id}
         book={r.book}
         startAt={r.at}
         active={id === lead}

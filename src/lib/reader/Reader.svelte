@@ -26,7 +26,7 @@
   import PageFootnotesOverlay from './PageFootnotesOverlay.svelte'
   import ReaderControls from './ReaderControls.svelte'
   import { bookCSS, onThemeChange } from './bookStyles'
-  import { coverUrl, readBookFile, saveProgress, type Book } from '../library/library'
+  import { coverUrl, readBookFile, type Book } from '../library/library'
   import { openLink } from '../platform/links'
   import LookupSheet from '../lookup/LookupSheet.svelte'
   import ImageViewer from '../ui/ImageViewer.svelte'
@@ -40,7 +40,7 @@
   import { bookShown } from './openBook'
   import { bar } from '../ui/barHeight.svelte'
   import { bookMenu, closeBookMenu } from '../ui/menuState.svelte'
-  import { tabbed, tabs, takeBarUp } from '../tabs/tabs.svelte'
+  import { movedTo, savePlace, tabbed, tabs, takeBarUp } from '../tabs/tabs.svelte'
   import BarButtons from './BarButtons.svelte'
   import { readerBar } from './readerBar.svelte'
   import Icon, { type IconName } from '../ui/Icon.svelte'
@@ -70,6 +70,7 @@
   const COVER_WAIT_MS = 1500
 
   let {
+    tab,
     book,
     startAt = null,
     active = true,
@@ -82,6 +83,8 @@
     onShown,
     onBack,
   }: {
+    /** The tab it is in. A book can be open in several. */
+    tab: string
     book: Book
     startAt?: string | null
     /** With several books open (tabs/TabView.svelte): the one the top bar, the keys, the screen and the plugins are for. */
@@ -187,14 +190,14 @@
   let aloud = $state(false)
   /** One book is read aloud at a time: the other's voice stops before this one's starts. */
   async function setAloud(on: boolean) {
-    if (on && tabs.voice !== book.id) {
-      tabs.voice = book.id
+    if (on && tabs.voice !== tab) {
+      tabs.voice = tab
       await tick()
     }
     aloud = on
   }
   $effect(() => {
-    if (tabs.voice !== book.id || !shown) untrack(() => (aloud = false))
+    if (tabs.voice !== tab || !shown) untrack(() => (aloud = false))
   })
   $effect(() => {
     if (aloud) left.interrupt()
@@ -384,19 +387,17 @@
   }
 
   // Progress is saved at most once a second, and once more on the way out.
-  let pending: Parameters<typeof saveProgress>[1] | null = null
+  let pending: { progress: number } | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
-  function queueSave(p: NonNullable<typeof pending>) {
+  function queueSave(p: Parameters<typeof movedTo>[1]) {
     pending = p
+    movedTo(tab, p)
     clearTimeout(timer)
     timer = setTimeout(flush, 1000)
   }
   function flush() {
     clearTimeout(timer)
-    if (pending) {
-      saveProgress(book.id, pending).catch(console.error)
-      remindAbout({ title: book.title, progress: pending.progress })
-    }
+    if (pending && savePlace(tab)) remindAbout({ title: book.title, progress: pending.progress })
     pending = null
   }
 
