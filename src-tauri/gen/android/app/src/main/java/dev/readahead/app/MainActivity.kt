@@ -419,7 +419,9 @@ object Opened {
       Intent.ACTION_SEND_MULTIPLE -> intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
       else -> emptyList()
     }
-    val files = sent.filter { it.scheme == "content" || it.scheme == "file" }
+    // Not file:// links: the app reads a link with its own rights, so one from another app could name this app's
+    // private files. Apps share files as content:// links, which carry only what the sender may read.
+    val files = sent.filter { it.scheme == "content" }
     waiting.addAll(files.map { it.toString() })
     return files.isNotEmpty()
   }
