@@ -10,7 +10,7 @@
   import { autoCheckForUpdates, loadCurrentVersion } from './lib/updates/updater.svelte'
   import { takeWhatsNew, usedBefore, type ReleaseNotes } from './lib/updates/changelog'
   import type { Book } from './lib/library/library'
-  import { libraryNav } from './lib/library/libraryNav.svelte'
+  import { folderUp, libraryNav } from './lib/library/libraryNav.svelte'
   import { openWithCover } from './lib/reader/openBook'
   import { bookMenu } from './lib/ui/menuState.svelte'
   import { onOpenedFiles } from './lib/platform/openFiles'
@@ -85,7 +85,7 @@
         // Up the way Esc goes (Home): a catalog's page at a time, a book's page back to where it was opened from.
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
       }
-      else if (libraryNav.folder) libraryNav.folder = libraryNav.parent
+      else if (libraryNav.folder) folderUp.go()
       else getCurrentWindow().close()
     })
     return () => {

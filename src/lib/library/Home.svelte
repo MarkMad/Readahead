@@ -46,7 +46,7 @@
   import { closeExport, exporting } from './exportNotes.svelte'
   import SyncStatus from '../sync/SyncStatus.svelte'
   import NotesPage from './NotesPage.svelte'
-  import { currentBook, isFinished, visibleBooks, type Sort, type Layout } from './libraryView'
+  import { currentBook, isFinished, tileBooks, visibleBooks, type Sort, type Layout } from './libraryView'
   import { remindAbout } from '../settings/reminder'
   import { learn } from '../tabs/tabs.svelte'
   import PullToSync from '../sync/PullToSync.svelte'
@@ -63,7 +63,8 @@
   import BookEditor from '../editor/BookEditor.svelte'
   import { bookEdit } from './bookEdit.svelte'
   import MergeTagsDialog from './MergeTagsDialog.svelte'
-  import { libraryNav } from './libraryNav.svelte'
+  import { folderUp, libraryNav } from './libraryNav.svelte'
+  import { zoomFolder } from './folderZoom'
   import { failure, pickFiles, supported } from './pickFiles'
   import {
     listFolders,
@@ -213,9 +214,27 @@
   })
 
   function goTo(id: string | null) {
-    libraryNav.folder = id
-    pickedTags = []
+    const go = () => {
+      libraryNav.folder = id
+      pickedTags = []
+    }
+    // Into a folder here or further down, or out of one: the tile that opens out, or that the open folder closes into.
+    const from = folderPath(folders, libraryNav.folder).map((f) => f.id)
+    const to = folderPath(folders, id).map((f) => f.id)
+    const opening = to.length > from.length
+    const [outer, inner] = opening ? [from, to] : [to, from]
+    const tile = outer.every((f, i) => inner[i] === f) ? inner[outer.length] : undefined
+    // A search lists books only, with no tiles.
+    if (!tile || !folderTiles || query.trim()) return go()
+    zoomFolder(tile, tileBooks(books, folders, tile, sort, pins.ids).map((b) => b.id), opening, go)
   }
+  onMount(() => {
+    const plain = folderUp.go
+    folderUp.go = () => goTo(libraryNav.parent)
+    return () => {
+      folderUp.go = plain
+    }
+  })
 
   /** Make a folder and open the one it is in, so it shows. */
   async function newFolder(name: string, parent: string | null) {
