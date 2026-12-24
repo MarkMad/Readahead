@@ -137,7 +137,7 @@ export function createReadingLeft(opts: {
    * The sections on screen that have loaded. While the next one loads, foliate already lists it as open, with an empty
    * page: counting that would lose the chapters that begin in it.
    */
-  const contents = () => (opts.getView()?.renderer.getContents?.() ?? []).filter((c) => c.doc && loaded.get(c.doc) === c.index)
+  const contents = () => (opts.getView()?.renderer.getContents?.() ?? []).filter((c) => c.doc && c.index !== undefined && loaded.get(c.doc) === c.index)
 
   /** Letters a byte of this book makes; 0 when it has no text (a comic, a scanned PDF). */
   function lettersPerByte(): number {
