@@ -979,6 +979,7 @@ const fr: Messages = {
   "tab.new": "Nouvel onglet",
   "tab.isOpen": "Dans un onglet",
   "tab.openFile": "Ouvrir un fichier…",
+  "tab.openCopy": "Ouvrir une copie",
   "tab.copy": "Dupliquer l’onglet",
   "tab.copyBeside": "Ouvrir une copie à côté",
   "tab.close": "Fermer l’onglet",

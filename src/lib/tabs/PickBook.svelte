@@ -9,17 +9,26 @@
   import { SearchBox } from '../ui'
   import Dialog from '../ui/Dialog.svelte'
   import Icon from '../ui/Icon.svelte'
-  import { openIn } from './tabList'
+  import { tabsOf } from './tabList'
   import { allBooks, bookOf, learnAgain, tabs } from './tabs.svelte'
 
   // Another book, picked over the one being read: for a new tab, or to go beside it. One from the library, or a file, which
   // is added to the library.
-  let { title, onPick, onClose }: { title: string; onPick: (book: Book) => void; onClose: () => void } = $props()
+  let {
+    title,
+    onPick,
+    onClose,
+  }: {
+    title: string
+    /** `copy`: in one more tab, though it has one. */
+    onPick: (book: Book, copy?: boolean) => void
+    onClose: () => void
+  } = $props()
 
   /** A long library is searched, not scrolled to its end. */
   const MOST = 80
   let query = $state('')
-  const open = $derived(openIn(tabs.now))
+  const isOpen = (book: Book) => tabsOf(tabs.now, book.id).length > 0
   const found = $derived(visibleBooks(allBooks(), query, 'recent', pins.ids).slice(0, MOST))
   let list: HTMLElement
 
@@ -64,8 +73,8 @@
       e.preventDefault()
       onPick(found[0])
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      const rows = [...list.querySelectorAll<HTMLElement>('button')]
-      const at = rows.indexOf(document.activeElement as HTMLElement) + (e.key === 'ArrowDown' ? 1 : -1)
+      const rows = [...list.querySelectorAll<HTMLElement>('.go')]
+      const at = rows.findIndex((row) => row.parentElement!.contains(document.activeElement)) + (e.key === 'ArrowDown' ? 1 : -1)
       e.preventDefault()
       if (at < 0) list.closest('.pick')?.querySelector('input')?.focus()
       else rows[at]?.focus()
@@ -79,17 +88,24 @@
     <div class="find"><SearchBox bind:query label={t('lib.searchLabel')} /></div>
     {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
     <div class="list" bind:this={list}>
-      <button disabled={adding} onclick={fromFile}>
-        <i class="file"><Icon name="upload" size={16} /></i>
-        <span class="names"><span>{adding ? t('home.importing', { n: 1 }) : t('tab.openFile')}</span></span>
-      </button>
+      <div class="line">
+        <button class="go" disabled={adding} onclick={fromFile}>
+          <i class="file"><Icon name="upload" size={16} /></i>
+          <span class="names"><span>{adding ? t('home.importing', { n: 1 }) : t('tab.openFile')}</span></span>
+        </button>
+      </div>
       {#each found as book (book.id)}
         {@const url = coverUrl(book)}
-        <button onclick={() => onPick(book)}>
-          {#if url}<img src={url} alt="" loading="lazy" />{:else}<i style:background="hsl({titleHue(book.title)} 35% 45%)"></i>{/if}
-          <span class="names"><span>{book.title}</span><small>{book.author}</small></span>
-          <small class="end">{open.includes(book.id) ? t('tab.isOpen') : book.lastReadAt ? `${Math.round(book.progress * 100)}%` : book.format.toUpperCase()}</small>
-        </button>
+        <div class="line">
+          <button class="go" onclick={() => onPick(book)}>
+            {#if url}<img src={url} alt="" loading="lazy" />{:else}<i style:background="hsl({titleHue(book.title)} 35% 45%)"></i>{/if}
+            <span class="names"><span>{book.title}</span><small>{book.author}</small></span>
+            <small class="end">{isOpen(book) ? t('tab.isOpen') : book.lastReadAt ? `${Math.round(book.progress * 100)}%` : book.format.toUpperCase()}</small>
+          </button>
+          {#if isOpen(book)}
+            <button class="copy" aria-label="{t('tab.openCopy')}: {book.title}" title={t('tab.openCopy')} onclick={() => onPick(book, true)}><Icon name="copy" size={17} /></button>
+          {/if}
+        </div>
       {:else}
         <p>{t('lib.noMatch')}</p>
       {/each}
@@ -103,7 +119,10 @@
   .find { position: sticky; top: -0.4rem; z-index: 1; padding: 0.4rem 0 0.2rem; background: color-mix(in srgb, var(--fg) 4%, var(--bg)); }
   .find :global(.search) { width: 100%; max-width: none; box-sizing: border-box; }
   .list { display: flex; flex-direction: column; margin: 0 -0.5rem; }
-  .list button { display: flex; align-items: center; gap: 0.8rem; padding: 0.45rem 0.5rem; border: none; border-radius: 10px; text-align: left; color: var(--fg); background: none; }
+  .line { display: flex; align-items: center; gap: 0.2rem; }
+  .list button { display: flex; align-items: center; border: none; border-radius: 10px; color: var(--fg); background: none; }
+  .go { flex: 1; gap: 0.8rem; min-width: 0; padding: 0.45rem 0.5rem; text-align: left; }
+  .list .copy { flex-shrink: 0; justify-content: center; width: 40px; height: 40px; padding: 0; color: var(--muted); }
   @media (hover: hover) { .list button:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent); } }
   .list button:focus-visible { outline: none; background: color-mix(in srgb, var(--accent) 14%, transparent); }
   img, i { flex-shrink: 0; width: 32px; height: 46px; border-radius: 4px; object-fit: cover; }

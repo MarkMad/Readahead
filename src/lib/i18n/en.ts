@@ -984,6 +984,7 @@ const en = {
   "tab.new": "New tab",
   "tab.isOpen": "In a tab",
   "tab.openFile": "Open a file…",
+  "tab.openCopy": "Open a copy",
   "tab.copy": "Duplicate tab",
   "tab.copyBeside": "Open a copy beside",
   "tab.close": "Close tab",
