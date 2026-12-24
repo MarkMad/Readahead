@@ -64,7 +64,8 @@ export const removeBook = (id: string, everywhere: boolean) => invoke<void>('rem
 export const setBookRead = (bookId: string, read: boolean | null) => invoke<void>('set_book_read', { bookId, read })
 
 /** Keep a book in sync, or keep it on this device only. */
-export const setBookSync = (id: string, enabled: boolean) => invoke<void>('set_book_sync', { id, enabled })
+/** Sync a book, or stop; `deleteStored` then also deletes it from where it syncs, and other devices keep their copy. */
+export const setBookSync = (id: string, enabled: boolean, deleteStored = false) => invoke<void>('set_book_sync', { id, enabled, deleteStored })
 
 const APP_LINK = 'https://github.com/TimurCravtov/Readahead'
 

@@ -50,7 +50,7 @@
   import { remindAbout } from '../settings/reminder'
   import { learn } from '../tabs/tabs.svelte'
   import PullToSync from '../sync/PullToSync.svelte'
-  import { sync, autoSync, syncNow, syncSetUp, loadSyncStatus } from '../sync/sync.svelte'
+  import { sync, autoSync, syncNow, syncSetUp, loadSyncStatus, placeNames } from '../sync/sync.svelte'
   import { pins, isPinned, togglePin } from './pins.svelte'
   import { selection, clearSelection, isSelected, startSelecting } from './selection.svelte'
   import SelectionBar from './SelectionBar.svelte'
@@ -104,7 +104,7 @@
     | { kind: 'group'; books: string[]; parent: string | null; name: string }
     /** `everywhere` unset: the choice is the reader's (when the book is synced). */
     | { kind: 'remove'; book: Book; everywhere?: boolean }
-    | { kind: 'moveMany' | 'tagMany' | 'removeMany'; books: Book[] }
+    | { kind: 'moveMany' | 'tagMany' | 'removeMany' | 'stopSync'; books: Book[] }
     | null
   >(null)
   let loaded = $state(false)
@@ -425,13 +425,27 @@
   }
 
   async function syncPicked() {
-    const on = !picked.every((b) => b.syncEnabled)
-    const books = picked.filter((b) => b.syncEnabled !== on)
-    for (const b of books) await setBookSync(b.id, on)
+    if (picked.every((b) => b.syncEnabled)) {
+      dialog = { kind: 'stopSync', books: picked }
+      return
+    }
+    const books = picked.filter((b) => !b.syncEnabled)
+    for (const b of books) await setBookSync(b.id, true)
+    await refresh()
+    say(t('home.willSync', { books: t('lib.books', { n: books.length }) }))
+    syncNow()
+  }
+
+  /** The books stay here. What is stored of them stays for the other devices, or is deleted. */
+  async function stopSync(books: Book[], deleteStored: boolean) {
+    dialog = null
+    for (const b of books) await setBookSync(b.id, false, deleteStored)
     await refresh()
     const n = t('lib.books', { n: books.length })
-    say(on ? t('home.willSync', { books: n }) : t('home.stayHere', { books: n }))
-    if (on) syncNow()
+    const [title, place] = [books.length === 1 ? books[0]!.title : '', placeNames()]
+    if (deleteStored) say(title ? t('home.leftSyncOne', { title, place }) : t('home.leftSync', { books: n, place }))
+    else say(title ? t('home.stayHereOne', { title }) : t('home.stayHere', { books: n }))
+    if (deleteStored) syncNow() // delete it now rather than at the next sync
   }
 
   /** Tags for many books: those all of them have can be taken off, and any can be added to all. */
@@ -545,10 +559,14 @@
   }
 
   async function setSync(book: Book, enabled: boolean) {
-    await setBookSync(book.id, enabled)
+    if (!enabled) {
+      dialog = { kind: 'stopSync', books: [book] }
+      return
+    }
+    await setBookSync(book.id, true)
     await refresh()
-    say(enabled ? t('home.willSyncOne', { title: book.title }) : t('home.stayHereOne', { title: book.title }))
-    if (enabled) syncNow() // upload it now
+    say(t('home.willSyncOne', { title: book.title }))
+    syncNow() // upload it now
   }
 
   // A sync may have brought in books, progress or notes from other devices: show them.
@@ -902,6 +920,20 @@
     tags={common}
     known={tagsOf(books)}
     onSave={(tags) => organise(tagMany(books, common, tags))}
+    onCancel={() => (dialog = null)}
+  />
+{:else if dialog?.kind === 'stopSync'}
+  {@const d = dialog}
+  {@const place = placeNames()}
+  {@const only = d.books.length === 1 ? d.books[0]!.title : ''}
+  <ConfirmDialog
+    title={only ? t('book.stopSync') : t('home.stopSyncing', { what: which(d.books) })}
+    message={only ? t('home.stopSyncOneMsg', { title: only, place }) : t('home.stopSyncMsg', { place })}
+    confirmLabel={t('home.deleteFrom', { place })}
+    altLabel={t('home.keepIn', { place })}
+    altDanger={false}
+    onConfirm={() => stopSync(d.books, true)}
+    onAlt={() => stopSync(d.books, false)}
     onCancel={() => (dialog = null)}
   />
 {:else if dialog?.kind === 'removeMany'}
