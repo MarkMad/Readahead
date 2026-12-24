@@ -20,7 +20,8 @@
   import BarBack from '../ui/BarBack.svelte'
   import PluginButton, { IN_BAR } from '../plugins/PluginButton.svelte'
   import PluginMenu from '../plugins/PluginMenu.svelte'
-  import { homeWidgets, pagesHere, tellPlugins } from '../plugins/plugins.svelte'
+  import { chooseLibraryView, homeWidgets, libraryView, libraryViewNow, pagesHere, showLibraryView, tellPlugins } from '../plugins/plugins.svelte'
+  import { setShower } from '../plugins/reading'
   import { CONTINUE, showWidget } from '../plugins/widgets'
   import BookDrag from './BookDrag.svelte'
   import BookPage from './BookPage.svelte'
@@ -157,6 +158,32 @@
   $effect(() => {
     if (page === 'book' && loaded && !viewed) page = bookFrom
   })
+
+  // The library may be shown a plugin's way (plugins.svelte.ts, libraryView): its frame is then laid over the area the
+  // shelf is in, and the shelf is left out. An empty library is always the app's own, which says how to add a book.
+  const pluginView = $derived(page === 'library' && (!loaded || books.length > 0) ? libraryViewNow() : null)
+  $effect(() => {
+    const view = pluginView
+    if (view && view !== 'waiting') return untrack(() => showLibraryView(view))
+  })
+  $effect(() => {
+    if (!pluginView) return
+    const measure = () => {
+      const { left, top, width, height } = home.getBoundingClientRect()
+      libraryView.place = { left, top, width, height }
+    }
+    measure()
+    // Its place too, not only its size: a banner over the title bar moves it down.
+    const size = new ResizeObserver(measure)
+    size.observe(home)
+    addEventListener('resize', measure)
+    return () => {
+      size.disconnect()
+      removeEventListener('resize', measure)
+    }
+  })
+  onMount(() => setShower((book) => view(book)))
+
   /** How many notes the notes page is showing, for its title. */
   let noteCount = $state(0)
   /** Esc leaves the notes or settings page, unless it is for a dialog or a text field there. */
@@ -663,8 +690,13 @@
   </BarBack>
 {/snippet}
 
-<TitleBar brand={false} divider={false} leading={page === 'library' ? undefined : back} middle={barBrand ? brand : undefined}>
+<TitleBar brand={false} divider={false} leading={page === 'library' ? undefined : back} middle={barBrand || pluginView ? brand : undefined}>
   {#snippet actions()}
+    {#if pluginView}
+      <!-- The way back to the app's own shelf. -->
+      {@const label = t(layout === 'grid' ? 'lib.asGrid' : 'lib.asList')}
+      <button class="ghost nav" onclick={() => chooseLibraryView(null)} aria-label={label} title={label}><Icon name={layout} /></button>
+    {/if}
     <button
       class="ghost nav"
       class:on={page === 'notes'}
@@ -679,7 +711,7 @@
       <Icon name="plus" size={18} />
     </button>
     <!-- A phone has them beside the search where there is one; a computer has a button for each, unless there are many. -->
-    {#if isMobile ? !barBrand : pagesHere().length > IN_BAR}<PluginMenu bar />{:else if !isMobile}<PluginButton pages />{/if}
+    {#if isMobile ? !barBrand || pluginView : pagesHere().length > IN_BAR}<PluginMenu bar />{:else if !isMobile}<PluginButton pages />{/if}
     <SyncStatus />
     <button
       class="ghost nav"
@@ -697,7 +729,7 @@
 <svelte:window onkeydown={(e) => (onEscape(e), selectionKeys(e))} />
 
 <div class="home" bind:this={home}>
-  {#if isMobile && page === 'library'}<PullToSync {say} />{/if}
+  {#if isMobile && page === 'library' && !pluginView}<PullToSync {say} />{/if}
   {#key page}
     <!-- Notes and settings come from the right; the library comes back from the left. -->
     <div
@@ -743,6 +775,8 @@
         {/if}
       {:else if page === 'catalogs'}
         <CatalogPage onRead={onOpen} onAdded={refresh} {say} />
+      {:else if pluginView}
+        <!-- Nothing: the plugin's frame is over it, or about to be. -->
       {:else if loaded && books.length === 0 && folders.length === 0}
         <EmptyLibrary onAdd={addBooks} />
       {:else if loaded}

@@ -83,6 +83,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
   const bookActions = new Map()
   const panels = new Map()
   const pages = new Map()
+  const libraryViews = new Map()
   const widgets = new Map()
   const signs = new Map()
   const decorations = new Map()
@@ -95,6 +96,8 @@ function run({ manifest, granted, app, settings, look, code }, port) {
   let values = settings
   let plugin = null
   let shown = null
+  /** The library, shown this plugin's way. */
+  let library = null
   let dialog = null
 
   // ---- The port
@@ -182,10 +185,30 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     },
     openPanel: (id) => show(panels.get(id), 'ra-panel'),
     openPage: (id, given) => show(pages.get(id), 'ra-page', given),
+    async openLibraryView(id) {
+      await asked.closeLibraryView()
+      const view = libraryViews.get(id)
+      if (!view) return
+      const el = document.createElement('div')
+      el.className = 'ra-library'
+      library = { view, el }
+      document.body.prepend(el)
+      makeWay()
+      await view.open(el)
+      takeFocus()
+    },
+    async closeLibraryView() {
+      const was = library
+      library = null
+      if (!was) return
+      await guarded(() => was.view.close?.())
+      was.el.remove()
+    },
     /** The panel or page on show was closed. */
     async closeView() {
       const was = shown
       shown = null
+      makeWay()
       if (!was) return
       await guarded(() => was.view.close?.())
       was.el.remove()
@@ -209,6 +232,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
       await guarded(() => was.close?.())
       was.box.remove()
       shown?.el.removeAttribute('hidden')
+      makeWay()
     },
     /** Where in each piece of text a decoration goes: [piece, start, end, style, piece, start, …]. */
     async decorate(id, blocks) {
@@ -229,6 +253,9 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     unload: () => plugin?.onunload?.(),
   }
 
+  /** The library is under the plugin's own panel, page and dialog, in the same frame: it waits out of sight. */
+  const makeWay = () => library?.el.toggleAttribute('hidden', !!(shown || dialog))
+
   /** Fill the frame with a panel or a page: one at a time. */
   async function show(view, look, given) {
     if (!view) return
@@ -237,6 +264,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     el.className = look
     document.body.append(el)
     shown = { view, el }
+    makeWay()
     await view.open(el, given)
     takeFocus()
   }
@@ -247,7 +275,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
    */
   function takeFocus() {
     if (document.activeElement && document.activeElement !== document.body) return
-    if (!dialog) return shown?.el.querySelector('[autofocus]')?.focus()
+    if (!dialog) return (shown ?? library)?.el.querySelector('[autofocus]')?.focus()
     const field = dialog.box.querySelector('[autofocus], input, textarea, select')
     if (field) return field.focus()
     // Nothing to type in: the dialog itself, so the arrows scroll it and Tab starts at its top.
@@ -310,7 +338,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
   addEventListener('submit', (e) => e.preventDefault())
   // Keys pressed in a panel do not reach the app by themselves.
   addEventListener('keydown', (e) => {
-    if (e.defaultPrevented || !(e.key === 'Escape' || e.ctrlKey || e.metaKey || e.altKey)) return
+    if (e.defaultPrevented || !(e.key === 'Escape' || /^F\d/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey)) return
     const { key, code, ctrlKey, metaKey, altKey, shiftKey } = e
     port.postMessage({ key: { key, code, ctrlKey, metaKey, altKey, shiftKey } })
     if (e.key.toLowerCase() === 'p' && e.ctrlKey) e.preventDefault() // not the system's print dialog
@@ -363,6 +391,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     dialog = mine
     // One page, two places: a panel of this plugin waits while its dialog is up.
     shown?.el.setAttribute('hidden', '')
+    makeWay()
     document.body.append(box)
     const end = () => {
       if (dialog !== mine) return
@@ -488,6 +517,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
       show: (given) => call('page.show', id, given ?? null),
       hide: () => call('page.hide', id),
     }),
+    addLibraryView: ({ id, name, icon, open, close }) => add('libraryView', libraryViews, id, { open: fn(open, 'open'), close }, { name, icon }),
     addWidget: ({ id, name, icon, render }) => ({
       ...add('widget', widgets, id, { render: fn(render, 'render'), does: [] }, { name, icon }, () => drawWidget(id)),
       refresh: () => guarded(() => drawWidget(id)),
@@ -536,8 +566,10 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     library: {
       books: () => call('library.books'),
       book: (id) => call('library.book', id),
+      folders: () => call('library.folders'),
       cover: (id) => call('library.cover', id),
       open: (id, cfi) => call('library.open', id, cfi ?? null),
+      show: (id) => call('library.show', id),
       file: (id) => call('library.file', id),
       add: (name, bytes) => call('library.add', name, bytes),
     },

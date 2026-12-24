@@ -55,6 +55,20 @@ export async function openBook(book: Book, at: string | null) {
   else if (at) await now.goTo(at)
 }
 
+let shower: ((book: Book) => void) | null = null
+
+/** How the library shows its page about a book (Home.svelte), until the function given back is called. */
+export function setShower(f: (book: Book) => void) {
+  shower = f
+  return () => void (shower === f && (shower = null))
+}
+
+/** Show the page about a book, for a plugin. */
+export function showBook(book: Book) {
+  if (!shower) throw new Error('The page about a book is in the library, which is not on screen')
+  shower(book)
+}
+
 export function onReading(f: (book: Reading | null, before: Reading | null) => void) {
   listeners.add(f)
   return () => void listeners.delete(f)

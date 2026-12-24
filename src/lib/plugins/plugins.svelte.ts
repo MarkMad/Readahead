@@ -60,6 +60,8 @@ export const plugins = $state({
   bookActions: [] as Added[],
   panels: [] as Added[],
   pages: [] as Added[],
+  /** Other ways to show the library than the app's own shelf (libraryView). */
+  libraryViews: [] as Added[],
   widgets: [] as Added[],
   /** What is said about words in books (signs.ts): where it is, is in `places`. */
   signs: [] as Added[],
@@ -80,7 +82,47 @@ export const plugins = $state({
   css: {} as Record<string, string>,
 })
 
-const KINDS = { command: 'commands', action: 'actions', bookAction: 'bookActions', panel: 'panels', page: 'pages', widget: 'widgets', sign: 'signs' } as const satisfies Record<AddedKind, string>
+const KINDS = { command: 'commands', action: 'actions', bookAction: 'bookActions', panel: 'panels', page: 'pages', libraryView: 'libraryViews', widget: 'widgets', sign: 'signs' } as const satisfies Record<AddedKind, string>
+
+// ---- The library, shown a plugin's way
+
+const CHOSEN = 'rh.libraryView'
+/** The ones that have been here before. */
+const metViews = keeper<true>('plugin-library-views')
+export const libraryView = $state({
+  /** The one the reader picked, as `plugin/id`; '' for the app's own shelf. */
+  chosen: localStorage.getItem(CHOSEN) ?? '',
+  /** The one on show. */
+  shown: null as Added | null,
+  /** Where the library is in the window (Home.svelte): the plugin's frame is laid over it. */
+  place: null as { left: number; top: number; width: number; height: number } | null,
+})
+const viewKey = (v: Added) => `${v.plugin}/${v.id}`
+
+/** Show the library this way; null for the app's own shelf. */
+export function chooseLibraryView(view: Added | null) {
+  libraryView.chosen = view ? viewKey(view) : ''
+  localStorage.setItem(CHOSEN, libraryView.chosen)
+}
+
+/** How to show the library now. 'waiting': the plugin with the chosen view is still starting. */
+export function libraryViewNow(): Added | 'waiting' | null {
+  if (!libraryView.chosen || !pluginsHere) return null
+  const view = plugins.libraryViews.find((v) => viewKey(v) === libraryView.chosen)
+  if (view) return view
+  return !plugins.loaded || plugins.status[libraryView.chosen.split('/')[0]!] === 'starting' ? 'waiting' : null
+}
+
+/** Have a plugin fill the library's place, until the function given back is called. */
+export function showLibraryView(view: Added): () => void {
+  libraryView.shown = view
+  tell(view.plugin, 'openLibraryView', view.id)
+  return () => {
+    if (libraryView.shown !== view) return
+    libraryView.shown = null
+    tell(view.plugin, 'closeLibraryView')
+  }
+}
 
 /** Where the signs of each are, by `plugin/id`. */
 let places = $state.raw<Record<string, Sign[]>>({})
@@ -165,10 +207,16 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
         about = { ...about, hotkey: '' }
       }
       list.push({ ...about, plugin: p.id, from })
+      // Whoever adds a plugin with another library wants to see it: it is picked by itself, the first time.
+      if (kind === 'libraryView' && !metViews.read()[key(about.id)]) {
+        metViews.change((met) => (met[key(about.id)] = true))
+        chooseLibraryView(find(kind, about.id)!)
+      }
     },
     remove(kind, id) {
       if (kind === 'panel' && plugins.panel?.plugin === p.id && plugins.panel.id === id) closePanel()
       if (kind === 'page' && plugins.page?.plugin === p.id && plugins.page.id === id) closePage()
+      if (kind === 'libraryView' && libraryView.shown?.plugin === p.id && libraryView.shown.id === id) libraryView.shown = null
       if (kind === 'widget') dropView(key(id))
       if (kind === 'sign') dropSigns(key(id))
       plugins[KINDS[kind]] = plugins[KINDS[kind]].filter((x) => x.plugin !== p.id || x.id !== id)
@@ -251,6 +299,7 @@ function dropSigns(key: string) {
 
 /** Take away everything a plugin added: it may have been stopped without a chance to do so. */
 function forget(id: string) {
+  if (libraryView.shown?.plugin === id) libraryView.shown = null
   if (plugins.page?.plugin === id) plugins.page = null
   for (const w of plugins.widgets) if (w.plugin === id) delete plugins.views[widgetKey(w)]
   places = Object.fromEntries(Object.entries(places).filter(([key]) => !key.startsWith(`${id}/`)))
@@ -437,7 +486,7 @@ async function load() {
   plugins.elsewhere = elsewhere.filter((p) => p.origin === STORE).map((p) => p.id)
   plugins.loaded = true
   const here = new Set(list.map((p) => p.id))
-  for (const only of [keepWidgetsOf, keepSignsOf, lastThings.onlyOf]) only(here)
+  for (const only of [keepWidgetsOf, keepSignsOf, lastThings.onlyOf, metViews.onlyOf]) only(here)
   reconcile()
   wakeForSigns().catch(console.error)
 }

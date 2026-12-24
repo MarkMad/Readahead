@@ -1,12 +1,13 @@
 import { invoke } from '@tauri-apps/api/core'
 import { emit } from '@tauri-apps/api/event'
 import { listCharacters, deleteCharacter, newCharacter, quotesOf, saveCharacter, type Character } from '../characters/characters'
+import { listFolders } from '../library/folders'
 import { coverUrl, importBytes, listBooks, readBookBytes, readMetadata, SUPPORTED_EXTENSIONS, type Book } from '../library/library'
 import { deleteBookmark, listBookmarks, saveBookmark } from '../reader/bookmarks'
 import { deleteHighlight, HIGHLIGHT_COLORS, listHighlights, saveHighlight, type HighlightColor } from '../reader/highlights'
 import { toBase64 } from './github'
 import { fits, savePluginSettings, valuesOf, type Plugin } from './plugins'
-import { openBook, reading, type Kind } from './reading'
+import { openBook, reading, showBook, type Kind } from './reading'
 import { dropRecording, pauseRecording, recordingNow, startRecording, takeRecording } from './recorder.svelte'
 import type { Sign } from './signs'
 import type { WidgetView } from './widgets'
@@ -16,8 +17,8 @@ import type { WidgetView } from './widgets'
  * what comes through it was written by someone else, so every call checks what it is given.
  */
 
-/** What a plugin can add: a command, a button over selected words, a line in a book's menu, a panel, a page, a widget, signs at words. */
-export type AddedKind = 'command' | 'action' | 'bookAction' | 'panel' | 'page' | 'widget' | 'sign'
+/** What a plugin can add: a command, a button over selected words, a line in a book's menu, a panel, a page, a way to show the library, a widget, signs at words. */
+export type AddedKind = 'command' | 'action' | 'bookAction' | 'panel' | 'page' | 'libraryView' | 'widget' | 'sign'
 
 /** Where something can be used: anywhere, only while a book is open, or only in the library. */
 export type Where = '' | 'book' | 'library'
@@ -201,6 +202,7 @@ const bookFor = (b: Book) => ({
   totalPages: b.totalPages,
   read: b.read,
   tags: [...b.tags],
+  folder: b.folderId,
   ...b.details,
 })
 export type PluginBook = ReturnType<typeof bookFor>
@@ -247,6 +249,8 @@ const calls: Record<string, Call> = {
   'page.remove': [null, (_, host, id: string) => host.remove('page', id)],
   'page.show': [null, (_, host, id: string, given) => host.showPage(id, true, given)],
   'page.hide': [null, (_, host, id: string) => host.showPage(id, false)],
+  'libraryView.add': [null, (_, host, about) => host.add('libraryView', thing(about))],
+  'libraryView.remove': [null, (_, host, id: string) => host.remove('libraryView', id)],
   'widget.add': [null, (_, host, about) => host.add('widget', thing(about))],
   'widget.remove': [null, (_, host, id: string) => host.remove('widget', id)],
   'widget.draw': [null, (_, host, id: string, view) => host.drawWidget(id, view == null ? null : widgetView(view))],
@@ -317,6 +321,7 @@ const calls: Record<string, Call> = {
   // ---- The library
   'library.books': ['library:read', async () => (await listBooks()).map(bookFor)],
   'library.book': ['library:read', async (_p, _h, id) => bookFor(await bookOf(id))],
+  'library.folders': ['library:read', async () => (await listFolders()).map(({ id, name, parentId }) => ({ id, name, parent: parentId }))],
   'library.cover': [
     'library:read',
     async (_p, _h, id) => {
@@ -332,6 +337,14 @@ const calls: Record<string, Call> = {
       const at = cfi == null ? null : place(cfi)
       host.stepAside()
       await openBook(book, at)
+    },
+  ],
+  'library.show': [
+    'library:read',
+    async (_p, host, id) => {
+      const book = await bookOf(id)
+      host.stepAside()
+      showBook(book)
     },
   ],
 

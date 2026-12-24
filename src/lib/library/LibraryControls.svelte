@@ -8,6 +8,7 @@
   import { settings } from '../settings/settings.svelte'
   import { isMobile } from '../platform/platform'
   import { viewTransition } from '../ui/viewTransition'
+  import { chooseLibraryView, iconOf, plugins } from '../plugins/plugins.svelte'
   import { SORTS, type Sort, type Layout } from './libraryView'
 
   let {
@@ -84,6 +85,9 @@
         label={layout === 'grid' ? t('lib.asList') : t('lib.asGrid')}
         onclick={switchLayout}
       />
+      {#each plugins.libraryViews as v (`${v.plugin}/${v.id}`)}
+        <IconButton icon={iconOf(v)} size={19} label={v.name} onclick={() => chooseLibraryView(v)} />
+      {/each}
     {/if}
   {/snippet}
 </ControlsRow>
@@ -93,6 +97,11 @@
     {#each [['grid', t('lib.asGrid')], ['list', t('lib.asList')]] as const as [to, name] (to)}
       <button role="menuitemradio" aria-checked={layout === to} onclick={menuAction(() => layout !== to && switchLayout())}>
         <Icon name={to} /> <span>{name}</span> {#if layout === to}<Icon name="check" />{/if}
+      </button>
+    {/each}
+    {#each plugins.libraryViews as v (`${v.plugin}/${v.id}`)}
+      <button role="menuitemradio" aria-checked="false" onclick={menuAction(() => chooseLibraryView(v))}>
+        <Icon name={iconOf(v)} /> <span>{v.name}</span>
       </button>
     {/each}
     {#if hasFolders}
