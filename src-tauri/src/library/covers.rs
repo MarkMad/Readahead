@@ -22,14 +22,15 @@ impl Library {
     }
 
     fn keep_cover(&self, name: String, id: &str, bytes: &[u8]) -> Result<String, String> {
-        let path = self.root.join("covers").join(&name);
-        fs::write(&path, bytes).map_err(err)?;
         let db = self.db()?;
+        // Only a book in the library has a cover: the id is in the file's name, so this also keeps the file in covers/.
         let old: Option<String> = db
             .query_row("SELECT cover FROM books WHERE id = ?1", [id], |r| r.get(0))
             .optional()
             .map_err(err)?
-            .flatten();
+            .ok_or("No such book")?;
+        let path = self.root.join("covers").join(&name);
+        fs::write(&path, bytes).map_err(err)?;
         db.execute("UPDATE books SET cover = ?2 WHERE id = ?1", params![id, name])
             .map_err(err)?;
         if let Some(old) = old.filter(|o| *o != name) {

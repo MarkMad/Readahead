@@ -619,6 +619,24 @@ mod tests {
     }
 
     #[test]
+    fn a_cover_is_kept_only_for_a_book_in_the_library() {
+        let root = std::env::temp_dir().join(format!("readahead-cover-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let lib = Library::open(root.join("library")).unwrap();
+        let book = lib.add_book(b"%PDF-1.7 with a cover", "pdf", "Solaris").unwrap().book;
+        let kept = lib.set_cover(&book.id, "png", b"a picture").unwrap();
+        assert_eq!(fs::read(kept).unwrap(), b"a picture");
+        // An id that is not a book's, such as one that climbs out of covers/, writes nothing.
+        for id in ["../../outside", "..\\..\\outside", "no-such-book"] {
+            assert!(lib.set_cover(id, "png", b"x").is_err());
+            assert!(lib.change_cover(id, "png", b"x").is_err());
+        }
+        assert!(!root.join("outside.png").exists());
+        assert!(!lib.root.join("covers").join("no-such-book.png").exists());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
     fn binary_requests_are_read_raw_or_as_android_sends_them() {
         let raw = InvokeBody::Raw(vec![255, 216, 0]);
         assert_eq!(body_bytes(&raw).unwrap().as_ref(), [255, 216, 0]);
