@@ -157,9 +157,9 @@
     e.stopPropagation() // not a page turn
     resize(which, tabs.sizes[which] + by)
   }
-  /** Between two books at the top edge: the bar is there too. */
+  /** Between two books at the top edge: the bar is there too. (Over the tabs of a book, see `over`.) */
   function overGap(e: PointerEvent) {
-    if (e.pointerType !== 'touch' && !dragged && lead && !(e.target as Element).closest('.pane')) refs[lead]?.pointerAtTop(e.clientY < 46)
+    if (e.pointerType !== 'touch' && !dragged && lead && !(e.target as Element).closest('.pane, .pane-tabs')) refs[lead]?.pointerAtTop(e.clientY < 46)
   }
   const sizes = (first: number) => `minmax(0, ${first}fr) minmax(0, ${1 - first}fr)`
 </script>
@@ -256,7 +256,7 @@
     <div class="cell" data-cell={i} data-rows={rows || undefined} style:grid-row={cell.row} style:grid-column={cell.column}>
       {#if strips && tabs.now.panes[i]}
         <div
-          class="strip"
+          class="pane-tabs"
           class:up
           role="presentation"
           style:--from-top="{cell.row.startsWith('1') ? bar.height : 0}px"
@@ -284,13 +284,13 @@
   .lead::after { content: ''; position: absolute; top: 0; left: 0; right: 0; z-index: 8; height: 2px; background: var(--accent); pointer-events: none; }
   .cell { position: relative; min-width: 0; min-height: 0; overflow: hidden; pointer-events: none; }
   /* With the bar: under it at the top of the window, at the top of the book elsewhere. */
-  .strip {
+  .pane-tabs {
     position: absolute; top: var(--from-top); left: 0; right: 0; z-index: 14; display: flex; box-sizing: border-box; height: 40px; padding: 0 0.5rem;
     background: var(--bg); border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
     transform: translateY(calc(-100% - var(--from-top))); visibility: hidden; transition: transform 160ms ease, visibility 0s 160ms;
   }
-  .strip.up { transform: none; visibility: visible; pointer-events: auto; transition: transform 160ms ease; }
-  :global(html.mobile) .strip { height: 46px; padding: 0 0.4rem; }
+  .pane-tabs.up { transform: none; visibility: visible; pointer-events: auto; transition: transform 160ms ease; }
+  :global(html.mobile) .pane-tabs { height: 46px; padding: 0 0.4rem; }
   .spot { position: absolute; z-index: 13; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 20%, transparent); pointer-events: none; transition: left 120ms ease, top 120ms ease, width 120ms ease, height 120ms ease; }
   .opening { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; background: var(--bg); animation: come 300ms ease both 120ms; }
   .opening img { max-width: min(46%, 220px); max-height: 60%; border-radius: 4px; box-shadow: 0 12px 34px rgb(0 0 0 / 0.28); }

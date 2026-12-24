@@ -420,10 +420,20 @@
   let hoverShown = $state(false)
   const HOVER_HIDE_MS = 150
 
+  /** The mouse is on the bar or on the tabs. They may have been under it already when this book took over (the tab of the
+   *  last one was closed), so nothing has told of it. */
+  const onBar = () => !isMobile && !!document.querySelector('.shell.overlay:hover, .pane-tabs:hover')
+
   function armHide() {
     clearTimeout(hideTimer)
     if (hovering || scrub !== null || settingsOpen) return
-    hideTimer = setTimeout(() => (controlsVisible = false), hoverShown ? HOVER_HIDE_MS : HIDE_AFTER_MS)
+    hideTimer = setTimeout(
+      () => {
+        if (onBar()) armHide()
+        else controlsVisible = false
+      },
+      hoverShown ? HOVER_HIDE_MS : HIDE_AFTER_MS,
+    )
   }
   // Opening the contents or the notes takes the bottom bar away; the title bar stays for them.
   $effect(() => {
@@ -465,6 +475,11 @@
         // Already up for the last book: there at once, not sliding in again.
         atOnce = true
         showControls()
+        // It goes as the mouse leaves it.
+        if (onBar()) {
+          hoverShown = true
+          armHide()
+        }
         setTimeout(() => (atOnce = false), 60)
       }
     })
