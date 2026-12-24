@@ -301,7 +301,12 @@ class Speech(private val activity: MainActivity) : TextToSpeech.OnInitListener {
     val lines = JSONArray(json)
     for (i in 0 until lines.length()) {
       val line = lines.getJSONObject(i)
-      engine.speak(line.getString("text"), if (i == 0) first else TextToSpeech.QUEUE_ADD, null, line.getString("id"))
+      val id = line.getString("id")
+      // A sentence the engine refuses (it is not bound yet, or has gone) reports nothing, and the page would wait on it.
+      if (engine.speak(line.getString("text"), if (i == 0) first else TextToSpeech.QUEUE_ADD, null, id) != TextToSpeech.SUCCESS) {
+        engine.stop()
+        return send("error", id, activity.getString(R.string.speech_failed))
+      }
     }
   }
 
