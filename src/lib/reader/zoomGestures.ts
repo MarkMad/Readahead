@@ -67,19 +67,32 @@ export function attachZoom(
     push(-px / (pinch ? PINCH_STEP_WHEEL : WHEEL_STEP), pinch ? Math.exp(-w.deltaY / 100) : undefined) // wheel up zooms in
   }
 
+  // The fingers may be on two pages side by side, each in a frame of its own. Then only the page the first finger is on
+  // is told, and of the second only once they move; and each finger's client coordinates are those of its own page. So a
+  // pinch may begin with a move, and the fingers are measured on the screen.
   let last = 0 // finger distance at the last move; 0 when not pinching
-  const distance = (t: TouchList) => Math.hypot(t[0]!.clientX - t[1]!.clientX, t[0]!.clientY - t[1]!.clientY)
+  const distance = (t: TouchList) => Math.hypot(t[0]!.screenX - t[1]!.screenX, t[0]!.screenY - t[1]!.screenY)
+  const isHere = (t: Touch) => {
+    const doc = (t.target as Node).ownerDocument
+    return doc === target || doc === (target as Node).ownerDocument || doc === (target as Window).document
+  }
+  /** The place between two fingers, in the window's coordinates. */
+  const between = (t: TouchList): ZoomPoint => {
+    const [here, other] = isHere(t[0]!) ? [t[0]!, t[1]!] : [t[1]!, t[0]!]
+    const p = toWindow(here.clientX, here.clientY)
+    return { x: p.x + (other.screenX - here.screenX) / 2, y: p.y + (other.screenY - here.screenY) / 2 }
+  }
   const touchStart = (e: Event) => {
     const t = (e as TouchEvent).touches
     last = t.length === 2 ? distance(t) : 0
   }
   const touchMove = (e: Event) => {
     const t = (e as TouchEvent).touches
-    if (t.length !== 2 || !last) return
+    if (t.length !== 2) return void (last = 0)
     if (!passive) e.preventDefault() // no native pinch-zoom of the page
-    at = toWindow((t[0]!.clientX + t[1]!.clientX) / 2, (t[0]!.clientY + t[1]!.clientY) / 2)
+    at = between(t)
     const d = distance(t)
-    if (d > 0) push(Math.log(d / last) / Math.log(PINCH_STEP), d / last)
+    if (d > 0 && last) push(Math.log(d / last) / Math.log(PINCH_STEP), d / last)
     last = d
   }
   const touchEnd = () => (last = 0)
