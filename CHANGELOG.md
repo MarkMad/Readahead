@@ -9,6 +9,8 @@ each with a list.
 
 ## Unreleased
 
+## 0.17.0 — 2026-12-24
+
 ### New
 
 - Tabs: several books stay open, or one book at several places, up to four of them on screen in the layout you pick.
