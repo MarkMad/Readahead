@@ -80,6 +80,11 @@ test('as many panes as asked for, as far as there are tabs', () => {
   assert.deepEqual(fill(NO_TABS, 3), NO_TABS)
 })
 
+test('only one is left of all that are open', () => {
+  assert.deepEqual(only(of('aB|cD|E', 'd'), (id) => id === 'a'), of('A', 'a'))
+  assert.deepEqual(only(of('aB|cD|E', 'd'), (id) => id === 'd'), of('D', 'd'))
+})
+
 test('closing a tab', () => {
   assert.deepEqual(close(of('aBc', 'b'), 'b'), of('aC', 'c'))
   assert.deepEqual(close(of('abC', 'c'), 'c'), of('aB', 'b'))

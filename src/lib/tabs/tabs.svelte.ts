@@ -142,9 +142,11 @@ export const besideTab = (id: string) => inBar((t) => list.split(t, id, paneOf(t
 export const joinPane = (at: number) => inBar((t) => list.join(t, at))
 export const onlyTab = (id: string) => inBar((t) => list.showAlone(t, id))
 export const closeTab = (id: string) => inBar((t) => list.close(t, id))
-/** The other tabs of its pane. */
-export const closeOthers = (id: string) =>
-  inBar((t) => list.show({ ...t, panes: t.panes.map((p) => (p.open.includes(id) ? { open: [id], shown: id } : p)) }, id))
+/** Only this one is left, of all that are open. */
+export function closeOthers(id: string) {
+  tabs.empty = 0
+  inBar((t) => list.only(t, (o) => o === id))
+}
 export const closeAll = () => set(list.NO_TABS)
 export function stepTab(by: number) {
   change((t) => list.step(t, by))

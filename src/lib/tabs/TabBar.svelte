@@ -231,6 +231,7 @@
     {#if !groupNow()}
       <button role="menuitem" onclick={act(() => (tabs.asking = { kind: 'save' }))}><Icon name="folderPlus" /> {t('tab.saveGroup')}</button>
     {/if}
+    {#if all.length > 1}<button role="menuitem" onclick={act(() => closeOthers(own.shown))}><Icon name="minus" /> {t('tab.closeOthers')}</button>{/if}
     <button role="menuitem" onclick={act(closeAll)}><Icon name="close" /> {t('tab.closeAll')}</button>
   </TabMenu>
 {:else if bookMenu.id.startsWith('tab:') && own.open.includes(bookMenu.id.slice(4))}
@@ -248,7 +249,7 @@
       {#if own.shown === bookMenu.id.slice(4)}<button role="menuitem" onclick={act(() => joinPane(pane))}><Icon name="minus" /> {t('tab.takeOff')}</button>{/if}
     {/if}
     <button role="menuitem" onclick={tabAct(closeTab)}><Icon name="close" /> {t('tab.close')}</button>
-    {#if own.open.length > 1}<button role="menuitem" onclick={tabAct(closeOthers)}><Icon name="minus" /> {t('tab.closeOthers')}</button>{/if}
+    {#if all.length > 1}<button role="menuitem" onclick={tabAct(closeOthers)}><Icon name="minus" /> {t('tab.closeOthers')}</button>{/if}
   </TabMenu>
 {/if}
 
