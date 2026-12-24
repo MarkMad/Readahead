@@ -44,7 +44,13 @@
   const split = $derived(!tabs.library && now.panes.length > 1)
   const parts = $derived(fit(now, width ? Math.min(MOST_SHOWN, Math.floor(width / NARROWEST)) : 1))
   const others = $derived(now.open.filter((id) => !now.panes.includes(id)))
-  const nameOf = (id: string) => bookOf(id)?.title ?? '…'
+  /** The book's title; with its format, when another open book has the same one (a PDF and the EPUB made of it). */
+  function nameOf(id: string) {
+    const book = bookOf(id)
+    if (!book) return '…'
+    const twin = now.open.some((other) => other !== id && bookOf(other)?.title === book.title)
+    return twin ? `${book.format.toUpperCase()} · ${book.title}` : book.title
+  }
   const groups = $derived(tabs.groups.filter((g) => groupBooks(g).length))
   const changed = $derived(groupChanged())
 </script>
