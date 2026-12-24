@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '../i18n'
   import { isLetter } from '../platform/keys'
-  import { onMount, tick, untrack } from 'svelte'
+  import { onDestroy, onMount, tick, untrack } from 'svelte'
   import { MediaQuery } from 'svelte/reactivity'
   import { isMobile } from '../platform/platform'
   import '../../../vendor/foliate-js/view.js'
@@ -16,6 +16,7 @@
   import { createPullBookmark } from './pullBookmark.svelte'
   import { createBookSearch, MATCH_COLOR } from './bookSearch.svelte'
   import { createBookmarkController } from './bookmarkController.svelte'
+  import { joinCopies, type Notes } from './copies'
   import { createCharacterController } from '../characters/characterController.svelte'
   import { createHighlightController, hasTextLayer, withMarks } from './highlightController.svelte'
   import { createZoomController } from './zoomController.svelte'
@@ -134,6 +135,7 @@
     onBeforeOpen: () => void (noteOpen && notePopup?.close()),
     getSigns: () => signsIn(book.id),
     onSign: openSign,
+    onSaved: () => copies.tell('highlights'),
   })
 
   const zoomCtrl = createZoomController({
@@ -165,6 +167,7 @@
     getPage: () => page,
     getHere: () => here,
     onOpenDrawer: () => (drawer = 'bookmarks'),
+    onSaved: () => copies.tell('bookmarks'),
   })
 
   // Pull the page down with one finger to bookmark it, or to remove its bookmark (phones).
@@ -286,7 +289,18 @@
     getLastDetail: () => lastDetail,
     getHighlightAt: hlCtrl.find,
     onMarkPassage: hlCtrl.markPassage,
+    onSaved: () => copies.tell('characters'),
   })
+
+  /** The lists were changed elsewhere, by a plugin or in another tab of the book. */
+  const readAgain = (kind: Notes) => ({ highlights: hlCtrl.reload, bookmarks: bookmarkCtrl.load, characters: charCtrl.load })[kind]().catch(console.error)
+  const copies = joinCopies({
+    get book() {
+      return book.id
+    },
+    changed: readAgain,
+  })
+  onDestroy(copies.leave)
 
   // ---- Plugins (docs/plugins.md)
 
@@ -334,7 +348,10 @@
       previous: () => v.prev(),
       docs: () => (v.renderer.getContents?.() ?? []).map((c) => c.doc).filter(Boolean),
       pageText: () => lastDetail?.range?.toString() ?? '',
-      changed: (kind) => void { highlights: hlCtrl.reload, bookmarks: bookmarkCtrl.load, characters: charCtrl.load }[kind](),
+      changed: (kind) => {
+        void readAgain(kind)
+        copies.tell(kind)
+      },
     }
   }
   // Each list as it changes, whoever changed it.

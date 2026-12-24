@@ -24,6 +24,8 @@ export function createCharacterController(opts: {
   getLastDetail: () => FoliateRelocate | null
   getHighlightAt: (cfi: string) => Highlight | undefined
   onMarkPassage: (passage: CharacterPassage) => Promise<void>
+  /** A change is saved. */
+  onSaved: () => void
 }) {
   let characters = $state<Character[]>([])
   let picking = $state<CharacterPassage | null>(null)
@@ -85,14 +87,14 @@ export function createCharacterController(opts: {
     if (editing?.isNew) picking = null // added: back to the book
     editing = null
     characters = [...characters.filter((x) => x.id !== c.id), next]
-    await saveCharacter(opts.bookId(), next).catch((e) => console.error('Could not save the character', e))
+    await saveCharacter(opts.bookId(), next).then(opts.onSaved, (e) => console.error('Could not save the character', e))
     if (passage) await opts.onMarkPassage(passage)
   }
 
   async function remove(id: string) {
     editing = null
     characters = characters.filter((x) => x.id !== id)
-    await deleteCharacter(opts.bookId(), id).catch((e) => console.error('Could not delete the character', e))
+    await deleteCharacter(opts.bookId(), id).then(opts.onSaved, (e) => console.error('Could not delete the character', e))
   }
 
   return {

@@ -20,6 +20,8 @@ export function createBookmarkController(opts: {
   getPage: () => PageInfo | null
   getHere: () => { cfi: string } | null
   onOpenDrawer: () => void
+  /** A change is saved. */
+  onSaved: () => void
 }) {
   let bookmarks = $state<Bookmark[]>([])
   let cornerOpen = $state(false)
@@ -62,6 +64,7 @@ export function createBookmarkController(opts: {
       const gone = pageBookmarks.map((b) => b.cfi)
       bookmarks = bookmarks.filter((b) => !gone.includes(b.cfi))
       await Promise.all(gone.map((cfi) => deleteBookmark(opts.bookId(), cfi)))
+      opts.onSaved()
       return
     }
     const page = opts.getPage()
@@ -80,6 +83,7 @@ export function createBookmarkController(opts: {
       renameCfi = b.cfi
     }
     await saveBookmark(opts.bookId(), b)
+    opts.onSaved()
   }
 
   const toggle = () => bookmarkPage(true)
@@ -101,11 +105,13 @@ export function createBookmarkController(opts: {
   async function rename(cfi: string, name: string) {
     bookmarks = bookmarks.map((b) => (b.cfi === cfi ? { ...b, name } : b))
     await renameBookmark(opts.bookId(), cfi, name)
+    opts.onSaved()
   }
 
   async function remove(cfi: string) {
     bookmarks = bookmarks.filter((b) => b.cfi !== cfi)
     await deleteBookmark(opts.bookId(), cfi)
+    opts.onSaved()
   }
 
   return {

@@ -85,6 +85,8 @@ export function createHighlightController(opts: {
   /** What plugins have at words in the book, by their place. */
   getSigns: () => ReadonlyMap<string, SignAt[]>
   onSign: (sign: SignAt) => void
+  /** A change is saved. */
+  onSaved: () => void
 }) {
   let highlights = $state<Highlight[]>([])
   let toolbar = $state<ToolbarState | null>(null)
@@ -94,6 +96,7 @@ export function createHighlightController(opts: {
   let highlightHitAt = 0
 
   const sorted = $derived(sortByBook(highlights))
+  const save = (h: Highlight) => saveHighlight(opts.bookId(), h).then(opts.onSaved)
 
   function closeToolbar() {
     toolbar = null
@@ -262,14 +265,14 @@ export function createHighlightController(opts: {
     if (!h || (!note && !highlights.some((x) => x.cfi === h.cfi))) return
     const next = { ...h, note }
     highlights = [...highlights.filter((x) => x.cfi !== h.cfi), next]
-    await saveHighlight(opts.bookId(), next)
+    await save(next)
     await draw(next)
   }
 
   async function restyle(h: Highlight, patch: Partial<Pick<Highlight, 'color' | 'style'>>) {
     const next = { ...h, ...patch }
     highlights = highlights.map((x) => (x.cfi === h.cfi ? next : x))
-    await saveHighlight(opts.bookId(), next)
+    await save(next)
     await draw(next)
   }
 
@@ -291,7 +294,7 @@ export function createHighlightController(opts: {
       highlights = [...highlights.filter((x) => x.cfi !== h.cfi), h]
       tb.doc.getSelection()?.removeAllRanges()
       closeToolbar()
-      await saveHighlight(opts.bookId(), h)
+      await save(h)
       await draw(h)
     } else {
       const h = find(tb.cfi)
@@ -316,6 +319,7 @@ export function createHighlightController(opts: {
     highlights = highlights.filter((x) => x.cfi !== cfi)
     await redraw(cfi)
     await deleteHighlight(opts.bookId(), cfi)
+    opts.onSaved()
   }
 
   async function removeCurrent() {
@@ -375,7 +379,7 @@ export function createHighlightController(opts: {
       createdAt: Date.now(),
     }
     highlights = [...highlights, h]
-    await saveHighlight(opts.bookId(), h).catch((e) => console.error('Could not highlight the passage', e))
+    await save(h).catch((e) => console.error('Could not highlight the passage', e))
     await draw(h)
   }
 
