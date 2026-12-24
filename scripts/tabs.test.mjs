@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { NO_TABS, close, fit, hide, isGroup, mend, only, openGroup, places, show, showAlone, showBeside, step, swap } from '../src/lib/tabs/tabList.ts'
+import { NO_TABS, close, fit, hide, isGroup, mend, move, only, openGroup, places, show, showAlone, showBeside, step, swap } from '../src/lib/tabs/tabList.ts'
 
 const of = (open, panes, active) => ({ open: [...open], panes: [...panes], active })
 const open = (...ids) => ids.reduce(show, NO_TABS)
@@ -55,6 +55,14 @@ test('going round the tabs', () => {
   assert.deepEqual(step(of('abc', 'c', 'c'), 1), of('abc', 'a', 'a'))
   assert.deepEqual(step(of('abc', 'a', 'a'), -1), of('abc', 'c', 'c'))
   assert.deepEqual(step(open('a'), 1), open('a'))
+})
+
+test('a tab goes to another place in the order; what is on screen stays', () => {
+  assert.deepEqual(move(of('abcd', 'bd', 'd'), 'a', 2), of('bcad', 'bd', 'd'))
+  assert.deepEqual(move(of('abcd', 'b', 'b'), 'd', 0), of('dabc', 'b', 'b'))
+  assert.deepEqual(move(of('abc', 'b', 'b'), 'a', 9), of('bca', 'b', 'b'))
+  assert.deepEqual(move(of('abc', 'b', 'b'), 'a', -1), of('abc', 'b', 'b'))
+  assert.deepEqual(move(of('abc', 'b', 'b'), 'x', 1), of('abc', 'b', 'b'))
 })
 
 test('what was saved is made whole', () => {

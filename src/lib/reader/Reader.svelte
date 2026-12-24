@@ -40,9 +40,9 @@
   import { bookShown } from './openBook'
   import { bar } from '../ui/barHeight.svelte'
   import { bookMenu, closeBookMenu } from '../ui/menuState.svelte'
-  import TabBar from '../tabs/TabBar.svelte'
-  import { TABS_BELOW, tabbed, tabs, takeBarUp } from '../tabs/tabs.svelte'
-  import TitleBar from '../ui/TitleBar.svelte'
+  import { tabbed, tabs, takeBarUp } from '../tabs/tabs.svelte'
+  import BarButtons from './BarButtons.svelte'
+  import { readerBar } from './readerBar.svelte'
   import Icon, { type IconName } from '../ui/Icon.svelte'
   import HighlightToolbar from './HighlightToolbar.svelte'
   import StatusClock from './StatusClock.svelte'
@@ -444,6 +444,8 @@
     armHide()
   }
 
+  /** The controls come up without moving. */
+  let atOnce = $state(false)
   // Another book takes over: what this one has open goes. The keyboard goes with it, or it would stay in this one's page.
   $effect(() => {
     if (!active) {
@@ -459,7 +461,12 @@
       const at = document.activeElement
       if (at?.closest('.stage') && !stage.contains(at)) (at as HTMLElement).blur()
       // The tab was picked in the bar, which stays up.
-      if (takeBarUp()) showControls()
+      if (takeBarUp()) {
+        // Already up for the last book: there at once, not sliding in again.
+        atOnce = true
+        showControls()
+        setTimeout(() => (atOnce = false), 60)
+      }
     })
   })
   $effect(() => {
@@ -591,10 +598,13 @@
 
   // On a phone, or in a narrow window, there is no room for anything beside the search.
   const narrow = new MediaQuery('max-width: 720px')
-  const tabsBelow = new MediaQuery(TABS_BELOW)
   const searchFillsBar = $derived(searchCtrl.open && (isMobile || narrow.current))
   /** The title bar is up with the controls and panels, and while searching, since the search is in it. */
   const titleUp = $derived(controlsVisible || tocOpen || !!drawer || searchCtrl.open)
+  // After the effect that keeps the bar up for a tab picked in it: the bar never hears that it was to go.
+  $effect(() => {
+    if (active) readerBar.up = titleUp
+  })
 
   /** The page the line points at while dragging, in the same shape as `page`. */
   const previewPage = $derived.by((): PageInfo | null => {
@@ -1195,18 +1205,7 @@
 {/snippet}
 
 <!-- Searching on a phone or in a narrow window takes the whole bar. -->
-{#snippet tabLine()}<TabBar />{/snippet}
-{#snippet tabRow()}<TabBar row />{/snippet}
-{#if active}
-<TitleBar
-  brand={false}
-  reveal={titleUp}
-  overlay
-  fullscreenButton={false}
-  onleave={armHide}
-  middle={searchFillsBar ? searchLine : tabbed() && !tabsBelow.current ? tabLine : undefined}
-  below={tabbed() && tabsBelow.current && !searchFillsBar ? tabRow : undefined}
->
+<BarButtons {active} onleave={armHide} middle={searchFillsBar ? searchLine : undefined}>
   {#snippet leading()}
     {#if !searchFillsBar}
     <button class="ghost to-library" onclick={onBack} title="{t('reader.backToLibrary')} (Esc)" aria-label={t('reader.library')}>
@@ -1237,6 +1236,9 @@
           <Icon name="plus" size={18} />
         </button>
       </div>
+    {:else if tabbed() && !searchCtrl.open}
+      <!-- The tabs beside it do not move as a book without zoom takes over from one with it. -->
+      <div class="no-zoom"></div>
     {/if}
     {#if searchCtrl.open}
       {@render searchLine()}
@@ -1295,8 +1297,7 @@
     {/if}
     {/if}
   {/snippet}
-</TitleBar>
-{/if}
+</BarButtons>
 <div
   class="stage"
   style:--bar-room="{Math.max(0, bar.height - place.top)}px"
@@ -1440,6 +1441,7 @@
   <ReaderControls
     {book}
     narrow={place.width <= 640}
+    {atOnce}
     visible={controlsVisible}
     {settingsOpen}
     {canGoBack}
@@ -1562,6 +1564,8 @@
     font-variant-numeric: tabular-nums; color: var(--muted);
   }
   .zoom .pct:hover { color: var(--fg); }
+  .no-zoom { display: none; }
+  @media (min-width: 1200px) { .no-zoom { display: block; width: calc(3.4rem + 72px + 0.35rem); } }
   /* A narrow window (down to the smallest, 480 px): the same, closer together. */
   @media (max-width: 720px) {
     .zoom { margin-right: 0.15rem; }

@@ -5,7 +5,6 @@
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import { listen } from '@tauri-apps/api/event'
   import Home from './lib/library/Home.svelte'
-  import Reader from './lib/reader/Reader.svelte'
   import UpdateBanner from './lib/updates/UpdateBanner.svelte'
   import WhatsNewDialog from './lib/updates/WhatsNewDialog.svelte'
   import { autoCheckForUpdates, loadCurrentVersion } from './lib/updates/updater.svelte'
@@ -24,30 +23,21 @@
   import { plugins } from './lib/plugins/plugins.svelte'
   import TabView from './lib/tabs/TabView.svelte'
   import TabDialogs from './lib/tabs/TabDialogs.svelte'
-  import { openTab, tabbed, tabs } from './lib/tabs/tabs.svelte'
+  import { isReading, openTab, tabs } from './lib/tabs/tabs.svelte'
 
-  // The book being read, or null for the library.
-  let reading = $state<Book | null>(null)
-  // Where in the book to open it (a note picked in the library); null: where it was left off.
-  let startAt = $state<string | null>(null)
-  /** Books are on screen, in tabs. */
-  const inTabs = $derived(tabbed() && !tabs.library && !reading && tabs.now.panes.length > 0)
   // The library's page survives reading a book, so Back from a note lands on the notes again.
   let libraryPage = $state<'library' | 'notes' | 'settings' | 'book' | 'catalogs'>(reopenSettings() ? 'settings' : 'library')
   // What changed, shown once after an update.
   let whatsNew = $state<{ version: string; releases: ReleaseNotes[] } | null>(null)
 
-  /** Open a book: here, in a tab, or in a window of its own, as the settings say. `cover`: grow its cover first. */
+  /** Open a book: here, or in a window of its own when the setting says so. `at`: a place in it (a note picked in the library),
+   *  or where it was left off. `cover`: grow its cover first. */
   function read(b: Book, at: string | null = null, cover = false) {
     if (opensInWindows()) {
       openInWindow(b, at).catch((e) => message(String(e), { title: t('app.couldNotOpen'), kind: 'error' }))
       return
     }
-    const show = () => {
-      if (tabbed()) return openTab(b, at)
-      startAt = at
-      reading = b
-    }
+    const show = () => openTab(b, at)
     cover ? openWithCover(b.id, show) : show()
   }
 
@@ -71,7 +61,6 @@
     const stopJumpList = onJumpList(
       (b) => read(b),
       async () => {
-        reading = null
         tabs.library = true
         libraryPage = 'library'
         await tick() // the library is there to take them
@@ -90,7 +79,7 @@
       browser ? browser.open(e.payload) : window.open(e.payload)
     })
     const listener = onBackButtonPress(() => {
-      if (reading || inTabs || bookMenu.id || plugins.panel || document.querySelector('[aria-modal="true"], [role="listbox"]')) {
+      if (isReading() || bookMenu.id || plugins.panel || document.querySelector('[aria-modal="true"], [role="listbox"]')) {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
       } else if (libraryPage !== 'library') {
         // Up the way Esc goes (Home): a catalog's page at a time, a book's page back to where it was opened from.
@@ -109,11 +98,7 @@
 </script>
 
 <main>
-  {#if reading}
-    {#key reading.id}
-      <Reader book={reading} {startAt} onBack={() => (reading = null)} />
-    {/key}
-  {:else if inTabs}
+  {#if isReading()}
     <TabView onLibrary={() => (tabs.library = true)} />
   {:else}
     <UpdateBanner />

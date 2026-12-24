@@ -5,6 +5,9 @@ import * as list from './tabList'
 import { mend, type TabGroup, type Tabs } from './tabList'
 
 // The books open in tabs, and the groups of them that were saved. Kept on this device, so they are there after a restart.
+// A book in a window of its own (a computer) can have tabs beside it too; those go with the window.
+//
+// With tabs turned off it is the same, with one book: turning them on while reading leaves the book as it is.
 
 const TABS = 'rh.tabs'
 const GROUPS = 'rh.tabGroups'
@@ -30,18 +33,18 @@ const share = (n: unknown) => (typeof n === 'number' && n >= 0.2 && n <= 0.8 ? n
 const sizes = saved(SIZES) as Partial<typeof EVEN> | null
 
 type Asking =
+  /** Which book to open, in a new tab or beside those on screen. */
+  | { kind: 'pick'; beside: boolean }
   | { kind: 'save' }
   | { kind: 'rename' | 'delete' | 'open'; group: TabGroup }
 
 export const tabs = $state({
-  now: mend(saved(TABS)),
+  now: ownBook ? list.NO_TABS : mend(saved(TABS)),
   groups: savedGroups(),
   /** The library is up, with the tabs in its bar. */
   library: true,
-  /** The next book opened in the library goes beside those on screen. */
-  beside: false,
   sizes: { x: share(sizes?.x), y: share(sizes?.y) },
-  /** What is being asked about a group (TabDialogs). */
+  /** What is being asked, about a new tab or a group (TabDialogs). */
   asking: null as Asking | null,
   /** The book being read aloud: one at a time. */
   voice: '',
@@ -50,17 +53,27 @@ export const tabs = $state({
 /** The windows whose top bar has no room for the tabs: they have a row of their own under it. */
 export const TABS_BELOW = 'max-width: 900px'
 
-/** Books open in tabs in this window. One in a window of its own has the book alone. */
-export const tabbed = () => settings.tabs && !ownBook
+/** Books open in tabs. */
+export const tabbed = () => settings.tabs
+
+/** What there is to show: the tabs, or without them the one book. */
+const showing = $derived.by((): Tabs => {
+  const id = tabs.now.active
+  return settings.tabs || !id ? tabs.now : { open: [id], panes: [id], active: id }
+})
+export const view = () => showing
+/** A book is on screen, not the library. */
+export const isReading = () => !tabs.library && showing.panes.length > 0
 
 /** Every book of the library by its id, as it was last looked at. */
 let books = $state.raw(new Map<string, Book>())
 export const bookOf = (id: string) => books.get(id)
+export const allBooks = () => [...books.values()]
 
 function set(now: Tabs) {
   tabs.now = now
   if (!now.open.length) tabs.library = true
-  localStorage.setItem(TABS, JSON.stringify(now))
+  if (!ownBook) localStorage.setItem(TABS, JSON.stringify(now))
 }
 const change = (f: (t: Tabs) => Tabs) => set(f($state.snapshot(tabs.now)))
 
@@ -91,11 +104,11 @@ export function setGoTo(f: NonNullable<typeof goTo>) {
   return () => void (goTo === f && (goTo = null))
 }
 
-/** Open a book in a tab, or go to its tab. `beside`: next to the books on screen. */
-export function openTab(book: Book, at: string | null = null, beside = tabs.beside) {
+/** Open a book in a tab, or go to its tab. `beside`: next to the books on screen. Without tabs, in place of the last one. */
+export function openTab(book: Book, at: string | null = null, beside = false) {
   if (!books.has(book.id)) books = new Map(books).set(book.id, book)
-  tabs.beside = false
-  change((t) => (beside ? list.showBeside(t, book.id) : list.show(t, book.id)))
+  if (tabbed()) change((t) => (beside ? list.showBeside(t, book.id) : list.show(t, book.id)))
+  else closeOthers(book.id)
   if (at && !goTo?.(book.id, at)) places.set(book.id, at)
   tabs.library = false
 }
@@ -110,13 +123,12 @@ export function takeBarUp() {
 
 export function pickTab(id: string) {
   barUp = !tabs.library
-  tabs.beside = false
   change((t) => list.show(t, id))
   tabs.library = false
 }
 /** This one of those on screen is the one in use. */
 export function activate(id: string) {
-  if (tabs.now.active !== id && tabs.now.panes.includes(id)) change((t) => ({ ...t, active: id }))
+  if (tabbed() && tabs.now.active !== id && tabs.now.panes.includes(id)) change((t) => ({ ...t, active: id }))
 }
 export function besideTab(id: string) {
   barUp = true
@@ -140,11 +152,9 @@ export const closeAll = () => set(list.NO_TABS)
 export function stepTab(by: number) {
   change((t) => list.step(t, by))
 }
-/** Pick another book in the library, to go beside those on screen. */
-export function pickBeside() {
-  tabs.beside = true
-  tabs.library = true
-}
+export const moveTab = (id: string, to: number) => change((t) => list.move(t, id, to))
+/** Another book from the library, picked over this one. */
+export const askForBook = (beside = false) => void (tabs.asking = { kind: 'pick', beside })
 
 /** The size the first of two gets, from 0 to 1, across (`x`) or down (`y`). */
 export function resize(which: 'x' | 'y', to: number) {
@@ -158,6 +168,10 @@ function keepGroups(groups: TabGroup[]) {
   tabs.groups = groups
   localStorage.setItem(GROUPS, JSON.stringify(groups))
 }
+// Saved in another window.
+addEventListener('storage', (e) => {
+  if (e.key === GROUPS) tabs.groups = savedGroups()
+})
 /** The group the tabs are just now, if they are one. */
 export const groupNow = () => tabs.groups.find((g) => list.isGroup(tabs.now, g))
 /** The group most of whose books are open: what "save the changes" is for, when the tabs are not just that group. */
@@ -182,7 +196,6 @@ export function openGroup(g: TabGroup, sure = false) {
   const now = list.openGroup($state.snapshot(g), (id) => books.has(id))
   if (!now.open.length) return
   barUp = !tabs.library
-  tabs.beside = false
   set(now)
   tabs.library = false
 }

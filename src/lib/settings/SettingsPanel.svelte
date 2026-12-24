@@ -70,7 +70,7 @@
   type Section =
     | 'pdf' | 'theme' | 'highlights' | 'css' | 'font' | 'spacing' | 'layout' | 'buttons' | 'margins'
     | 'library' | 'reminder' | 'lookup' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'update' | 'about'
-    | 'language' | 'voices' | 'footer' | 'plugins'
+    | 'language' | 'voices' | 'footer' | 'plugins' | 'tabs'
   interface TabInfo { id: Tab; label: string; icon: IconName; about?: string; sections: Section[] }
   /** Colours offered for the sentence being read aloud; the picker next to them takes any. */
   const ALOUD_COLORS = ['#ffc400', '#4fb866', '#4a95ee', '#ec5f95', '#ff8a3d', '#9a78e8']
@@ -80,7 +80,7 @@
     { id: 'text', label: t('set.tabText'), icon: 'font', sections: ['font', 'spacing'] },
     { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', sections: ['pdf', 'layout', 'margins', 'footer', 'buttons'] },
     { id: 'highlights', label: t('set.tabSelection'), icon: 'marker', sections: ['highlights', 'lookup'] },
-    { id: 'screen', label: t('set.tabScreen'), icon: 'screen', sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
+    { id: 'screen', label: t('set.tabScreen'), icon: 'screen', sections: ['tabs', 'brightness', 'awake', 'fullscreen', 'motion'] },
   ]
   const PAGE_TABS: TabInfo[] = [
     { id: 'theme', label: t('set.tabAppearance'), icon: 'palette', about: t('set.aboutAppearance'), sections: ['language', 'theme', 'highlights'] },
@@ -239,6 +239,11 @@
   const DETAILS_CHOICES = DETAILS_TO_FILE.map((id) => ({ id, label: t(`set.detailsToFile.${id}`) }))
 </script>
 
+<!-- With tabs, the library opens books in them, not in windows of their own. -->
+{#snippet inTabs()}
+  {@render toggle(t('set.tabs'), settings.tabs, (tabs) => updateSettings(tabs ? { tabs, bookWindows: false } : { tabs }))}
+  <p class="note">{t('set.tabsNote')}</p>
+{/snippet}
 {#snippet toggle(label: string, checked: boolean, onChange: (checked: boolean) => void)}
   <label class="switch">
     <span>{label}</span>
@@ -664,9 +669,7 @@
       {:else}
         {@render toggle(t('set.showContinue'), settings.showContinue, (showContinue) => updateSettings({ showContinue }))}
       {/if}
-      <!-- In tabs or in windows, not both. -->
-      {@render toggle(t('set.tabs'), settings.tabs, (tabs) => updateSettings(tabs ? { tabs, bookWindows: false } : { tabs }))}
-      <p class="note">{t('set.tabsNote')}</p>
+      {@render inTabs()}
       {#if canOpenWindows}
         {@render toggle(t('set.ownWindow'), settings.bookWindows, (bookWindows) => updateSettings(bookWindows ? { bookWindows, tabs: false } : { bookWindows }))}
         <p class="note">{t('set.ownWindowNote')}</p>
@@ -681,6 +684,7 @@
   {#if show('sync')}<SyncSection />{/if}
   {#if show('plugins')}{#if page}<PluginsSection />{:else}<PluginsInBook />{/if}{/if}
 
+  {#if show('tabs')}<section><h3>{t('set.tabsTitle')}</h3>{@render inTabs()}</section>{/if}
   {#if show('brightness')}
   <section>
     <h3>{t('set.brightness')}</h3>

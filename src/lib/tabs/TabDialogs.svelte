@@ -2,14 +2,21 @@
   import { t } from '../i18n'
   import FolderNameDialog from '../library/FolderNameDialog.svelte'
   import ConfirmDialog from '../ui/ConfirmDialog.svelte'
-  import { deleteGroup, openGroup, renameGroup, saveGroup, tabs } from './tabs.svelte'
+  import PickBook from './PickBook.svelte'
+  import { deleteGroup, openGroup, openTab, renameGroup, saveGroup, tabs } from './tabs.svelte'
 
-  // What the groups of tabs ask: a name, or whether to go ahead.
+  // What the tabs ask: which book to open, a group's name, or whether to go ahead.
   const asking = $derived(tabs.asking)
   const done = () => (tabs.asking = null)
 </script>
 
-{#if asking?.kind === 'save'}
+{#if asking?.kind === 'pick'}
+  <PickBook
+    title={asking.beside ? t('tab.beside') : t('tab.new')}
+    onPick={(book) => (openTab(book, null, asking.beside), done())}
+    onClose={done}
+  />
+{:else if asking?.kind === 'save'}
   <FolderNameDialog
     title={t('tab.newGroup')}
     confirmLabel={t('ui.save')}
@@ -42,7 +49,7 @@
     altLabel={t('tab.saveGroup')}
     altDanger={false}
     onAlt={() => (tabs.asking = { kind: 'save' })}
-    onConfirm={() => (done(), openGroup(asking.group, true))}
+    onConfirm={() => (openGroup(asking.group, true), done())}
     onCancel={done}
   />
 {/if}

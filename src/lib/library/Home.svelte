@@ -52,7 +52,7 @@
   import { remindAbout } from '../settings/reminder'
   import { MediaQuery } from 'svelte/reactivity'
   import TabBar from '../tabs/TabBar.svelte'
-  import { bookOf, learn, pickTab, tabbed, tabs, TABS_BELOW } from '../tabs/tabs.svelte'
+  import { learn, tabbed, tabs, TABS_BELOW } from '../tabs/tabs.svelte'
   import PullToSync from '../sync/PullToSync.svelte'
   import { sync, autoSync, syncNow, syncSetUp, loadSyncStatus } from '../sync/sync.svelte'
   import { pins, isPinned, togglePin } from './pins.svelte'
@@ -664,12 +664,6 @@
 
 <div class="home" bind:this={home}>
   {#if isMobile && page === 'library'}<PullToSync {say} />{/if}
-  {#if tabs.beside && tabs.now.active}
-    <p class="pick-beside" role="status">
-      <span>{t('tab.pickBeside', { title: bookOf(tabs.now.active)?.title ?? '' })}</span>
-      <button class="ghost" onclick={() => pickTab(tabs.now.active!)}>{t('ui.cancel')}</button>
-    </p>
-  {/if}
   {#key page}
     <!-- Notes and settings come from the right; the library comes back from the left. -->
     <div
@@ -1006,13 +1000,6 @@
 {/if}
 
 <style>
-  /* Choosing the book to go beside those on screen. */
-  .pick-beside {
-    display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0 0 1rem; padding: 0.35rem 0.4rem 0.35rem 0.9rem;
-    border-radius: 12px; font-size: 0.9rem; background: color-mix(in srgb, var(--accent) 14%, transparent);
-  }
-  .pick-beside span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pick-beside button { flex-shrink: 0; }
   .bar-count { color: var(--muted); font-size: 0.85rem; font-family: system-ui, sans-serif; font-variant-numeric: tabular-nums; }
   /* The scrollbar's room is always reserved, so the page does not shift sideways when it grows tall enough to need one. */
   .home { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; padding: 1.5rem 2rem 3rem; overflow-x: hidden; }

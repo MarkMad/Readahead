@@ -1,31 +1,37 @@
 <script lang="ts">
   import { t } from '../i18n'
-  import { onMount, tick } from 'svelte'
+  import { onMount, tick, untrack } from 'svelte'
   import { getCurrentWindow } from '@tauri-apps/api/window'
-  import Reader from './Reader.svelte'
   import TitleBar from '../ui/TitleBar.svelte'
   import EmptyState from '../ui/EmptyState.svelte'
-  import { listBooks, progressSaved, type Book } from '../library/library'
+  import { progressSaved } from '../library/library'
   import { openInWindow, ownBook, showLibrary } from '../platform/bookWindows'
   import PluginHost from '../plugins/PluginHost.svelte'
   import { pluginsHere } from '../plugins/plugins'
   import { setOpener } from '../plugins/reading'
+  import TabDialogs from '../tabs/TabDialogs.svelte'
+  import TabView from '../tabs/TabView.svelte'
+  import { bookOf, isReading, learnAgain, openTab, tabbed, tabs } from '../tabs/tabs.svelte'
 
-  // A book in a window of its own (book_window.rs): only the reader. Leaving the book closes the window and brings the
-  // library forward.
+  // A book in a window of its own (book_window.rs): only the reader, with the other books opened in tabs here. Leaving it
+  // closes the window and brings the library forward.
   const start = ownBook!
   const win = getCurrentWindow()
-  let book = $state<Book | null>(null)
   let missing = $state(false)
-  let startAt = $state(start.at)
-  // The library asked for another place in the book (a note): the reader opens it again there.
-  let opened = $state(0)
+  let opened = $state(false)
+  let closing = false
+  /** The window's own book, at a place in it or where it was left. */
+  function show(at: string | null) {
+    const book = bookOf(start.id)
+    if (book) openTab(book, at)
+    return !!book
+  }
 
   onMount(() => {
-    listBooks().then(
-      (books) => {
-        book = books.find((b) => b.id === start.id) ?? null
-        missing = !book
+    learnAgain().then(
+      () => {
+        opened = show(start.at)
+        missing = !opened
       },
       (e) => {
         console.error(e)
@@ -34,21 +40,25 @@
     )
     // The reader goes before the window does, so where the book was left is saved.
     const offClose = win.onCloseRequested(async () => {
-      book = null
+      closing = true
+      tabs.library = true
       await tick()
       await progressSaved()
     })
-    const offGoTo = win.listen<string>('book-go-to', (e) => {
-      startAt = e.payload
-      opened++
-    })
+    // The library asked for another place in the book (a note).
+    const offGoTo = win.listen<string>('book-go-to', (e) => void show(e.payload))
     return () => {
       offClose.then((off) => off())
       offGoTo.then((off) => off())
     }
   })
 
-  onMount(() => setOpener((b, at) => void openInWindow(b, at).catch(console.error)))
+  onMount(() => setOpener((b, at) => (tabbed() ? openTab(b, at) : void openInWindow(b, at).catch(console.error))))
+
+  // The last tab was closed.
+  $effect(() => {
+    if (opened && !isReading()) untrack(() => void (closing || win.close()))
+  })
 
   async function back() {
     await showLibrary().catch(console.error)
@@ -57,10 +67,8 @@
 </script>
 
 <main>
-  {#if book}
-    {#key opened}
-      <Reader {book} {startAt} onBack={back} />
-    {/key}
+  {#if isReading()}
+    <TabView onLibrary={back} />
   {:else if missing}
     <TitleBar />
     <EmptyState
@@ -72,6 +80,7 @@
       onAction={back}
     />
   {/if}
+  {#if tabs.asking}<TabDialogs />{/if}
   {#if pluginsHere}<PluginHost />{/if}
 </main>
 

@@ -79,6 +79,14 @@ export function step(t: Tabs, by: number): Tabs {
   return show(t, t.open[(t.open.indexOf(t.active) + by + n) % n]!)
 }
 
+/** Put a tab at another place in the order. */
+export function move(t: Tabs, id: string, to: number): Tabs {
+  if (!t.open.includes(id)) return t
+  const open = t.open.filter((o) => o !== id)
+  open.splice(Math.max(0, to), 0, id)
+  return { ...t, open }
+}
+
 /** Without the books that are gone from the library. */
 export const only = (t: Tabs, has: (id: string) => boolean): Tabs =>
   t.open.filter((id) => !has(id)).reduce((now, id) => close(now, id), t)

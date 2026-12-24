@@ -10,6 +10,7 @@
   let {
     book,
     narrow = false,
+    atOnce = false,
     visible,
     settingsOpen,
     canGoBack,
@@ -33,6 +34,8 @@
     book: Book
     /** The book has too little width for the three parts side by side. */
     narrow?: boolean
+    /** Come up without moving. */
+    atOnce?: boolean
     visible: boolean
     settingsOpen: boolean
     canGoBack: boolean
@@ -60,6 +63,7 @@
   bind:this={el}
   class:visible
   class:narrow
+  class:at-once={atOnce}
   class:settings={settingsOpen}
   role="toolbar"
   tabindex="-1"
@@ -118,6 +122,7 @@
     transition: opacity 150ms ease, transform 150ms ease;
   }
   .controls.visible { opacity: 1; transform: none; pointer-events: auto; }
+  .controls.at-once { transition: none; }
   /* Three parts: history at the left, the progress line exactly in the middle, the page and settings at the right. */
   .labels {
     display: grid; grid-template-columns: minmax(0, 1fr) min(520px, 100% - 380px) minmax(0, 1fr);

@@ -1,13 +1,17 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte'
+  import { MediaQuery } from 'svelte/reactivity'
   import { fade } from 'svelte/transition'
   import { t } from '../i18n'
   import { coverUrl, type Book } from '../library/library'
   import { isMobile } from '../platform/platform'
   import Reader from '../reader/Reader.svelte'
+  import { readerBar } from '../reader/readerBar.svelte'
   import { animDuration } from '../ui/motion'
+  import TitleBar from '../ui/TitleBar.svelte'
+  import TabBar from './TabBar.svelte'
   import { places, type Place } from './tabList'
-  import { activate, bookOf, closeTab, EVEN, learnAgain, resize, setGoTo, stepTab, takePlace, tabs } from './tabs.svelte'
+  import { activate, askForBook, bookOf, closeTab, EVEN, learnAgain, resize, setGoTo, stepTab, tabbed, TABS_BELOW, takePlace, tabs, view } from './tabs.svelte'
 
   // The books on screen: one, or up to four side by side. The readers of tabs gone back to often are kept, out of sight,
   // so that going between two books does not open them again each time.
@@ -38,15 +42,16 @@
   let turn = 0
   async function follow() {
     const mine = ++turn
-    const wanted = [...tabs.now.panes]
-    const active = tabs.now.active
+    const wanted = [...view().panes]
+    const active = view().active
     if (wanted.some((id) => !readers.some((r) => r.book.id === id))) {
       await learnAgain().catch(console.error)
       if (mine !== turn) return
     }
-    lately = [...new Set([...(active ? [active] : []), ...wanted, ...lately])].filter((id) => tabs.now.open.includes(id))
+    lately = [...new Set([...(active ? [active] : []), ...wanted, ...lately])].filter((id) => view().open.includes(id))
     const keep = lately.slice(0, Math.max(wanted.length, MOST_READERS))
-    const stay = readers.filter((r) => keep.includes(r.book.id))
+    // The one in use stays until the next has taken over: its buttons are in the bar.
+    const stay = readers.filter((r) => keep.includes(r.book.id) || r.book.id === lead)
     const come = wanted.filter((id) => !stay.some((r) => r.book.id === id) && bookOf(id))
     readers = [...stay, ...come.map((id) => ({ book: bookOf(id)!, at: takePlace(id), place: places(1, true)[0]!, up: false }))]
     panes = wanted
@@ -54,11 +59,14 @@
     if (lead !== active) {
       lead = null
       await tick()
-      if (mine === turn) lead = active
+      if (mine !== turn) return
+      lead = active
+      await tick()
     }
+    if (mine === turn && readers.some((r) => !keep.includes(r.book.id))) readers = readers.filter((r) => keep.includes(r.book.id))
   }
   $effect(() => {
-    void tabs.now
+    void view()
     untrack(() => void follow())
   })
   // Out of sight a reader keeps the place it had, if there still is one: another size would lay the book out again.
@@ -84,15 +92,24 @@
     }),
   )
 
-  /** Ctrl+Tab and Ctrl+Shift+Tab go round the tabs, Ctrl+W closes one. Says whether the key was one of these. */
+  /** Ctrl+Tab and Ctrl+Shift+Tab go round the tabs, Ctrl+T opens one, Ctrl+W closes one. Says whether the key was one of these. */
   function tabKey(e: KeyboardEvent) {
-    if (!e.ctrlKey || e.altKey || e.metaKey) return false
+    if (!tabbed() || !e.ctrlKey || e.altKey || e.metaKey) return false
     if (e.key === 'Tab') stepTab(e.shiftKey ? -1 : 1)
+    else if (e.code === 'KeyT' && !e.shiftKey) askForBook()
     else if (e.code === 'KeyW' && lead) closeTab(lead)
     else return false
     e.preventDefault()
     return true
   }
+
+  const tabsBelow = new MediaQuery(TABS_BELOW)
+  const parts = $derived(readerBar.parts)
+  // The readers go with this view, and their buttons with them.
+  onMount(() => () => {
+    readerBar.parts = null
+    readerBar.up = false
+  })
 
   let grid: HTMLDivElement
   /** Where the line between two is while it is dragged, from 0 to 1. The books are laid out again only at the end. */
@@ -143,6 +160,22 @@
     onkeydown={(e) => nudge(e, which)}
   ></div>
 {/snippet}
+
+{#snippet tabLine()}<TabBar />{/snippet}
+{#snippet tabRow()}<TabBar row />{/snippet}
+{#if parts}
+  <TitleBar
+    brand={false}
+    reveal={readerBar.up}
+    overlay
+    fullscreenButton={false}
+    leading={parts.leading}
+    actions={parts.actions}
+    onleave={parts.onleave}
+    middle={parts.middle ?? (tabbed() && !tabsBelow.current ? tabLine : undefined)}
+    below={tabbed() && tabsBelow.current && !parts.middle ? tabRow : undefined}
+  />
+{/if}
 
 <div
   class="panes"
