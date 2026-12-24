@@ -76,6 +76,19 @@ jobs:
           APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
         run: node scripts/ios-project.mjs
 
+      # Xcode runs cargo, and Tauri passes only a few variables on to it, not ours: cargo has to set them itself.
+      - name: Give the build the Google sign-in
+        env:
+          READAHEAD_GOOGLE_CLIENT_ID: ${{ secrets.READAHEAD_GOOGLE_CLIENT_ID }}
+          READAHEAD_GOOGLE_CLIENT_SECRET: ${{ secrets.READAHEAD_GOOGLE_CLIENT_SECRET }}
+        run: |
+          {
+            echo '[env]'
+            echo "READAHEAD_GOOGLE_CLIENT_ID = \"$READAHEAD_GOOGLE_CLIENT_ID\""
+            echo "READAHEAD_GOOGLE_CLIENT_SECRET = \"$READAHEAD_GOOGLE_CLIENT_SECRET\""
+            echo "VITE_READAHEAD_STORE = \"$VITE_READAHEAD_STORE\""
+          } >> "${CARGO_HOME:-$HOME/.cargo}/config.toml"
+
       - name: Build
         env:
           APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
@@ -83,13 +96,17 @@ jobs:
           IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
           IOS_MOBILE_PROVISION: ${{ secrets.IOS_MOBILE_PROVISION }}
           READAHEAD_GOOGLE_CLIENT_ID: ${{ secrets.READAHEAD_GOOGLE_CLIENT_ID }}
-          READAHEAD_GOOGLE_CLIENT_SECRET: ${{ secrets.READAHEAD_GOOGLE_CLIENT_SECRET }}
         run: |
           # App Store Connect wants a higher number for every upload, also of the same version.
           build=$((GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))
           npx tauri ios build --ci --export-method app-store-connect \
             --config "{\"bundle\":{\"iOS\":{\"bundleVersion\":\"$build\"}}}"
           ipa=$(find src-tauri/gen/apple/build -name '*.ipa' | head -n 1)
+          unzip -q "$ipa" -d unpacked
+          # Without it, the app asks people for a Google client of their own to sync with Drive.
+          if ! grep -qaF -- "$READAHEAD_GOOGLE_CLIENT_ID" unpacked/Payload/Readahead.app/Readahead; then
+            echo "::error::The Google sign-in is not in the app."; exit 1
+          fi
           version=$(node -p "require('./package.json').version")
           cp "$ipa" "Readahead-v$version-$build-appstore.ipa"
 

@@ -19,7 +19,7 @@
   } from './sync.svelte'
   import { onMount } from 'svelte'
   import Icon from '../ui/Icon.svelte'
-  import { isWeb } from '../platform/platform'
+  import { isMobile, isWeb } from '../platform/platform'
 
   /** Adding a place: choosing its kind, or filling in what a kind needs. */
   let adding = $state<'choose' | 'own' | 'webdav' | null>(null)
@@ -146,14 +146,17 @@
           </span>
           <Icon name="chevron" size={16} />
         </button>
-        <button class="choice" onclick={pickFolder} disabled={sync.busy}>
-          <span class="badge"><Icon name="folder" size={22} /></span>
-          <span class="who">
-            <strong>{t('sync.aFolder')}</strong>
-            <span class="sub">{t('sync.folderSub')}</span>
-          </span>
-          <Icon name="chevron" size={16} />
-        </button>
+        <!-- A phone has no way to pick a folder (tauri-plugin-dialog). -->
+        {#if !isMobile}
+          <button class="choice" onclick={pickFolder} disabled={sync.busy}>
+            <span class="badge"><Icon name="folder" size={22} /></span>
+            <span class="who">
+              <strong>{t('sync.aFolder')}</strong>
+              <span class="sub">{t('sync.folderSub')}</span>
+            </span>
+            <Icon name="chevron" size={16} />
+          </button>
+        {/if}
       {/if}
       {#if places.length}
         <div class="actions"><button onclick={back} disabled={sync.busy}>{t('ui.back')}</button></div>

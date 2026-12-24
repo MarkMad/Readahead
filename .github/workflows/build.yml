@@ -180,19 +180,34 @@ jobs:
       - name: Make the Xcode project
         run: node scripts/ios-project.mjs
 
-      - name: Build
+      # Xcode runs cargo, and Tauri passes only a few variables on to it, not ours: cargo has to set them itself.
+      - name: Give the build the Google sign-in
         env:
           READAHEAD_GOOGLE_CLIENT_ID: ${{ secrets.READAHEAD_GOOGLE_CLIENT_ID }}
           READAHEAD_GOOGLE_CLIENT_SECRET: ${{ secrets.READAHEAD_GOOGLE_CLIENT_SECRET }}
+        run: |
+          {
+            echo '[env]'
+            echo "READAHEAD_GOOGLE_CLIENT_ID = \"$READAHEAD_GOOGLE_CLIENT_ID\""
+            echo "READAHEAD_GOOGLE_CLIENT_SECRET = \"$READAHEAD_GOOGLE_CLIENT_SECRET\""
+          } >> "${CARGO_HOME:-$HOME/.cargo}/config.toml"
+
+      - name: Build
         run: npx tauri ios build --ci --no-sign
 
       - name: Check it and name it
+        env:
+          READAHEAD_GOOGLE_CLIENT_ID: ${{ secrets.READAHEAD_GOOGLE_CLIENT_ID }}
         run: |
           version=$(node -p "require('./package.json').version")
           ipa=$(find src-tauri/gen/apple/build -name '*.ipa' | head -n 1)
           unzip -q "$ipa" -d unpacked
           app=unpacked/Payload/Readahead.app
           lipo "$app/Readahead" -verify_arch arm64
+          # Without it, the app asks people for a Google client of their own to sync with Drive.
+          if ! grep -qaF -- "$READAHEAD_GOOGLE_CLIENT_ID" "$app/Readahead"; then
+            echo "::error::The Google sign-in is not in the app."; exit 1
+          fi
           # AltStore refuses an app whose version is not the one its source names.
           found=$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")
           if [ "$found" != "$version" ]; then echo "::error::The app says version $found, not $version."; exit 1; fi

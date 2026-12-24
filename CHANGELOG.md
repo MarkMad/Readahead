@@ -21,6 +21,7 @@ each with a list.
 
 - Scanned PDFs whose pages are JPEG 2000 pictures no longer show as white pages.
 - Pinching zooms a PDF or a comic with a finger on each of two pages side by side, as on a phone on its side.
+- On iPhone and iPad, sync with Google Drive signs in right away, without asking for a client ID and secret.
 
 ## 0.16.0 — 2026-12-23
 
