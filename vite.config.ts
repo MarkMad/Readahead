@@ -66,7 +66,7 @@ const version = JSON.parse(readFileSync(resolve('package.json'), 'utf8')).versio
 // web build has it; the address is where the site lives (READAHEAD_WEB_URL says otherwise), as the picture has to be
 // given by its full address.
 function webPreview(): Plugin {
-  const site = (process.env.READAHEAD_WEB_URL ?? 'https://readahead.someshelf.com').replace(/\/$/, '')
+  const site = (process.env.READAHEAD_WEB_URL ?? 'https://online.readaheadnow.com').replace(/\/$/, '')
   const title = 'Readahead :: Your way to read anything'
   const text = 'An ebook reader in your browser: EPUB, PDF, MOBI, FB2, comics and Word files. Your books, place and notes stay with you and sync through your own Google Drive.'
   const alt = 'Readahead: your way to read anything, with the library open beside it'

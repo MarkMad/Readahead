@@ -89,8 +89,8 @@ Readahead, your way to read anything, beside two phones showing the library and 
 - **Category:** Books & Reference
 - **Tags:** Ebook reader, Books, Reading
 - **Contact email:** (required: your support address)
-- **Website:** https://timurcravtov.github.io/Readahead/
-- **Privacy policy:** https://timurcravtov.github.io/Readahead/privacy.html
+- **Website:** https://readaheadnow.com/
+- **Privacy policy:** https://readaheadnow.com/privacy.html
 - **Content rating:** answer the questionnaire; the app has no user-to-user content, ads or purchases (expect "Everyone").
 - **Ads:** No. **In-app purchases:** No.
 
@@ -195,8 +195,8 @@ Leave it empty for the first submission. For later ones, paste that version's no
 - **Copyright and trademark info:** © 2026 Timur Cravtov
 - **Developed by:** Timur Cravtov
 - **Applicable license terms:** GNU General Public License 3.0 or later, https://github.com/TimurCravtov/Readahead/blob/main/LICENSE
-- **Privacy policy:** https://timurcravtov.github.io/Readahead/privacy.html (required: the app connects to the
+- **Privacy policy:** https://readaheadnow.com/privacy.html (required: the app connects to the
   internet and to Google Drive)
-- **Website:** https://timurcravtov.github.io/Readahead/
+- **Website:** https://readaheadnow.com/
 - **Support contact:** https://github.com/TimurCravtov/Readahead/issues
 - **System requirements:** Windows 10 or 11, 64-bit.

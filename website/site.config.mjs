@@ -5,13 +5,13 @@
 // {{webApp}}, {{plugins}} or {{issues}} instead of these addresses: they are filled in when the site is built.
 export default {
   /** The address the site is served at, with its folder if it has one, and no slash at the end. */
-  url: process.env.SITE_URL || 'https://timurcravtov.github.io/Readahead',
+  url: process.env.SITE_URL || 'https://readaheadnow.com',
   /** The GitHub repository: owner/name. Downloads come from its latest release. */
   repo: 'TimurCravtov/Readahead',
   /** The web version of the app. */
-  webApp: 'https://readahead.someshelf.com',
+  webApp: 'https://online.readaheadnow.com',
   /** The plugin store's website (its repository: TimurCravtov/ReadaheadPluginStore). */
-  plugins: 'https://timurcravtov.github.io/ReadaheadPluginStore',
+  plugins: 'https://plugins.readaheadnow.com',
   /** Where to support the project. */
   sponsor: 'https://github.com/sponsors/TimurCravtov',
   /** Google Search Console's proof that the site is ours (on the front address). Empty to leave it out. */
