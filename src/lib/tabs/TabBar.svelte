@@ -10,7 +10,7 @@
   import { dragTab, endDrag, tabDrag } from './tabDrag.svelte'
   import TabMenu from './TabMenu.svelte'
   import TabOrder from './TabOrder.svelte'
-  import { fit, MOST_PANES, openIn } from './tabList'
+  import { bookIn, copyNumber, fit, MOST_PANES, openIn, tabsOf } from './tabList'
   import {
     activate,
     askForBook,
@@ -19,6 +19,7 @@
     closeAll,
     closeOthers,
     closeTab,
+    copyTab,
     groupBooks,
     groupChanged,
     groupNow,
@@ -59,10 +60,14 @@
   const parts = $derived(fit(own.open, own.shown, width ? Math.min(MOST_SHOWN, Math.floor((width - TOOLS) / NARROWEST)) : 1))
   const room = $derived(now.panes.length < MOST_PANES)
   const titleOf = (id: string) => bookOf(id)?.title ?? '…'
-  /** Its format, when another open book has the same title (a PDF and the EPUB made of it). */
+  /** What tells it from the others of its name: its format, when another open book has the same title (a PDF and the EPUB
+   *  made of it), and which copy of the book it is. */
   function kindOf(id: string) {
     const book = bookOf(id)
-    return book && all.some((other) => other !== id && bookOf(other)?.title === book.title) ? book.format.toUpperCase() : ''
+    if (!book) return ''
+    const same = all.some((other) => bookIn(other) !== book.id && bookOf(other)?.title === book.title)
+    const copies = tabsOf(now, book.id).length > 1 && copyNumber(id) > 1
+    return [same && book.format.toUpperCase(), copies && copyNumber(id)].filter(Boolean).join(' ')
   }
   const nameOf = (id: string) => titleOf(id) + (kindOf(id) && ` (${kindOf(id)})`)
   const groups = $derived(tabs.groups.filter((g) => groupBooks(g).length))
@@ -236,6 +241,9 @@
   </TabMenu>
 {:else if bookMenu.id.startsWith('tab:') && own.open.includes(bookMenu.id.slice(4))}
   <TabMenu>
+    <button role="menuitem" onclick={tabAct(copyTab)}><Icon name="copy" /> {t('tab.copy')}</button>
+    {#if room}<button role="menuitem" onclick={tabAct((id) => copyTab(id, true))}><Icon name="panes" /> {t('tab.copyBeside')}</button>{/if}
+    <hr />
     {#if room && own.open.length > 1}
       <button role="menuitem" onclick={tabAct(besideTab)}><Icon name="panes" /> {t('tab.beside')}</button>
     {/if}

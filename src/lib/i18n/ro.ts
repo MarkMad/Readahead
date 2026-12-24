@@ -979,6 +979,8 @@ const ro: Messages = {
   "tab.new": "Filă nouă",
   "tab.isOpen": "Într-o filă",
   "tab.openFile": "Deschide un fișier…",
+  "tab.copy": "Duplică fila",
+  "tab.copyBeside": "Deschide o copie alături",
   "tab.close": "Închide fila",
   "tab.closeOthers": "Închide celelalte file",
   "tab.closeAll": "Închide toate filele",

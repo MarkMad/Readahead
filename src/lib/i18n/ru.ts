@@ -979,6 +979,8 @@ const ru: Messages = {
   "tab.new": "Новая вкладка",
   "tab.isOpen": "Во вкладке",
   "tab.openFile": "Открыть файл…",
+  "tab.copy": "Дублировать вкладку",
+  "tab.copyBeside": "Открыть копию рядом",
   "tab.close": "Закрыть вкладку",
   "tab.closeOthers": "Закрыть остальные вкладки",
   "tab.closeAll": "Закрыть все вкладки",
