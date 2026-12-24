@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { NO_TABS, close, fill, fit, isGroup, join, mend, move, only, openGroup, openIn, show, showAlone, showBeside, split, step } from '../src/lib/tabs/tabList.ts'
+import { NO_TABS, another, bookIn, close, copy, copyNumber, fill, fit, isGroup, join, mend, move, only, openGroup, openIn, show, showAlone, showBeside, split, step, tabOf, tabsOf } from '../src/lib/tabs/tabList.ts'
 
 /** of('aBc|D', 'D'): two panes, a capital for the tab that shows in each, and the active one. */
 const of = (panes, active) => ({
@@ -78,6 +78,31 @@ test('as many panes as asked for, as far as there are tabs', () => {
   assert.equal(fill(of('A|bC|D|E', 'e'), 2).active, 'e')
   assert.deepEqual(fill(of('A|bC|D', 'd'), 1), of('abcD', 'd'))
   assert.deepEqual(fill(NO_TABS, 3), NO_TABS)
+})
+
+test('copies of a book: which book, which copy, and the next free one', () => {
+  const t = { panes: [{ open: ['a', 'b', 'a~2'], shown: 'b' }, { open: ['a~3', 'c'], shown: 'a~3' }], active: 'b' }
+  assert.deepEqual(['a', 'a~2', 'a~12'].map(bookIn), ['a', 'a', 'a'])
+  assert.deepEqual(['a', 'a~2', 'a~12'].map(copyNumber), [1, 2, 12])
+  assert.deepEqual(tabsOf(t, 'a'), ['a', 'a~2', 'a~3'])
+  assert.equal(another(t, 'a'), 'a~4')
+  assert.equal(another(close(t, 'a~2'), 'a'), 'a~2')
+  assert.equal(another(close(t, 'a'), 'a'), 'a')
+  assert.equal(another(t, 'd'), 'd')
+})
+
+test('a book is gone to at the copy in use, or one on screen, or its first', () => {
+  const t = { panes: [{ open: ['a', 'b', 'a~2'], shown: 'b' }, { open: ['a~3', 'c'], shown: 'a~3' }], active: 'b' }
+  assert.equal(tabOf({ ...show(t, 'a~2') }, 'a'), 'a~2')
+  assert.equal(tabOf(t, 'a'), 'a~3')
+  assert.equal(tabOf(show(t, 'c'), 'a'), 'a')
+  assert.equal(tabOf(t, 'd'), 'd')
+})
+
+test('a copy comes right after its tab, or beside it', () => {
+  assert.deepEqual(copy(of('Abc|D', 'd'), 'b', 'b~2'), { panes: [{ open: ['a', 'b', 'b~2', 'c'], shown: 'b~2' }, { open: ['d'], shown: 'd' }], active: 'b~2' })
+  assert.deepEqual(split(of('A', 'a'), 'a~2', 0), { panes: [{ open: ['a'], shown: 'a' }, { open: ['a~2'], shown: 'a~2' }], active: 'a~2' })
+  assert.deepEqual(mend({ panes: [{ open: ['a', 'a~2', 'a~2'], shown: 'a~2' }], active: 'a~2' }), { panes: [{ open: ['a', 'a~2'], shown: 'a~2' }], active: 'a~2' })
 })
 
 test('only one is left of all that are open', () => {

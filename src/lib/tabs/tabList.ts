@@ -1,7 +1,7 @@
 /**
  * Which books have a tab, and where on the screen: in one pane, or in up to four side by side. Each pane has tabs of its
- * own and shows one of them. A book has one tab at most, so a tab is known by its book's id. Nothing here changes what it
- * is given.
+ * own and shows one of them. A tab is known by its book's id. A copy, one more tab of a book that has one, is that id with
+ * a number: `id~2`. Nothing here changes what it is given.
  */
 export interface Pane {
   /** Its tabs, in order. */
@@ -32,6 +32,26 @@ export const shownIn = (t: Pick<Tabs, 'panes'>) => t.panes.map((p) => p.shown)
 /** The pane a book's tab is in, or -1. */
 export const paneOf = (t: Tabs, id: string | null) => t.panes.findIndex((p) => p.open.includes(id!))
 
+/** The book a tab is of. */
+export const bookIn = (id: string) => id.replace(/~\d+$/, '')
+/** Which copy of its book a tab is: 1 for the book's own. */
+export const copyNumber = (id: string) => Number(/~(\d+)$/.exec(id)?.[1] ?? 1)
+/** The tabs of a book. */
+export const tabsOf = (t: Pick<Tabs, 'panes'>, book: string) => openIn(t).filter((id) => bookIn(id) === book)
+/** The tab of a book to go to: the one in use, or one on screen, or its first. Its own id, if it has none. */
+export function tabOf(t: Tabs, book: string): string {
+  const its = tabsOf(t, book)
+  return [t.active, ...shownIn(t), ...its].find((id) => its.includes(id!)) ?? book
+}
+/** The id for one more tab of a book. */
+export function another(t: Pick<Tabs, 'panes'>, book: string): string {
+  const its = tabsOf(t, book)
+  if (!its.includes(book)) return book
+  let n = 2
+  while (its.includes(`${book}~${n}`)) n++
+  return `${book}~${n}`
+}
+
 const put = (list: string[], at: number, id: string) => [...list.slice(0, at), id, ...list.slice(at)]
 const setPane = (panes: Pane[], i: number, pane: Pane) => panes.map((p, n) => (n === i ? pane : p))
 
@@ -57,6 +77,14 @@ export function show(t: Tabs, id: string): Tabs {
   const here = Math.max(0, paneOf(t, t.active))
   const p = t.panes[here]!
   return { panes: setPane(t.panes, here, { open: put(p.open, p.open.indexOf(p.shown) + 1, id), shown: id }), active: id }
+}
+
+/** One more tab, `copy`, right after the tab `id` in its pane. It shows. */
+export function copy(t: Tabs, id: string, copy: string): Tabs {
+  const at = paneOf(t, id)
+  if (at < 0) return t
+  const p = t.panes[at]!
+  return { panes: setPane(t.panes, at, { open: put(p.open, p.open.indexOf(id) + 1, copy), shown: copy }), active: copy }
 }
 
 /** Show a book in a pane of its own before or after pane `at`, taking its tab along. As it was, if there is no room. */
