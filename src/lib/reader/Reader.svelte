@@ -721,7 +721,7 @@
 
   onMount(() => {
     // On the book's own area (not window), so pinching or wheel-zooming a panel or the picture viewer does not zoom the book behind it.
-    const offZoom = attachZoom(bookArea, zoomCtrl.zoomSteps)
+    const offZoom = attachZoom(bookArea, zoomCtrl.zoomSteps, undefined, { onPinching: zoomCtrl.holdStill })
     const offTheme = onThemeChange(() => view?.renderer.setStyles?.(pageStyles()))
     open().catch((e) => {
       error = String(e)
@@ -825,7 +825,7 @@
         doc,
         zoomCtrl.zoomSteps,
         (x, y) => toWindowPoint(doc, x, y),
-        { passive: v.isFixedLayout },
+        { passive: v.isFixedLayout, onPinching: zoomCtrl.holdStill },
       )
       doc.addEventListener('keydown', (ev) => ev.key === 'F11' && toggleFullscreen())
       pullMark.attachDoc(doc, v.isFixedLayout)

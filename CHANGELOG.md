@@ -22,7 +22,9 @@ each with a list.
 - Scanned PDFs whose pages are JPEG 2000 pictures no longer show as white pages.
 - Going on with a PDF in the scrolling view and scrolling back up no longer leaves the first pages empty.
 - Pinching zooms a PDF or a comic with a finger on each of two pages side by side, as on a phone on its side.
+- On iPhone and iPad, pinching to zoom a PDF no longer scrolls it as well, which made it jump between pages.
 - On iPhone and iPad, sync with Google Drive signs in right away, without asking for a client ID and secret.
+- On an iPad, the app is laid out for a touch screen, and leaves out what only a computer can do.
 
 ## 0.16.0 — 2026-12-23
 

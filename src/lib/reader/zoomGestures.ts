@@ -10,6 +10,8 @@
  * exactly, as browsers do.
  */
 
+import { isIos } from '../platform/platform'
+
 const WHEEL_STEP = 100 // wheel delta per step: a mouse notch is 100, so one step (a page grows by about a twentieth)
 const PINCH_STEP_WHEEL = 30 // wheel delta per step of a trackpad pinch
 const PINCH_MOST = 50 // a trackpad pinch moves the wheel by less than this at a time; a mouse notch by more
@@ -29,8 +31,12 @@ export function attachZoom(
   target: Window | Document | Element,
   onSteps: (steps: number, at: ZoomPoint, pinch?: number) => void,
   toWindow: (x: number, y: number) => ZoomPoint = (x, y) => ({ x, y }),
-  /** For a page whose CSS already turns off the browser's pinch (`touch-action`): touch moves never wait on this. */
-  { passive = false } = {},
+  {
+    /** For a page whose CSS already turns off the browser's pinch (`touch-action`): touch moves never wait on this. */
+    passive = false,
+    /** Two fingers are on the page: told again as they move. Only on an iPhone or iPad (see below). */
+    onPinching = () => {},
+  }: { passive?: boolean; onPinching?: () => void } = {},
 ): () => void {
   let pending = 0
   let spread = 1 // how much the fingers spread since the last report (1: no pinch)
@@ -82,14 +88,24 @@ export function attachZoom(
     const p = toWindow(here.clientX, here.clientY)
     return { x: p.x + (other.screenX - here.screenX) / 2, y: p.y + (other.screenY - here.screenY) / 2 }
   }
+  // Safari scrolls with two fingers even where `touch-action` leaves out pinching (WebKit bug 238543), and a page that is
+  // scrolled while it is zoomed jumps about. So there the listeners do hold up the browser, from the second finger on.
+  // Where one finger had it scrolling already it is past stopping from here, and `onPinching` has to.
+  if (isIos) passive = false
   const touchStart = (e: Event) => {
     const t = (e as TouchEvent).touches
     last = t.length === 2 ? distance(t) : 0
+    if (isIos && t.length === 2) hold(e)
+  }
+  const hold = (e: Event) => {
+    if (e.cancelable) e.preventDefault()
+    onPinching()
   }
   const touchMove = (e: Event) => {
     const t = (e as TouchEvent).touches
     if (t.length !== 2) return void (last = 0)
-    if (!passive) e.preventDefault() // no native pinch-zoom of the page
+    if (isIos) hold(e)
+    else if (!passive) e.preventDefault() // no native pinch-zoom of the page
     at = between(t)
     const d = distance(t)
     if (d > 0 && last) push(Math.log(d / last) / Math.log(PINCH_STEP), d / last)
@@ -98,7 +114,7 @@ export function attachZoom(
   const touchEnd = () => (last = 0)
 
   target.addEventListener('wheel', wheel, { passive: false })
-  target.addEventListener('touchstart', touchStart, { passive: true })
+  target.addEventListener('touchstart', touchStart, { passive: !isIos })
   target.addEventListener('touchmove', touchMove, { passive })
   target.addEventListener('touchend', touchEnd)
   target.addEventListener('touchcancel', touchEnd)

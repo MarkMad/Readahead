@@ -5,6 +5,7 @@ import type { ZoomPoint } from './zoomGestures'
 import { caretBox, frameRect, sleep } from './domGeom'
 
 const ZOOM_STEP = 1.06 // per step of a fixed page; a wheel notch is about three steps
+const HOLD = 350 // ms the page stays still after the fingers of a pinch last moved
 const GLIDE = 0.4 // share of the remaining way covered per frame (~100 ms for a wheel notch)
 
 /**
@@ -23,6 +24,7 @@ export function createZoomController(opts: {
   let textSteps = 0 // fractions of a step not yet applied to the font size
   let zoomTo: { zoom: number; at: ZoomPoint; fit: number; min: number; glide: boolean } | null = null
   let gliding = 0
+  let holding: ReturnType<typeof setTimeout> | undefined
 
   /** The middle of the reading area, for zooming with the keyboard. */
   function centre(): ZoomPoint {
@@ -182,6 +184,15 @@ export function createZoomController(opts: {
       .catch(console.error)
   }
 
+  /** A pinch on an iPhone or iPad: the page is not scrolled as well until the fingers rest or are gone (zoomGestures.ts). */
+  function holdStill() {
+    const v = opts.getView()
+    if (!v?.isFixedLayout) return
+    clearTimeout(holding)
+    v.renderer.style.overflow = 'hidden'
+    holding = setTimeout(() => (v.renderer.style.overflow = ''), HOLD)
+  }
+
   function resetZoom() {
     zoomChain = zoomChain
       .then(async () => {
@@ -216,6 +227,7 @@ export function createZoomController(opts: {
     },
     notePageZoom,
     zoomSteps,
+    holdStill,
     resetZoom,
     fitPage,
     destroy,
