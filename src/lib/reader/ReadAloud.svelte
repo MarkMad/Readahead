@@ -4,7 +4,8 @@
   import { TTS } from '../../../vendor/foliate-js/tts.js'
   import { textWalker } from '../../../vendor/foliate-js/text-walker.js'
   import Icon from '../ui/Icon.svelte'
-  import AloudPill, { formatRate, nextRatePreset } from './AloudPill.svelte'
+  import AloudPill, { formatRate } from './AloudPill.svelte'
+  import SpeedPanel from './SpeedPanel.svelte'
   import { speaker, baseLang, speaks, type Voice } from './speech'
   import { cleanSpeechText, detectLangFromText, normalizeLang, shouldMergeWithNext } from './speechText'
   import { voicesHere } from './voices.svelte'
@@ -26,6 +27,7 @@
     onClose,
     onSwitch,
     onPlace,
+    wordsAt,
   }: {
     view: FoliateView
     startAt?: Range | null
@@ -33,7 +35,9 @@
     /** A narrated book (EPUB 3 media overlays): go back to its recording, from the sentence being said. */
     onSwitch?: (from: Range | null) => void
     /** The sentence it has got to, and how fast the voice goes: for the time left to listen. */
-    onPlace?: (at: Range, pace: Pace) => void
+    onPlace?: (at: Range, pace: Pace, text?: string) => void
+    /** How many words a minute that is at a speed; null until it is known. */
+    wordsAt: (rate: number) => number | null
   } = $props()
 
   const voice = speaker()
@@ -81,7 +85,7 @@
   /** Mark the sentence being said, and bring it into view when the voice has gone past the page. */
   function highlight(range: Range) {
     saying = range
-    onPlace?.(range, pace())
+    onPlace?.(range, pace(), lines.map((l) => l.text).join(' '))
     const win = range.startContainer.ownerDocument?.defaultView as (Window & typeof globalThis) | null
     if (!win?.CSS?.highlights) return
     if (marked && marked !== win) (marked as Window & typeof globalThis).CSS.highlights.delete(MARK)
@@ -372,17 +376,13 @@
     { id: 'chapter', label: t('aloud.endChapter') },
   ]
 
-  // The panel with the voice, speed, pitch and sleep timer.
-  let panel = $state(false)
+  // The panel over the player: the voice, pitch and sleep timer with the speed, or the speed alone.
+  let panel = $state<'all' | 'speed' | null>(null)
   // While a slider is dragged it shows its value; the voice takes it when let go.
   let rateDraft = $state<number | null>(null)
   let pitchDraft = $state<number | null>(null)
   const rateShown = $derived(rateDraft ?? settings.speechRate)
   const pitchShown = $derived(pitchDraft ?? settings.speechPitch)
-  /** The rate button: the next of the usual speeds, back to the slowest after the fastest. */
-  function nextPreset() {
-    setRate(nextRatePreset(settings.speechRate))
-  }
   const fmtPitch = (p: number) => (Math.abs(p - 1) < 0.001 ? t('aloud.normal') : `${p > 1 ? '+' : '−'}${Math.round(Math.abs(p - 1) * 100)}%`)
   function setRate(r: number) {
     rateDraft = null
@@ -479,7 +479,9 @@
 
 <AloudPill label={t('aloud.label')}>
   {#snippet above()}
-    {#if panel && voice}
+    {#if panel === 'speed' && voice}
+      <SpeedPanel onRate={setRate} {wordsAt} />
+    {:else if panel && voice}
       <div class="panel" role="group" aria-label={t('aloud.settings')}>
         <div class="row">
           <span class="name">{t('aloud.voice')}</span>
@@ -530,9 +532,9 @@
       <Icon name={playing ? 'pause' : 'play'} size={18} />
     </button>
     <button onclick={() => sentence(1)} title={t('aloud.next')} aria-label={t('aloud.next')}><Icon name="chevron" size={18} /></button>
-    <button class="rate" onclick={nextPreset} title={t('aloud.speedTap')}>{formatRate(settings.speechRate)}</button>
+    <button class="rate" class:on={panel === 'speed'} onclick={() => (panel = panel === 'speed' ? null : 'speed')} title={t('aloud.speed')} aria-expanded={panel === 'speed'}>{formatRate(settings.speechRate)}</button>
     {#if sleep !== null}<span class="sleep" title={t('aloud.stopsThen')}>{sleep === 'chapter' ? t('aloud.endChapter') : left}</span>{/if}
-    <button class:on={panel} onclick={() => (panel = !panel)} title={t('aloud.panelTitle')} aria-label={t('aloud.settings')} aria-expanded={panel}>
+    <button class:on={panel === 'all'} onclick={() => (panel = panel === 'all' ? null : 'all')} title={t('aloud.panelTitle')} aria-label={t('aloud.settings')} aria-expanded={panel === 'all'}>
       <Icon name="sliders" size={16} />
     </button>
     {#if onSwitch}

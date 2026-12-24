@@ -2,7 +2,7 @@ import type { FoliateRelocate, FoliateView, PageInfo } from '../formats/foliate'
 import { settings } from '../settings/settings.svelte'
 import type { ScreenPages } from './pageinfo'
 import { readingPace, type Pace } from './pace.svelte'
-import { lettersBefore, lettersIn } from './textIndex'
+import { letters, lettersBefore, lettersIn, wordCount } from './textIndex'
 import { flattenToc } from './tocMetrics'
 
 /**
@@ -57,6 +57,9 @@ export function createReadingLeft(opts: {
   let left = $state.raw<Left>(NOTHING)
   /** What the voice has left to say, and how fast it goes. */
   let voice = $state.raw<{ chapter: number; book: number; pace: Pace } | null>(null)
+  /** The letters and words of what has been read aloud in this book, for how long its words are. */
+  let heard = $state.raw({ letters: 0, words: 0 })
+  let heardLast = ''
 
   /** In the order of the book. */
   let starts: Start[] = []
@@ -297,8 +300,12 @@ export function createReadingLeft(opts: {
     },
     /** The time from here on is not spent reading: a voice reads, or the app is out of sight. */
     interrupt: () => void (mark = null),
-    /** A voice is about to say `range`, going at `pace`. */
-    listen(range: Range, pace: Pace) {
+    /** A voice is about to say `range`, going at `pace`; `text` is the paragraph it is in, when that is known. */
+    listen(range: Range, pace: Pace, text = range.toString()) {
+      if (text !== heardLast) {
+        heardLast = text
+        heard = { letters: heard.letters + letters(text), words: heard.words + wordCount(text) }
+      }
       const doc = range.startContainer.ownerDocument
       const index = doc ? loaded.get(doc) : undefined
       if (!doc || index === undefined) return
@@ -309,6 +316,11 @@ export function createReadingLeft(opts: {
       voice = { chapter: between(here, next ? { index: next.index, at: next.at ?? 0 } : null), book: between(here, null), pace }
     },
     stopListening: () => void (voice = null),
+    /** How many words a minute the voice says at `rate`, to the nearest five; null when none is reading. */
+    wordsAt(rate: number): number | null {
+      if (!voice || !heard.words) return null
+      return Math.round((voice.pace.perSecond * rate * 60 * heard.words) / heard.letters / 5) * 5
+    },
     get chapterPages() {
       return left.chapterPages
     },

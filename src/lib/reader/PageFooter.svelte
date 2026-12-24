@@ -38,6 +38,7 @@
   })
 
   const listening = $derived(left.listening)
+  const perMinute = $derived(listening && left.wordsAt(settings.speechRate))
   function words(item: FooterItem): string {
     if (listening && (item === 'chapterTime' || item === 'bookTime')) return ''
     return footerText(item, {
@@ -66,10 +67,11 @@
   </div>
   {#if listening}
     <div class="place voice">
-      <Icon name="listen" size={14} />
-      <span class="words">
-        <FooterText text={t('foot.listening', { chapter: figure(formatMinutes(listening.chapter)), book: figure(formatMinutes(listening.book)) })} />
+      <span class="time">
+        <Icon name="listen" size={14} />
+        <span class="words"><FooterText text={t('foot.listening', { chapter: figure(formatMinutes(listening.chapter)), book: figure(formatMinutes(listening.book)) })} /></span>
       </span>
+      {#if perMinute}<span class="pace"><FooterText text={`·  ${t('foot.wordsMinute', { n: figure(String(perMinute)) })}`} /></span>{/if}
     </div>
   {:else if second}
     <div class="place"><span class="words"><FooterText text={second} /></span></div>
@@ -90,8 +92,11 @@
   .place { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
   .end { justify-content: flex-end; }
   .words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
-  .voice { grid-column: 2; gap: 0.4rem; animation: settle 260ms ease-out; }
+  /* The time left, and how many words a minute that is where there is room: on a second line, it is out of sight. */
+  .voice { grid-column: 2; flex-wrap: wrap; justify-content: center; column-gap: 0.4rem; height: 1.4em; line-height: 1.4; overflow: hidden; animation: settle 260ms ease-out; }
+  .time { display: flex; align-items: center; gap: 0.4rem; min-width: 0; max-width: 100%; }
   .voice :global(svg) { flex-shrink: 0; color: var(--accent); }
+  .pace { flex-shrink: 0; white-space: pre; }
   @keyframes settle { from { opacity: 0; translate: 0 4px; } }
   :global(html.no-motion) .voice { animation: none; }
 
@@ -105,5 +110,6 @@
   /* A phone or a narrow window has no room beside the listening time. */
   @container (max-width: 640px) {
     .listening .side { display: none; }
+    .voice { margin: 0 -0.8rem; }
   }
 </style>

@@ -2,7 +2,8 @@
   import { t } from '../i18n'
   import { onDestroy, onMount, untrack } from 'svelte'
   import Icon from '../ui/Icon.svelte'
-  import AloudPill, { formatRate, nextRatePreset } from './AloudPill.svelte'
+  import AloudPill, { formatRate } from './AloudPill.svelte'
+  import SpeedPanel from './SpeedPanel.svelte'
   import { settings, updateSettings, SPEECH_RATE } from '../settings/settings.svelte'
   import { userActive } from '../platform/keepAwake'
   import { paintAloud } from './aloudMark'
@@ -19,6 +20,7 @@
     onClose,
     onSwitch,
     onPlace,
+    wordsAt,
   }: {
     view: FoliateView
     /** Where to start (text picked on the page, or where the synthetic voice was); else the page on screen. */
@@ -28,6 +30,8 @@
     onSwitch: (from: Range | null) => void
     /** The passage it has got to, and how fast the narrator goes: for the time left to listen. */
     onPlace?: (at: Range, pace: Pace) => void
+    /** How many words a minute that is at a speed; null until it is known. */
+    wordsAt: (rate: number) => number | null
   } = $props()
 
   const overlay = untrack(() => view.mediaOverlay!)
@@ -144,10 +148,8 @@
     overlay.setRate(rate())
   }
 
-  /** The rate button: the next of the usual speeds, back to the slowest after the fastest. */
-  function nextPreset() {
-    setRate(nextRatePreset(settings.speechRate))
-  }
+  /** The speeds, over the player. */
+  let speeds = $state(false)
 
   /** The colour of the mark on every page of the book that is open (a new page has none until the next sentence). */
   const paint = () => view.renderer.getContents?.().forEach((c) => paintAloud(c.doc, settings.aloudColor))
@@ -222,13 +224,14 @@
       </div>
     {/if}
     {#if note}<p class="msg" role="status">{note}</p>{/if}
+    {#if speeds}<SpeedPanel onRate={setRate} {wordsAt} />{/if}
   {/snippet}
   <button onclick={() => overlay.prev()} title={t('aloud.prev')} aria-label={t('aloud.prev')}><Icon name="back" size={18} /></button>
   <button class="main" onclick={() => (playing ? pause() : play())} title={playing ? t('aloud.pause') : t('aloud.play')} aria-label={playing ? t('aloud.pause') : t('aloud.play')}>
     <Icon name={playing ? 'pause' : 'play'} size={18} />
   </button>
   <button onclick={() => overlay.next()} title={t('aloud.next')} aria-label={t('aloud.next')}><Icon name="chevron" size={18} /></button>
-  <button class="rate" onclick={nextPreset} title={t('aloud.speedTap')}>{formatRate(settings.speechRate)}</button>
+  <button class="rate" class:on={speeds} onclick={() => (speeds = !speeds)} title={t('aloud.speed')} aria-expanded={speeds}>{formatRate(settings.speechRate)}</button>
   <button onclick={() => onSwitch(sentence())} title={t('narration.toSynthetic')} aria-label={t('narration.toSynthetic')}><Icon name="swap" size={16} /></button>
   <button onclick={close} title={t('narration.stop')} aria-label={t('narration.stop')}><Icon name="close" size={16} /></button>
 </AloudPill>

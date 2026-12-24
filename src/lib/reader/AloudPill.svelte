@@ -1,9 +1,5 @@
 <script lang="ts" module>
-  import { SPEECH_RATE_PRESETS } from '../settings/settings.svelte'
-
   export const formatRate = (r: number) => `${Number(r.toFixed(2))}×`
-  export const nextRatePreset = (current: number) =>
-    SPEECH_RATE_PRESETS.find((r) => r > current + 0.001) ?? SPEECH_RATE_PRESETS[0]!
 </script>
 
 <script lang="ts">

@@ -1281,7 +1281,7 @@
           startAt={aloudFrom}
           onClose={() => ((aloud = false), (aloudFrom = null))}
           onSwitch={(from) => ((aloudFrom = from), (synthetic = true))}
-          onPlace={left.listen}
+          onPlace={left.listen} wordsAt={left.wordsAt}
         />
       {:else}
         <ReadAloud
@@ -1290,7 +1290,7 @@
           startAt={aloudFrom}
           onClose={() => ((aloud = false), (aloudFrom = null))}
           onSwitch={view.mediaOverlay ? (from) => ((aloudFrom = from), (synthetic = false)) : undefined}
-          onPlace={left.listen}
+          onPlace={left.listen} wordsAt={left.wordsAt}
         />
       {/if}
     </div>

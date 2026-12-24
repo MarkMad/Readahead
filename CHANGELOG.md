@@ -9,6 +9,14 @@ each with a list.
 
 ## Unreleased
 
+### New
+
+- How many words a minute reading aloud says, beside the time left to listen and where you set the speed.
+
+### Improved
+
+- Reading aloud goes up to 4x. Tapping the speed opens the speeds to choose from, instead of going on to the next one.
+
 ### Fixed
 
 - Scanned PDFs whose pages are JPEG 2000 pictures no longer show as white pages.

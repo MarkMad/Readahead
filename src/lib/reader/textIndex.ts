@@ -11,6 +11,19 @@ const indexes = new WeakMap<Document, TextIndex>()
 
 export const letters = (text: string) => (text.trim() ? text.replace(/\s+/g, ' ').length : 0)
 
+/** Writing without spaces between its words. */
+const UNSPACED = /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Thai}\p{scx=Lao}\p{scx=Khmer}\p{scx=Myanmar}]/u
+let segmenter: Intl.Segmenter | undefined
+
+/** How many words there are in `text`. */
+export function wordCount(text: string): number {
+  if (!UNSPACED.test(text) || typeof Intl.Segmenter !== 'function') return text.match(/\S*[\p{L}\p{N}]\S*/gu)?.length ?? 0
+  segmenter ??= new Intl.Segmenter(undefined, { granularity: 'word' })
+  let n = 0
+  for (const part of segmenter.segment(text)) if (part.isWordLike) n++
+  return n
+}
+
 const root = (doc: Document) => doc.body ?? doc.documentElement
 
 function build(doc: Document): TextIndex {
