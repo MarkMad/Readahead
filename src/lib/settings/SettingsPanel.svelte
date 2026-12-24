@@ -43,7 +43,7 @@
   import ReminderSection from './ReminderSection.svelte'
   import FooterSection from './FooterSection.svelte'
   import PdfPreview from './PdfPreview.svelte'
-  import { coverAlone, foundAlone, hasOwn, pdfFor, setOwn, updatePdf } from './pdfSettings.svelte'
+  import { coverAlone, cropMode, foundAlone, foundTrim, handCrop, hasOwn, pdfFor, setCropMode, setOwn, updatePdf, type CropMode } from './pdfSettings.svelte'
   import VoicesSection from './VoicesSection.svelte'
   import { voicesHere } from '../reader/voices.svelte'
   import { hasAndroidEngines } from '../reader/speech'
@@ -62,8 +62,13 @@
 
   /** Fixed-layout books (comics) have no text to reflow, so only the theme applies. */
   // "above": a panel over the book, above the reader's controls. "page": the library's settings, on a page of their own.
-  // `pdf`: the id of the open book, if it is a PDF.
-  let { fixedLayout = false, pdf = null, placement = 'above' }: { fixedLayout?: boolean; pdf?: string | null; placement?: 'above' | 'page' } = $props()
+  // `pdf`: the id of the open book, if it is a PDF. `onCrop`: draw the areas its pages are cropped to.
+  let {
+    fixedLayout = false,
+    pdf = null,
+    placement = 'above',
+    onCrop,
+  }: { fixedLayout?: boolean; pdf?: string | null; placement?: 'above' | 'page'; onCrop?: () => void } = $props()
 
   // The settings are in tabs, each a few groups of them (sections). Over a book: four, in a panel of one fixed
   // height, so the page behind it stays in view while a setting changes. On the library's settings page there is room
@@ -222,6 +227,19 @@
   function pickAnimation(id: 'off' | 'slide' | 'fade') {
     if (id === 'off') updateSettings({ pageTurn: 'off' })
     else updateSettings({ turnStyle: id, pageTurn: settings.pageTurn === 'off' ? 'normal' : settings.pageTurn })
+  }
+
+  /** By hand, areas belong to one PDF: on the library's settings page there is none to draw them on. */
+  const CROPS = $derived<{ id: CropMode; label: string }[]>([
+    { id: 'off', label: t('crop.off') },
+    { id: 'auto', label: t('crop.auto') },
+    ...(onCrop ? [{ id: 'hand' as const, label: t('crop.hand') }] : []),
+  ])
+  const crop = $derived(cropMode(pdf))
+  const drawn = $derived(handCrop(pdf))
+  function pickCrop(mode: CropMode) {
+    if (mode !== 'hand' || drawn) setCropMode(pdf, mode)
+    if (mode === 'hand') onCrop?.()
   }
 
   /** The finer PDF settings, folded away until asked for. */
@@ -400,6 +418,16 @@
           tall={isMobile}
         />
       </div>
+      {/if}
+      <p class="choice-label">{t('crop.margins')}</p>
+      {@render choices(CROPS, crop, pickCrop, '', t('crop.margins'))}
+      {#if crop === 'auto'}
+        <p class="note">{t(pdf && foundTrim(pdf) === undefined ? 'crop.looking' : 'crop.autoNote')}</p>
+      {:else if crop === 'hand'}
+        <p class="note crop-note">
+          <span>{t(drawn?.areas.length === 2 ? 'crop.twoNote' : 'crop.oneNote')}</span>
+          <button onclick={onCrop}>{t('crop.change')}</button>
+        </p>
       {/if}
       {#if !pdfScroll}{@render turning()}{/if}
       {@render toggle(t('set.pdfInvert'), pdfNow.pdfInvert, (pdfInvert) => updatePdf(pdf, { pdfInvert }))}
@@ -939,6 +967,9 @@
   .choice-label { margin: 0.9rem 0 0.45rem; font-size: 0.9rem; }
   :global(html.mobile) .choice-label { font-size: 1rem; }
   .aligns + .note { margin-top: 0.4rem; }
+  .aligns + .note + .switch { margin-top: 0.8rem; }
+  .crop-note { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; }
+  .crop-note button { flex: none; padding: 0.35rem 0.8rem; border: none; border-radius: 999px; font-size: 0.8rem; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
   .switch + .switch { margin-top: 0.7rem; }
   .switch + .note { margin-top: 0.3rem; }
   :global(html.mobile) .address, :global(html.mobile) .pick select { height: 46px; font-size: 1rem; }

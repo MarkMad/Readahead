@@ -61,8 +61,10 @@
   import { colorValue, type HighlightStyle } from './highlights'
   import { exitFullscreen, fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
   import { settings, toggleTheme, marginValues, PAGE_TURNS, KEEP_AWAKE, pdfAcrossOf, type ReaderSettings } from '../settings/settings.svelte'
-  import { coverAlone, lookForCover, pdfFor } from '../settings/pdfSettings.svelte'
+  import { coverAlone, cropMode, lookForCover, lookForTrim, pageCrop, pdfFor } from '../settings/pdfSettings.svelte'
   import type { PdfFile } from '../formats/pdfCover'
+  import type { PdfPages } from '../formats/pdfCrop'
+  import CropDialog from './CropDialog.svelte'
   import PluginButton from '../plugins/PluginButton.svelte'
   import { decoratePage } from '../plugins/decorations'
   import { closePanel, openSign, pluginKey, plugins, runAction, signsIn, tellPlugins, type Added } from '../plugins/plugins.svelte'
@@ -822,10 +824,20 @@
   const pdfNow = $derived(pdfFor(pdfId))
   /** Whether it matters if the first page is a cover, and the PDF is to say. */
   const coverWanted = $derived(!!pdfId && pdfNow.pdfCover === 'auto' && pdfNow.pdfLayout !== 'single' && pdfAcrossOf(pdfNow) > 1)
-  const findCover = () => (coverWanted ? lookForCover(book.id, (view?.book as { pdf?: PdfFile } | undefined)?.pdf) : undefined)
+  /** The PDF itself, once it is open (vendor/foliate-js/pdf.js). */
+  let pdfFile = $state.raw<(PdfPages & PdfFile) | undefined>()
+  const findCover = () => (coverWanted ? lookForCover(book.id, pdfFile) : undefined)
+  /** Whether the margins are to be cropped by themselves, for which a few pages have to be looked at first. */
+  const trimWanted = $derived(!!pdfId && cropMode(pdfId) === 'auto')
+  const findTrim = () => (trimWanted ? lookForTrim(book.id, pdfFile) : undefined)
+  /** The areas the pages are cropped to are being drawn. */
+  let cropping = $state(false)
   // Asked for later, with the book open. (Opening, it is looked at before the first page shows.)
   $effect(() => {
     if (coverWanted && fixedLayout) untrack(() => void findCover())
+  })
+  $effect(() => {
+    if (trimWanted && fixedLayout) untrack(() => void findTrim())
   })
 
   /** PDF pages: side by side or in a grid, one at a time and centred, or scrolling in rows; and the space around them. */
@@ -835,6 +847,7 @@
     gap: pdfNow.pdfGap,
     rowGap: pdfNow.pdfRowGap,
     sides: pdfNow.pdfSides,
+    crop: pdfId ? pageCrop(pdfId, pdfFile) : null,
   })
   const pdfLayout = (mode: ReaderSettings['pdfLayout'], options?: ReturnType<typeof pdfOptions>) =>
     view?.renderer.setLayout?.(mode, options)
@@ -844,7 +857,7 @@
     const options = pdfOptions()
     untrack(() => {
       // Another arrangement is fitted to the window anew; more or less space keeps the zoom.
-      const now = `${mode} ${options.across} ${options.cover}`
+      const now = `${mode} ${options.across} ${options.cover} ${options.crop?.key}`
       if (view?.isFixedLayout && now !== arranged) zoomCtrl.fitPage(view)
       arranged = now
       pdfLayout(mode, book.format === 'pdf' ? options : undefined)
@@ -1042,8 +1055,9 @@
     await v.open(file)
     fixedLayout = !!v.isFixedLayout
     if (book.format === 'pdf') {
+      pdfFile = (v.book as { pdf?: PdfPages & PdfFile }).pdf
       // Looked at once, before the first page shows, or it would jump. A slow phone does not wait for it long.
-      await Promise.race([findCover(), new Promise((done) => setTimeout(done, COVER_WAIT_MS))])
+      await Promise.race([Promise.all([findCover(), findTrim()]), new Promise((done) => setTimeout(done, COVER_WAIT_MS))])
       await pdfLayout(pdfNow.pdfLayout, pdfOptions())
       fitScrollArea()
     }
@@ -1112,7 +1126,7 @@
   const volumeKeys = (window as unknown as { ReadaheadKeys?: { volumeTurnsPages(on: boolean): void } }).ReadaheadKeys
   $effect(() => {
     if (!active) return
-    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchCtrl.open && !hlCtrl.noting && !looking && !charCtrl.picking && !charCtrl.editing && !viewing && !quoting)
+    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchCtrl.open && !hlCtrl.noting && !looking && !charCtrl.picking && !charCtrl.editing && !viewing && !quoting && !cropping)
     return () => volumeKeys?.volumeTurnsPages(false)
   })
   const onVolume = (e: Event) => void (active && ((e as CustomEvent<number>).detail > 0 ? view?.next() : view?.prev()))
@@ -1123,7 +1137,7 @@
 
   function onKey(e: KeyboardEvent) {
     // A key is for one book, and not for the page under a question about the tabs.
-    if (!active || tabs.asking || tabKey?.(e)) return
+    if (!active || cropping || tabs.asking || tabKey?.(e)) return
     // Alt+Left / Alt+Right: back and forward through where you have jumped from.
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
       if (e.key === 'ArrowLeft') view?.history.back()
@@ -1496,6 +1510,10 @@
       settingsOpen = !settingsOpen
       armHide()
     }}
+    onCrop={() => {
+      closeSettings()
+      cropping = true
+    }}
     onPointerEnter={() => {
       hovering = true
       clearTimeout(hideTimer)
@@ -1576,6 +1594,9 @@
   <LookupSheet words={looking.words} language={looking.language} onClose={() => (looking = null)} />
 {/if}
 
+{#if cropping && pdfFile}
+  <CropDialog id={book.id} pdf={pdfFile} at={(page?.current ?? 0) + 1} onClose={() => (cropping = false)} />
+{/if}
 {#if hlCtrl.noting}
   <NoteDialog quote={hlCtrl.noting.text} initial={hlCtrl.noting.note ?? ''} onSave={hlCtrl.saveNote} onCancel={() => (hlCtrl.noting = null)} />
 {/if}

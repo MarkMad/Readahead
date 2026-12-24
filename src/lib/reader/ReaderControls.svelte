@@ -30,6 +30,7 @@
     onScrub,
     onSeek,
     onToggleSettings,
+    onCrop,
     onPointerEnter,
     onPointerLeave,
   }: {
@@ -57,6 +58,8 @@
     onScrub: (v: number | null) => void
     onSeek: (f: number) => void
     onToggleSettings: () => void
+    /** Draw the areas a PDF's pages are cropped to. */
+    onCrop: () => void
     onPointerEnter: () => void
     onPointerLeave: () => void
   } = $props()
@@ -117,7 +120,7 @@
       </button>
     </div>
   </div>
-  {#if settingsOpen}<SettingsPanel {fixedLayout} pdf={book.format === 'pdf' ? book.id : null} />{/if}
+  {#if settingsOpen}<SettingsPanel {fixedLayout} pdf={book.format === 'pdf' ? book.id : null} {onCrop} />{/if}
 </div>
 
 <style>

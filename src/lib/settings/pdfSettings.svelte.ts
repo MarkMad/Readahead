@@ -1,4 +1,5 @@
-import { firstPageAlone, type PdfFile } from '../formats/pdfCover'
+import { firstPageAlone, pagesToLookAt, type PdfFile } from '../formats/pdfCover'
+import { cleanHand, cropByHand, cropByItself, measureTrim, type HandCrop, type PageCrop, type PdfPages, type Trim } from '../formats/pdfCrop'
 import { cleanPdf, settings, updateSettings, type PdfSettings } from './settings.svelte'
 
 /**
@@ -11,16 +12,24 @@ interface Kept {
   /** Whether its first page stands alone (formats/pdfCover.ts), and the rules that said so. */
   alone?: boolean
   rules?: number
+  /** How its margins are cropped by themselves (formats/pdfCrop.ts; null: nothing is printed on it), and the rules that said so. */
+  trim?: Trim | null
+  trimRules?: number
+  /** The areas drawn by hand, and whether they are in use. */
+  hand?: HandCrop
+  byHand?: boolean
 }
 
 const KEY = 'readahead.pdf'
 /** Goes up when the rules in pdfCover.ts change, so that PDFs are looked at again. */
 const RULES = 1
+/** The same for those in pdfCrop.ts. */
+const TRIM_RULES = 1
 
 function load(): Record<string, Kept> {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, Kept>
-    return Object.fromEntries(Object.entries(saved).map(([id, k]) => [id, { ...k, own: k.own && cleanPdf(k.own) }]))
+    return Object.fromEntries(Object.entries(saved).map(([id, k]) => [id, { ...k, own: k.own && cleanPdf(k.own), hand: cleanHand(k.hand) }]))
   } catch {
     return {}
   }
@@ -65,17 +74,51 @@ export function coverAlone(id: string | null): boolean {
 const looking = new Map<string, Promise<void>>()
 
 /** Look at a PDF, once: what is found is kept. */
+function look(key: string, find: () => Promise<void>): Promise<void> {
+  const now =
+    looking.get(key) ??
+    find()
+      // Or it was closed meanwhile: the next time, then.
+      .catch((e) => console.error('Could not look at the PDF', e))
+      .finally(() => looking.delete(key))
+  looking.set(key, now)
+  return now
+}
+
 export function lookForCover(id: string, pdf: PdfFile | undefined): Promise<void> | undefined {
   if (!pdf || foundAlone(id) !== undefined) return
-  const now =
-    looking.get(id) ??
-    firstPageAlone(pdf)
-      .then((alone) => keep(id, { alone, rules: RULES }))
-      // Or it was closed meanwhile: the next time, then.
-      .catch((e) => console.error('Could not tell whether the PDF has a cover', e))
-      .finally(() => looking.delete(id))
-  looking.set(id, now)
-  return now
+  return look(`cover ${id}`, async () => keep(id, { alone: await firstPageAlone(pdf), rules: RULES }))
+}
+
+/** How a PDF's margins are cropped by themselves; undefined before it was looked at. */
+export const foundTrim = (id: string | null): Trim | null | undefined => (id && kept[id]?.trimRules === TRIM_RULES ? kept[id].trim : undefined)
+
+export function lookForTrim(id: string, pdf: PdfPages | undefined): Promise<void> | undefined {
+  if (!pdf || foundTrim(id) !== undefined) return
+  return look(`trim ${id}`, async () => keep(id, { trim: await measureTrim(pdf, pagesToLookAt(pdf.numPages)), trimRules: TRIM_RULES }))
+}
+
+/** How a PDF is cropped: not at all, its margins by themselves, or to the areas drawn by hand. */
+export type CropMode = 'off' | 'auto' | 'hand'
+export const cropMode = (id: string | null): CropMode => (id && kept[id]?.byHand && kept[id].hand ? 'hand' : pdfFor(id).pdfTrim ? 'auto' : 'off')
+/** The areas drawn by hand, also while they are not in use. */
+export const handCrop = (id: string | null): HandCrop | undefined => (id ? kept[id]?.hand : undefined)
+
+export function setCropMode(id: string | null, mode: CropMode) {
+  if (id && (mode === 'hand') !== !!kept[id]?.byHand) keep(id, { byHand: mode === 'hand' })
+  if (mode !== 'hand') updatePdf(id, { pdfTrim: mode === 'auto' })
+}
+
+export function setHandCrop(id: string, hand: HandCrop) {
+  keep(id, { hand, byHand: true })
+}
+
+/** What the renderer is to show of the pages; null for all of them, also until it is known where the margins are. */
+export function pageCrop(id: string, pdf: PdfPages | undefined): PageCrop | null {
+  const mode = cropMode(id)
+  if (mode === 'hand') return cropByHand(kept[id]!.hand!)
+  const trim = mode === 'auto' && foundTrim(id)
+  return trim && pdf ? cropByItself(pdf, trim) : null
 }
 
 // Books' own windows share these with the library's.

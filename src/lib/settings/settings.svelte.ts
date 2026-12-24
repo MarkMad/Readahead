@@ -85,6 +85,8 @@ export interface ReaderSettings {
   pdfGap: number
   pdfRowGap: number
   pdfSides: number
+  /** The white margins of PDF pages are cropped (formats/pdfCrop.ts). A PDF can have areas drawn by hand instead. */
+  pdfTrim: boolean
   /** Keep the screen on while a book is open: for this long without a touch, key or page turn. See KEEP_AWAKE. */
   keepAwake: KeepAwakeName
   /** Reading aloud: how fast, 1 being the voice's own pace. See SPEECH_RATE. */
@@ -359,6 +361,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   pdfGap: 8,
   pdfRowGap: 12,
   pdfSides: 0,
+  pdfTrim: false,
   keepAwake: 'system',
   speechRate: 1,
   speechPitch: 1,
@@ -381,13 +384,14 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
 }
 
 /** The settings a PDF can have of its own (pdfSettings.svelte.ts). */
-export type PdfSettings = Pick<ReaderSettings, 'pdfInvert' | 'pdfLayout' | 'pdfAcross' | 'pdfCover' | 'pdfGap' | 'pdfRowGap' | 'pdfSides'>
+export type PdfSettings = Pick<ReaderSettings, 'pdfInvert' | 'pdfLayout' | 'pdfAcross' | 'pdfCover' | 'pdfGap' | 'pdfRowGap' | 'pdfSides' | 'pdfTrim'>
 
 /** Those of `saved`, and the usual one for each that is missing or no longer exists. */
 export function cleanPdf(saved: Partial<PdfSettings>): PdfSettings {
-  const { pdfInvert, pdfLayout, pdfAcross, pdfCover, pdfGap, pdfRowGap, pdfSides } = defaults
-  const s = { pdfInvert, pdfLayout, pdfAcross, pdfCover, pdfGap, pdfRowGap, pdfSides }
+  const { pdfInvert, pdfLayout, pdfAcross, pdfCover, pdfGap, pdfRowGap, pdfSides, pdfTrim } = defaults
+  const s = { pdfInvert, pdfLayout, pdfAcross, pdfCover, pdfGap, pdfRowGap, pdfSides, pdfTrim }
   if (typeof saved.pdfInvert === 'boolean') s.pdfInvert = saved.pdfInvert
+  if (typeof saved.pdfTrim === 'boolean') s.pdfTrim = saved.pdfTrim
   if (PDF_LAYOUTS.some((l) => l.id === saved.pdfLayout)) s.pdfLayout = saved.pdfLayout!
   if (PDF_ACROSS.includes(saved.pdfAcross!)) s.pdfAcross = saved.pdfAcross!
   else if (s.pdfLayout !== 'pages') s.pdfAcross = 1
