@@ -30,11 +30,12 @@ pub fn cancel_sign_in() {
     CANCEL.store(true, Ordering::SeqCst);
 }
 
-#[cfg(mobile)]
+#[cfg(target_os = "android")]
 static IN_FRONT: AtomicBool = AtomicBool::new(true);
 
-/// Told by the app's event loop when Android pauses or resumes the activity.
-#[cfg(mobile)]
+/// Told by the app's event loop when Android pauses or resumes the activity. Not for iOS: there the browser is a sheet
+/// over the app, and the events don't come in pairs (a passing Face ID prompt suspends, and nothing resumes).
+#[cfg(target_os = "android")]
 pub fn set_in_front(in_front: bool) {
     IN_FRONT.store(in_front, Ordering::SeqCst);
 }
@@ -108,14 +109,23 @@ pub async fn authorize(app: &tauri::AppHandle, client_id: &str, client_secret: &
     open_sign_in_page(app, url.as_str())?;
 
     #[cfg(target_os = "android")]
-    let back_to_app = Some(format!(
+    let way_back = WayBack::Redirect(format!(
         "intent://signed-in#Intent;scheme=readahead;package={};end",
         app.config().identifier
     ));
-    #[cfg(not(target_os = "android"))]
-    let back_to_app: Option<String> = None;
-    let code = wait_for_code(&listener, &state, back_to_app.as_deref(), deadline).await?;
-    #[cfg(mobile)]
+    #[cfg(target_os = "ios")]
+    let way_back = WayBack::Link(SIGNED_IN_LINK);
+    #[cfg(desktop)]
+    let way_back = WayBack::ByHand;
+    let code = wait_for_code(&listener, &state, &way_back, deadline).await;
+    #[cfg(target_os = "ios")]
+    {
+        // What the last page says is seen for a moment, then it closes by itself. Its link does the same, should it not.
+        tokio::time::sleep(Duration::from_millis(700)).await;
+        close_sign_in_page(app);
+    }
+    let code = code?;
+    #[cfg(target_os = "android")]
     wait_until_in_front(deadline.max(Instant::now() + Duration::from_secs(10))).await?;
 
     let exchange = async {
@@ -172,7 +182,32 @@ fn open_sign_in_page(app: &tauri::AppHandle, url: &str) -> Result<(), String> {
     }
 }
 
-#[cfg(mobile)]
+/// What the link on the sign-in's last page opens on iOS (the scheme is in Info.ios.plist).
+#[cfg(target_os = "ios")]
+const SIGNED_IN_LINK: &str = "readahead://signed-in";
+
+/// Close the browser sheet over the app, if it is still there.
+#[cfg(target_os = "ios")]
+pub fn close_sign_in_page(app: &tauri::AppHandle) {
+    use objc2::runtime::{AnyClass, NSObjectProtocol};
+    use objc2_ui_kit::UIViewController;
+    use tauri::Manager;
+
+    for window in app.webview_windows().into_values() {
+        // Runs on the main thread, the only one that may touch the app's views.
+        let _ = window.with_webview(|page| {
+            let Some(ours) = (unsafe { page.view_controller().cast::<UIViewController>().as_ref() }) else {
+                return;
+            };
+            let Some(browser) = AnyClass::get(c"SFSafariViewController") else { return };
+            if ours.presentedViewController().is_some_and(|over| over.isKindOfClass(browser)) {
+                ours.dismissViewControllerAnimated_completion(true, None);
+            }
+        });
+    }
+}
+
+#[cfg(target_os = "android")]
 async fn wait_until_in_front(deadline: Instant) -> Result<(), String> {
     while !IN_FRONT.load(Ordering::SeqCst) {
         if CANCEL.swap(false, Ordering::SeqCst) {
@@ -188,10 +223,21 @@ async fn wait_until_in_front(deadline: Instant) -> Result<(), String> {
     Ok(())
 }
 
+/// How the browser leads back to the app when Google has answered.
+#[allow(dead_code)] // each system has its own
+enum WayBack {
+    /// The reader closes the tab.
+    ByHand,
+    /// It is sent to this address at once.
+    Redirect(String),
+    /// Its last page has a link to this address.
+    Link(&'static str),
+}
+
 async fn wait_for_code(
     listener: &TcpListener,
     state: &str,
-    back_to_app: Option<&str>,
+    way_back: &WayBack,
     deadline: Instant,
 ) -> Result<String, String> {
     loop {
@@ -236,7 +282,7 @@ async fn wait_for_code(
         } else {
             Ok(get("code").unwrap_or_default())
         };
-        if let (Ok(_), Some(link)) = (&result, back_to_app) {
+        if let (Ok(_), WayBack::Redirect(link)) = (&result, way_back) {
             let reply = format!("HTTP/1.1 302 Found\r\nLocation: {link}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
             let _ = socket.write_all(reply.as_bytes()).await;
             return result;
@@ -246,9 +292,13 @@ async fn wait_for_code(
         } else {
             "Signing in did not work. You can close this tab."
         };
+        let link = match way_back {
+            WayBack::Link(link) => format!("<p><a href=\"{link}\">Back to Readahead</a></p>"),
+            _ => String::new(),
+        };
         let body = format!(
-            "<!doctype html><meta charset=utf-8><title>Readahead</title>\
-             <body style=\"font:16px system-ui;margin:4rem auto;max-width:28rem\"><p>{message}</p>"
+            "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>Readahead</title>\
+             <body style=\"font:16px system-ui;margin:4rem auto;padding:0 1rem;max-width:28rem\"><p>{message}</p>{link}"
         );
         let _ = socket
             .write_all(
@@ -282,9 +332,34 @@ mod tests {
                 real.read_to_string(&mut reply).unwrap();
                 reply
             });
-            let code = wait_for_code(&listener, "xyz", None, Instant::now() + SIGN_IN_TIMEOUT).await;
+            let code = wait_for_code(&listener, "xyz", &WayBack::ByHand, Instant::now() + SIGN_IN_TIMEOUT).await;
             assert_eq!(code.as_deref(), Ok("abc"));
-            assert!(client.join().unwrap().contains("Signed in"));
+            let page = client.join().unwrap();
+            assert!(page.contains("Signed in") && !page.contains("<a "));
+        });
+    }
+
+    #[test]
+    fn the_last_page_can_have_a_link_back_to_the_app() {
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        rt.block_on(async {
+            for (answer, says) in [("code=abc", "Signed in"), ("error=access_denied", "did not work")] {
+                let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+                let addr = listener.local_addr().unwrap();
+                let client = std::thread::spawn(move || {
+                    let mut real = std::net::TcpStream::connect(addr).unwrap();
+                    write!(real, "GET /?{answer}&state=xyz HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").unwrap();
+                    let mut reply = String::new();
+                    real.read_to_string(&mut reply).unwrap();
+                    reply
+                });
+                let way_back = WayBack::Link("readahead://signed-in");
+                let code = wait_for_code(&listener, "xyz", &way_back, Instant::now() + SIGN_IN_TIMEOUT).await;
+                assert_eq!(code.is_ok(), answer == "code=abc");
+                let page = client.join().unwrap();
+                assert!(page.starts_with("HTTP/1.1 200 OK") && page.contains(says));
+                assert!(page.contains("<a href=\"readahead://signed-in\">Back to Readahead</a>"));
+            }
         });
     }
 
@@ -294,7 +369,7 @@ mod tests {
         rt.block_on(async {
             let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
             let started = Instant::now();
-            let code = wait_for_code(&listener, "xyz", None, started + Duration::from_millis(300)).await;
+            let code = wait_for_code(&listener, "xyz", &WayBack::ByHand, started + Duration::from_millis(300)).await;
             assert!(code.unwrap_err().contains("timed out"));
             assert!(started.elapsed() < Duration::from_secs(2));
         });
@@ -314,7 +389,8 @@ mod tests {
                 reply
             });
             let link = "intent://signed-in#Intent;scheme=readahead;package=dev.readahead.app;end";
-            let code = wait_for_code(&listener, "xyz", Some(link), Instant::now() + SIGN_IN_TIMEOUT).await;
+            let way_back = WayBack::Redirect(link.into());
+            let code = wait_for_code(&listener, "xyz", &way_back, Instant::now() + SIGN_IN_TIMEOUT).await;
             assert_eq!(code.as_deref(), Ok("abc"));
             assert_eq!(
                 client.join().unwrap(),

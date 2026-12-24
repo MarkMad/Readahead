@@ -5,6 +5,18 @@
 	<!-- Only HTTPS and what the system has: App Store Connect does not ask about encryption at every upload. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<!-- readahead://signed-in: the link back to the app at the end of the Google sign-in (sync/gdrive_oauth.rs). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>dev.readahead.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>readahead</string>
+			</array>
+		</dict>
+	</array>
 	<!-- A book opened from Files is read where it is, then copied into the library. -->
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>

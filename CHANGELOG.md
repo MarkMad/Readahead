@@ -17,6 +17,7 @@ each with a list.
 ### Fixed
 
 - Reading a PDF aloud no longer runs together the last word of a line and the first of the next.
+- On iPhone and iPad, signing in to Google Drive finishes, instead of waiting on after Google says you are signed in.
 
 ## 0.17.0 — 2026-12-24
 

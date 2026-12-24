@@ -215,9 +215,14 @@ pub fn run() {
             #[cfg(any(target_os = "macos", target_os = "ios"))]
             if let tauri::RunEvent::Opened { urls } = &_event {
                 opened::handed_over(_app, urls);
+                // The link on the last page of the Google sign-in, which is over the app.
+                #[cfg(target_os = "ios")]
+                if urls.iter().any(|url| url.scheme() == "readahead") {
+                    sync::gdrive::close_sign_in_page(_app);
+                }
             }
-            // Phones: the Google sign-in needs to know when the app is back in front (see gdrive::IN_FRONT).
-            #[cfg(mobile)]
+            // Android: the Google sign-in needs to know when the app is back in front (see gdrive::IN_FRONT).
+            #[cfg(target_os = "android")]
             if let tauri::RunEvent::WindowEvent { event, .. } = &_event {
                 match event {
                     tauri::WindowEvent::Suspended => sync::gdrive::set_in_front(false),
