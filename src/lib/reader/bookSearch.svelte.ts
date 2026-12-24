@@ -106,7 +106,13 @@ export function createBookSearch(opts: {
     for (let i = 0; i < 20; i++) {
       const doc = v.renderer.getContents?.().find((c) => c.index === index)?.doc
       if (doc?.querySelector('.textLayer span')) {
-        const found = anchor(doc)
+        let found: Range
+        try {
+          found = anchor(doc)
+        } catch {
+          await sleep(100) // only part of the text is there yet
+          continue
+        }
         // A page in two areas is open twice: the one with the match on show.
         const range = v.renderer.inSight?.(found) ?? found
         const frame = frameRect(range.startContainer.ownerDocument!)
