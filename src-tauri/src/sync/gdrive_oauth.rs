@@ -13,7 +13,7 @@ use std::{
 use tauri_plugin_opener::OpenerExt;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
-    net::TcpListener,
+    net::{TcpListener, TcpStream},
     time::timeout,
 };
 
@@ -234,6 +234,21 @@ enum WayBack {
     Link(&'static str),
 }
 
+/// What a browser asks for, to the end of its headers, however many pieces it comes in: answering before that would cut
+/// the answer off. Empty if it asks for nothing (browsers open connections in advance).
+async fn read_request(socket: &mut TcpStream) -> String {
+    let mut request = Vec::new();
+    let whole = async {
+        while request.len() < 64 * 1024 && !request.ends_with(b"\r\n\r\n") {
+            if !matches!(socket.read_buf(&mut request).await, Ok(n) if n > 0) {
+                break;
+            }
+        }
+    };
+    let _ = timeout(Duration::from_secs(1), whole).await;
+    String::from_utf8_lossy(&request).into_owned()
+}
+
 async fn wait_for_code(
     listener: &TcpListener,
     state: &str,
@@ -253,12 +268,10 @@ async fn wait_for_code(
         }
         let Ok(accepted) = accepted else { continue };
         let (mut socket, _) = accepted.map_err(err)?;
-        let mut buf = vec![0u8; 8192];
-        let n = match timeout(Duration::from_secs(1), socket.read(&mut buf)).await {
-            Ok(Ok(n)) if n > 0 => n,
-            _ => continue,
-        };
-        let request = String::from_utf8_lossy(&buf[..n]);
+        let request = read_request(&mut socket).await;
+        if request.is_empty() {
+            continue;
+        }
         let path = request.lines().next().and_then(|l| l.split_whitespace().nth(1)).unwrap_or("/");
         let params: Vec<(String, String)> = Url::parse(&format!("http://127.0.0.1{path}"))
             .map(|u| u.query_pairs().map(|(k, v)| (k.into_owned(), v.into_owned())).collect())
@@ -348,6 +361,7 @@ mod tests {
                 let addr = listener.local_addr().unwrap();
                 let client = std::thread::spawn(move || {
                     let mut real = std::net::TcpStream::connect(addr).unwrap();
+                    // Sent in several pieces, as `write!` does.
                     write!(real, "GET /?{answer}&state=xyz HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").unwrap();
                     let mut reply = String::new();
                     real.read_to_string(&mut reply).unwrap();
