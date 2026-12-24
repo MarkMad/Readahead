@@ -2,7 +2,7 @@
   import { t } from '../i18n'
   import { isLetter } from '../platform/keys'
   import { onMount, untrack } from 'svelte'
-  import { open, ask } from '@tauri-apps/plugin-dialog'
+  import { ask } from '@tauri-apps/plugin-dialog'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import {
@@ -12,10 +12,8 @@
     fillMissingCovers,
     shareBook,
     removeBook,
-    isContentUri,
     setBookSync,
     setBookRead,
-    SUPPORTED_EXTENSIONS,
     type Book,
   } from './library'
   import TitleBar from '../ui/TitleBar.svelte'
@@ -66,6 +64,7 @@
   import { bookEdit } from './bookEdit.svelte'
   import MergeTagsDialog from './MergeTagsDialog.svelte'
   import { libraryNav } from './libraryNav.svelte'
+  import { failure, pickFiles, supported } from './pickFiles'
   import {
     listFolders,
     createFolder,
@@ -373,10 +372,7 @@
   }
 
   async function importPaths(paths: string[]) {
-    // Android's picker gives content:// links with no file name to judge by; Rust checks those by content.
-    const files = paths.filter(
-      (p) => isContentUri(p) || SUPPORTED_EXTENSIONS.includes(p.split('.').pop()?.toLowerCase() ?? ''),
-    )
+    const files = supported(paths)
     if (!files.length) return say(t('home.noSupported'))
     importing = files.length
     // New books land in the folder being looked at.
@@ -393,7 +389,7 @@
         if (isNew) readMetadata(book).then(refresh, console.error)
       } catch (e) {
         console.error(e)
-        failed.push(`${path.split(/[\\/]/).pop() ?? path} (${e instanceof Error ? e.message : e})`)
+        failed.push(failure(path, e))
       }
       importing--
       await refresh()
@@ -405,14 +401,9 @@
     say(parts.join(' · '))
   }
 
-  async function pickFiles() {
-    // On Android the extension filter turns into a MIME filter that hides most formats, so it is left off there.
-    const android = /Android/i.test(navigator.userAgent)
-    const picked = await open({
-      multiple: true,
-      filters: android ? undefined : [{ name: t('home.filterBooks'), extensions: SUPPORTED_EXTENSIONS }],
-    })
-    if (picked?.length) await importPaths(picked)
+  async function addFiles() {
+    const picked = await pickFiles()
+    if (picked.length) await importPaths(picked)
   }
 
   // Picked books (selection.svelte.ts): only those still shown count; another folder, a search or a page lets go.
@@ -579,7 +570,7 @@
       }
     })
     // "Open a book…" from the taskbar's list (App).
-    const pick = () => pickFiles()
+    const pick = () => addFiles()
     addEventListener('readahead-add-books', pick)
     // A book read in its own window closed: show where it was left.
     const offClosed = getCurrentWindow().listen('book-window-closed', () => refresh())
@@ -787,7 +778,7 @@
 
 {#if bookMenu.id === 'add'}
   <Menu>
-    <button role="menuitem" onclick={menuAction(pickFiles)}><Icon name="upload" size={14} /> {t('home.importFiles')}</button>
+    <button role="menuitem" onclick={menuAction(addFiles)}><Icon name="upload" size={14} /> {t('home.importFiles')}</button>
     <button role="menuitem" onclick={menuAction(openCatalogs)}><Icon name="globe" size={14} /> {t('add.catalogs')}</button>
   </Menu>
 {/if}
@@ -800,7 +791,7 @@
   <AddSheet
     onFiles={() => {
       dialog = null
-      pickFiles()
+      addFiles()
     }}
     onCatalogs={openCatalogs}
     onClose={() => (dialog = null)}
