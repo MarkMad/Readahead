@@ -1,5 +1,12 @@
+/**
+ * An iPhone or iPad. Most iPads say they are a Mac, so that websites give them their full pages; what tells them apart is
+ * the touch screen.
+ */
+export const isIos =
+  /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+
 /** A phone or tablet (Android or iOS). */
-export const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+export const isMobile = isIos || /Android/i.test(navigator.userAgent)
 
 /** The web version (`vite --mode web`): the app in a browser, with no Tauri behind it (see src/lib/backend/web). */
 export const isWeb = import.meta.env.MODE === 'web'

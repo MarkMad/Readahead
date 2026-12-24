@@ -21,7 +21,9 @@ const annotationLayerBuilderCSS = await fetchText(pdfjsPath('annotation_layer_bu
 // a redraw that a newer zoom makes stale is cancelled. The text and annotation
 // layers are built once per page instead of on every zoom.
 const REDRAW_DELAY = 150
+// (Most iPads say they are a Mac, but no other has a touch screen: see platform.ts.)
 const PHONE = /Android|iPhone|iPad/i.test(navigator.userAgent)
+    || /Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1
 const pageState = new WeakMap()
 
 // Readahead patch: zoomed in, a page is drawn in two parts, as pdf.js's own viewer does. The whole page is drawn at

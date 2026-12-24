@@ -4,7 +4,7 @@ import { untrack } from 'svelte'
 import type { Book } from '../library/library'
 import { selection } from '../library/selection.svelte'
 import { lang, t } from '../i18n'
-import { isMobile, isWeb } from '../platform/platform'
+import { isIos, isMobile, isWeb } from '../platform/platform'
 import { isDark, settings } from '../settings/settings.svelte'
 import { ownBook } from '../platform/bookWindows'
 import { answer, bookFor, EVENTS, here, pressed, type AddedKind, type Host, type Where } from './calls'
@@ -123,7 +123,7 @@ const runs = new Map<string, Run>()
 /** Where the frames are (PluginHost.svelte). */
 let place: HTMLElement | null = null
 let version = ''
-const platform = isWeb ? 'web' : ([['Android', 'android'], ['Windows', 'windows'], ['Mac', 'macos']].find(([name]) => navigator.userAgent.includes(name!))?.[1] ?? 'linux')
+const platform = isWeb ? 'web' : isIos ? 'ios' : ([['Android', 'android'], ['Windows', 'windows'], ['Mac', 'macos']].find(([name]) => navigator.userAgent.includes(name!))?.[1] ?? 'linux')
 
 const MOST_ERRORS = 20
 function failed(id: string, message: string) {
