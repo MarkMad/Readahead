@@ -136,13 +136,31 @@ function pluginPages(): Plugin {
   }
 }
 
+// The web version's script policy, the same as the apps' (tauri.conf.json): a book's pages are shown in frames that may
+// run scripts (foliate-js needs that for events) and share the site's origin, so only this keeps a book's own scripts
+// from running there. A page made from a blob, as a book's pages are, takes the policy of the page that made it. Frames
+// are the book's own pages (blobs) and the plugin pages above, which are the site's own ('self'): a book cannot put a
+// web page of its own on the screen.
+function webScriptPolicy(): Plugin {
+  return {
+    name: 'readahead-web-csp',
+    transformIndexHtml: () => [
+      {
+        tag: 'meta',
+        attrs: { 'http-equiv': 'Content-Security-Policy', content: "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'self'; frame-src 'self' blob:" },
+        injectTo: 'head-prepend',
+      },
+    ],
+  }
+}
+
 // Tauri expects a fixed dev port and must not clear the terminal.
 export default defineConfig(({ mode }) => {
   const web = mode === 'web'
   return {
     plugins: [
       svelte(),
-      ...(web ? [webPreview(), pluginPages()] : []),
+      ...(web ? [webScriptPolicy(), webPreview(), pluginPages()] : []),
       {
         name: 'pdfjs-static',
         configureServer(server) {
