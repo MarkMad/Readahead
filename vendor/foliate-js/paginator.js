@@ -416,7 +416,8 @@ class View {
         return this.#overlayer
     }
     destroy() {
-        if (this.document) this.#observer.unobserve(this.document.body)
+        // Not `unobserve`: the frame may be out of the page by now, and its document with it.
+        this.#observer.disconnect()
     }
 }
 
@@ -1165,7 +1166,8 @@ export class Paginator extends HTMLElement {
         this.#view.document.defaultView.focus()
     }
     destroy() {
-        this.#observer.unobserve(this)
+        // What is watched is the container. Left watched when it is gone, it is measured again in every frame.
+        this.#observer.disconnect()
         this.#view.destroy()
         this.#view = null
         this.sections[this.#index]?.unload?.()

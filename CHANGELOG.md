@@ -27,6 +27,7 @@ each with a list.
 - On iPhone and iPad, pinching to zoom a PDF no longer scrolls it as well, which made it jump between pages.
 - On iPhone and iPad, sync with Google Drive signs in right away, without asking for a client ID and secret.
 - On an iPad, the app is laid out for a touch screen, and leaves out what only a computer can do.
+- After a book was closed, the app went on working in the background until it was restarted, which used up battery.
 
 ## 0.16.0 — 2026-12-23
 
