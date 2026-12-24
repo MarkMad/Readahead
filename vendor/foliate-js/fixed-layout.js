@@ -61,7 +61,9 @@ export class FixedLayout extends HTMLElement {
     #arranged = false // whether options were given: the books that give none are sized as they always were
     #grid = null // the frames of a screen of more than two pages
     #focus = null // the section asked for, among the pages of such a screen
-    #slots = [] // scrolling layout, one per page: { element, frame, loading, width, height, top }
+    // Scrolling layout, one per page: { element, frame, loading, width, height, top }. `loading`: the element that a frame
+    // is loading into. If that is let go first, its frame never loads, and the page has to load again in its next one.
+    #slots = []
     #mounted = [0, -1] // the pages that are elements
     #spaceBefore = null
     #spaceAfter = null
@@ -647,7 +649,7 @@ export class FixedLayout extends HTMLElement {
         this.#spaceBefore = spacer()
         this.#spaceAfter = spacer()
         this.#slots = this.book.sections.map(() => ({
-            element: null, frame: null, loading: false, dead: false, width: page.width, height: page.height, top: 0,
+            element: null, frame: null, loading: null, dead: false, width: page.width, height: page.height, top: 0,
         }))
         this.#mounted = [0, -1]
         this.#near = -1
@@ -701,7 +703,7 @@ export class FixedLayout extends HTMLElement {
         // A zoom is followed by the caller's own scrolling, which puts the spot under the pointer back by measuring a page
         // that is on screen: the pages must stay as they are until then.
         if (zooming) requestAnimationFrame(() => this.#visible())
-        else this.#visible()
+        else if (this.#near >= 0) this.#visible() // not before the window is at the page the book opens on
     }
     /** Whether the window is still where it was put to show the page asked for. */
     #stays() {
@@ -814,9 +816,9 @@ export class FixedLayout extends HTMLElement {
     }
     async #loadPage(i) {
         const slot = this.#slots[i]
-        if (slot.frame || slot.loading || !slot.element) return
-        slot.loading = true
-        const element = slot.element
+        const { element } = slot
+        if (slot.frame || !element || slot.loading === element) return
+        slot.loading = element
         try {
             const src = await this.book.sections[i].load?.()
             const frame = await this.#createFrame({ index: i, src, into: element })
@@ -830,7 +832,7 @@ export class FixedLayout extends HTMLElement {
                 this.#layoutScroll(true)
             } else this.#place(frame, this.#scale)
         } finally {
-            slot.loading = false
+            if (slot.loading === element) slot.loading = null
         }
     }
     get index() {
