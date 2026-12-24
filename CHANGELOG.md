@@ -9,6 +9,15 @@ each with a list.
 
 ## Unreleased
 
+### New
+
+- The margins of a PDF's pages can be cropped, so the words get larger: by themselves, or to an area you draw. For books
+  in two columns, draw two areas and they are shown one after the other. In a PDF: Settings → Pages → Page margins.
+
+### Fixed
+
+- Reading a PDF aloud no longer runs together the last word of a line and the first of the next.
+
 ## 0.17.0 — 2026-12-24
 
 ### New
