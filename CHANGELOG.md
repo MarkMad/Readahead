@@ -9,6 +9,10 @@ each with a list.
 
 ## Unreleased
 
+### Fixed
+
+- Scanned PDFs whose pages are JPEG 2000 pictures no longer show as white pages.
+
 ## 0.16.0 — 2026-12-23
 
 ### New

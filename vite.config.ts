@@ -4,7 +4,7 @@ import { extname, resolve } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 
-// pdf.js loads its worker, fonts and CMaps by URL, so they are served as plain
+// pdf.js loads its worker, fonts, CMaps and picture decoders by URL, so they are served as plain
 // files at /pdfjs (and copied into the build) rather than bundled.
 const PDFJS = resolve('vendor/foliate-js/vendor/pdfjs')
 let outDir = resolve('dist')
@@ -15,6 +15,7 @@ const TYPES: Record<string, string> = {
   '.pfb': 'application/octet-stream',
   '.ttf': 'font/ttf',
   '.bcmap': 'application/octet-stream',
+  '.wasm': 'application/wasm',
 }
 
 // A touch screen leaves an element "hovered" after a tap, so a button stayed lit after being pressed. This keeps every

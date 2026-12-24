@@ -442,6 +442,9 @@ export const makePDF = async file => {
         range: transport,
         cMapUrl: pdfjsPath('cmaps/'),
         standardFontDataUrl: pdfjsPath('standard_fonts/'),
+        // Readahead patch: the decoders for pictures as scans have them. Without them a page that is a JPEG 2000 picture
+        // stays white, with only its hidden text there. They are pdfjs-dist's own, of the same version as pdf.mjs.
+        wasmUrl: pdfjsPath('wasm/'),
         isEvalSupported: false,
     }).promise
 
