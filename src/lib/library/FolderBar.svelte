@@ -141,7 +141,7 @@
       {@const first = firstBooks(folder)}
       {@const label = `${folder.name}, ${t('lib.books', { n: count })}`}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="tile" data-drop-folder={folder.id} data-folder-tile oncontextmenu={(e) => openMenuAtPointer(`folder:${folder.id}`, e)}>
+      <div class="tile" data-folder={folder.id} data-drop-folder={folder.id} data-folder-tile oncontextmenu={(e) => openMenuAtPointer(`folder:${folder.id}`, e)}>
         <button class="box" class:empty={!first.length} onclick={(e) => openTile(folder, e.currentTarget)} title={label} aria-label={label}>
           {#if first.length}
             <span class="minis">
@@ -172,7 +172,7 @@
     {#each children as folder (folder.id)}
       {@const count = booksWithin(books, folders, folder.id).length}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="folder" data-drop-folder={folder.id} oncontextmenu={(e) => openMenuAtPointer(`folder:${folder.id}`, e)}>
+      <div class="folder" data-folder={folder.id} data-drop-folder={folder.id} oncontextmenu={(e) => openMenuAtPointer(`folder:${folder.id}`, e)}>
         <button class="open" onclick={() => onGo(folder.id)} title="{folder.name}, {t('lib.books', { n: count })}">
           <Icon name="folder" size={18} />
           <span class="name">{folder.name}</span>
@@ -212,7 +212,7 @@
   .tiles.grid .tile { display: flex; flex-direction: column; gap: 0.6rem; }
   .tiles.list .tile { display: flex; align-items: center; gap: 1rem; padding: 0.6rem; border-radius: 12px; }
   .tiles.list .tile:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }
-  /* A book dropped on it lands in it (BookDrag.svelte): no ring, the box just grows a little to take it. */
+  /* What is dropped on it lands in it (BookDrag.svelte): no ring, the box just grows a little to take it. */
   .tile:global(.drop-over) { outline: none; }
 
   /* The folder: a tinted box the shape of a cover, holding the covers of up to four of its books, two by two, as a book

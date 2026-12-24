@@ -15,6 +15,8 @@ each with a list.
   in two columns, draw two areas and they are shown one after the other. In a PDF: Settings → Pages → Page margins.
 - When you stop syncing a book, you can also delete it from Google Drive, or wherever you sync, to free up space. The
   devices that have the book keep it.
+- Drag a folder onto another to put it inside, or onto the path above the books to take it out. On phones, hold the
+  folder and then move it.
 
 ### Fixed
 

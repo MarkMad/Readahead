@@ -82,6 +82,7 @@
     subtree,
     childFolders,
     folderPath,
+    height,
     MAX_DEPTH,
     type Folder,
   } from './folders'
@@ -296,6 +297,24 @@
     if (!book || book.folderId === folder) return
     await organise(setBookFolder(id, folder))
     say(t('home.moved', { title: book.title, where: placeName(folders.find((f) => f.id === folder)) }))
+  }
+
+  /** Whether a folder can go into another (or to the top level) with the folders in it, as they only go so deep. */
+  const folderFits = (id: string, into: string | null) => folderPath(folders, into).length + height(folders, id) <= MAX_DEPTH
+
+  /** A folder dragged onto another (or onto a step of the path above): it goes in, with everything in it. */
+  async function dropFolderOn(id: string, into: string | null) {
+    const folder = folders.find((f) => f.id === id)
+    if (!folder || folder.parentId === into) return
+    if (!folderFits(id, into)) return say(t('home.tooDeep', { n: MAX_DEPTH }))
+    try {
+      await moveFolder(id, into)
+    } catch (e) {
+      // There may be one of the same name.
+      return say(e instanceof Error ? e.message : String(e))
+    }
+    await refresh()
+    say(t('home.moved', { title: folder.name, where: placeName(folders.find((f) => f.id === into)) }))
   }
 
   /** A book dragged onto another: ask what to call the folder that will hold both. */
@@ -774,6 +793,12 @@
     onRemove={dropOnBin}
     isRead={(id) => books.some((b) => b.id === id && isFinished(b))}
     onRead={dropOnRead}
+    onFolderInto={dropFolderOn}
+    {folderFits}
+    onRemoveFolder={(id) => {
+      const folder = folders.find((f) => f.id === id)
+      if (folder) void removeFolder(folder)
+    }}
   />{/if}
 
 
