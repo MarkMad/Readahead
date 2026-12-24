@@ -7,7 +7,7 @@
   import AloudPill, { formatRate } from './AloudPill.svelte'
   import SpeedPanel from './SpeedPanel.svelte'
   import { speaker, baseLang, speaks, type Voice } from './speech'
-  import { cleanSpeechText, detectLangFromText, normalizeLang, shouldMergeWithNext } from './speechText'
+  import { cleanSpeechText, detectLangFromText, LINE_END, normalizeLang, shouldMergeWithNext } from './speechText'
   import { voicesHere } from './voices.svelte'
   import PillSelect from '../ui/PillSelect.svelte'
   import { settings, updateSettings, SPEECH_RATE, SPEECH_PITCH } from '../settings/settings.svelte'
@@ -190,7 +190,8 @@
           if ((child as Element).localName === 'mark') {
             raw.push(current)
             current = { id: '', text: '', mark: (child as Element).getAttribute('name') }
-          } else walk(child)
+          } else if ((child as Element).localName === 'break') current.text += LINE_END
+          else walk(child)
         }
       }
     }
@@ -241,6 +242,11 @@
     if (lines[0]?.mark) tts?.setMark(lines[0].mark)
   }
 
+  function wordsReady(index: number) {
+    const page = view.renderer.getContents?.().find((c) => c.index === index)?.doc?.documentElement
+    return !!page && (!view.book.words || page.dataset.words === 'ready')
+  }
+
   async function nextChapter() {
     const sections = view.book.sections
     let i = section + 1
@@ -250,9 +256,9 @@
       return stop()
     }
     await view.renderer.goTo({ index: i })
-    // A PDF page's text comes a moment after the page.
-    for (let tries = 0; tries < 20 && !setUp(i); tries++) await new Promise((r) => setTimeout(r, 100))
-    if (section !== i) return stop()
+    // A PDF page's words come a moment after the page, a few at a time: reading only those there would skip the rest.
+    for (let tries = 0; tries < 50 && !wordsReady(i); tries++) await new Promise((r) => setTimeout(r, 100))
+    if (!setUp(i)) return stop()
     say(tts?.start())
   }
 

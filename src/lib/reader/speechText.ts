@@ -68,9 +68,18 @@ function romanToArabic(s: string): number | null {
   return total > 0 && total <= 3999 ? total : null
 }
 
+/** Where a line of the page ends, in text to be cleaned: the lines of a PDF, or of a poem, have no space between them. */
+export const LINE_END = '\u2028'
+const SPLIT_WORD = /(\S*\p{L})[-‐]\u2028\s*(?=\p{Ll})/gu
+/** Chinese and Japanese go on in the next line without a space. */
+const UNSPACED_LINES = /(?<=[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}])\u2028\s*(?=[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}])/gu
+
 /** Clean book text so TTS engines do not trip over soft hyphens, decorative dividers, or Russian abbreviations. */
 export function cleanSpeechText(raw: string, lang: string): string {
   let s = raw
+    // A word split at the end of a line is one word again; "state-of-the-" keeps its last hyphen too.
+    .replace(SPLIT_WORD, (_, start: string) => (/[-‐]/.test(start) ? `${start}-` : start))
+    .replace(UNSPACED_LINES, '')
     // Soft hyphens and zero-width characters split words in half in espeak-ng and neural models.
     .replace(/[\u00AD\u200B\u200C\u200D\uFEFF]/g, '')
     // Normalize non-breaking and thin spaces to ordinary spaces.

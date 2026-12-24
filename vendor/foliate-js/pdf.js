@@ -208,6 +208,7 @@ const draw = async (page, doc, zoom, state, token, pictures) => {
         // The layers size themselves from --scale-factor in CSS, so later zooms need no rebuild.
         await renderLayers(page, doc, page.getViewport({ scale: zoom * devicePixelRatio }))
         state.textReady = true
+        doc.documentElement.dataset.words = 'ready' // Readahead patch: they come a few at a time (see ReadAloud.svelte)
     }
     // Readahead patch: for the highlights drawn over the text (see fixed-layout.js).
     if (state.textReady) doc.dispatchEvent(new Event('readahead:text'))

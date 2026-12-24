@@ -48,6 +48,8 @@ export interface MediaOverlay extends EventTarget {
 export interface FoliateView extends HTMLElement {
   book: {
     metadata?: { title?: string | Record<string, string>; author?: unknown }
+    /** In a PDF only: finding its words on its pages. */
+    words?: object
     sections: {
       size?: number
       linear?: string
