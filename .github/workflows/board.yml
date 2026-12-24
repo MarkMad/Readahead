@@ -1,0 +1,89 @@
+# Keeps the project board (https://github.com/users/TimurCravtov/projects/5) in step with the issues:
+#
+#   opened or reopened     -> Issues open
+#   closed as completed    -> Done
+#   closed as duplicate    -> Discarded, Reason: Repeated
+#   closed as not planned  -> Discarded, Reason: Not planned, unless its card already has a reason
+#
+# The other columns are for moving cards by hand. The workflow's own token cannot reach a person's project, so this
+# needs PROJECT_TOKEN: a personal access token (classic) with only the `project` scope. Until it is set, this only says so.
+name: Project board
+
+on:
+  issues:
+    types: [opened, reopened, closed]
+
+permissions: {}
+
+# One change of an issue after the other.
+concurrency:
+  group: board-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  move:
+    name: Move the card
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      OWNER: TimurCravtov
+      PROJECT: 5
+      GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+      ACTION: ${{ github.event.action }}
+      CLOSED_AS: ${{ github.event.issue.state_reason }}
+      ISSUE: ${{ github.event.issue.node_id }}
+    steps:
+      - name: Move the card
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::The board was not changed: the secret PROJECT_TOKEN is not set."
+            exit 0
+          fi
+
+          reason=
+          case "$ACTION/$CLOSED_AS" in
+            closed/duplicate) status=Discarded reason=Repeated ;;
+            closed/not_planned) status=Discarded reason='Not planned' ;;
+            closed/*) status=Done ;;
+            *) status='Issues open' ;;
+          esac
+
+          # Asked of the API itself: the `gh project` commands want a token that can do more.
+          # shellcheck disable=SC2016 # the $ in these are GraphQL's
+          board=$(gh api graphql -f owner="$OWNER" -F number="$PROJECT" -f query='
+            query($owner: String!, $number: Int!) { user(login: $owner) { projectV2(number: $number) { id
+              fields(first: 50) { nodes { ... on ProjectV2SingleSelectField { id name options { id name } } } } } } }' \
+            --jq .data.user.projectV2)
+          project=$(jq -r .id <<< "$board")
+
+          # An issue that is on the board already keeps its card.
+          # shellcheck disable=SC2016
+          card=$(gh api graphql -f project="$project" -f issue="$ISSUE" -f query='
+            mutation($project: ID!, $issue: ID!) { addProjectV2ItemById(input: { projectId: $project, contentId: $issue }) {
+              item { id fieldValueByName(name: "Reason") { ... on ProjectV2ItemFieldSingleSelectValue { name } } } } }' \
+            --jq .data.addProjectV2ItemById.item)
+          card_id=$(jq -r .id <<< "$card")
+          chosen=$(jq -r '.fieldValueByName.name // ""' <<< "$card")
+
+          field_id() { jq -r --arg f "$1" '.fields.nodes[] | select(.name == $f) | .id' <<< "$board"; }
+          choose() { # field, option
+            local option
+            option=$(jq -r --arg f "$1" --arg o "$2" '.fields.nodes[] | select(.name == $f) | .options[] | select(.name == $o) | .id' <<< "$board")
+            if [ -z "$option" ]; then echo "::error::The board has no $1 called $2."; exit 1; fi
+            # shellcheck disable=SC2016
+            gh api graphql --silent -f project="$project" -f card="$card_id" -f field="$(field_id "$1")" -f option="$option" -f query='
+              mutation($project: ID!, $card: ID!, $field: ID!, $option: String!) { updateProjectV2ItemFieldValue(input: {
+                projectId: $project, itemId: $card, fieldId: $field, value: { singleSelectOptionId: $option } }) { clientMutationId } }'
+            echo "$1: $2"
+          }
+
+          choose Status "$status"
+          if [ "$reason" = Repeated ] || { [ -n "$reason" ] && [ -z "$chosen" ]; }; then
+            choose Reason "$reason"
+          elif [ -z "$reason" ] && [ -n "$chosen" ]; then
+            # shellcheck disable=SC2016
+            gh api graphql --silent -f project="$project" -f card="$card_id" -f field="$(field_id Reason)" -f query='
+              mutation($project: ID!, $card: ID!, $field: ID!) { clearProjectV2ItemFieldValue(input: {
+                projectId: $project, itemId: $card, fieldId: $field }) { clientMutationId } }'
+            echo "Reason: none"
+          fi
