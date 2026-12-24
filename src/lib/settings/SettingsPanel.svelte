@@ -664,8 +664,11 @@
       {:else}
         {@render toggle(t('set.showContinue'), settings.showContinue, (showContinue) => updateSettings({ showContinue }))}
       {/if}
+      <!-- In tabs or in windows, not both. -->
+      {@render toggle(t('set.tabs'), settings.tabs, (tabs) => updateSettings(tabs ? { tabs, bookWindows: false } : { tabs }))}
+      <p class="note">{t('set.tabsNote')}</p>
       {#if canOpenWindows}
-        {@render toggle(t('set.ownWindow'), settings.bookWindows, (bookWindows) => updateSettings({ bookWindows }))}
+        {@render toggle(t('set.ownWindow'), settings.bookWindows, (bookWindows) => updateSettings(bookWindows ? { bookWindows, tabs: false } : { bookWindows }))}
         <p class="note">{t('set.ownWindowNote')}</p>
       {/if}
       <p class="choice-label">{t('set.detailsToFile')}</p>
@@ -767,7 +770,7 @@
   /* A panel of one fixed height (it does not grow or shrink from tab to tab) with tabs along its top, an icon over
      each name; only the chosen tab's settings scroll inside it, each group on a card of its own. */
   .panel {
-    position: absolute; right: 0.75rem; bottom: calc(100% + 0.5rem); width: 352px; height: min(64dvh, 500px);
+    position: absolute; right: 0.75rem; bottom: calc(100% + 0.5rem); width: min(352px, calc(100% - 1.5rem)); height: min(64dvh, 500px, calc(var(--stage-height, 100dvh) - 60px));
     overflow: hidden; display: flex; flex-direction: column;
     border-radius: 14px; background: var(--bg);
     border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
@@ -963,7 +966,7 @@
 
   /* Phones: a sheet across the whole width above the bar, shorter than the full sheet so the page above can be seen. */
   :global(html.mobile) .panel {
-    left: 0; right: 0; width: auto; bottom: 100%; height: min(46dvh, 380px);
+    left: 0; right: 0; width: auto; bottom: 100%; height: min(46dvh, 380px, calc(var(--stage-height, 100dvh) - 70px));
     border-radius: 18px 18px 0 0; border-width: 1px 0 0; font-size: 1rem;
   }
   :global(html.mobile) .panel .body :global(section h3) { font-size: 0.95rem; }

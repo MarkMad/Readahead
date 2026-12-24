@@ -9,6 +9,7 @@
 
   let {
     book,
+    narrow = false,
     visible,
     settingsOpen,
     canGoBack,
@@ -30,6 +31,8 @@
     onPointerLeave,
   }: {
     book: Book
+    /** The book has too little width for the three parts side by side. */
+    narrow?: boolean
     visible: boolean
     settingsOpen: boolean
     canGoBack: boolean
@@ -56,6 +59,7 @@
   class="controls"
   bind:this={el}
   class:visible
+  class:narrow
   class:settings={settingsOpen}
   role="toolbar"
   tabindex="-1"
@@ -116,7 +120,7 @@
   .controls.visible { opacity: 1; transform: none; pointer-events: auto; }
   /* Three parts: history at the left, the progress line exactly in the middle, the page and settings at the right. */
   .labels {
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 520px) minmax(0, 1fr);
+    display: grid; grid-template-columns: minmax(0, 1fr) min(520px, 100% - 380px) minmax(0, 1fr);
     align-items: center; gap: 0.75rem; height: 38px; font-size: 0.85rem; color: var(--muted);
   }
   .side { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
@@ -157,10 +161,8 @@
   :global(html.mobile) .book-author { font-size: 0.8rem; }
   :global(html.mobile) .hist button, :global(html.mobile) .aa { width: 46px; height: 46px; margin: 0; }
   /* A narrow window has no room for three parts side by side: the progress line gets a row of its own, as on a phone. */
-  @media (max-width: 640px) {
-    :global(html:not(.mobile)) .labels { display: flex; flex-wrap: wrap; height: auto; gap: 0 0.6rem; padding: 0.15rem 0 0.25rem; }
-    :global(html:not(.mobile)) .side { display: contents; }
-    :global(html:not(.mobile)) .track-slot { order: -1; flex: 1 1 100%; }
-    :global(html:not(.mobile)) .hist { margin-right: 0; }
-  }
+  :global(html:not(.mobile)) .narrow .labels { display: flex; flex-wrap: wrap; height: auto; gap: 0 0.6rem; padding: 0.15rem 0 0.25rem; }
+  :global(html:not(.mobile)) .narrow .side { display: contents; }
+  :global(html:not(.mobile)) .narrow .track-slot { order: -1; flex: 1 1 100%; }
+  :global(html:not(.mobile)) .narrow .hist { margin-right: 0; }
 </style>

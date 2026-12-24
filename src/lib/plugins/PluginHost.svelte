@@ -139,12 +139,12 @@
 {/if}
 
 <style>
-  /* Under the title bar, which is taller on a phone. */
-  aside, .frames { --bar: calc(46px + env(safe-area-inset-top)); }
+  /* Under the title bar, which is taller on a phone. The reader's may have a row of tabs under it as well. */
+  aside, .frames { --bar: calc(46px + env(safe-area-inset-top)); --reader-bar: calc(var(--bar) + var(--tab-row, 0px)); }
   :global(html.mobile) aside, :global(html.mobile) .frames { --bar: calc(52px + env(safe-area-inset-top)); }
   /* As the reader's own side panels (reader/SidePanel.svelte). */
   aside {
-    position: fixed; top: var(--bar); right: 0; bottom: 0; z-index: 12; width: min(340px, 90%);
+    position: fixed; top: var(--reader-bar); right: 0; bottom: 0; z-index: 12; width: min(340px, 90%);
     display: flex; flex-direction: column; background: var(--bg);
     border-left: 1px solid color-mix(in srgb, var(--muted) 28%, transparent); box-shadow: -12px 0 32px rgb(0 0 0 / 0.14);
     transform: translateX(100%); visibility: hidden;
@@ -164,7 +164,7 @@
   /* The frames: out of sight, or over the panel (under its header) or the dialog's card (under its title). */
   .frames { display: contents; }
   .frames > :global(iframe) {
-    position: fixed; top: calc(var(--bar) + 44px); right: 0; z-index: 13; width: min(339px, 90%); height: calc(100% - var(--bar) - 44px - env(safe-area-inset-bottom)); border: none;
+    position: fixed; top: calc(var(--reader-bar) + 44px); right: 0; z-index: 13; width: min(339px, 90%); height: calc(100% - var(--reader-bar) - 44px - env(safe-area-inset-bottom)); border: none;
     transform: translateX(100%); visibility: hidden; transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 220ms;
   }
   .frames > :global(iframe.panel) { transform: none; visibility: visible; transition-delay: 0s; }

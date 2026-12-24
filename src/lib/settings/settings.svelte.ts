@@ -64,6 +64,8 @@ export interface ReaderSettings {
   widgetsHidden: string[]
   /** A computer: a book opens in a window of its own, and the library stays in its window. */
   bookWindows: boolean
+  /** Books open in tabs, and can be side by side (lib/tabs). */
+  tabs: boolean
   /** The animation when the page turns. */
   pageTurn: PageTurnName
   turnStyle: TurnStyleName
@@ -346,6 +348,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   widgetOrder: [],
   widgetsHidden: [],
   bookWindows: false,
+  tabs: false,
   pageTurn: 'normal',
   turnStyle: 'slide',
   volumeKeys: false,
@@ -420,6 +423,7 @@ function load(): ReaderSettings {
     if (typeof saved.showContinue === 'boolean') s.showContinue = saved.showContinue
     for (const list of ['widgetOrder', 'widgetsHidden'] as const) if (Array.isArray(saved[list])) s[list] = saved[list].filter((k) => typeof k === 'string')
     if (typeof saved.bookWindows === 'boolean') s.bookWindows = saved.bookWindows
+    if (typeof saved.tabs === 'boolean') s.tabs = saved.tabs
     if (typeof saved.animations === 'boolean') s.animations = saved.animations
     if (typeof saved.volumeKeys === 'boolean') s.volumeKeys = saved.volumeKeys
     Object.assign(s, cleanPdf(saved))

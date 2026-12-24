@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '../i18n'
   import { isLetter } from '../platform/keys'
-  import { onMount, untrack } from 'svelte'
+  import { onMount, tick, untrack } from 'svelte'
   import { MediaQuery } from 'svelte/reactivity'
   import { isMobile } from '../platform/platform'
   import '../../../vendor/foliate-js/view.js'
@@ -38,6 +38,10 @@
   import { keepScreenOn, userActive } from '../platform/keepAwake'
   import { screenBrightness } from '../platform/brightness'
   import { bookShown } from './openBook'
+  import { bar } from '../ui/barHeight.svelte'
+  import { bookMenu, closeBookMenu } from '../ui/menuState.svelte'
+  import TabBar from '../tabs/TabBar.svelte'
+  import { TABS_BELOW, tabbed, tabs, takeBarUp } from '../tabs/tabs.svelte'
   import TitleBar from '../ui/TitleBar.svelte'
   import Icon, { type IconName } from '../ui/Icon.svelte'
   import HighlightToolbar from './HighlightToolbar.svelte'
@@ -61,11 +65,43 @@
   import PluginButton from '../plugins/PluginButton.svelte'
   import { decoratePage } from '../plugins/decorations'
   import { closePanel, openSign, pluginKey, plugins, runAction, signsIn, tellPlugins, type Added } from '../plugins/plugins.svelte'
-  import { reading, setReading, type Position } from '../plugins/reading'
+  import { reading, setReading, type Position, type Reading } from '../plugins/reading'
 
   const COVER_WAIT_MS = 1500
 
-  let { book, startAt = null, onBack }: { book: Book; startAt?: string | null; onBack: () => void } = $props()
+  let {
+    book,
+    startAt = null,
+    active = true,
+    shown = true,
+    split = false,
+    clock = true,
+    tabKey,
+    onActivate,
+    onTop,
+    onShown,
+    onBack,
+  }: {
+    book: Book
+    startAt?: string | null
+    /** With several books open (tabs/TabView.svelte): the one the top bar, the keys, the screen and the plugins are for. */
+    active?: boolean
+    /** On screen. A reader can be kept out of sight, to be back at once. */
+    shown?: boolean
+    /** There are others beside it. */
+    split?: boolean
+    /** The full screen clock is in its corner. */
+    clock?: boolean
+    /** Takes the keys that are for the tabs. */
+    tabKey?: (e: KeyboardEvent) => boolean
+    /** It was pressed. */
+    onActivate?: () => void
+    /** The pointer is at the top of the window (or no longer), over a book that is not the active one. */
+    onTop?: (near: boolean) => void
+    /** The book is up, or could not be opened. */
+    onShown?: () => void
+    onBack: () => void
+  } = $props()
 
   let host: HTMLDivElement
   let view = $state.raw<FoliateView | null>(null)
@@ -149,6 +185,17 @@
 
   /** The read aloud player is up (ReadAloud.svelte). */
   let aloud = $state(false)
+  /** One book is read aloud at a time: the other's voice stops before this one's starts. */
+  async function setAloud(on: boolean) {
+    if (on && tabs.voice !== book.id) {
+      tabs.voice = book.id
+      await tick()
+    }
+    aloud = on
+  }
+  $effect(() => {
+    if (tabs.voice !== book.id || !shown) untrack(() => (aloud = false))
+  })
   $effect(() => {
     if (aloud) left.interrupt()
     else left.stopListening()
@@ -177,6 +224,9 @@
     drawer = drawer === tab ? null : tab
   }
 
+  /** Go to a place in the book (a note picked elsewhere). */
+  export const jump = (cfi: string) => jumpTo(cfi)
+
   async function jumpTo(cfi: string) {
     drawer = null
     await view?.goTo(cfi) // recorded in the history, so Back returns here
@@ -194,7 +244,7 @@
     if (aloud && active) active.readFrom(range)
     else {
       aloudFrom = range
-      aloud = true
+      void setAloud(true)
     }
   }
 
@@ -239,7 +289,7 @@
 
   // A plugin's panel takes the place of the reader's own, and goes when one of those opens or the page is pressed.
   $effect(() => {
-    const on = !!plugins.panel
+    const on = active && !!plugins.panel
     untrack(() => {
       if (on) {
         drawer = 'plugin'
@@ -249,7 +299,7 @@
     })
   })
   $effect(() => {
-    if (drawer !== 'plugin') untrack(closePanel)
+    if (active && drawer !== 'plugin') untrack(closePanel)
   })
 
   const whereNow = (): Position | null =>
@@ -261,9 +311,18 @@
       pages: page?.total ?? null,
     }
 
-  /** The book is up: plugins can use it. */
+  /** What plugins can do with the book, once it is up. */
+  let forPlugins = $state.raw<Reading | null>(null)
+  /** The book is the one plugins have. */
+  const isReading = () => !!forPlugins && reading() === forPlugins
+  $effect(() => {
+    const mine = forPlugins
+    if (!active || !mine) return
+    untrack(() => setReading(mine))
+    return () => untrack(() => reading() === mine && setReading(null))
+  })
   function letPluginsIn(v: FoliateView) {
-    setReading({
+    forPlugins = {
       book,
       fixedLayout: v.isFixedLayout,
       position: whereNow,
@@ -273,20 +332,20 @@
       docs: () => (v.renderer.getContents?.() ?? []).map((c) => c.doc).filter(Boolean),
       pageText: () => lastDetail?.range?.toString() ?? '',
       changed: (kind) => void { highlights: hlCtrl.reload, bookmarks: bookmarkCtrl.load, characters: charCtrl.load }[kind](),
-    })
+    }
   }
   // Each list as it changes, whoever changed it.
   $effect(() => {
     void hlCtrl.highlights
-    untrack(() => reading() && tellPlugins('highlights', { bookId: book.id }))
+    untrack(() => isReading() && tellPlugins('highlights', { bookId: book.id }))
   })
   $effect(() => {
     void bookmarkCtrl.bookmarks
-    untrack(() => reading() && tellPlugins('bookmarks', { bookId: book.id }))
+    untrack(() => isReading() && tellPlugins('bookmarks', { bookId: book.id }))
   })
   $effect(() => {
     void charCtrl.characters
-    untrack(() => reading() && tellPlugins('characters', { bookId: book.id }))
+    untrack(() => isReading() && tellPlugins('characters', { bookId: book.id }))
   })
 
   function pluginAction(a: Added) {
@@ -301,7 +360,7 @@
   $effect(() => {
     void JSON.stringify(plugins.css)
     untrack(() => {
-      if (!reading()) return // it opens with them
+      if (!forPlugins) return // it opens with them
       view?.renderer.setStyles?.(pageStyles())
       relayout()
     })
@@ -385,6 +444,34 @@
     armHide()
   }
 
+  // Another book takes over: what this one has open goes. The keyboard goes with it, or it would stay in this one's page.
+  $effect(() => {
+    if (!active) {
+      untrack(() => {
+        hideControls()
+        settingsOpen = false
+        hlCtrl.closeToolbar()
+        bookmarkCtrl.cornerOpen = false
+      })
+      return
+    }
+    untrack(() => {
+      const at = document.activeElement
+      if (at?.closest('.stage') && !stage.contains(at)) (at as HTMLElement).blur()
+      // The tab was picked in the bar, which stays up.
+      if (takeBarUp()) showControls()
+    })
+  })
+  $effect(() => {
+    if (shown) return
+    untrack(() => {
+      tocOpen = false
+      drawer = null
+      if (noteOpen) notePopup?.close()
+      searchCtrl.close()
+    })
+  })
+
   const panGesture = createPanGesture(() => view)
 
   /** Pointer position in window coordinates, whether it came from the page or its iframe. */
@@ -403,12 +490,21 @@
     }
     const r = stage.getBoundingClientRect()
     if (x < r.left || x > r.right) return
-    if (y > r.bottom - EDGE_BOTTOM || y < r.top + EDGE_TOP) {
-      // At the edge: stay up for as long as the pointer is here; it goes when it leaves.
-      controlsVisible = true
-      hoverShown = true
-      clearTimeout(hideTimer)
-    }
+    // The title bar is at the top of the window, wherever the book is in it.
+    const atTop = y < (split ? 0 : r.top) + EDGE_TOP
+    if (!active) onTop?.(atTop)
+    if (y > r.bottom - EDGE_BOTTOM || (active && atTop)) showAtEdge()
+    else if (controlsVisible) armHide()
+  }
+  /** At the edge: stay up for as long as the pointer is there; it goes when it leaves. */
+  function showAtEdge() {
+    controlsVisible = true
+    hoverShown = true
+    clearTimeout(hideTimer)
+  }
+  /** The pointer is at the top of the window (or has left it) over one of the other books: the bar there is this one's. */
+  export function pointerAtTop(near: boolean) {
+    if (near && !(tocOpen || drawer)) showAtEdge()
     else if (controlsVisible) armHide()
   }
 
@@ -495,6 +591,7 @@
 
   // On a phone, or in a narrow window, there is no room for anything beside the search.
   const narrow = new MediaQuery('max-width: 720px')
+  const tabsBelow = new MediaQuery(TABS_BELOW)
   const searchFillsBar = $derived(searchCtrl.open && (isMobile || narrow.current))
   /** The title bar is up with the controls and panels, and while searching, since the search is in it. */
   const titleUp = $derived(controlsVisible || tocOpen || !!drawer || searchCtrl.open)
@@ -726,9 +823,9 @@
     open().catch((e) => {
       error = String(e)
       bookShown()
+      onShown?.()
     })
     return () => {
-      setReading(null)
       offZoom()
       panGesture.destroy()
       searchCtrl.destroy()
@@ -771,9 +868,9 @@
         hlCtrl.closeToolbar()
       }
       relocatedAt = detail.cfi
-      userActive() // the book's own frame does not pass touches up to the page
+      if (active) userActive() // the book's own frame does not pass touches up to the page
       settle(detail)
-      if (moved) tellPlugins('page', whereNow())
+      if (moved && isReading()) tellPlugins('page', whereNow())
       if (!aloud) left.turned(detail)
       fnLayout.arrangePage()
       if (selCtrl.handles) selCtrl.placeHandles()
@@ -816,8 +913,11 @@
       left.loaded(doc, index)
       doc.addEventListener('keydown', onKey)
       doc.addEventListener('keydown', pluginKey)
-      decoratePage(doc)
-      tellPlugins('section', { section: index })
+      if (active) {
+        decoratePage(doc)
+        tellPlugins('section', { section: index })
+      }
+      doc.addEventListener('pointerdown', () => onActivate?.(), true)
       darkenPage(doc, pdfNow.pdfInvert)
       // Events inside the book's frame don't reach the window; its coordinates are the frame's own. A fixed page
       // (PDF) turns off the browser's own pinch in its CSS, so its listeners need not hold up scrolling.
@@ -918,13 +1018,14 @@
     const where = startAt ?? book.location
     await v.init({ lastLocation: where, showTextStart: !where })
     bookShown() // the cover that grew over the screen can go
+    onShown?.()
     hlCtrl.backfillProgress(v)
     if (v.isConnected) letPluginsIn(v) // unless it was closed while opening
   }
 
   // The screen stays on while a book is open, as long as the setting says.
-  $effect(() => keepScreenOn(KEEP_AWAKE.find((k) => k.id === settings.keepAwake)?.minutes ?? 0))
-  $effect(() => screenBrightness(settings.brightness))
+  $effect(() => (active ? keepScreenOn(KEEP_AWAKE.find((k) => k.id === settings.keepAwake)?.minutes ?? 0) : undefined))
+  $effect(() => (active ? screenBrightness(settings.brightness) : undefined))
 
   // A PDF scrolling on a computer: its scrollbar is never under the title bar or the controls. The scrolling area always
   // leaves their room (making way only while they were up moved the scrollbar under the pointer, which hid them again),
@@ -933,11 +1034,10 @@
   let insetTop = 0
   function fitScrollArea() {
     const v = view
-    if (!v || !host || !stage || !controlsEl) return
+    if (!v?.renderer || !host || !stage || !controlsEl) return
     const on = !isMobile && book.format === 'pdf' && pdfNow.pdfLayout === 'scroll'
     const area = host.getBoundingClientRect()
-    const bar = document.querySelector<HTMLElement>('.shell.overlay')
-    const top = on && bar ? Math.max(0, bar.offsetHeight - area.top) : 0
+    const top = on ? Math.max(0, bar.height - area.top) : 0
     const bottom = on ? Math.max(0, area.bottom - (stage.getBoundingClientRect().bottom - controlsEl.offsetHeight)) : 0
     v.style.marginTop = `${top}px`
     v.style.height = `calc(100% - ${top + bottom}px)`
@@ -946,30 +1046,41 @@
   }
   $effect(() => {
     void pdfNow.pdfLayout
+    void bar.height
     untrack(fitScrollArea)
   })
+  /** The side panels start under the title bar, which is over the top of the book, or of those at the top of the window. */
+  let place = $state({ top: 0, width: innerWidth, height: innerHeight })
+  function measure() {
+    const r = stage.getBoundingClientRect()
+    place = { top: r.top, width: r.width, height: r.height }
+  }
   // The bars change height with the window (the controls take two rows in a narrow one).
   $effect(() => {
     if (!controlsEl || !host) return
-    const watch = new ResizeObserver(() => fitScrollArea())
+    const watch = new ResizeObserver(() => (fitScrollArea(), measure()))
     watch.observe(controlsEl)
     watch.observe(host)
+    watch.observe(stage)
     return () => watch.disconnect()
   })
 
   // The phone's volume buttons, when wanted, turn pages; with a panel or the search open they set the volume again.
   const volumeKeys = (window as unknown as { ReadaheadKeys?: { volumeTurnsPages(on: boolean): void } }).ReadaheadKeys
   $effect(() => {
+    if (!active) return
     volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchCtrl.open && !hlCtrl.noting && !looking && !charCtrl.picking && !charCtrl.editing && !viewing && !quoting)
     return () => volumeKeys?.volumeTurnsPages(false)
   })
-  const onVolume = (e: Event) => void ((e as CustomEvent<number>).detail > 0 ? view?.next() : view?.prev())
+  const onVolume = (e: Event) => void (active && ((e as CustomEvent<number>).detail > 0 ? view?.next() : view?.prev()))
   onMount(() => {
     window.addEventListener('readahead-volume', onVolume)
     return () => window.removeEventListener('readahead-volume', onVolume)
   })
 
   function onKey(e: KeyboardEvent) {
+    // A key is for one book, and not for the page under a question about the tabs.
+    if (!active || tabs.asking || tabKey?.(e)) return
     // Alt+Left / Alt+Right: back and forward through where you have jumped from.
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
       if (e.key === 'ArrowLeft') view?.history.back()
@@ -1006,7 +1117,8 @@
     if (target?.closest?.('input, select, textarea')) return
     if (e.key === ' ' && target?.closest?.('button')) return
     if (e.key === 'Escape') {
-      if (viewing) closePicture()
+      if (bookMenu.id) closeBookMenu()
+      else if (viewing) closePicture()
       else if (quoting) quoting = null
       else if (charCtrl.editing) charCtrl.editing = null
       else if (charCtrl.picking) charCtrl.picking = null
@@ -1055,7 +1167,7 @@
   onmouseup={(e) => {
     if (e.button === 2) panGesture.end()
     selCtrl.endDrag() // a selection drag that ended outside the book
-    if (e.button === 3 || e.button === 4) {
+    if (active && (e.button === 3 || e.button === 4)) {
       e.preventDefault()
       if (e.button === 3) view?.history.back()
       else view?.history.forward()
@@ -1083,7 +1195,18 @@
 {/snippet}
 
 <!-- Searching on a phone or in a narrow window takes the whole bar. -->
-<TitleBar brand={false} reveal={titleUp} overlay fullscreenButton={false} onleave={armHide} middle={searchFillsBar ? searchLine : undefined}>
+{#snippet tabLine()}<TabBar />{/snippet}
+{#snippet tabRow()}<TabBar row />{/snippet}
+{#if active}
+<TitleBar
+  brand={false}
+  reveal={titleUp}
+  overlay
+  fullscreenButton={false}
+  onleave={armHide}
+  middle={searchFillsBar ? searchLine : tabbed() && !tabsBelow.current ? tabLine : undefined}
+  below={tabbed() && tabsBelow.current && !searchFillsBar ? tabRow : undefined}
+>
   {#snippet leading()}
     {#if !searchFillsBar}
     <button class="ghost to-library" onclick={onBack} title="{t('reader.backToLibrary')} (Esc)" aria-label={t('reader.library')}>
@@ -1131,7 +1254,7 @@
       class="ghost nav"
       class:on={aloud}
       aria-pressed={aloud}
-      onclick={() => (aloud = !aloud)}
+      onclick={() => setAloud(!aloud)}
       title={t('reader.readAloud')}
       aria-label={t('reader.readAloud')}
     >
@@ -1173,8 +1296,11 @@
     {/if}
   {/snippet}
 </TitleBar>
+{/if}
 <div
   class="stage"
+  style:--bar-room="{Math.max(0, bar.height - place.top)}px"
+  style:--stage-height="{place.height}px"
   role="presentation"
   bind:this={stage}
   onpointermove={onStageMove}
@@ -1182,7 +1308,7 @@
   <!-- Clicks on the page margins reach us here; clicks on the text arrive via the iframe handler. -->
   <!-- The running head: the chapter being read, above the page. -->
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (keys have their own) -->
-  <header class="chapter" class:beside-clock={fullscreen.on && settings.fullscreenInfo} onpointerdown={() => (headPressedAt = performance.now())} onclick={onHeadTap}>{chapter}</header>
+  <header class="chapter" class:beside-clock={fullscreen.on && settings.fullscreenInfo && clock} onpointerdown={() => (headPressedAt = performance.now())} onclick={onHeadTap}>{#if split}<b>{book.title}</b>{chapter ? ` · ${chapter}` : ''}{:else}{chapter}{/if}</header>
   <!-- "corner": as at the bookmark's, the mouse resting here does not bring the title bar over it. -->
   <button class="corner theme-corner" aria-label={t('reader.lightDark')} title={t('reader.lightOrDark')} onclick={toggleTheme}></button>
   <div class="pull" class:ready={pullMark.ready} class:settling={!pullMark.pulling} style:height="{pullMark.pull}px" aria-hidden="true">
@@ -1235,7 +1361,7 @@
     />
   {/if}
   {#if error}<p class="error">{error}</p>{/if}
-  {#if fullscreen.on && settings.fullscreenInfo}<StatusClock />{/if}
+  {#if fullscreen.on && settings.fullscreenInfo && clock}<StatusClock />{/if}
 
   {#if tocOpen}
     <TocPanel
@@ -1313,6 +1439,7 @@
 
   <ReaderControls
     {book}
+    narrow={place.width <= 640}
     visible={controlsVisible}
     {settingsOpen}
     {canGoBack}
@@ -1452,6 +1579,7 @@
     user-select: none; -webkit-user-select: none; /* holding it must not select the chapter's name */
   }
   header.chapter.beside-clock { padding-right: 9.5rem; }
+  header.chapter b { font-weight: 600; color: var(--fg); }
   .theme-corner, .theme-corner:hover {
     position: absolute; top: 0; left: 0; z-index: 7; width: 96px; height: 52px; padding: 0; border: none;
     background: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;

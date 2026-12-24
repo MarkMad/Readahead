@@ -22,23 +22,29 @@
   import { pluginsHere } from './lib/plugins/plugins'
   import { setOpener } from './lib/plugins/reading'
   import { plugins } from './lib/plugins/plugins.svelte'
+  import TabView from './lib/tabs/TabView.svelte'
+  import TabDialogs from './lib/tabs/TabDialogs.svelte'
+  import { openTab, tabbed, tabs } from './lib/tabs/tabs.svelte'
 
   // The book being read, or null for the library.
   let reading = $state<Book | null>(null)
   // Where in the book to open it (a note picked in the library); null: where it was left off.
   let startAt = $state<string | null>(null)
+  /** Books are on screen, in tabs. */
+  const inTabs = $derived(tabbed() && !tabs.library && !reading && tabs.now.panes.length > 0)
   // The library's page survives reading a book, so Back from a note lands on the notes again.
   let libraryPage = $state<'library' | 'notes' | 'settings' | 'book' | 'catalogs'>(reopenSettings() ? 'settings' : 'library')
   // What changed, shown once after an update.
   let whatsNew = $state<{ version: string; releases: ReleaseNotes[] } | null>(null)
 
-  /** Open a book: here, or in a window of its own when the setting says so. `cover`: grow its cover first. */
+  /** Open a book: here, in a tab, or in a window of its own, as the settings say. `cover`: grow its cover first. */
   function read(b: Book, at: string | null = null, cover = false) {
     if (opensInWindows()) {
       openInWindow(b, at).catch((e) => message(String(e), { title: t('app.couldNotOpen'), kind: 'error' }))
       return
     }
     const show = () => {
+      if (tabbed()) return openTab(b, at)
       startAt = at
       reading = b
     }
@@ -66,6 +72,7 @@
       (b) => read(b),
       async () => {
         reading = null
+        tabs.library = true
         libraryPage = 'library'
         await tick() // the library is there to take them
         window.dispatchEvent(new Event('readahead-add-books'))
@@ -83,7 +90,7 @@
       browser ? browser.open(e.payload) : window.open(e.payload)
     })
     const listener = onBackButtonPress(() => {
-      if (reading || bookMenu.id || plugins.panel || document.querySelector('[aria-modal="true"], [role="listbox"]')) {
+      if (reading || inTabs || bookMenu.id || plugins.panel || document.querySelector('[aria-modal="true"], [role="listbox"]')) {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
       } else if (libraryPage !== 'library') {
         // Up the way Esc goes (Home): a catalog's page at a time, a book's page back to where it was opened from.
@@ -106,6 +113,8 @@
     {#key reading.id}
       <Reader book={reading} {startAt} onBack={() => (reading = null)} />
     {/key}
+  {:else if inTabs}
+    <TabView onLibrary={() => (tabs.library = true)} />
   {:else}
     <UpdateBanner />
     <Home
@@ -113,6 +122,7 @@
       onOpen={(b, at) => read(b, at ?? null, true)}
     />
   {/if}
+  {#if tabs.asking}<TabDialogs />{/if}
   {#if whatsNew}
     <WhatsNewDialog title={t('upd.whatsNewIn', { version: whatsNew.version })} releases={whatsNew.releases} onClose={() => (whatsNew = null)} />
   {/if}

@@ -6,6 +6,7 @@
   import logo from '../../assets/logo.png'
   import { fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
   import { isMobile, isWeb } from '../platform/platform'
+  import { bar } from './barHeight.svelte'
 
   let {
     title = '',
@@ -15,6 +16,7 @@
     leading,
     actions,
     middle,
+    below,
     reveal = false,
     overlay = false,
     onleave,
@@ -30,6 +32,8 @@
     actions?: Snippet
     /** Fills the space between `leading` and `actions` instead of the title. */
     middle?: Snippet
+    /** A row of its own under the bar (the tabs, where the bar has no room for them). */
+    below?: Snippet
     /** With `overlay`: show the bar now (the reader's controls are up). */
     reveal?: boolean
     /** Keep the bar off the page until `reveal` (the reader: it comes up with the other controls). The library's bar
@@ -45,6 +49,11 @@
   const win = getCurrentWindow()
   let maximized = $state(false)
 
+  let height = $state(0)
+  $effect(() => {
+    if (overlay && height) bar.height = height
+  })
+
   $effect(() => {
     if (!custom) return
     const sync = async () => (maximized = await win.isMaximized())
@@ -57,7 +66,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions (the handler only reports the pointer leaving) -->
-<div class="shell" class:overlay class:reveal onpointerleave={onleave}>
+<div class="shell" class:overlay class:reveal onpointerleave={onleave} bind:offsetHeight={height}>
   <div class={custom ? 'titlebar' : 'toolbar'} class:maximized={custom && maximized} class:divider data-tauri-drag-region={custom ? '' : undefined}>
     {#if leading}<div class="leading">{@render leading()}</div>{/if}
     {#if custom && brand}
@@ -90,6 +99,7 @@
       </div>
     {/if}
   </div>
+  {#if below}{@render below()}{/if}
 </div>
 
 <style>

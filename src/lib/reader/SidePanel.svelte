@@ -21,7 +21,7 @@
 
 <style>
   .panel {
-    position: absolute; top: 46px; /* under the reader's title bar */ bottom: 0; z-index: 12;
+    position: absolute; top: var(--bar-room, 46px); /* under the reader's title bar */ bottom: 0; z-index: 12;
     width: min(var(--panel-width), 90%);
     display: flex; flex-direction: column; background: var(--bg);
   }
@@ -36,5 +36,5 @@
     box-shadow: -12px 0 32px rgb(0 0 0 / 0.14);
   }
   /* Two thirds of a phone: the page left beside it is where a tap closes it. */
-  :global(html.mobile) .panel { width: min(max(67%, 260px), 440px); top: 52px; }
+  :global(html.mobile) .panel { width: min(max(67%, 260px), 440px); }
 </style>

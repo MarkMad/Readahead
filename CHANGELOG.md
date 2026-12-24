@@ -11,6 +11,8 @@ each with a list.
 
 ### New
 
+- Tabs: several books stay open, up to four of them side by side, and tabs can be saved as groups to open again. Turn
+  them on in Settings → Library.
 - How many words a minute reading aloud says, beside the time left to listen and where you set the speed.
 
 ### Improved

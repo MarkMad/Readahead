@@ -24,6 +24,7 @@
     layoutScroll: '<rect x="6" y="3.5" width="12" height="17" rx="3"/><path d="M10 9h4M10 12h4M10 15h4"/>',
     layoutSingle: '<rect x="7" y="4" width="10" height="16" rx="2.5"/>',
     layoutDouble: '<rect x="3.5" y="5" width="7.5" height="14" rx="2"/><rect x="13" y="5" width="7.5" height="14" rx="2"/>',
+    panes: '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M12 5v14"/>',
     minus: '<path d="M6 12h12"/>',
     undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
     redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',

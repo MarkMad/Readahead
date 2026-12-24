@@ -10,6 +10,7 @@
   import { bookSyncInfo, isFinished } from './libraryView'
   import { editDetails } from './bookEdit.svelte'
   import { bookActionsFor, iconOf, runBookAction } from '../plugins/plugins.svelte'
+  import { openTab, tabbed, tabs } from '../tabs/tabs.svelte'
 
   // A book's menu: from its card in the library (the ⋯ button or a right click) and from its own page.
   let {
@@ -48,6 +49,11 @@
   <button role="menuitem" onclick={act(() => onOpen(book))}>
     <Icon name="play" size={14} /> {book.lastReadAt ? t('book.continue') : t('book.start')}
   </button>
+  {#if tabbed() && tabs.now.active && !tabs.now.panes.includes(book.id)}
+    <button role="menuitem" onclick={act(() => openTab(book, null, true))}>
+      <Icon name="panes" size={14} /> {t('tab.beside')}
+    </button>
+  {/if}
   <!-- With the setting on, reading already opens one. -->
   {#if canOpenWindows && !opensInWindows()}
     <button role="menuitem" onclick={act(() => openInWindow(book).catch(console.error))}>
