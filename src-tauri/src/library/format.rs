@@ -1,7 +1,7 @@
 //! Book format detection and file-name helpers.
 
 pub(crate) const SUPPORTED: &[&str] = &[
-    "epub", "mobi", "azw3", "azw", "fb2", "fbz", "cbz", "cbr", "cb7", "pdf", "txt", "md", "markdown", "docx", "pptx", "xlsx", "csv",
+    "epub", "mobi", "azw3", "azw", "fb2", "fbz", "cbz", "cbr", "cb7", "pdf", "djvu", "djv", "txt", "md", "markdown", "docx", "pptx", "xlsx", "csv",
     "rtf",
 ];
 
@@ -48,6 +48,9 @@ pub(crate) fn percent_decode(s: &str) -> String {
 pub(crate) fn sniff_format(bytes: &[u8]) -> Option<&'static str> {
     if bytes.starts_with(b"%PDF") {
         return Some("pdf");
+    }
+    if bytes.starts_with(b"AT&TFORM") && matches!(bytes.get(12..16), Some(b"DJVU" | b"DJVM")) {
+        return Some("djvu");
     }
     if bytes.starts_with(b"{\\rtf") {
         return Some("rtf");
@@ -104,6 +107,7 @@ mod tests {
     fn formats_are_recognised_from_content() {
         assert_eq!(sniff_format(b"%PDF-1.7 ..."), Some("pdf"));
         assert_eq!(sniff_format(b"{\\rtf1\\ansi Hello}"), Some("rtf"));
+        assert_eq!(sniff_format(b"AT&TFORM\x00\x00\x10\x00DJVMDIRM"), Some("djvu"));
         let mut epub = b"PK\x03\x04".to_vec();
         epub.extend_from_slice(&[0; 26]);
         epub.extend_from_slice(b"mimetypeapplication/epub+zip");

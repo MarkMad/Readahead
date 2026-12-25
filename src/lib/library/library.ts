@@ -56,7 +56,12 @@ const OFFICE_FORMATS = ['docx', 'rtf', 'pptx', 'xlsx', 'csv']
 /** Comics: pictures in an archive (ZIP, RAR, 7z). */
 export const COMIC_FORMATS = ['cbz', 'cbr', 'cb7']
 
-export const SUPPORTED_EXTENSIONS = ['epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', ...COMIC_FORMATS, 'pdf', 'txt', 'md', 'markdown', ...OFFICE_FORMATS]
+/** Scanned books, which are shown as PDFs are. */
+const DJVU_FORMATS = ['djvu', 'djv']
+/** Books of fixed pages as they were printed: the settings for PDFs are for these, and their cover is a whole page. */
+export const isPaged = (format: string) => format === 'pdf' || DJVU_FORMATS.includes(format)
+
+export const SUPPORTED_EXTENSIONS = ['epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', ...COMIC_FORMATS, 'pdf', ...DJVU_FORMATS, 'txt', 'md', 'markdown', ...OFFICE_FORMATS]
 
 export const listBooks = () => invoke<Book[]>('list_books')
 
@@ -100,6 +105,7 @@ async function fileFrom(book: Book, bytes: ArrayBuffer): Promise<File | TextBook
   if (kind) return makeTextBook(decodeText(bytes), kind)
   // Loaded only when such a file is opened: the Word reader is large.
   if (OFFICE_FORMATS.includes(book.format)) return (await import('../formats/office')).makeOfficeBook(bytes, book.format)
+  if (DJVU_FORMATS.includes(book.format)) return (await import('../formats/djvu')).makeDjvuBook(bytes)
   if (COMIC_FORMATS.includes(book.format)) {
     // By what the file is, not by its name: many a .cbr is a ZIP, which foliate reads by itself.
     const { isZip, makeArchiveComic } = await import('../formats/comic')

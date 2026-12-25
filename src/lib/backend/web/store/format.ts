@@ -1,6 +1,6 @@
 // Working out what a file is and what it is called (src-tauri/src/library.rs, the same rules).
 
-export const SUPPORTED = ['epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', 'cbz', 'cbr', 'cb7', 'pdf', 'txt', 'md', 'markdown', 'docx', 'pptx', 'xlsx', 'csv', 'rtf']
+export const SUPPORTED = ['epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', 'cbz', 'cbr', 'cb7', 'pdf', 'djvu', 'djv', 'txt', 'md', 'markdown', 'docx', 'pptx', 'xlsx', 'csv', 'rtf']
 
 /** The title of a book whose name nothing told. */
 export const UNTITLED = 'Untitled'
@@ -47,6 +47,7 @@ const latin1 = (bytes: Uint8Array) => new TextDecoder('latin1').decode(bytes)
 export function sniffFormat(bytes: Uint8Array): string | null {
   const starts = (s: string) => s.length <= bytes.length && latin1(bytes.subarray(0, s.length)) === s
   if (starts('%PDF')) return 'pdf'
+  if (starts('AT&TFORM') && /^DJV[UM]/.test(latin1(bytes.subarray(12, 16)))) return 'djvu'
   if (starts('{\\rtf')) return 'rtf'
   if (starts('PK\x03\x04')) {
     // Office files are zips too; the names of their parts are listed at the end.

@@ -360,6 +360,7 @@ fn mime_of(name: &str) -> &'static str {
         "webp" => "image/webp",
         "gif" => "image/gif",
         "svg" => "image/svg+xml",
+        "djvu" | "djv" => "image/vnd.djvu",
         "cbz" | "fbz" => "application/zip",
         "cbr" => "application/vnd.rar",
         "cb7" => "application/x-7z-compressed",
