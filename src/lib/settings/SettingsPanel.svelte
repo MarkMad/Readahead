@@ -832,8 +832,10 @@
   h3.sub { margin-top: 1.1rem; }
   .shades.aloud { align-items: center; justify-content: flex-start; gap: 0.6rem; }
   .shades.aloud input { flex: 0 0 44px; }
-  .dot { width: 30px; height: 30px; flex: none; border-radius: 50%; border: 2px solid transparent; outline: 2px solid transparent; outline-offset: 2px; cursor: pointer; padding: 0; }
+  /* A phone gives every button 44px of height, which would make the circles oval. */
+  .dot { width: 30px; height: 30px; min-height: 0; flex: none; border-radius: 50%; border: 2px solid transparent; outline: 2px solid transparent; outline-offset: 2px; cursor: pointer; padding: 0; }
   .dot.active { outline-color: var(--accent); }
+  :global(html.mobile) .dot { width: 32px; height: 32px; }
   .shades input { flex: 1; min-width: 0; height: 36px; padding: 2px; border: none; border-radius: 8px; background: transparent; cursor: pointer; }
 
   .tabbar { display: contents; }
