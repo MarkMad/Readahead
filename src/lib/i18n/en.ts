@@ -1269,6 +1269,7 @@ const en = {
   "cam.light": "Light",
   "cam.other": "Another camera",
   "cam.taken": { one: "{n} photo", other: "{n} photos" },
+  "cam.preview": "The page you scanned",
   "plug.network": "Talk to {site}, and send it anything it can see",
 } as const satisfies Record<string, string | Plural>
 

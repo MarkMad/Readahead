@@ -1264,6 +1264,7 @@ const ru: Messages = {
   "cam.light": "Свет",
   "cam.other": "Другая камера",
   "cam.taken": { one: "{n} фото", few: "{n} фото", many: "{n} фото", other: "{n} фото" },
+  "cam.preview": "Снятая страница",
   "plug.network": "Связываться с {site} и отправлять туда всё, что видит",
 }
 

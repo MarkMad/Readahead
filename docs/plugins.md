@@ -102,6 +102,10 @@ It works as the microphone does, but the plugin does not decide when a photo is 
 over the whole window (`Viewfinder.svelte`), and the reader presses the button. The plugin gets each photo as it is taken,
 upright and as a JPEG of at most 3200 pixels, and nothing of what the camera saw in between.
 
+With `preview`, the photo is shown over the camera at once, and the plugin puts what it makes of it in its place
+(`api.camera.show`): pictures, with marks on them that are added as it goes on. The app draws them, and makes the preview
+small after a moment, so that the next photo can be taken.
+
 A photo of the camera's own (`ImageCapture`) is sharper than a picture out of its film, but Apple's webview has none and
 some phones give none: then it is a picture out of the film.
 

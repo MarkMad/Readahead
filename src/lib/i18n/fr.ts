@@ -1264,6 +1264,7 @@ const fr: Messages = {
   "cam.light": "Lumière",
   "cam.other": "Autre caméra",
   "cam.taken": { one: "{n} photo", other: "{n} photos" },
+  "cam.preview": "La page scannée",
   "plug.network": "Communiquer avec {site} et lui envoyer tout ce qu’elle voit",
 }
 

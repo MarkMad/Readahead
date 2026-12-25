@@ -4,8 +4,9 @@
  * takes. It is on while that is open, and no longer than something of the plugin's is on screen (plugins.svelte.ts).
  */
 
-/** Upright, and at most MOST_PIXELS high or wide, as a JPEG. */
+/** Upright, and at most MOST_PIXELS high or wide, as a JPEG. `number` counts them, from 1. */
 export interface Photo {
+  number: number
   bytes: Uint8Array
   width: number
   height: number
@@ -15,7 +16,35 @@ export interface Photo {
 export type Refusal = 'denied' | 'missing' | 'unavailable'
 const WHY: Record<string, Refusal> = { NotAllowedError: 'denied', SecurityError: 'denied', NotFoundError: 'missing', OverconstrainedError: 'missing', NotReadableError: 'missing' }
 
+/** What the plugin has made of a photo, shown over the camera: one picture, or more side by side. */
+export interface Seen {
+  url: string
+  marks: Mark[]
+  /** How much of it is done, from 0 to 1. */
+  part: number
+}
+/** A part of the picture that stands out, all from 0 to 1. `weak`: what is there is not good. */
+export interface Mark {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+  weak: boolean
+}
+/** What a plugin tells of a photo, a little at a time: what is left out stays as it was, and marks are added. */
+export interface Showing {
+  number: number
+  at: number
+  picture?: Uint8Array
+  marks: Mark[]
+  part?: number
+  note?: string
+}
+
 const MOST_PIXELS = 3200
+/** The photo as it is shown until the plugin has something better. */
+const PREVIEW_PIXELS = 900
+const MOST_MARKS = 3000
 /** A photo that takes longer than this is not coming: what is on screen is taken instead. */
 const STILL_MS = 5000
 /** The camera the reader changed to. */
@@ -32,6 +61,10 @@ interface Shoot {
   stream: MediaStream
   /** A small picture of the last one. */
   last: string
+  /** The plugin shows what becomes of each photo. */
+  previews: boolean
+  /** The last photo, and what has become of it so far. */
+  preview: { number: number; photo: string; seen: Seen[]; note: string } | null
   /** There are others to change to. */
   others: boolean
   hasLight: boolean
@@ -71,7 +104,7 @@ function use(stream: MediaStream) {
 }
 
 /** Ask for the camera and open it. `shown`: whether the plugin is still on screen once the reader has agreed. */
-export async function openCamera(plugin: string, about: { title: string; hint: string; most: number }, shown: () => boolean): Promise<{ refused?: Refusal }> {
+export async function openCamera(plugin: string, about: { title: string; hint: string; most: number; previews: boolean }, shown: () => boolean): Promise<{ refused?: Refusal }> {
   if (asking || camera.on) throw new Error('The camera is open already')
   if (!navigator.mediaDevices?.getUserMedia) return { refused: 'unavailable' }
   asking = true
@@ -83,7 +116,7 @@ export async function openCamera(plugin: string, about: { title: string; hint: s
     }
     photos = []
     owner = plugin
-    camera.on = { plugin, ...about, taken: 0, last: '', others: false, ...use(stream) }
+    camera.on = { plugin, ...about, taken: 0, last: '', preview: null, others: false, ...use(stream) }
     void cameras().then((all) => camera.on && (camera.on.others = all.length > 1), () => {})
     return {}
   } catch (e) {
@@ -146,7 +179,7 @@ async function still(track: MediaStreamTrack): Promise<ImageBitmap | null> {
   }
 }
 
-function drawn(from: ImageBitmap | HTMLVideoElement, width: number, height: number, most: number) {
+function drawn(from: ImageBitmap | HTMLVideoElement | HTMLCanvasElement, width: number, height: number, most: number) {
   const by = Math.min(1, most / Math.max(width, height))
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(width * by)
@@ -169,9 +202,13 @@ export async function takePhoto(video: HTMLVideoElement) {
     own?.close()
     const file = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.9))
     if (!file) throw new Error('The photo could not be made')
-    const photo = { bytes: new Uint8Array(await file.arrayBuffer()), width: canvas.width, height: canvas.height }
+    const photo = { number: now.taken + 1, bytes: new Uint8Array(await file.arrayBuffer()), width: canvas.width, height: canvas.height }
     if (camera.on !== now) return // closed meanwhile: the reader did not want it
     now.last = drawn(video, video.videoWidth, video.videoHeight, 160).toDataURL('image/jpeg', 0.8)
+    if (now.previews) {
+      dropPreview(now)
+      now.preview = { number: photo.number, photo: drawn(canvas, canvas.width, canvas.height, PREVIEW_PIXELS).toDataURL('image/jpeg', 0.75), seen: [], note: '' }
+    }
     now.taken++
     if (waiting) waiting(photo)
     else photos.push(photo)
@@ -180,6 +217,27 @@ export async function takePhoto(video: HTMLVideoElement) {
   } finally {
     camera.busy = false
   }
+}
+
+const dropPreview = (now: Shoot) => now.preview?.seen.forEach((s) => URL.revokeObjectURL(s.url))
+
+/** What the plugin has made of a photo. Gives back whether it is still of use: the reader may have taken another since. */
+export function showPhoto(plugin: string, { number, at, picture, marks, part, note }: Showing): boolean {
+  const now = camera.on
+  const preview = now?.plugin === plugin ? now.preview : null
+  if (!preview || preview.number !== number) return false
+  if (picture) {
+    if (at > preview.seen.length) throw new RangeError('There is no picture before this one')
+    const old = preview.seen[at]
+    if (old) URL.revokeObjectURL(old.url)
+    preview.seen[at] = { url: URL.createObjectURL(new Blob([picture as BlobPart], { type: 'image/jpeg' })), marks: [], part: 0 }
+  }
+  const seen = preview.seen[at]
+  if (!seen) throw new Error('Its picture has to be given first')
+  if (marks.length) seen.marks.push(...marks.slice(0, MOST_MARKS - seen.marks.length))
+  if (part !== undefined) seen.part = part
+  if (note !== undefined) preview.note = note
+  return true
 }
 
 /** The next photo, once there is one; null when the camera is closed and there are no more. */
@@ -193,6 +251,7 @@ export function nextPhoto(plugin: string): Promise<Photo | null> {
 
 /** Let go of the camera. What was taken is still handed over. */
 export function closeCamera() {
+  if (camera.on) dropPreview(camera.on)
   camera.on?.stream.getTracks().forEach((t) => t.stop())
   camera.on = null
   waiting?.(null)

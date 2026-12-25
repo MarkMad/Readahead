@@ -6,7 +6,7 @@ import { coverUrl, importBytes, listBooks, readBookBytes, readMetadata, SUPPORTE
 import { deleteBookmark, listBookmarks, saveBookmark } from '../reader/bookmarks'
 import { deleteHighlight, HIGHLIGHT_COLORS, listHighlights, saveHighlight, type HighlightColor } from '../reader/highlights'
 import { toBase64 } from './github'
-import { nextPhoto, openCamera } from './camera.svelte'
+import { nextPhoto, openCamera, showPhoto, type Mark } from './camera.svelte'
 import { fits, savePluginSettings, valuesOf, type Plugin } from './plugins'
 import { openBook, reading, showBook, type Kind } from './reading'
 import { dropRecording, pauseRecording, recordingNow, startRecording, takeRecording } from './recorder.svelte'
@@ -60,6 +60,9 @@ export const EVENTS: Record<string, string> = {
   bookmarks: 'bookmarks:read',
   characters: 'characters:read',
 }
+
+/** The largest picture shown over the camera. */
+const MOST_PREVIEW = 4 * 1024 * 1024
 
 // ---- Checking what is given
 
@@ -548,10 +551,31 @@ const calls: Record<string, Call> = {
     (p, host, options) => {
       const o = record(options, 'What to take')
       if (!host.isShown()) throw new Error('A plugin can take photos only while its dialog, panel or page is open')
-      return openCamera(p.id, { title: text(o.title ?? p.manifest!.name, 'title', 60), hint: optional(o.hint, 'hint', 120), most: Math.round(clamp(o.most ?? 1000, 'most', 1, 1000)) }, host.isShown)
+      return openCamera(p.id, { title: text(o.title ?? p.manifest!.name, 'title', 60), hint: optional(o.hint, 'hint', 120), most: Math.round(clamp(o.most ?? 1000, 'most', 1, 1000)), previews: o.preview === true }, host.isShown)
     },
   ],
   'camera.next': ['camera', (p) => nextPhoto(p.id)],
+  'camera.show': [
+    'camera',
+    (p, _, view) => {
+      const { number, at, picture, marks = [], part, note } = record(view, 'What to show')
+      if (picture != null && (!(picture instanceof Uint8Array) || picture.length > MOST_PREVIEW)) throw new TypeError(`picture must be a JPEG in a Uint8Array, of at most ${MOST_PREVIEW / 1024 / 1024} MB`)
+      if (!Array.isArray(marks) || marks.length > 1000) throw new TypeError('marks must be a list of at most 1000')
+      const mark = (m: unknown): Mark => {
+        const { x0, y0, x1, y1, weak } = record(m, 'A mark')
+        const side = (v: unknown) => clamp(v, 'The sides of a mark', 0, 1)
+        return { x0: side(x0), y0: side(y0), x1: side(x1), y1: side(y1), weak: weak === true }
+      }
+      return showPhoto(p.id, {
+        number: clamp(number, 'number', 1, 1000),
+        at: Math.round(clamp(at ?? 0, 'at', 0, 3)),
+        picture: (picture as Uint8Array | null) ?? undefined,
+        marks: marks.map(mark),
+        part: part == null ? undefined : clamp(part, 'part', 0, 1),
+        note: note == null ? undefined : text(note, 'note', 80),
+      })
+    },
+  ],
 
   // ---- Outside the app: Rust checks these two again (plugins/net.rs, plugins/folder.rs)
   fetch: [null, (p, _, ask) => invoke('plugin_fetch', { id: p.id, ask })],

@@ -638,6 +638,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
         for (let photo; (photo = await call('camera.next')); count++) await guarded(() => onPhoto(photo))
         return count
       },
+      show: (view) => call('camera.show', view),
     },
 
     async fetch(url, { method, headers, body } = {}) {

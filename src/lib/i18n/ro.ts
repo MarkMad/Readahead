@@ -1264,6 +1264,7 @@ const ro: Messages = {
   "cam.light": "Lumină",
   "cam.other": "Altă cameră",
   "cam.taken": { one: "{n} fotografie", few: "{n} fotografii", other: "{n} de fotografii" },
+  "cam.preview": "Pagina scanată",
   "plug.network": "Comunica cu {site} și trimite acolo orice vede",
 }
 
