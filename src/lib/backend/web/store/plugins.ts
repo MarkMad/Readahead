@@ -11,7 +11,7 @@ import { DATA, forgetItems, itemsStamp, listItems, MAX_DATA, noteSettings, setIt
 declare const __APP_VERSION__: string
 
 const MAX_BANNER = 500 * 1024
-const MAX_CACHE_KEYS = 2000
+const MAX_CACHE_KEYS = 200
 const MAX_CACHE_FILE = 64 * 1024 * 1024
 const MAX_CACHE_TOTAL = 512 * 1024 * 1024
 

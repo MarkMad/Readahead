@@ -24,7 +24,6 @@ gets only what the reader agreed to when adding it.
 | `src/lib/backend/web/plugins/` | What Rust does, for the web version |
 | `src/lib/plugins/signs.ts` | What plugins have at words in books |
 | `src/lib/plugins/recorder.svelte.ts` | The microphone, for plugins that may record |
-| `src/lib/plugins/camera.svelte.ts` | The camera, for plugins that may use it, and `Viewfinder.svelte`, what it sees |
 | `src/lib/plugins/reading.ts` | What the reader (`Reader.svelte`) lets plugins do with the open book |
 
 ## The wall around a plugin
@@ -95,25 +94,6 @@ refuse, so there the app answers for it (`lib.rs`).
 
 A recording is kept as any other item, so it syncs, and counts towards the 5 MB of `api.items`: about 16 minutes of speech
 at 32 kbit/s, as text (base64) takes a third more than the sound.
-
-## The camera
-
-It is the app's, as the microphone is, and a plugin's frame has none. What it sees is shown behind that frame
-(`Viewfinder.svelte`), which is see-through meanwhile and has the whole window: so a plugin draws its own buttons over a
-picture that does not go through it, and is as smooth as the camera is. For drawing around something it can ask for a small
-picture of what is seen now (`glance`), and for a photo.
-
-A frame is see-through only if the pages in it and around it have the same `color-scheme`, so all are light while the
-camera is open (`seeThrough` in `runtime.js`). The app shows a red dot over everything for as long as the camera is on, and
-lets go of it when nothing of the plugin's is on screen. Escape, or back on a phone, goes to the plugin first
-(`cameraBack`, and `pageBack` for a page), which may have something of its own open. It gets 0.7 seconds to answer, and
-twice in a row always closes: a plugin cannot keep the reader there, or the camera on.
-
-A photo is the sharpest of three pictures out of the film, 60 ms apart: that is there at once, and the next can be taken
-before it is. Only where the film has fewer than 2000 pixels is the camera asked for a photo of its own (`ImageCapture`),
-which takes a second or more.
-
-It is asked for by the manifest's `CAMERA` on Android, by `NSCameraUsageDescription` on Apple's, and for Linux in `lib.rs`.
 
 ## Plugins from GitHub
 

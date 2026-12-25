@@ -9,10 +9,8 @@
   import { animDuration } from '../ui/motion'
   import TitleBar from '../ui/TitleBar.svelte'
   import { settings } from '../settings/settings.svelte'
-  import { camera, closeCamera } from './camera.svelte'
-  import Viewfinder from './Viewfinder.svelte'
   import CommandPalette from './CommandPalette.svelte'
-  import { askPlugin, closeDialog, closePage, closePanel, frameOf, libraryView, pluginKey, plugins, runPlugins } from './plugins.svelte'
+  import { closeDialog, closePage, closePanel, frameOf, libraryView, pluginKey, plugins, runPlugins } from './plugins.svelte'
   import { reading } from './reading'
   import { recorder } from './recorder.svelte'
 
@@ -46,14 +44,8 @@
     const inPage = page && frameOf(page.plugin)
     const inDialog = dialog && frameOf(dialog.plugin)
     const inLibrary = libraryView.shown && frameOf(libraryView.shown.plugin)
-    const withCamera = camera.on && frameOf(camera.on.plugin)
     const at = libraryView.place
     for (const frame of place.querySelectorAll('iframe')) {
-      frame.classList.toggle('camera', frame === withCamera)
-      if (frame === withCamera) {
-        frame.style.cssText = ''
-        continue
-      }
       frame.classList.toggle('dialog', frame === inDialog)
       frame.classList.toggle('page', frame === inPage && frame !== inDialog)
       frame.classList.toggle('panel', frame === inPanel && frame !== inDialog)
@@ -77,29 +69,8 @@
     frame?.focus()
   })
 
-  /**
-   * Back: the plugin may have something of its own open, which goes first. It cannot keep the reader there: without an
-   * answer, or the second time in a row, what the app has open is closed.
-   */
-  let lastBack = 0
-  async function back() {
-    const [plugin, what] = camera.on ? [camera.on.plugin, 'cameraBack'] : [page?.plugin, 'pageBack']
-    if (!plugin) return
-    const isAgain = performance.now() - lastBack < 500
-    lastBack = performance.now()
-    const late = new Promise<false>((done) => setTimeout(() => done(false), 700))
-    if (!isAgain && (await Promise.race([askPlugin(plugin, what).catch(() => false), late]))) return
-    if (what === 'pageBack') plugins.page?.plugin === plugin && closePage()
-    else if (camera.on?.plugin === plugin) closeCamera()
-  }
-
   function keydown(e: KeyboardEvent) {
     if (plugins.link) return
-    if (camera.on) {
-      if (e.key === 'Escape') void back()
-      e.stopImmediatePropagation()
-      return
-    }
     if (e.key !== 'Escape') {
       // Under a page there is still the library or a book: its keys are not for now.
       if (page && !dialog && !plugins.palette && !/^F\d/.test(e.key)) (pluginKey(e), e.stopImmediatePropagation())
@@ -107,7 +78,7 @@
     }
     // With a book open the reader's own Escape closes the panel, as it does the notes.
     if (dialog) closeDialog()
-    else if (page && !plugins.palette) void back()
+    else if (page && !plugins.palette) closePage()
     else if (panel && !reading() && !plugins.palette && !document.querySelector('[aria-modal="true"]')) closePanel()
     else return
     e.stopImmediatePropagation()
@@ -132,8 +103,8 @@
 </aside>
 
 {#if page}
-  {#snippet leading()}<BarBack onclick={back}>{page.name}</BarBack>{@render listening(page.plugin)}{/snippet}
-  <div class="sheet" role="dialog" aria-modal="true" aria-label={page.name}><TitleBar brand={false} divider={false} {leading} /></div>
+  {#snippet back()}<BarBack onclick={closePage}>{page.name}</BarBack>{@render listening(page.plugin)}{/snippet}
+  <div class="sheet" role="dialog" aria-modal="true" aria-label={page.name}><TitleBar brand={false} divider={false} leading={back} /></div>
 {/if}
 
 {#if dialog && card}
@@ -156,8 +127,6 @@
 {/if}
 
 {#if plugins.palette}<CommandPalette />{/if}
-
-{#if camera.on}<Viewfinder />{/if}
 
 {#if plugins.link}
   {@const link = plugins.link}
@@ -211,10 +180,6 @@
   .frames > :global(iframe.page) {
     top: var(--bar); z-index: 91; width: 100%; height: calc(100% - var(--bar) - env(safe-area-inset-bottom));
     transform: none; visibility: visible; transition: none; animation: page 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  /* The whole window, over what the camera sees: both sides have to be light, or the frame is not see-through. */
-  .frames > :global(iframe.camera) {
-    inset: 0; z-index: 91; width: 100%; height: 100%; color-scheme: light; transform: none; visibility: visible; transition: none; animation: none; border-radius: 0;
   }
   /* The library: under everything the app puts over its own. */
   .frames > :global(iframe.library) {

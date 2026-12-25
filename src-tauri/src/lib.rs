@@ -74,14 +74,11 @@ pub fn run() {
                 responder.respond(plugins::respond(&app.state::<library::Library>(), request.uri().path()));
             });
         });
-    // Linux's webview has no question of its own for the microphone and the camera, and refuses. Only the app's own page
-    // can ask, for a plugin the reader let use them (plugins/recorder.svelte.ts, camera.svelte.ts). Everywhere else the
-    // system or the webview asks.
+    // Linux's webview has no question of its own for the microphone, and refuses. Only the app's own page can ask, for a
+    // plugin the reader let record (plugins/recorder.svelte.ts). Everywhere else the system or the webview asks.
     #[cfg(target_os = "linux")]
     let builder = builder.on_permission_request(|_, kind| match kind {
-        tauri::webview::PermissionKind::Microphone | tauri::webview::PermissionKind::Camera => {
-            tauri::webview::PermissionResponse::Allow
-        }
+        tauri::webview::PermissionKind::Microphone => tauri::webview::PermissionResponse::Allow,
         _ => tauri::webview::PermissionResponse::Default,
     });
     // Remember size, position (and so the monitor), maximized and full screen.

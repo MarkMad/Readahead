@@ -54,7 +54,7 @@ test('the AltStore source points at the .ipa and describes it', () => {
   const { apps } = altstore('v1.2.3', ipa, 'notes', app, new Date('2026-12-23T10:20:30.456Z'))
   assert.equal(apps[0].bundleIdentifier, 'dev.readahead.app')
   // As the app itself says, or AltStore refuses it.
-  assert.deepEqual(apps[0].appPermissions, { entitlements: [], privacy: { NSMicrophoneUsageDescription: 'To record voice notes, when you press record.', NSCameraUsageDescription: 'To take photos of the pages of a book, when you scan one.' } })
+  assert.deepEqual(apps[0].appPermissions, { entitlements: [], privacy: { NSMicrophoneUsageDescription: 'To record voice notes, when you press record.' } })
   assert.deepEqual(apps[0].versions, [
     {
       version: '1.2.3',

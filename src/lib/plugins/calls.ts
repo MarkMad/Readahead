@@ -6,7 +6,6 @@ import { coverUrl, importBytes, listBooks, readBookBytes, readMetadata, SUPPORTE
 import { deleteBookmark, listBookmarks, saveBookmark } from '../reader/bookmarks'
 import { deleteHighlight, HIGHLIGHT_COLORS, listHighlights, saveHighlight, type HighlightColor } from '../reader/highlights'
 import { toBase64 } from './github'
-import { camera, closeCamera, glanceCamera, lightCamera, openCamera, otherCamera, photoCamera, placeCamera } from './camera.svelte'
 import { fits, savePluginSettings, valuesOf, type Plugin } from './plugins'
 import { openBook, reading, showBook, type Kind } from './reading'
 import { dropRecording, pauseRecording, recordingNow, startRecording, takeRecording } from './recorder.svelte'
@@ -37,8 +36,6 @@ export interface Host {
   closeDialog(): void
   /** Whether its dialog, panel or page is on screen. */
   isShown(): boolean
-  /** Tell it that the camera it had is closed. */
-  cameraEnded(): void
   /** Close its page and dialog, as what is under them is wanted. */
   stepAside(): void
   decorate(id: string, styles: Record<string, unknown>[]): void
@@ -543,28 +540,6 @@ const calls: Record<string, Call> = {
   'microphone.pause': ['microphone', (p, _, on) => pauseRecording(p.id, on === true)],
   'microphone.stop': ['microphone', (p) => takeRecording(p.id)],
   'microphone.cancel': ['microphone', (p) => dropRecording(p.id)],
-
-  // ---- The camera: the same. The plugin's page is see-through while it is open, and what the camera sees is behind it
-  'camera.open': [
-    'camera',
-    (p, host) => {
-      if (!host.isShown()) throw new Error('A plugin can use the camera only while its dialog, panel or page is open')
-      return openCamera(p.id, host.isShown, host.cameraEnded)
-    },
-  ],
-  'camera.place': [
-    'camera',
-    (p, _, at) => {
-      const { left, top, width, height } = record(at, 'The place')
-      const side = (v: unknown, what: string, least = -20_000) => clamp(v, what, least, 20_000)
-      placeCamera(p.id, { left: side(left, 'left'), top: side(top, 'top'), width: side(width, 'width', 0), height: side(height, 'height', 0) })
-    },
-  ],
-  'camera.glance': ['camera', (p, _, most) => glanceCamera(p.id, clamp(most ?? 800, 'most', 16, 1600))],
-  'camera.photo': ['camera', (p) => photoCamera(p.id)],
-  'camera.light': ['camera', (p, _, on) => lightCamera(p.id, on === true)],
-  'camera.other': ['camera', (p) => otherCamera(p.id)],
-  'camera.close': ['camera', (p) => (camera.on?.plugin === p.id ? closeCamera() : undefined)],
 
   // ---- Outside the app: Rust checks these two again (plugins/net.rs, plugins/folder.rs)
   fetch: [null, (p, _, ask) => invoke('plugin_fetch', { id: p.id, ask })],
