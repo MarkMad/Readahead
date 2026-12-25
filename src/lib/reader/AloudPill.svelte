@@ -46,6 +46,8 @@
   .pill :global(button:hover) { background: color-mix(in srgb, var(--fg) 8%, transparent); }
   .pill :global(button.on) { color: var(--accent); }
   .pill :global(button.main) { background: var(--accent); color: #fff; width: 40px; height: 40px; }
+  /* As high as a phone makes every button, or it would be oval. */
+  :global(html.mobile) .pill :global(button.main) { width: 44px; height: 44px; }
   .pill :global(button.main:hover) { background: color-mix(in srgb, var(--accent) 85%, #000); }
   .pill :global(button.rate) { min-width: 52px; font-weight: 600; }
 </style>
