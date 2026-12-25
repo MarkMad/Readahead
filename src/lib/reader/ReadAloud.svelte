@@ -405,6 +405,10 @@
 
   // The panel over the player: the voice, pitch and sleep timer with the speed, or the speed alone.
   let panel = $state<'all' | 'speed' | null>(null)
+  /** The speeds with a button of their own. */
+  const SPEEDS = [1, 1.5, 2]
+  /** The drawer with the finer settings is open. */
+  let more = $state(false)
   // While a slider is dragged it shows its value; the voice takes it when let go.
   let rateDraft = $state<number | null>(null)
   let pitchDraft = $state<number | null>(null)
@@ -528,25 +532,46 @@
           <p class="hint">{t('aloud.noVoice', { language: langName(lang) })} {isMobile ? t('aloud.addAndroid') : t('aloud.addWindows')}{voicesHere ? ` ${t('aloud.orDownload')}` : ''}</p>
         {/if}
 
-        <div class="row">
-          <button class="name" title={t('set.resetLabel', { label: t('aloud.speed') })} onclick={() => setRate(1)}>{t('aloud.speed')}</button>
-          <input type="range" min={SPEECH_RATE.min} max={SPEECH_RATE.max} step={SPEECH_RATE.step} value={settings.speechRate}
-            oninput={(e) => (rateDraft = +(e.target as HTMLInputElement).value)}
-            onchange={(e) => setRate(+(e.target as HTMLInputElement).value)}
-            ondblclick={() => setRate(1)} aria-label={t('aloud.speed')} />
-          <button class="value" title={t('set.resetLabel', { label: t('aloud.speed') })} onclick={() => setRate(1)}>{formatRate(rateShown)}</button>
+        <div class="speeds" role="group" aria-label={t('aloud.speed')}>
+          {#each SPEEDS as rate (rate)}
+            <button class="speed" class:active={settings.speechRate === rate} aria-pressed={settings.speechRate === rate} onclick={() => setRate(rate)}>{formatRate(rate)}</button>
+          {/each}
+          <!-- As a PDF's pages in the settings: the last button has any other speed, and opens a drawer joined to it. -->
+          <button class="speed morebtn" class:active={!SPEEDS.includes(settings.speechRate)} class:open={more} aria-expanded={more} onclick={() => (more = !more)}>
+            {SPEEDS.includes(settings.speechRate) ? t('set.more') : formatRate(settings.speechRate)}
+            <i><Icon name="chevron" size={14} /></i>
+          </button>
         </div>
+        {#if more}
+          <div class="drawer">
+            <div class="row">
+              <button class="name" title={t('set.resetLabel', { label: t('aloud.speed') })} onclick={() => setRate(1)}>{t('aloud.speed')}</button>
+              <input type="range" min={SPEECH_RATE.min} max={SPEECH_RATE.max} step={SPEECH_RATE.step} value={settings.speechRate}
+                oninput={(e) => (rateDraft = +(e.target as HTMLInputElement).value)}
+                onchange={(e) => setRate(+(e.target as HTMLInputElement).value)}
+                ondblclick={() => setRate(1)} aria-label={t('aloud.speed')} />
+              <button class="value" title={t('set.resetLabel', { label: t('aloud.speed') })} onclick={() => setRate(1)}>{formatRate(rateShown)}</button>
+            </div>
+            <div class="row">
+              <button class="name" title={t('set.resetLabel', { label: t('aloud.pitch') })} onclick={() => setPitch(1)}>{t('aloud.pitch')}</button>
+              <input type="range" min={SPEECH_PITCH.min} max={SPEECH_PITCH.max} step={SPEECH_PITCH.step} value={settings.speechPitch}
+                oninput={(e) => (pitchDraft = +(e.target as HTMLInputElement).value)}
+                onchange={(e) => setPitch(+(e.target as HTMLInputElement).value)}
+                ondblclick={() => setPitch(1)} aria-label={t('aloud.pitch')} />
+              <button class="value" title={t('set.resetLabel', { label: t('aloud.pitch') })} onclick={() => setPitch(1)}>{fmtPitch(pitchShown)}</button>
+            </div>
+            {#if hasPhonePlayer}
+              <div class="on-phone" role="group" aria-label={t('aloud.time')}>
+                <span class="about">{t('aloud.time')}</span>
+                {#each ['chapter', 'book'] as const as id (id)}
+                  <button class="speed" class:active={settings.aloudTime === id} aria-pressed={settings.aloudTime === id} onclick={() => updateSettings({ aloudTime: id })}>{t(id === 'book' ? 'aloud.timeBook' : 'aloud.timeChapter')}</button>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        {/if}
 
-        <div class="row">
-          <button class="name" title={t('set.resetLabel', { label: t('aloud.pitch') })} onclick={() => setPitch(1)}>{t('aloud.pitch')}</button>
-          <input type="range" min={SPEECH_PITCH.min} max={SPEECH_PITCH.max} step={SPEECH_PITCH.step} value={settings.speechPitch}
-            oninput={(e) => (pitchDraft = +(e.target as HTMLInputElement).value)}
-            onchange={(e) => setPitch(+(e.target as HTMLInputElement).value)}
-            ondblclick={() => setPitch(1)} aria-label={t('aloud.pitch')} />
-          <button class="value" title={t('set.resetLabel', { label: t('aloud.pitch') })} onclick={() => setPitch(1)}>{fmtPitch(pitchShown)}</button>
-        </div>
-
-        <div class="row">
+        <div class="row sleeps">
           <span class="name">{t('aloud.sleep')}</span>
           <PillSelect
             value={String(SLEEP.findIndex((o) => o.id === sleep))}
@@ -557,20 +582,6 @@
             onchange={(i) => setSleep(SLEEP[+i]!.id)}
           />
         </div>
-
-        {#if hasPhonePlayer}
-          <div class="row">
-            <span class="name">{t('aloud.time')}</span>
-            <PillSelect
-              value={settings.aloudTime}
-              options={[{ id: 'chapter', label: t('aloud.timeChapter') }, { id: 'book', label: t('aloud.timeBook') }]}
-              label={t('aloud.time')}
-              up
-              wide
-              onchange={(id) => updateSettings({ aloudTime: id === 'book' ? 'book' : 'chapter' })}
-            />
-          </div>
-        {/if}
       </div>
     {/if}
   {/snippet}
@@ -617,5 +628,40 @@
   .row button.name { text-align: left; }
   .row button.value { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
   .row input[type='range'] { flex: 1; min-width: 0; accent-color: var(--accent); }
+  .speeds { display: grid; grid-template-columns: repeat(4, 1fr); align-items: start; gap: 0.3rem; }
+  .speed {
+    padding: 0.45rem 0; border: 1px solid transparent; border-radius: 8px; font: inherit; font-variant-numeric: tabular-nums;
+    background: color-mix(in srgb, var(--fg) 7%, transparent);
+  }
+  .speed:hover { border-color: transparent; }
+  .speed.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .morebtn { display: flex; align-items: center; justify-content: center; gap: 0.25rem; }
+  .morebtn i { display: flex; transform: rotate(90deg); }
+  /* Open, the button reaches down into the drawer and the two read as one shape. */
+  .speeds { --drawer: color-mix(in srgb, var(--fg) 7%, transparent); }
+  .speed.morebtn.open {
+    position: relative; align-self: stretch; margin-bottom: -0.55rem; padding-bottom: calc(0.45rem + 0.55rem); border-color: transparent;
+    border-radius: 10px 10px 0 0; background: var(--drawer);
+  }
+  .morebtn.open i { transform: rotate(-90deg); }
+  .morebtn.open::before {
+    content: ''; position: absolute; right: 100%; bottom: 0; width: 10px; height: 10px;
+    background: radial-gradient(circle at 0 0, transparent 10px, var(--drawer) 10.5px);
+  }
+  .drawer {
+    display: flex; flex-direction: column; gap: 0.55rem; padding: 0.6rem 0.7rem; border-radius: 12px 0 12px 12px;
+    background: color-mix(in srgb, var(--fg) 7%, transparent);
+  }
+  .on-phone { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; }
+  .on-phone .about { grid-column: 1 / -1; color: var(--muted); }
+  /* A phone on its side is not high enough for one under the other. */
+  @media (max-height: 480px) and (min-width: 600px) {
+    .panel { display: grid; grid-template-columns: 1fr 1fr; width: min(36rem, calc(100vw - 1.5rem)); }
+    .sleeps { order: 1; }
+    .panel > .speeds, .panel > .drawer, .panel > .hint { order: 2; grid-column: 1 / -1; }
+    .drawer { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.2rem; }
+    .on-phone { grid-column: 1 / -1; grid-template-columns: auto 1fr 1fr; align-items: center; column-gap: 0.6rem; }
+    .on-phone .about { grid-column: auto; }
+  }
   .hint { margin: 0; color: var(--muted); font-size: 0.8rem; }
 </style>
