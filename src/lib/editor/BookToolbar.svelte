@@ -235,6 +235,8 @@
     scrollbar-width: none;
   }
   .bar::-webkit-scrollbar { display: none; }
+  /* Beside the code the page is narrow: a second row, rather than buttons past the edge that nothing tells of. */
+  .bar:not(.mobile) { flex-wrap: wrap; }
   .block {
     flex-shrink: 0;
     height: 30px;
