@@ -161,7 +161,7 @@ const render = (page, doc, zoom, pictures, area, areas) => {
     let state = pageState.get(doc)
     if (!state) pageState.set(doc, state = {
         area, areas, // which stay the same for as long as the page is open
-        timer: 0, task: null, token: 0, layers: false, zoom: 0,
+        timer: 0, task: null, token: 0, layers: null, zoom: 0,
         detail: null, detailTask: null, scroller: null, scrollTimer: 0,
     })
     if (!state.scroller) watchScrolling(page, doc, state, pictures)
@@ -187,6 +187,14 @@ const render = (page, doc, zoom, pictures, area, areas) => {
     })
 }
 
+/** When the screen goes off or the window is out of sight: at once, if it is so already. */
+let hiding = null
+const screenOff = () => document.hidden ? Promise.resolve('off') : hiding ??= new Promise(resolve =>
+    document.addEventListener('visibilitychange', () => {
+        hiding = null
+        resolve('off')
+    }, { once: true }))
+
 const draw = async (page, doc, zoom, state, token, pictures) => {
     const first = !doc.querySelector('#canvas canvas')
     const sharp = needsDetail(page, zoom, state.area)
@@ -196,20 +204,26 @@ const draw = async (page, doc, zoom, state, token, pictures) => {
         await drawDetail(page, doc, zoom, state, token, pictures)
         if (token !== state.token) return
     }
-    if (!await drawWhole(page, doc, zoom, state, token, pictures)) return
+    // The layers size themselves from --scale-factor in CSS, so later zooms need no rebuild.
+    const layers = () => state.layers ??= renderLayers(page, doc, page.getViewport({ scale: zoom * devicePixelRatio })).then(() => {
+        state.textReady = true
+        doc.documentElement.dataset.words = 'ready' // Readahead patch: they come a few at a time (see ReadAloud.svelte)
+    })
+    const drawn = drawWhole(page, doc, zoom, state, token, pictures)
+    // Readahead patch: with the screen off nothing is drawn, as pdf.js waits for a frame each time. The book may be read
+    // aloud then, so its words do not wait for the picture.
+    if (first && await Promise.race([drawn, screenOff()]) === 'off') {
+        await layers()
+        doc.dispatchEvent(new Event('readahead:text'))
+    }
+    if (!await drawn) return
     doc.documentElement.classList.remove('zooming')
     pictures?.around(page.pageNumber, zoom, state.areas)
     if (!sharp) {
         doc.querySelector('#canvas .detail')?.remove()
         state.detail = null
     }
-    if (!state.layers) {
-        state.layers = true
-        // The layers size themselves from --scale-factor in CSS, so later zooms need no rebuild.
-        await renderLayers(page, doc, page.getViewport({ scale: zoom * devicePixelRatio }))
-        state.textReady = true
-        doc.documentElement.dataset.words = 'ready' // Readahead patch: they come a few at a time (see ReadAloud.svelte)
-    }
+    await layers()
     // Readahead patch: for the highlights drawn over the text (see fixed-layout.js).
     if (state.textReady) doc.dispatchEvent(new Event('readahead:text'))
     if (first && sharp && token === state.token) await drawDetail(page, doc, zoom, state, token, pictures)

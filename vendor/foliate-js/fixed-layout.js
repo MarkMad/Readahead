@@ -526,7 +526,7 @@ export class FixedLayout extends HTMLElement {
         const frames = [this.#left, this.#center, this.#right, ...this.#grid ?? []]
             .filter(frame => frame?.onZoom && frame.element.style.display !== 'none')
         const until = performance.now() + 2000
-        while (turn === this.#turn && performance.now() < until
+        while (turn === this.#turn && performance.now() < until && !document.hidden // nothing is drawn then
             && !frames.every(frame => frame.iframe.contentDocument?.querySelector('#canvas canvas')))
             await new Promise(resolve => setTimeout(resolve, 10))
     }
@@ -792,7 +792,7 @@ export class FixedLayout extends HTMLElement {
     async #pageDrawn(index) {
         const slot = this.#slots[index]
         const until = performance.now() + 2000
-        while (slot && !slot.dead && performance.now() < until
+        while (slot && !slot.dead && performance.now() < until && !document.hidden
             && !slot.frame?.iframe.contentDocument?.querySelector('#canvas canvas'))
             await new Promise(resolve => setTimeout(resolve, 10))
     }
