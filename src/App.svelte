@@ -12,6 +12,7 @@
   import type { Book } from './lib/library/library'
   import { folderUp, libraryNav } from './lib/library/libraryNav.svelte'
   import { openWithCover } from './lib/reader/openBook'
+  import { search } from './lib/library/searchState.svelte'
   import { bookMenu } from './lib/ui/menuState.svelte'
   import { onOpenedFiles } from './lib/platform/openFiles'
   import { onJumpList } from './lib/platform/jumpList'
@@ -79,7 +80,7 @@
       browser ? browser.open(e.payload) : window.open(e.payload)
     })
     const listener = onBackButtonPress(() => {
-      if (isReading() || bookMenu.id || plugins.panel || document.querySelector('[aria-modal="true"], [role="listbox"]')) {
+      if (isReading() || bookMenu.id || search.open || plugins.panel || document.querySelector('[aria-modal="true"], [role="listbox"]')) {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
       } else if (libraryPage !== 'library') {
         // Up the way Esc goes (Home): a catalog's page at a time, a book's page back to where it was opened from.

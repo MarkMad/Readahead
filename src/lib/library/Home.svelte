@@ -36,7 +36,9 @@
   import { fold } from '../ui/motion'
   import { showRecentBooks } from '../platform/jumpList'
   import LibraryControls from './LibraryControls.svelte'
-  import { SearchBox } from '../ui'
+  import LibrarySearch from './LibrarySearch.svelte'
+  import { arrive, names, search } from './searchState.svelte'
+  import { read } from './searchWords'
   import { isMobile } from '../platform/platform'
   import BookShelf from './BookShelf.svelte'
   import EmptyLibrary from './EmptyLibrary.svelte'
@@ -111,7 +113,9 @@
     | null
   >(null)
   let loaded = $state(false)
-  let query = $state('')
+  arrive()
+  /** The words searched for, without the filters written among them (LibrarySearch). */
+  const words = $derived(read(search.text, names).words)
   let sort = $state<Sort>((localStorage.getItem('rh.sort') as Sort) || 'recent')
   let layout = $state<Layout>((localStorage.getItem('rh.layout') as Layout) || 'grid')
   /** Folders as tiles with their books' covers, among the books, not as chips above them. */
@@ -221,7 +225,7 @@
   const within = $derived(booksWithin(books, folders, libraryNav.folder))
   const tagged = $derived(within.filter((b) => pickedTags.every((t) => hasTag(b.tags, t))))
   // While searching or filtering by tag, matches from subfolders are listed too, instead of the folders.
-  const narrowed = $derived(!!query.trim() || pickedTags.length > 0)
+  const narrowed = $derived(!!search.text.trim() || pickedTags.length > 0)
   const current = $derived(currentBook(books))
   // A phone's search is in the title bar.
   /** The open books stay in reach here, as in the reader; a group can bring some back. */
@@ -229,7 +233,7 @@
   const shown = $derived(
     visibleBooks(
       narrowed ? tagged : books.filter((b) => b.folderId === libraryNav.folder),
-      query,
+      words,
       sort,
       pins.ids,
     ),
@@ -252,7 +256,7 @@
     const [outer, inner] = opening ? [from, to] : [to, from]
     const tile = outer.every((f, i) => inner[i] === f) ? inner[outer.length] : undefined
     // A search lists books only, with no tiles.
-    if (!tile || !folderTiles || query.trim()) return go()
+    if (!tile || !folderTiles || search.text.trim()) return go()
     zoomFolder(tile, tileBooks(books, folders, tile, sort, pins.ids).map((b) => b.id), opening, go)
   }
   onMount(() => {
@@ -781,12 +785,13 @@
         <EmptyLibrary onAdd={addBooks} />
       {:else if loaded}
         <!-- A phone has the logo and name in the title bar, and the search here in their place. -->
-        {#if isMobile}<div class="find"><SearchBox bind:query label={t('lib.searchLabel')} /><PluginMenu /></div>{:else}<PageHeader />{/if}
+        {#snippet find()}<LibrarySearch {books} {onOpen} onView={view} />{/snippet}
+        {#if isMobile}<div class="find">{@render find()}<PluginMenu /></div>{:else}<PageHeader />{/if}
         {#if homeWidgets(!!current).length && !narrowed}
           <div transition:fold><HomeWidgets {books} {current} {onOpen} onHide={hideWidget} /></div>
         {/if}
         <LibraryControls
-          bind:query
+          search={isMobile ? undefined : find}
           bind:sort
           bind:layout
           bind:folderTiles
@@ -1099,7 +1104,7 @@
   @keyframes from-left { from { opacity: 0; transform: translateX(-48px); } }
 
   :global(.ghost.nav.on) { color: var(--accent); }
-  .find { display: flex; gap: 0.6rem; margin-bottom: 1rem; }
+  .find { position: relative; display: flex; gap: 0.6rem; margin-bottom: 1rem; }
   /* What the buttons leave for the name: on a small phone with many of them the mark stands alone (PageHeader.svelte). */
   .brand-room { flex: 1; min-width: 0; container-type: inline-size; }
 

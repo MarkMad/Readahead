@@ -14,6 +14,7 @@
   import { computeTicks, computeTocPages, placeToc, type TocPlace } from './tocMetrics'
   import { createPanGesture } from './panGesture'
   import { createPullBookmark } from './pullBookmark.svelte'
+  import { wanted } from '../library/searchState.svelte'
   import { createBookSearch, MATCH_COLOR } from './bookSearch.svelte'
   import { createBookmarkController } from './bookmarkController.svelte'
   import { joinCopies, type Notes } from './copies'
@@ -228,6 +229,16 @@
       closeSettings()
       hideControls()
     },
+  })
+
+  // Opened from the library's search to look inside: its own search takes over the words, once the book is there.
+  $effect(() => {
+    if (!here || !active || wanted.book !== book.id) return
+    untrack(() => {
+      wanted.book = ''
+      searchCtrl.openSearch()
+      searchCtrl.submit(wanted.words)
+    })
   })
 
   function toggleDrawer(tab: PanelTab) {

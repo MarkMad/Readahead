@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '../i18n'
-  import { flushSync } from 'svelte'
-  import { ControlsRow, IconButton, PillSelect, SearchBox } from '../ui'
+  import { flushSync, type Snippet } from 'svelte'
+  import { ControlsRow, IconButton, PillSelect } from '../ui'
   import Icon from '../ui/Icon.svelte'
   import Menu from '../ui/Menu.svelte'
   import { bookMenu, menuAction, toggleMenuAtButton } from '../ui/menuState.svelte'
@@ -12,7 +12,7 @@
   import { SORTS, type Sort, type Layout } from './libraryView'
 
   let {
-    query = $bindable(),
+    search,
     sort = $bindable(),
     layout = $bindable(),
     folderTiles = $bindable(false),
@@ -21,7 +21,8 @@
     onSelect,
     selecting = false,
   }: {
-    query: string
+    /** The search. A phone has it above these (Home). */
+    search?: Snippet
     sort: Sort
     layout: Layout
     /** Folders as tiles with their books' covers, not as chips (FolderBar.svelte). */
@@ -60,12 +61,7 @@
   }
 </script>
 
-{#snippet find()}
-  <SearchBox bind:query label={t('lib.searchLabel')} />
-{/snippet}
-
-<!-- A phone has its search above these (Home). -->
-<ControlsRow search={isMobile ? undefined : find}>
+<ControlsRow {search}>
   <PillSelect bind:value={sort} options={SORTS} label={t('lib.sortBy')} />
   {#snippet tools()}
     {#if onSelect}<IconButton icon="select" size={19} label={selecting ? t('lib.stopSelecting') : t('lib.selectBooks')} pressed={selecting} onclick={onSelect} />{/if}
