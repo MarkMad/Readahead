@@ -33,6 +33,7 @@
   } from './bookFiles'
   import { buildPreview, paragraphAt, putBack, Resources, type Preview } from './preview'
   import {
+    BookHistory,
     EMPTY_FORMAT,
     applyAlign,
     applyBlock,
@@ -141,6 +142,8 @@
   /** Original & normalized XHTML at the moment Book View loaded, so undoing back to start leaves zero diff. */
   let bookBaseline: { file: BookFile; original: string; normalized: string } | null = null
   let bookDirty = false
+  /** The open chapter's undo and redo. */
+  let bookHistory: BookHistory | null = null
   let syncTimer = 0
   /** The exact text last flushed from Book View, so the preview effect does not reload the iframe over our cursor. */
   let lastSyncedText = ''
@@ -542,14 +545,24 @@
       const origText = shown.text ?? ''
       bookBaseline = { file: shown, original: origText, normalized: putBodyBack(origText, doc.body) ?? origText }
       chapterWords = countWords(doc.body?.textContent ?? '')
+      bookHistory = new BookHistory(doc)
       let tidy: (() => void) | null = null
       doc.addEventListener('beforeinput', (e) => {
-        tidy = e.inputType.startsWith('delete') || !doc.getSelection()?.isCollapsed ? keepStyles(doc) : null
+        // The menu's Undo and Redo, and a phone keyboard's.
+        if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') {
+          e.preventDefault()
+          undoInBook(e.inputType === 'historyRedo')
+          return
+        }
+        const deletes = e.inputType.startsWith('delete')
+        bookHistory?.begin(deletes ? 'delete' : /^insert(Text|CompositionText)$/.test(e.inputType) ? 'type' : '')
+        tidy = deletes || !doc.getSelection()?.isCollapsed ? keepStyles(doc) : null
       })
       doc.addEventListener('input', (e) => {
         tidy?.()
         tidy = null
         if ((e as InputEvent).inputType === 'insertParagraph') dropCopiedIds(doc)
+        bookHistory?.done()
         bookDirty = true
         chapterWords = countWords(doc.body?.textContent ?? '')
         scheduleBookSync()
@@ -630,6 +643,7 @@
     pastePlain = false
     const plain = e.clipboardData.getData('text/plain')
     const html = asPlain ? '' : e.clipboardData.getData('text/html')
+    bookHistory?.begin()
     const tidy = keepStyles(doc)
     const frag = sanitizePaste(doc, html, plain)
     const box = doc.createElement('div')
@@ -645,6 +659,7 @@
       }
     }
     tidy()
+    bookHistory?.done()
     bookDirty = true
     chapterWords = countWords(doc.body?.textContent ?? '')
     flushBookView()
@@ -675,7 +690,10 @@
   function keyInBookView(e: KeyboardEvent) {
     const mod = e.ctrlKey || e.metaKey
     const key = e.key.toLowerCase()
-    if (mod && e.shiftKey && key === 's') {
+    if (mod && (key === 'z' || (key === 'y' && !e.shiftKey))) {
+      e.preventDefault()
+      undoInBook(e.shiftKey || key === 'y')
+    } else if (mod && e.shiftKey && key === 's') {
       e.preventDefault()
       openSaveVersionDialog()
     } else if (mod && e.shiftKey && key === 'e') {
@@ -725,9 +743,11 @@
     const doc = frame?.contentDocument
     if (!doc || preview?.edit !== 'book') return
     restoreRange(doc, savedRange)
+    bookHistory?.begin()
     const tidy = styles ? null : keepStyles(doc)
     run(doc)
     tidy?.()
+    bookHistory?.done()
     savedRange = saveRange(doc) ?? savedRange
     bookDirty = true
     chapterWords = countWords(doc.body?.textContent ?? '')
@@ -898,7 +918,9 @@
     const doc = frame?.contentDocument
     const m = findMatches[matchIndex]
     if (!doc || !m) return
+    bookHistory?.begin()
     if (!replaceMatch(doc, m, replaceText)) return
+    bookHistory?.done()
     bookDirty = true
     chapterWords = countWords(doc.body?.textContent ?? '')
     flushBookView()
@@ -908,9 +930,11 @@
   function replaceAllInBook() {
     const doc = frame?.contentDocument
     if (!doc || !findQuery) return
+    bookHistory?.begin()
     if (!allChapters || chapters.length <= 1) {
       const count = replaceAllInBody(doc, findQuery, replaceText, matchCase)
       if (!count) return
+      bookHistory?.done()
       bookDirty = true
       chapterWords = countWords(doc.body?.textContent ?? '')
       flushBookView()
@@ -923,6 +947,7 @@
     let filesTouched = 0
     const here = replaceAllInBody(doc, findQuery, replaceText, matchCase)
     if (here > 0) {
+      bookHistory?.done()
       total += here
       filesTouched++
       bookDirty = true
@@ -948,38 +973,28 @@
 
   const useBookActions = $derived(inBookView && (effectiveView === 'book' || (isMobile && tab === 'preview') || !focusInCode))
 
-  function headerUndo() {
-    if (useBookActions && frame?.contentDocument?.body) {
-      const doc = frame.contentDocument
-      const before = doc.body.innerHTML
-      doc.body.focus({ preventScroll: true })
-      doc.execCommand('undo')
-      if (doc.body.innerHTML !== before) {
-        bookDirty = true
-        chapterWords = countWords(doc.body.textContent ?? '')
-        flushBookView()
-      }
-      refreshFormat()
-    } else {
-      code?.undo()
+  function undoInBook(redo = false) {
+    const doc = frame?.contentDocument
+    if (!doc?.body || !bookHistory) return
+    doc.body.focus({ preventScroll: true })
+    if (redo ? bookHistory.redo() : bookHistory.undo()) {
+      savedRange = saveRange(doc)
+      bookDirty = true
+      chapterWords = countWords(doc.body.textContent ?? '')
+      flushBookView()
+      if (findOpen && findQuery) runBookFind(false)
     }
+    refreshFormat()
+  }
+
+  function headerUndo() {
+    if (useBookActions) undoInBook()
+    else code?.undo()
   }
 
   function headerRedo() {
-    if (useBookActions && frame?.contentDocument?.body) {
-      const doc = frame.contentDocument
-      const before = doc.body.innerHTML
-      doc.body.focus({ preventScroll: true })
-      doc.execCommand('redo')
-      if (doc.body.innerHTML !== before) {
-        bookDirty = true
-        chapterWords = countWords(doc.body.textContent ?? '')
-        flushBookView()
-      }
-      refreshFormat()
-    } else {
-      code?.redo()
-    }
+    if (useBookActions) undoInBook(true)
+    else code?.redo()
   }
 
   function headerSearch() {

@@ -125,6 +125,106 @@ export function dropCopiedIds(doc: Document) {
   }
 }
 
+/** A selection as places in the body, which hold when its nodes are replaced by equal ones. */
+interface Spot {
+  start: number[]
+  so: number
+  end: number[]
+  eo: number
+}
+
+/**
+ * Undo and redo for the Book View. The browser's own knows only typing and its own commands: after an alignment, a scene
+ * break or a replacement it put words back in the wrong place. This one keeps the page as it was at each step.
+ */
+export class BookHistory {
+  private steps: { body: HTMLElement; before: Spot | null; after: Spot | null }[]
+  private at = 0
+  private group = ''
+  private groupStart = 0
+  private last = 0
+  private before: Spot | null = null
+  private after: Spot | null = null
+
+  constructor(private doc: Document) {
+    this.steps = [{ body: doc.body.cloneNode(true) as HTMLElement, before: null, after: null }]
+  }
+
+  /** Before a change. Changes of one `group` (typing) in quick succession are one step. */
+  begin(group = '') {
+    const now = Date.now()
+    const goesOn = !!group && group === this.group && now - this.last < 900 && now - this.groupStart < 6000
+    this.last = now
+    if (goesOn) return
+    this.commit()
+    this.before = this.spot()
+    this.after = null
+    this.group = group
+    this.groupStart = now
+  }
+
+  /** After a change. */
+  done() {
+    this.after = this.spot()
+  }
+
+  private commit() {
+    this.group = ''
+    const body = this.doc.body
+    if (body.isEqualNode(this.steps[this.at]!.body)) return
+    this.steps.length = this.at + 1
+    this.steps.push({ body: body.cloneNode(true) as HTMLElement, before: this.before, after: this.after })
+    // A very long chapter keeps fewer steps, for the memory they take.
+    const most = Math.max(20, Math.min(200, Math.round(2e7 / ((body.textContent?.length ?? 0) + 1))))
+    if (this.steps.length > most) this.steps.shift()
+    this.at = this.steps.length - 1
+  }
+
+  undo(): boolean {
+    this.commit()
+    if (!this.at) return false
+    const { before } = this.steps[this.at--]!
+    this.show(before)
+    return true
+  }
+
+  redo(): boolean {
+    this.commit()
+    if (this.at + 1 >= this.steps.length) return false
+    this.at++
+    this.show(this.steps[this.at]!.after)
+    return true
+  }
+
+  /** Make the page what it was at this step, touching only the blocks that differ, so the rest stays put. */
+  private show(spot: Spot | null) {
+    const body = this.doc.body
+    const from = Array.from(body.childNodes)
+    const to = Array.from(this.steps[this.at]!.body.childNodes)
+    let start = 0
+    while (start < from.length && start < to.length && from[start]!.isEqualNode(to[start]!)) start++
+    let end = 0
+    while (end < from.length - start && end < to.length - start && from[from.length - 1 - end]!.isEqualNode(to[to.length - 1 - end]!)) end++
+    for (const n of from.slice(start, from.length - end)) n.remove()
+    const next = from[from.length - end] ?? null
+    for (const n of to.slice(start, to.length - end)) body.insertBefore(n.cloneNode(true), next)
+
+    const a = spot && resolveNodePath(body, spot.start)
+    const b = spot && resolveNodePath(body, spot.end)
+    if (!spot || !a || !b) return
+    const len = (n: Node) => (n.nodeType === Node.TEXT_NODE ? (n.nodeValue ?? '').length : n.childNodes.length)
+    this.doc.getSelection()?.setBaseAndExtent(a, Math.min(spot.so, len(a)), b, Math.min(spot.eo, len(b)))
+    ;(a.nodeType === Node.ELEMENT_NODE && a !== body ? (a as Element) : a.parentElement)?.scrollIntoView({ block: 'nearest' })
+  }
+
+  private spot(): Spot | null {
+    const range = saveRange(this.doc)
+    const start = range && nodePath(this.doc.body, range.startContainer)
+    const end = range && nodePath(this.doc.body, range.endContainer)
+    return start && end ? { start, so: range.startOffset, end, eo: range.endOffset } : null
+  }
+}
+
 function closestElement(node: Node | null, stop: Node): Element | null {
   let cur: Node | null = node
   while (cur && cur !== stop) {
