@@ -100,23 +100,32 @@
     "note": "Gratuit și open source. <a href=\"{{repo}}\">Codul pe GitHub</a>"
   },
   "download": {
+    "all": "Toate descărcările",
+    "setup": "Program de instalare",
+    "portable": "Portabil (ZIP)",
+    "how": "Cum se instalează",
     "windows": {
+      "name": "Windows",
       "label": "Descarcă pentru Windows",
       "note": "Windows 10 și 11"
     },
     "mac": {
+      "name": "Mac",
       "label": "Descarcă pentru Mac",
-      "note": "Apple silicon și Intel"
+      "note": "macOS 13.3 sau mai nou, Apple silicon și Intel"
     },
     "linux": {
+      "name": "Linux",
       "label": "Descarcă pentru Linux",
-      "note": "AppImage, 64 de biți"
+      "note": "64 de biți (x64). Fișierele ARM sunt la „Toate versiunile”"
     },
     "android": {
+      "name": "Android",
       "label": "Descarcă pentru Android",
-      "note": "APK, telefoane pe 64 de biți"
+      "note": "Telefoane și tablete pe 64 de biți"
     },
     "ios": {
+      "name": "iPhone și iPad",
       "label": "Instalează pe iPhone și iPad",
       "note": "Cu AltStore sau SideStore"
     }
@@ -151,9 +160,9 @@
   "web": {
     "label": "Încearcă în browser",
     "short": "Versiunea web",
-    "note": "Nimic de instalat: biblioteca rămâne în browser."
+    "note": "Nimic de instalat: biblioteca rămâne în browser.",
+    "open": "Deschide"
   },
-  "or": "sau descarcă aplicația",
   "changelog": {
     "version": "Versiunea",
     "New": "Noutăți",

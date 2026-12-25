@@ -1,47 +1,48 @@
 ---
-// The web version, then the downloads. The download buttons point at the latest release's page; the script below
-// points them straight at its files, and adds their size. A system the latest release has no file for yet stays hidden.
-// An iPhone cannot open the file by itself, so its button leads to how to install it.
-import { RELEASES_API, REPO, WEB_APP, strings, type Lang } from '../lib/site'
+// The web version, then the app for the visitor's own system (site.css shows only that one), from its store if one has
+// it and as a file. The rest are in the list at the end of the front page (Downloads.astro).
+import { IOS_HOW, LATEST, SYSTEMS } from '../lib/downloads'
+import { RELEASES_API, WEB_APP, strings, type Lang } from '../lib/site'
 import Icon from './Icon.astro'
 
 interface Props {
   lang: Lang
+  /** On the front page, where the list is. */
+  home?: boolean
 }
-const { lang } = Astro.props
+const { lang, home = false } = Astro.props
 const t = strings(lang)
-const platforms = ['windows', 'mac', 'linux', 'android', 'ios'] as const
-const released = ['windows', 'android'] // these always have a file
+const kind = (label: string) => (label === 'setup' || label === 'portable' ? t.download[label] : label)
 ---
 <div class="get-actions" data-releases={RELEASES_API}>
   <a class="btn btn-main" href={WEB_APP}>
     <span><strong>{t.web.label}</strong><small>{t.web.note}</small></span>
   </a>
   <span class="break"></span>
-  {platforms.map((p) => (
-    <a class="btn" data-download={p} href={p === 'ios' ? `${REPO}#iphone-and-ipad` : `${REPO}/releases/latest`} hidden={!released.includes(p)}>
-      <Icon name={p} />
-      <span><strong>{t.download[p].label}</strong><small>{t.download[p].note}</small></span>
-    </a>
+  {SYSTEMS.map(({ id, store, files: [file] }) => (
+    <>
+      {store && (
+        <a class="btn" data-for={id} href={store.url}>
+          <Icon name={id} />
+          <span><strong>{store.name}</strong><small>{t.download[id].note}</small></span>
+        </a>
+      )}
+      {file ? (
+        <a class="btn" data-for={id} data-file={file.ends} href={LATEST}>
+          <Icon name={store ? 'download' : id} />
+          <span><strong>{t.download[id].label}</strong><small>{kind(file.label)}</small></span>
+        </a>
+      ) : !store && (
+        <a class="btn" data-for={id} href={IOS_HOW}>
+          <Icon name={id} />
+          <span><strong>{t.download[id].label}</strong><small>{t.download[id].note}</small></span>
+        </a>
+      )}
+    </>
   ))}
+  <a class="all" href={home ? '#get' : './#get'}>{t.download.all}<Icon name="arrow-right" /></a>
 </div>
 
 <script>
-  const MB = ({ ru: 'МБ', fr: 'Mo' } as Record<string, string>)[document.documentElement.lang] ?? 'MB'
-  const FILES: Record<string, RegExp> = { windows: /-setup\.exe$/, mac: /\.dmg$/, linux: /_amd64\.AppImage$/, android: /\.apk$/, ios: /\.ipa$/ }
-  const api = document.querySelector<HTMLElement>('[data-releases]')?.dataset.releases
-  if (api) fetch(api)
-    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-    .then(({ assets }: { assets: { name: string; size: number; browser_download_url: string }[] }) => {
-      for (const button of document.querySelectorAll<HTMLAnchorElement>('[data-download]')) {
-        const asset = assets.find((a) => FILES[button.dataset.download!].test(a.name))
-        if (!asset) continue
-        button.hidden = false
-        if (button.dataset.download === 'ios') continue
-        button.href = asset.browser_download_url
-        const note = button.querySelector('small')!
-        note.textContent += ` · ${Math.round(asset.size / 1048576)} ${MB}`
-      }
-    })
-    .catch(() => {})
+  import '../lib/latest'
 </script>

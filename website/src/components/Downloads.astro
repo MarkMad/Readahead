@@ -1,0 +1,31 @@
+---
+// Every way to get the app, a row for each system; the visitor's own comes first (site.css).
+import { IOS_HOW, LATEST, SYSTEMS } from '../lib/downloads'
+import { WEB_APP, strings, type Lang } from '../lib/site'
+import Icon from './Icon.astro'
+
+interface Props {
+  lang: Lang
+}
+const { lang } = Astro.props
+const t = strings(lang)
+const kind = (label: string) => (label === 'setup' || label === 'portable' ? t.download[label] : label)
+---
+<ul class="downloads">
+  {SYSTEMS.map(({ id, store, files }) => (
+    <li data-row={id}>
+      <Icon name={id} />
+      <div><strong>{t.download[id].name}</strong><small>{t.download[id].note}</small></div>
+      <p>
+        {store && <a class="way" href={store.url}>{store.name}</a>}
+        {files.map((f) => <a class="way" data-file={f.ends} href={LATEST} hidden={f.maybe}>{kind(f.label)}<small></small></a>)}
+        {!store && !files.length && <a class="way" href={IOS_HOW}>{t.download.how}</a>}
+      </p>
+    </li>
+  ))}
+  <li>
+    <Icon name="globe" />
+    <div><strong>{t.web.short}</strong><small>{t.web.note}</small></div>
+    <p><a class="way" href={WEB_APP}>{t.web.open}</a></p>
+  </li>
+</ul>

@@ -55,9 +55,11 @@ const locales: Record<Lang, string> = { en: 'en_US', ru: 'ru_RU', ro: 'ro_RO', f
   {ld.map((data) => <script type="application/ld+json" set:html={JSON.stringify(data)} />)}
   <link rel="icon" type="image/svg+xml" href={`${base}logo.svg`}>
   <script is:inline>
-    // The visitor's system, whose download comes first (site.css).
+    // The visitor's system, whose downloads are shown first (site.css); without one of these, Windows. An iPad says it
+    // is a Mac, but no Mac has a touch screen.
+    const agent = navigator.maxTouchPoints > 1 ? navigator.userAgent.replace('Macintosh', 'iPad') : navigator.userAgent
     for (const [name, is] of [['android', /Android/], ['ios', /iPhone|iPad/], ['mac', /Macintosh/], ['linux', /Linux/]])
-      if (is.test(navigator.userAgent)) {
+      if (is.test(agent)) {
         document.documentElement.classList.add(`on-${name}`)
         break
       }

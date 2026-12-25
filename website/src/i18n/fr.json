@@ -100,23 +100,32 @@
     "note": "Gratuit et open source. <a href=\"{{repo}}\">Code source sur GitHub</a>"
   },
   "download": {
+    "all": "Tous les téléchargements",
+    "setup": "Installateur",
+    "portable": "Portable (ZIP)",
+    "how": "Comment installer",
     "windows": {
+      "name": "Windows",
       "label": "Télécharger pour Windows",
       "note": "Windows 10 et 11"
     },
     "mac": {
+      "name": "Mac",
       "label": "Télécharger pour Mac",
-      "note": "Apple silicon et Intel"
+      "note": "macOS 13.3 ou plus récent, Apple silicon et Intel"
     },
     "linux": {
+      "name": "Linux",
       "label": "Télécharger pour Linux",
-      "note": "AppImage, 64 bits"
+      "note": "64 bits (x64). Fichiers ARM dans « Toutes les versions »"
     },
     "android": {
+      "name": "Android",
       "label": "Télécharger pour Android",
-      "note": "APK, téléphones 64 bits"
+      "note": "Téléphones et tablettes 64 bits"
     },
     "ios": {
+      "name": "iPhone et iPad",
       "label": "Installer sur iPhone et iPad",
       "note": "Avec AltStore ou SideStore"
     }
@@ -151,9 +160,9 @@
   "web": {
     "label": "Essayer dans le navigateur",
     "short": "Version web",
-    "note": "Rien à installer : votre bibliothèque reste dans le navigateur."
+    "note": "Rien à installer : votre bibliothèque reste dans le navigateur.",
+    "open": "Ouvrir"
   },
-  "or": "ou téléchargez l’application",
   "changelog": {
     "version": "Version",
     "New": "Nouveautés",

@@ -1,5 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro'
+import Downloads from '../../components/Downloads.astro'
 import Get from '../../components/Get.astro'
 import Guides from '../../components/Guides.astro'
 import Shot from '../../components/Shot.astro'
@@ -32,7 +33,7 @@ const latest = versions()[0]
         )}
         <h1 set:html={t.hero.title} />
         <p class="lead" set:html={t.hero.lead} />
-        <Get lang={lang} />
+        <Get lang={lang} home />
         <p class="note" set:html={t.hero.note} />
       </div>
       <Shot name="phone-reading" class="hero-phone" alt="" width={720} height={1280} first />
@@ -61,7 +62,7 @@ const latest = versions()[0]
       </div>
       <div class="sec-body">
         <p class="sub" set:html={t.get.sub} />
-        <Get lang={lang} />
+        <Downloads lang={lang} />
         <p class="small" set:html={t.get.links} />
       </div>
     </section>

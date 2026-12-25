@@ -98,23 +98,32 @@
     "note": "Free and open source. <a href=\"{{repo}}\">Source on GitHub</a>"
   },
   "download": {
+    "all": "All downloads",
+    "setup": "Installer",
+    "portable": "Portable (ZIP)",
+    "how": "How to install",
     "windows": {
+      "name": "Windows",
       "label": "Download for Windows",
       "note": "Windows 10 and 11"
     },
     "mac": {
+      "name": "Mac",
       "label": "Download for Mac",
-      "note": "Apple silicon and Intel"
+      "note": "macOS 13.3 or newer, Apple silicon and Intel"
     },
     "linux": {
+      "name": "Linux",
       "label": "Download for Linux",
-      "note": "AppImage, 64-bit"
+      "note": "64-bit (x64). ARM files are in “All releases”"
     },
     "android": {
+      "name": "Android",
       "label": "Download for Android",
-      "note": "APK, 64-bit phones"
+      "note": "64-bit phones and tablets"
     },
     "ios": {
+      "name": "iPhone and iPad",
       "label": "Get it for iPhone and iPad",
       "note": "With AltStore or SideStore"
     }
@@ -149,9 +158,9 @@
   "web": {
     "label": "Try it in your browser",
     "short": "Web version",
-    "note": "Nothing to install. Your library stays in the browser."
+    "note": "Nothing to install. Your library stays in the browser.",
+    "open": "Open"
   },
-  "or": "or download the app",
   "changelog": {
     "version": "Version",
     "New": "New",

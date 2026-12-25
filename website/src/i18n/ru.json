@@ -100,23 +100,32 @@
     "note": "Бесплатно, с открытым кодом. <a href=\"{{repo}}\">Код на GitHub</a>"
   },
   "download": {
+    "all": "Все загрузки",
+    "setup": "Установщик",
+    "portable": "Портативная (ZIP)",
+    "how": "Как установить",
     "windows": {
+      "name": "Windows",
       "label": "Скачать для Windows",
       "note": "Windows 10 и 11"
     },
     "mac": {
+      "name": "Mac",
       "label": "Скачать для Mac",
-      "note": "Apple silicon и Intel"
+      "note": "macOS 13.3 и новее, Apple silicon и Intel"
     },
     "linux": {
+      "name": "Linux",
       "label": "Скачать для Linux",
-      "note": "AppImage, 64 бита"
+      "note": "64 бита (x64). Файлы для ARM в разделе «Все версии»"
     },
     "android": {
+      "name": "Android",
       "label": "Скачать для Android",
-      "note": "APK, 64-битные телефоны"
+      "note": "64-битные телефоны и планшеты"
     },
     "ios": {
+      "name": "iPhone и iPad",
       "label": "Установить на iPhone и iPad",
       "note": "Через AltStore или SideStore"
     }
@@ -151,9 +160,9 @@
   "web": {
     "label": "Попробовать в браузере",
     "short": "Веб-версия",
-    "note": "Ничего не нужно устанавливать: библиотека хранится в браузере."
+    "note": "Ничего не нужно устанавливать: библиотека хранится в браузере.",
+    "open": "Открыть"
   },
-  "or": "или скачайте приложение",
   "changelog": {
     "version": "Версия",
     "New": "Новое",
