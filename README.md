@@ -81,7 +81,8 @@ own machine unless you turn sync on.
 Get the [latest release](https://github.com/TimurCravtov/Readahead/releases/latest):
 
 - **Windows:** the `-setup.exe` installer, or [Readahead in the Microsoft Store](https://apps.microsoft.com/detail/9P5XVC570V1F),
-  which keeps it up to date by itself.
+  which keeps it up to date by itself. To run it without installing, from a USB stick for example, unpack the
+  `-portable.zip`: your books and settings stay in its folder.
 - **Mac** (macOS 13.3 or newer, Apple silicon and Intel): the `.dmg`. If the Mac will not open it the first time, close the
   warning and press **Open Anyway** in System Settings → Privacy & Security.
 - **Linux:** the `.AppImage` for any distribution, the `.deb` for Debian and Ubuntu, or the `.rpm` for Fedora and openSUSE,

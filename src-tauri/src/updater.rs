@@ -15,9 +15,13 @@ const RELEASES_URL: &str = "https://github.com/TimurCravtov/Readahead/releases/l
 const FROM_STORE: bool = option_env!("VITE_READAHEAD_STORE").is_some();
 
 /// Whether the app can put the update in place itself. On Linux it can as an AppImage, a .deb or an .rpm; a copy built
-/// or packaged another way (a distribution's own, say) is sent to the release page instead.
+/// or packaged another way (a distribution's own, say) is sent to the release page instead. The portable app gets the new
+/// ZIP: the installer would put another app on the computer.
 #[cfg(desktop)]
 fn installs_itself() -> bool {
+    if crate::portable::on() {
+        return false;
+    }
     !cfg!(target_os = "linux") || tauri::utils::platform::bundle_type().is_some()
 }
 
@@ -114,7 +118,11 @@ async fn check_desktop(app: &AppHandle) -> Result<Option<UpdateInfo>, String> {
         notes: update.body.clone().unwrap_or_default(),
         pub_date: update.date.map(|d| d.to_string()),
         mode: if installs_itself() { "in-app" } else { "external" },
-        download_url: None,
+        // Named by scripts/portable.mjs.
+        download_url: crate::portable::on().then(|| {
+            let version = update.version.trim_start_matches('v');
+            format!("https://github.com/TimurCravtov/Readahead/releases/download/v{version}/Readahead_{version}_x64-portable.zip")
+        }),
         release_url: format!(
             "https://github.com/TimurCravtov/Readahead/releases/tag/v{}",
             update.version.trim_start_matches('v')

@@ -7,7 +7,7 @@ export interface UpdateInfo {
   version: string
   notes: string
   pubDate: string | null
-  /** 'in-app' on desktop (signed download + install + restart), 'external' on Android and a sideloaded iOS app (opens the APK's or the .ipa's link) and on Linux for a copy that cannot replace itself (opens the release page). */
+  /** 'in-app' on desktop (signed download + install + restart), 'external' on Android and a sideloaded iOS app (opens the APK's or the .ipa's link), on Linux for a copy that cannot replace itself (opens the release page), and in the portable Windows app (opens the new ZIP's link). */
   mode: 'in-app' | 'external'
   downloadUrl: string | null
   releaseUrl: string

@@ -17,6 +17,8 @@ each with a list.
   devices that have the book keep it.
 - Drag a folder onto another to put it inside, or onto the path above the books to take it out. On phones, hold the
   folder and then move it.
+- A portable version for Windows: unpack the ZIP file and start it, with nothing to install. Books, notes and settings
+  stay in its folder, so it can move to another computer or live on a USB stick.
 
 ### Fixed
 

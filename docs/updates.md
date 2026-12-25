@@ -14,6 +14,9 @@ TestFlight instead (see App Store).
   the last job gathers the files, writes `latest.json` with `scripts/manifest.mjs` (which stops if a platform's file or
   signature is missing) and publishes. If a build fails, nothing is published.
 - `.github/workflows/build.yml` builds the Windows, Linux and macOS packages and the `.ipa` to sideload, for `release.yml` and `packages.yml`.
+- `scripts/portable.mjs` packs the portable Windows app, a ZIP with the same program under a name that makes it keep
+  everything in the folder `Data` beside it (`src-tauri/src/portable.rs`). With `--check` it also unpacks and starts it,
+  and fails if anything ends up outside that folder; the Windows build does so every time.
 - `.github/workflows/packages.yml` builds the same packages without the real keys, and the iPhone app for the simulator,
   when a pull request changes something they depend on, or on a `ci/...` branch. It also checks that the apps start.
 - `.github/workflows/ci.yml` type-checks, builds the frontend and runs the Rust tests on Windows, Linux and macOS on every
@@ -29,6 +32,8 @@ How an app updates:
   public key in `tauri.conf.json`, downloads the package, installs and restarts. On Linux it takes the kind the app came
   as: an AppImage replaces itself, a `.deb` or `.rpm` is installed over the old one after asking for the password. A copy
   packaged another way (by a distribution, say) opens the release page instead.
+- **The portable Windows app** finds out the same way, and opens the download of the new `-portable.zip` in the browser: the
+  reader unpacks it over the old folder. The installer would put another app on the computer.
 - **Android**: the app reads the same `latest.json`, finds the top-level `android.url` and opens the APK download in the
   browser; Android installs it over the old one (same signing key, so the library is kept).
   The link sits beside `platforms`, not inside it, because the desktop updater requires a signature in every entry of

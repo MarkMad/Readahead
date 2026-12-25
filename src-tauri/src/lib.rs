@@ -13,6 +13,8 @@ mod pictures;
 mod ort_lite;
 mod plugins;
 #[cfg(desktop)]
+mod portable;
+#[cfg(desktop)]
 mod ru_g2p;
 mod sync;
 mod updater;
@@ -46,7 +48,10 @@ fn migrate_old_data(root: &std::path::Path) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let context = tauri::generate_context!();
+    #[allow(unused_mut)]
+    let mut context = tauri::generate_context!();
+    #[cfg(desktop)]
+    portable::set_up(&mut context);
     let builder = tauri::Builder::default();
     // Opening a book while the app runs goes to the window that is there. The app is told apart by its identifier, so
     // a development build with the real app's (not Readahead Dev's) would hand itself to the installed app: not then.
@@ -99,6 +104,10 @@ pub fn run() {
     builder
         .setup(|app| {
             let root = app.path().app_data_dir()?;
+            #[cfg(desktop)]
+            if portable::on() {
+                app.asset_protocol_scope().allow_directory(root.join("covers"), false)?;
+            }
             migrate_old_data(&root);
             app.manage(library::Library::open(root)?);
             #[cfg(desktop)]

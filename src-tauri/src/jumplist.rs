@@ -72,6 +72,10 @@ pub fn set_recent_books(
     #[cfg(windows)]
     {
         use tauri::Manager;
+        // Windows keeps the list, with the books' names: the portable app leaves nothing on the computer.
+        if crate::portable::on() {
+            return;
+        }
         let dir = app.path().app_data_dir().map(|d| d.join("jumplist")).ok();
         // In the app's language; English when not given.
         let labels = Labels {

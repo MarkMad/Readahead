@@ -11,11 +11,13 @@ on:
       - '.github/workflows/build.yml'
       - '.github/workflows/packages.yml'
       - 'scripts/ios-project.mjs'
+      - 'scripts/portable.mjs'
       - 'src-tauri/*.conf.json'
       - 'src-tauri/*.plist'
       - 'src-tauri/build.rs'
       - 'src-tauri/Cargo.*'
       - 'src-tauri/capabilities/**'
+      - 'src-tauri/src/portable.rs'
   workflow_dispatch:
 
 permissions:

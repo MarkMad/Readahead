@@ -216,7 +216,7 @@ jobs:
             echo
             echo '### Which file'
             echo
-            echo '- **Windows:** `-setup.exe`'
+            echo '- **Windows:** `-setup.exe`, or `-portable.zip` to run it from a folder without installing'
             echo '- **macOS 13.3 or newer** (Apple silicon and Intel): `.dmg`'
             echo '- **Linux:** `.AppImage` for any distribution, `.deb` for Debian and Ubuntu, `.rpm` for Fedora and openSUSE'
             echo '- **Android** (64-bit): `.apk`'

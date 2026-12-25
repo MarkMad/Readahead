@@ -21,6 +21,7 @@ const IPA = /-ios-unsigned\.ipa$/
 export const DOWNLOADS = [
   { what: 'Windows installer', file: /_x64-setup\.exe$/ },
   { what: 'Windows .msi', file: /_x64_[\w-]+\.msi$/ },
+  { what: 'portable Windows app', file: /_x64-portable\.zip$/ },
   { what: 'Linux AppImage (x64)', file: /_amd64\.AppImage$/ },
   { what: 'Linux .deb (x64)', file: /_amd64\.deb$/ },
   { what: 'Linux .rpm (x64)', file: /\.x86_64\.rpm$/ },
