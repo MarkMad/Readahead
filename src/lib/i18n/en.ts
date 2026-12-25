@@ -1205,6 +1205,7 @@ const en = {
   "plug.commands": "Commands",
   "plug.inBook": "Works in an open book",
   "plug.about": "Small programs that add to Readahead.",
+  "plug.search": "Search plugins",
   "plug.mine": "Your plugins",
   "plug.none": "No plugins yet.",
   "plug.store": "Plugin store",

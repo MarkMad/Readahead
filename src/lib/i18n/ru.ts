@@ -1200,6 +1200,7 @@ const ru: Messages = {
   "plug.commands": "Команды",
   "plug.inBook": "Работает в открытой книге",
   "plug.about": "Небольшие программы, которые дополняют Readahead.",
+  "plug.search": "Поиск плагинов",
   "plug.mine": "Ваши плагины",
   "plug.none": "Плагинов пока нет.",
   "plug.store": "Магазин плагинов",

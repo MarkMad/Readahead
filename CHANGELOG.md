@@ -9,6 +9,10 @@ each with a list.
 
 ## Unreleased
 
+### New
+
+- A search in Settings → Plugins, for the plugins you have and the ones in the store.
+
 ## 0.18.0 — 2026-12-25
 
 ### New

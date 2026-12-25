@@ -1200,6 +1200,7 @@ const fr: Messages = {
   "plug.commands": "Commandes",
   "plug.inBook": "Fonctionne dans un livre ouvert",
   "plug.about": "De petits programmes qui complètent Readahead.",
+  "plug.search": "Rechercher une extension",
   "plug.mine": "Vos extensions",
   "plug.none": "Aucune extension pour l’instant.",
   "plug.store": "Magasin d’extensions",

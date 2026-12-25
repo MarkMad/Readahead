@@ -1200,6 +1200,7 @@ const ro: Messages = {
   "plug.commands": "Comenzi",
   "plug.inBook": "Funcționează într-o carte deschisă",
   "plug.about": "Programe mici care completează Readahead.",
+  "plug.search": "Caută pluginuri",
   "plug.mine": "Pluginurile tale",
   "plug.none": "Niciun plugin încă.",
   "plug.store": "Magazin de pluginuri",
