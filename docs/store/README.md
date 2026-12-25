@@ -77,12 +77,13 @@ python scripts/store/books.py            # once: downloads the demo books into s
 npm run dev                              # the app's pages on port 1420 (npm run app serves them too)
 node scripts/store/capture.mjs           # every screen, plain, into scripts/store/.cache/raw/
 node scripts/store/compose.mjs           # captions, logos and sizes, into docs/store/
+                                         # and the README's two pictures, into docs/readme/
 python scripts/store/check-listing.py    # every field of listing.md against its limit
 ```
 
 - `capture.mjs phone-reading desktop-themes` takes only the scenes named; the list is at the end of the script.
   Each scene opens the demo library afresh, so they don't depend on each other.
-- `compose.mjs phone tablet desktop art` makes only those groups. The captions are at the top of the script.
+- `compose.mjs phone tablet desktop art readme` makes only those groups. The captions are at the top of the script.
 - To show another book, highlight or character, change the demo at the top of the scenes in `capture.mjs`
   (`PRIDE_NOTES`, `PRIDE_PEOPLE`). Phrases must be the book's exact words: Standard Ebooks writes "good looking",
   and puts a no-break space after "Mr.".

@@ -56,6 +56,8 @@
     }),
     sync_now: () => ({ booksUpdated: 0, booksDownloaded: 0, booksUploaded: 0, booksRemoved: 0, uploaded: false, at: Date.now() }),
     list_catalogs: () => [],
+    plugins_list: () => [],
+    plugins_elsewhere: () => [],
     update_current_version: () => demo.version,
     update_check: () => null,
     take_opened_files: () => [],

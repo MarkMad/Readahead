@@ -24,25 +24,15 @@ Opens the books you have · keeps your place and notes · syncs through Google D
 </div>
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="website/public/shots/desktop-library-dark.webp"><img src="website/public/shots/desktop-library.webp" alt="The library on a computer: classic novels with their covers and reading progress" width="75%" /></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="website/public/shots/phone-reading-dark.webp"><img src="website/public/shots/phone-reading.webp" alt="Pride and Prejudice on a phone, with a highlight and an underline" width="23.7%" /></picture>
+  <img src="docs/readme/devices.webp" alt="Readahead on a laptop with the library, on a tablet with the characters of Pride and Prejudice, and on a phone with its themes. It runs on Windows, macOS, Linux, Android, iPhone and iPad, and the web." width="100%" />
 </p>
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="website/public/shots/read-aloud-dark.webp"><img src="website/public/shots/read-aloud.webp" alt="Moby Dick read aloud: the sentence being read is marked, with the player under the text" width="100%" /></picture>
-      <br><b><a href="https://readaheadnow.com/en/read-aloud.html">Read aloud</a></b>: follow the sentence being read
-    </td>
-    <td width="50%" valign="top">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="website/public/shots/pdf-to-epub-dark.webp"><img src="website/public/shots/pdf-to-epub.webp" alt="The PDF to EPUB plugin: a scanned page of Alice in Wonderland beside the text and picture made from it" width="100%" /></picture>
-      <br><b><a href="#plugins">Plugins</a></b>: here, <a href="https://readaheadnow.com/en/pdf-to-epub.html">PDF to EPUB</a> turns a scan into a book
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/readme/features.webp" alt="Themes, characters beside the text, reading aloud, plugins, and books side by side in tabs" width="100%" />
+</p>
 
 <p align="center">
-  More: <a href="https://readaheadnow.com/en/character-tracker.html">who is who in a book</a> · <a href="https://readaheadnow.com/en/tabs-split-view.html">two books side by side</a>
+  More about <a href="https://readaheadnow.com/en/character-tracker.html">characters</a> · <a href="https://readaheadnow.com/en/read-aloud.html">reading aloud</a> · <a href="#plugins">plugins</a> · <a href="https://readaheadnow.com/en/pdf-to-epub.html">PDF to EPUB</a> · <a href="https://readaheadnow.com/en/tabs-split-view.html">tabs and split view</a>
 </p>
 
 <p align="center">

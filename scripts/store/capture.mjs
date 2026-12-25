@@ -47,6 +47,7 @@ function demoLibrary() {
     syncedAt: now - 2 * 60_000,
     folderId: null,
     tags: [],
+    details: {},
   }))
 }
 
@@ -350,6 +351,14 @@ async function themes(tab, device, theme) {
   await tab.shoot(shot(device, 'themes'))
 }
 
+/** The same page in several themes, for the README's picture of them. */
+async function palette(tab, device) {
+  for (const theme of ['light', 'sepia', 'mint', 'nord', 'dark']) {
+    await pride(tab, device, { theme })
+    await tab.shoot(shot(device, `theme-${theme}`))
+  }
+}
+
 /** A Tenniel drawing from Alice over the whole screen. */
 async function picture(tab, device) {
   await start(tab, device, { settings: { ...READING, theme: 'light' } })
@@ -384,6 +393,7 @@ const SCENES = {
   'desktop-library': (tab) => library(tab, 'desktop', 'light'),
   'desktop-reading': (tab) => reading(tab, 'desktop', 'sepia'),
   'desktop-themes': (tab) => themes(tab, 'desktop', 'nord'),
+  'desktop-palette': (tab) => palette(tab, 'desktop'),
   'desktop-picture': (tab) => picture(tab, 'desktop'),
   'desktop-sync': (tab) => sync(tab, 'desktop', 'light'),
 }
