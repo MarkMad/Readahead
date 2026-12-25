@@ -411,6 +411,7 @@ const ro: Messages = {
   "editor.footnoteElsewhere": "Nota este în {file}, deci modificarea ei nu poate fi anulată cu Ctrl+Z.",
   "editor.footnoteNotHere": "Pune cursorul în text, nu într-o notă",
   "editor.footnoteOpened": "Nota conține mai mult decât text, așa că s-a deschis aici pentru editare",
+  "editor.footnoteBack": "Înapoi la text",
   "editor.splitChapter": "Împarte capitolul la cursor",
   "editor.splitDone": "Capitol împărțit în două",
   "editor.cantSplit": "Pune cursorul în capitol pentru a-l împărți",

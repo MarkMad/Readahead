@@ -30,8 +30,8 @@ each with a list.
 - The library's search finds your notes and bookmarks too, and looks in the text of the books you pick: some of them,
   whole folders, or all. What it finds is listed by book, and opens at its place. Pick where to look as you type, or
   write it: `in:notes`, `for:dune`.
-- Footnotes in the book editor: add one where the cursor is, and the others are numbered again. At a marker, the same
-  button opens its note, to change or delete it.
+- Footnotes in the book editor: add one where the cursor is, and the others are numbered again. Click a marker to go
+  to its note and back, or double-click it to change or delete the note.
 
 ### Fixed
 

@@ -35,7 +35,7 @@
     renameFile,
   } from './bookFiles'
   import { mergeInto, relinkSplit } from './chapters'
-  import { addNote, inNote, labelOf, markerAt, noteAt, noteOf, readNote, removeNote, typedParagraphs, writeNote } from './footnotes'
+  import { addNote, inNote, isJump, labelOf, markerAt, noteAt, noteOf, readNote, removeNote, typedParagraphs, wordsStart, writeNote } from './footnotes'
   import { buildPreview, paragraphAt, putBack, Resources, type Preview } from './preview'
   import {
     BookHistory,
@@ -175,11 +175,17 @@
   /** The footnote being written or changed; `marker` is its marker in the page, `file` where it is when not in this chapter. */
   let noteDialog = $state.raw<{ title: string; words: HTMLElement[]; marker?: Element; file?: BookFile; id?: string } | null>(null)
   let inMarker = $state(false)
+  /** The marker a click went to a note from, to go back to: its chapter, and which of the links there it is. */
+  let cameFrom = $state.raw<{ file: BookFile; link: number } | null>(null)
+  /** Where to go once the chapter being opened is in the page. */
+  let landing: { id: string } | { link: number } | null = null
+  let jumpTimer = 0
 
   onMount(load)
   onDestroy(() => {
     clearTimeout(syncTimer)
     clearTimeout(previewTimer)
+    clearTimeout(jumpTimer)
     res?.dispose()
   })
 
@@ -488,6 +494,8 @@
     }
     savedRange = null
     format = { ...EMPTY_FORMAT }
+    clearTimeout(jumpTimer)
+    if (!landing) cameFrom = null
     current = file
     if (file?.kind === 'text') chapter = file
     if (isMobile && file) tab = file.kind === 'text' || file.kind === 'image' || file.kind === 'font' ? 'preview' : 'text'
@@ -622,13 +630,28 @@
       doc.defaultView?.addEventListener('blur', () => flushBookView())
       doc.addEventListener('paste', onBookPaste)
       doc.addEventListener('click', onBookClick)
+      doc.addEventListener('mouseover', (e) => {
+        const link = (e.target as Element | null)?.closest?.('a[href]')
+        doc.documentElement.classList.toggle('ra-goes', !!link && isJump(link))
+      })
       doc.addEventListener('dblclick', (e) => {
-        if (!(e.target as Element | null)?.closest?.('a[href]') || !markerAt(saveRange(doc), doc.body)) return
+        clearTimeout(jumpTimer)
+        // (Not by what is selected: that is the word before a raised number, with it.)
+        const link = (e.target as Element | null)?.closest?.('a[href]')
+        const marker = link && markerAt(rangeIn(link), doc.body)
+        if (!marker) return
         e.preventDefault()
-        openFootnote()
+        doc.getSelection()?.collapse(marker, marker.childNodes.length)
+        openFootnote(marker)
       })
       doc.addEventListener('keydown', keyInBookView)
       refreshFormat()
+      const to = landing
+      landing = null
+      if (to) {
+        const el = 'id' in to ? (noteAt(doc, to.id) ?? doc.getElementById(to.id)) : doc.querySelectorAll('a[href]')[to.link]
+        if (el) land(el, false)
+      }
       if (findOpen && findQuery) {
         const jump = pendingFindJump
         pendingFindJump = null
@@ -721,6 +744,10 @@
           const to = ebook.files.find((f) => f.path === resolved)
           if (to) open(to)
         }
+      } else if (isJump(link) && !e.shiftKey && !e.altKey && frame?.contentDocument?.getSelection()?.isCollapsed) {
+        // A little later, as the click may be the first of two, which open the note in a dialog.
+        clearTimeout(jumpTimer)
+        if (e.detail < 2) jumpTimer = window.setTimeout(() => follow(link), 260)
       }
       return
     }
@@ -848,12 +875,76 @@
     return true
   }
 
+  /** Go where a marker leads, or from a note back to its marker. */
+  function follow(link: Element) {
+    const doc = frame?.contentDocument
+    if (!doc?.body.contains(link) || !shown || !ebook) return
+    const href = link.getAttribute('href') ?? ''
+    let id = href.slice(href.indexOf('#') + 1)
+    try {
+      id = decodeURIComponent(id)
+    } catch {
+      /* as it is written */
+    }
+    const path = href.startsWith('#') ? shown.path : resolveChapterHref(shown.path, href)
+    const file = ebook.files.find((f) => f.path === path)
+    if (!file?.text) return
+    const from = markerAt(rangeIn(link), doc.body) ? { file: shown, link: Array.from(doc.querySelectorAll('a[href]')).indexOf(link) } : null
+    if (file === shown) {
+      const el = (from && noteAt(doc, id)) ?? doc.getElementById(id)
+      if (!el) return
+      cameFrom = from
+      land(el)
+      return
+    }
+    landing = { id }
+    open(file)
+    cameFrom = from
+  }
+  function rangeIn(el: Element): Range {
+    const range = el.ownerDocument.createRange()
+    range.selectNodeContents(el)
+    return range
+  }
+
+  function goBack() {
+    const to = cameFrom
+    cameFrom = null
+    if (!to || !ebook?.files.includes(to.file)) return
+    if (to.file === shown) {
+      const el = frame?.contentDocument?.querySelectorAll('a[href]')[to.link]
+      if (el) land(el)
+      return
+    }
+    landing = { link: to.link }
+    open(to.file)
+  }
+
+  /** Bring a note or a marker into sight, lit for a moment, with the cursor at its words, or after it. */
+  function land(el: Element, smooth = true) {
+    const doc = el.ownerDocument
+    el.scrollIntoView({ block: 'center', behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' })
+    // (An animation, not a class: nothing of it gets into the chapter.)
+    el.animate([{ backgroundColor: 'rgb(245 197 66 / 0.55)' }, { backgroundColor: 'rgb(245 197 66 / 0)' }], { duration: 1600, easing: 'ease-in' })
+    const range = doc.createRange()
+    const words = el.closest('a') ? null : wordsStart(el)
+    if (words) range.setStart(...words)
+    else range.setStartAfter(el.closest('a') ?? el)
+    range.collapse(true)
+    if (!isMobile) doc.body.focus({ preventScroll: true })
+    const sel = doc.getSelection()
+    sel?.removeAllRanges()
+    sel?.addRange(range)
+    savedRange = saveRange(doc) ?? savedRange
+    refreshFormat()
+  }
+
   /** At a marker, its note, wherever in the book it is; elsewhere, a new one. */
-  function openFootnote() {
+  function openFootnote(at?: Element) {
     const doc = frame?.contentDocument
     if (!doc?.body || preview?.edit !== 'book' || !shown || !ebook) return
     savedRange = saveRange(doc) ?? savedRange
-    const marker = markerAt(savedRange, doc.body)
+    const marker = at ?? markerAt(savedRange, doc.body)
     if (!marker) {
       if (!savedRange || inNote(savedRange, doc.body)) return say(t('editor.footnoteNotHere'))
       noteDialog = { title: t('editor.footnoteNew'), words: [] }
@@ -889,6 +980,15 @@
     }
   }
 
+  /** Back to the text, with the cursor where it was: else what is typed next goes nowhere. */
+  function closeFootnote() {
+    noteDialog = null
+    const doc = frame?.contentDocument
+    if (!doc?.body || preview?.edit !== 'book') return
+    doc.body.focus({ preventScroll: true })
+    restoreRange(doc, savedRange)
+  }
+
   function saveFootnote(box: HTMLElement) {
     const dlg = noteDialog
     noteDialog = null
@@ -899,6 +999,7 @@
       if (!note || !writeNote(note, typedParagraphs(box, other))) return say(t('editor.notPut'))
       dlg.file.text = serializeWithProlog(other, dlg.file.text ?? '')
       rev++
+      closeFootnote()
       return
     }
     withBookDoc((doc) => {
@@ -1728,7 +1829,7 @@
               onLink={openLinkDialog}
               onImage={openImageDialog}
               onRule={runRule}
-              onFootnote={openFootnote}
+              onFootnote={() => openFootnote()}
               {inMarker}
               onSplit={splitChapterHere}
               onMerge={() => (confirm = 'merge')}
@@ -1748,6 +1849,12 @@
             <p class="hint">{isMobile ? t('editor.tapHint') : t('editor.dblHint')}</p>
           {/if}
           <iframe bind:this={frame} src={preview.url} title={t('editor.bookView')} onload={wire}></iframe>
+          {#if cameFrom}
+            <div class="came">
+              <button onclick={goBack}><Icon name="undo" size={15} /> {t('editor.footnoteBack')}</button>
+              <button class="no" title={t('ui.close')} aria-label={t('ui.close')} onclick={() => (cameFrom = null)}><Icon name="close" size={14} /></button>
+            </div>
+          {/if}
           {#if at >= 0 && !editing}
             <div class="steps">
               {#if chapters.length > 1}
@@ -1966,7 +2073,7 @@
     elsewhere={noteDialog.file?.path.split('/').pop()}
     onSave={saveFootnote}
     onDelete={noteDialog.marker ? deleteFootnote : undefined}
-    onClose={() => (noteDialog = null)}
+    onClose={closeFootnote}
   />
 {/if}
 
@@ -2261,6 +2368,15 @@
   }
   .steps button:hover:not(:disabled) { background: var(--fill); }
   .steps button:disabled { opacity: 0.3; }
+  /* Over the page, by its bottom: the way back from a note. */
+  .came {
+    align-self: center; display: flex; align-items: center; height: 36px; margin: -48px 0 12px; z-index: 1; border-radius: 999px; overflow: hidden;
+    color: var(--fg); background: color-mix(in srgb, var(--fg) 6%, var(--bg)); border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.22);
+  }
+  .came button { display: inline-flex; align-items: center; gap: 0.4rem; height: 100%; min-height: 0; padding: 0 0.4rem 0 0.9rem; border: none; border-radius: 0; font-size: 0.85rem; color: inherit; background: none; }
+  .came .no { padding: 0 0.7rem 0 0.5rem; color: var(--muted); }
+  .came button:hover { background: var(--fill); }
   .where { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0.15rem 0; }
   .where-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.88rem; font-weight: 600; }
   .where small { font-size: 0.74rem; color: var(--muted); }

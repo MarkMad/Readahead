@@ -411,6 +411,7 @@ const fr: Messages = {
   "editor.footnoteElsewhere": "Cette note est dans {file} : Ctrl+Z n’annule pas sa modification.",
   "editor.footnoteNotHere": "Placez le curseur dans le texte, pas dans une note",
   "editor.footnoteOpened": "Cette note contient plus que du texte : elle est ouverte ici pour la modifier",
+  "editor.footnoteBack": "Retour au texte",
   "editor.splitChapter": "Couper le chapitre au curseur",
   "editor.splitDone": "Chapitre coupé en deux",
   "editor.cantSplit": "Placez le curseur dans le chapitre pour le couper",

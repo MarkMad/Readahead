@@ -411,6 +411,7 @@ const ru: Messages = {
   "editor.footnoteElsewhere": "Эта сноска в файле {file}, поэтому её изменение нельзя отменить через Ctrl+Z.",
   "editor.footnoteNotHere": "Поставьте курсор в текст, а не в сноску",
   "editor.footnoteOpened": "В этой сноске не только текст, поэтому она открыта здесь для правки",
+  "editor.footnoteBack": "Назад к тексту",
   "editor.splitChapter": "Разделить главу по курсору",
   "editor.splitDone": "Глава разделена на две",
   "editor.cantSplit": "Поставьте курсор внутри главы, чтобы разделить её",

@@ -416,6 +416,7 @@ const en = {
   "editor.footnoteElsewhere": "This footnote is in {file}, so changing it here cannot be undone with Ctrl+Z.",
   "editor.footnoteNotHere": "Place the cursor in the text, not in a footnote",
   "editor.footnoteOpened": "This footnote has more than text, so it is open here to edit",
+  "editor.footnoteBack": "Back to the text",
   "editor.splitChapter": "Split chapter at cursor",
   "editor.splitDone": "Split into a new chapter",
   "editor.cantSplit": "Place the cursor inside the chapter to split it",

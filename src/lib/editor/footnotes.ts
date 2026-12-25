@@ -60,6 +60,31 @@ function looksLikeMarker(a: Element): boolean {
   return !!before.toString().trim()
 }
 
+/** Whether a click on this link goes where it leads: a marker, or a note's number or arrow, which lead to each other. */
+export const isJump = (a: Element): boolean =>
+  /#./.test(a.getAttribute('href') ?? '') && (says(a, /noteref|backlink/) || LABEL.test(textOf(a)) || BACK.test(textOf(a)))
+
+/** Where a note's words start, as a place in its text. */
+export function wordsStart(note: Element): [Text, number] | null {
+  // Looked for in a copy, as looking parts its texts.
+  const copy = note.cloneNode(true) as Element
+  const first = paragraphsOf(copy)?.[0]
+  const words = first && wordsOf(first, true, false)[0]
+  let at = 0
+  if (words) {
+    const before = copy.ownerDocument.createRange()
+    before.setStart(copy, 0)
+    before.setEndBefore(words)
+    at = before.toString().length
+  }
+  const walker = note.ownerDocument.createTreeWalker(note, NodeFilter.SHOW_TEXT)
+  for (let t = walker.nextNode() as Text | null; t; t = walker.nextNode() as Text | null) {
+    if (at < t.length) return [t, at]
+    at -= t.length
+  }
+  return null
+}
+
 /** The note in this same chapter that a link leads to. A note is after its marker: a link up the page leads back. */
 function noteHere(a: Element): Element | null {
   const href = a.getAttribute('href') ?? ''
