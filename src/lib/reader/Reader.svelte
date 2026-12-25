@@ -212,9 +212,11 @@
   let synthetic = $state(false)
   /** Where the player starts when it opens from selected text; else at the page. */
   let aloudFrom = $state.raw<Range | null>(null)
-  let player = $state<{ readFrom(range: Range): void } | null>(null)
+  let player = $state<{ readFrom(range: Range): void; closePanel(): boolean } | null>(null)
   /** The same, for the recorded narration of a narrated book (Narration.svelte). */
-  let narrator = $state<{ readFrom(range: Range): void } | null>(null)
+  let narrator = $state<{ readFrom(range: Range): void; closePanel(): boolean } | null>(null)
+  /** Close the settings over the player, if they are to be seen (the bars hide the player); says whether they were. */
+  const closeAloudPanel = () => !controlsVisible && !!(player?.closePanel() || narrator?.closePanel())
 
   // Search the whole book. The line stays up, and the matches marked in the text, until it is closed.
   const searchCtrl = createBookSearch({
@@ -579,6 +581,7 @@
 
   /** Left quarter: previous page. Right quarter: next page. Middle: show or hide controls. */
   function onZoneClick(x: number) {
+    if (closeAloudPanel()) return
     // The list of matches closes like the panels; the search line itself stays.
     if (searchCtrl.listOpen) {
       searchCtrl.listOpen = false
@@ -1037,6 +1040,8 @@
         if (ev.defaultPrevented || ev.detail > 1) return
         if ((ev.target as Element | null)?.closest?.('a, button, input, select, textarea, summary')) return
         if (selectedAtPress || doc.getSelection()?.isCollapsed === false) return
+        // With the player's settings open, a click anywhere on the page only closes them.
+        if (closeAloudPanel()) return
         // A picture opens to be looked at closely; not in a comic or other fixed-layout book, where a tap turns the page
         // and the page itself zooms.
         const picture = v.isFixedLayout ? null : pictureAt(ev.target)
@@ -1183,6 +1188,7 @@
       else if (hlCtrl.noting) hlCtrl.noting = null
       else if (bookmarkCtrl.cornerOpen) bookmarkCtrl.cornerOpen = false
       else if (hlCtrl.toolbar) hlCtrl.closeToolbar()
+      else if (closeAloudPanel()) return
       else if (tocOpen) tocOpen = false
       else if (drawer) drawer = null
       else if (searchCtrl.listOpen) searchCtrl.listOpen = false
@@ -1212,6 +1218,10 @@
   onfocusin={holdPage}
   onfocusout={() => setTimeout(releasePage, 300)}
   onresize={onResize}
+  onclick={(e) => {
+    // Beside the player, where there is no page to click. (What was pressed may be gone from the player by now.)
+    if (aloud && !e.composedPath().some((el) => el instanceof Element && el.matches('.aloud-slot'))) closeAloudPanel()
+  }}
   onmousedown={(e) => host?.contains(e.target as Node) && panGesture.start(e)}
   oncontextmenu={panGesture.menu}
   onmousemove={(e) => {
@@ -1706,8 +1716,9 @@
   /* The read aloud player floats above the page numbers, and hides while the bottom bar is up. */
   .aloud-slot { position: absolute; left: 0; right: 0; bottom: calc(var(--footer-h) - 4px); z-index: 30; pointer-events: none; transition: opacity 160ms ease; }
   .aloud-slot.hidden { opacity: 0; }
-  .aloud-slot.hidden :global(.aloud) { pointer-events: none; }
-  .aloud-slot :global(.aloud) { pointer-events: auto; }
+  .aloud-slot.hidden :global(.aloud > *) { pointer-events: none; }
+  /* Its parts, not the room beside them: with its settings open it is wider than the player. */
+  .aloud-slot :global(.aloud > *) { pointer-events: auto; }
   /* A narrow window: the arrow alone. */
   @media (max-width: 800px) {
     :global(html:not(.mobile)) .to-library span { display: none; }

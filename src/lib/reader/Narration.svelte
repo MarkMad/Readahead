@@ -161,6 +161,12 @@
 
   /** The speeds, over the player. */
   let speeds = $state(false)
+  /** Close them; says whether they were open. */
+  export function closePanel() {
+    const open = speeds
+    speeds = false
+    return open
+  }
 
   /** The colour of the mark on every page of the book that is open (a new page has none until the next sentence). */
   const paint = () => view.renderer.getContents?.().forEach((c) => paintAloud(c.doc, settings.aloudColor))

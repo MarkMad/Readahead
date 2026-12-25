@@ -405,6 +405,12 @@
 
   // The panel over the player: the voice, pitch and sleep timer with the speed, or the speed alone.
   let panel = $state<'all' | 'speed' | null>(null)
+  /** Close the panel over the player; says whether there was one. */
+  export function closePanel() {
+    const open = panel !== null
+    panel = null
+    return open
+  }
   // While a slider is dragged it shows its value; the voice takes it when let go.
   let rateDraft = $state<number | null>(null)
   let pitchDraft = $state<number | null>(null)
