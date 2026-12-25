@@ -7,7 +7,7 @@ import { deleteBookmark, listBookmarks, saveBookmark } from '../reader/bookmarks
 import { deleteHighlight, HIGHLIGHT_COLORS, listHighlights, saveHighlight, type HighlightColor } from '../reader/highlights'
 import { toBase64 } from './github'
 import { fits, savePluginSettings, valuesOf, type Plugin } from './plugins'
-import { openBook, reading, showBook, type Kind } from './reading'
+import { openBook, reading, removeBookPrompt, showBook, type Kind } from './reading'
 import { dropRecording, pauseRecording, recordingNow, startRecording, takeRecording } from './recorder.svelte'
 import type { Sign } from './signs'
 import type { WidgetView } from './widgets'
@@ -385,6 +385,7 @@ const calls: Record<string, Call> = {
       showBook(book)
     },
   ],
+  'library.remove': ['library:read', async (_p, _h, id) => removeBookPrompt(await bookOf(id))],
 
   'library.file': ['library:files', async (_p, _h, id) => new Uint8Array(await readBookBytes(await bookOf(id)))],
   'library.add': [

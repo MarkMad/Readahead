@@ -21,7 +21,7 @@
   import PluginButton, { IN_BAR } from '../plugins/PluginButton.svelte'
   import PluginMenu from '../plugins/PluginMenu.svelte'
   import { chooseLibraryView, homeWidgets, libraryView, libraryViewNow, pagesHere, showLibraryView, tellPlugins } from '../plugins/plugins.svelte'
-  import { setShower } from '../plugins/reading'
+  import { setRemover, setShower } from '../plugins/reading'
   import { CONTINUE, showWidget } from '../plugins/widgets'
   import BookDrag from './BookDrag.svelte'
   import BookPage from './BookPage.svelte'
@@ -108,7 +108,7 @@
     | { kind: 'moveBook' | 'tags'; book: Book }
     | { kind: 'group'; books: string[]; parent: string | null; name: string }
     /** `everywhere` unset: the choice is the reader's (when the book is synced). */
-    | { kind: 'remove'; book: Book; everywhere?: boolean }
+    | { kind: 'remove'; book: Book; everywhere?: boolean; done?: (removed: boolean) => void }
     | { kind: 'moveMany' | 'tagMany' | 'removeMany' | 'stopSync'; books: Book[] }
     | null
   >(null)
@@ -186,7 +186,21 @@
       removeEventListener('resize', measure)
     }
   })
-  onMount(() => setShower((book) => view(book)))
+  onMount(() => {
+    const offShow = setShower((book) => view(book))
+    const offRemove = setRemover(
+      (book) =>
+        new Promise((done) => {
+          if (dialog?.kind === 'remove') dialog.done?.(false)
+          dialog = { kind: 'remove', book, done }
+        }),
+    )
+    return () => {
+      if (dialog?.kind === 'remove') dialog.done?.(false)
+      offShow()
+      offRemove()
+    }
+  })
 
   /** How many notes the notes page is showing, for its title. */
   let noteCount = $state(0)
@@ -596,13 +610,25 @@
 
   /** Ask how a book goes (in a dialog of the app's own); a synced book may be removed from here only, or everywhere. */
   function remove(book: Book, everywhere?: boolean) {
+    if (dialog?.kind === 'remove') dialog.done?.(false)
     dialog = { kind: 'remove', book, everywhere }
   }
 
-  async function doRemove(book: Book, everywhere: boolean) {
+  function cancelRemove() {
+    if (dialog?.kind === 'remove') dialog.done?.(false)
+    dialog = null
+  }
+
+  async function doRemove(book: Book, everywhere: boolean, done?: (removed: boolean) => void) {
     dialog = null
     const synced = syncOn && book.syncEnabled
-    await removeBook(book.id, everywhere)
+    try {
+      await removeBook(book.id, everywhere)
+    } catch (e) {
+      done?.(false)
+      throw e
+    }
+    done?.(true)
     await refresh()
     if (synced && !everywhere) loadSyncStatus() // the "deleted here only" count changed
     say(everywhere ? t('home.deletedEverywhere', { title: book.title }) : t('home.removed', { title: book.title }))
@@ -1052,25 +1078,25 @@
       message={t('home.removeSynced', { title })}
       confirmLabel={t('home.removeEverywhere')}
       altLabel={t('home.removeFromDevice')}
-      onConfirm={() => doRemove(d.book, true)}
-      onAlt={() => doRemove(d.book, false)}
-      onCancel={() => (dialog = null)}
+      onConfirm={() => doRemove(d.book, true, d.done)}
+      onAlt={() => doRemove(d.book, false, d.done)}
+      onCancel={cancelRemove}
     />
   {:else if d.everywhere}
     <ConfirmDialog
       title={t('home.deleteEverywhere')}
       message={t('home.deleteEverywhereMsg', { title })}
       confirmLabel={t('home.deleteEverywhere')}
-      onConfirm={() => doRemove(d.book, true)}
-      onCancel={() => (dialog = null)}
+      onConfirm={() => doRemove(d.book, true, d.done)}
+      onCancel={cancelRemove}
     />
   {:else}
     <ConfirmDialog
       title={t('home.removeBook')}
       message={synced ? t('home.removeHereMsg', { title }) : t('home.removeMsg', { title })}
       confirmLabel={t('home.remove')}
-      onConfirm={() => doRemove(d.book, false)}
-      onCancel={() => (dialog = null)}
+      onConfirm={() => doRemove(d.book, false, d.done)}
+      onCancel={cancelRemove}
     />
   {/if}
 {/if}
