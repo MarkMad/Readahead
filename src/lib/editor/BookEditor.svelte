@@ -11,6 +11,7 @@
   import { forgetText } from '../library/bookText'
   import CodeEditor from './CodeEditor.svelte'
   import BookToolbar from './BookToolbar.svelte'
+  import PaneLine from './PaneLine.svelte'
   import {
     DETAILS_FORMATS,
     addFile,
@@ -201,6 +202,32 @@
   })
   const showCodePane = $derived(effectiveView !== 'book')
   const showPreviewPane = $derived(effectiveView !== 'code')
+
+  // ---- the panes' widths (a computer) --------------------------------------------------------------------------------
+
+  /** The list of files in pixels, and the code's part of what is left beside it. */
+  const EVEN = { files: 250, code: 0.5 }
+  let sizes = $state({ ...EVEN, ...storedSizes() })
+  function storedSizes(): Partial<typeof EVEN> {
+    try {
+      const { files, code } = JSON.parse(localStorage.getItem('rh.editorPanes') ?? '{}')
+      return { ...(files >= 170 && files <= 520 && { files }), ...(code > 0 && code < 1 && { code }) }
+    } catch {
+      return {}
+    }
+  }
+  const keepSizes = () => localStorage.setItem('rh.editorPanes', JSON.stringify(sizes))
+  /** In a small window the list takes no more than this, whatever width it was given. */
+  const filesWidth = $derived(`min(${sizes.files}px, 40%)`)
+  const filesIn = (width: number) => Math.min(sizes.files, width * 0.4)
+  function sizeFiles(x: number, width: number) {
+    sizes.files = Math.round(Math.max(170, Math.min(x, 520, width * 0.4)))
+  }
+  function sizeCode(x: number, width: number) {
+    const rest = width - filesIn(width)
+    const least = Math.min(0.5, 260 / rest)
+    sizes.code = Math.max(least, Math.min(1 - least, (x - filesIn(width)) / rest))
+  }
 
   async function refreshVersions() {
     try {
@@ -1490,7 +1517,7 @@
   {:else if !ebook}
     <p class="loading">{t('editor.loading')}</p>
   {:else}
-    <div class="panes" class:no-preview={!showPreviewPane} class:book-only={!showCodePane} data-tab={tab}>
+    <div class="panes" class:no-preview={!showPreviewPane} class:book-only={!showCodePane} data-tab={tab} style:--files={filesWidth} style:--code="{sizes.code}fr" style:--book="{1 - sizes.code}fr">
       <nav class="files" aria-label={t('editor.files')}>
         <div class="switch" role="tablist">
           <button role="tab" aria-selected={side === 'files'} class:on={side === 'files'} onclick={() => (side = 'files')}>{t('editor.files')}</button>
@@ -1641,6 +1668,27 @@
           <p class="empty">{t('editor.noPreview')}</p>
         {/if}
       </section>
+
+      {#if !isMobile}
+        <PaneLine
+          at="var(--files)"
+          value={(sizes.files / window.innerWidth) * 100}
+          onmove={sizeFiles}
+          onstep={(by, width) => sizeFiles(filesIn(width) + by * 20, width)}
+          onreset={() => (sizes.files = EVEN.files)}
+          ondone={keepSizes}
+        />
+        {#if showCodePane && showPreviewPane}
+          <PaneLine
+            at="calc(var(--files) + (100% - var(--files)) * {sizes.code})"
+            value={sizes.code * 100}
+            onmove={sizeCode}
+            onstep={(by, width) => sizeCode(filesIn(width) + (width - filesIn(width)) * (sizes.code + by * 0.03), width)}
+            onreset={() => (sizes.code = EVEN.code)}
+            ondone={keepSizes}
+          />
+        {/if}
+      {/if}
     </div>
 
     {#if isMobile}
@@ -2030,10 +2078,10 @@
   }
   .save-menu hr { margin: 4px 6px; border: none; border-top: 1px solid var(--line); }
 
-  .panes { flex: 1; min-height: 0; display: grid; grid-template-columns: 250px minmax(0, 1fr) minmax(0, 1fr); }
-  .panes.no-preview { grid-template-columns: 250px minmax(0, 1fr); }
+  .panes { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: var(--files) minmax(0, var(--code)) minmax(0, var(--book)); }
+  .panes.no-preview { grid-template-columns: var(--files) minmax(0, 1fr); }
   .panes.no-preview .preview-pane { display: none; }
-  .panes.book-only { grid-template-columns: 250px minmax(0, 1fr); }
+  .panes.book-only { grid-template-columns: var(--files) minmax(0, 1fr); }
   .panes.book-only .code-pane { display: none; }
   .panes.book-only .preview-pane { border-left: none; }
 
