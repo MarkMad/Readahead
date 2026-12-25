@@ -75,6 +75,7 @@ body[contenteditable="true"]{min-height:70vh;cursor:text;caret-color:#b4411b}
 body[contenteditable="true"]:focus{outline:none}
 body[contenteditable="true"] p:empty::before,body[contenteditable="true"] h1:empty::before,body[contenteditable="true"] h2:empty::before,body[contenteditable="true"] h3:empty::before,body[contenteditable="true"] h4:empty::before{content:"\\200B"}
 body[contenteditable="true"] img:hover{outline:2px solid rgb(59 130 246 / .45);outline-offset:2px}
+body[contenteditable="true"] :is([role~="doc-footnote"],div.footnote){margin-top:1em;padding-top:.5em;border-top:1px solid #e4dfd3;font-size:.9em}
 body[contenteditable="true"] blockquote{border-left:3px solid #d5cfc3;padding-left:1em;margin-left:.5em}`
 
 export function buildPreview(book: EditableBook, file: BookFile, res: Resources): Preview {

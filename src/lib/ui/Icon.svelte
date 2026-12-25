@@ -89,6 +89,7 @@
     link: '<path d="M10 14l4-4M8.5 11.5l-2 2a3.5 3.5 0 0 0 5 5l2-2M15.5 12.5l2-2a3.5 3.5 0 0 0-5-5l-2 2"/>',
     rule: '<path d="M4 5h16M4 19h16"/><path stroke-width="2.6" d="M7.5 12h.01M12 12h.01M16.5 12h.01"/>',
     split: '<path d="M4 12h16M12 4v4.5M9.5 6.5L12 4l2.5 2.5M12 20v-4.5M9.5 17.5L12 20l2.5-2.5"/>',
+    footnote: '<path d="M3.5 15.5L8 4.5l4.5 11M5.2 11.5h5.6"/><path d="M16 5.7L18.2 4v6.5"/><path d="M3.5 20h17"/>',
     clearFormat: '<path d="M5 7.5L5.6 5H18l-.6 2.5M12 5L8.5 19M6 19h5"/><path d="M15.5 14.5l4.5 4.5M20 14.5L15.5 19"/>',
     chevronDown: '<path d="M6 9l6 6 6-6"/>',
     history: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"/><path d="M3.5 4v4.5H8"/><path d="M12 7.5V12l3 2"/>',

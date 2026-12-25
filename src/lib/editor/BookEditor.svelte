@@ -12,6 +12,7 @@
   import CodeEditor from './CodeEditor.svelte'
   import BookToolbar from './BookToolbar.svelte'
   import PaneLine from './PaneLine.svelte'
+  import FootnoteDialog from './FootnoteDialog.svelte'
   import {
     DETAILS_FORMATS,
     addFile,
@@ -34,6 +35,7 @@
     renameFile,
   } from './bookFiles'
   import { mergeInto, relinkSplit } from './chapters'
+  import { addNote, inNote, labelOf, markerAt, noteAt, noteOf, readNote, removeNote, typedParagraphs, writeNote } from './footnotes'
   import { buildPreview, paragraphAt, putBack, Resources, type Preview } from './preview'
   import {
     BookHistory,
@@ -62,6 +64,7 @@
     restoreRange,
     sanitizePaste,
     saveRange,
+    serializeWithProlog,
     selectMatch,
     splitBodyAtRange,
     type AlignKind,
@@ -169,6 +172,9 @@
   // Book View Link & Image dialogs
   let linkDialog = $state<{ href: string; text: string; existing: boolean } | null>(null)
   let imageDialog = $state<{ path: string; alt: string } | null>(null)
+  /** The footnote being written or changed; `marker` is its marker in the page, `file` where it is when not in this chapter. */
+  let noteDialog = $state.raw<{ title: string; words: HTMLElement[]; marker?: Element; file?: BookFile; id?: string } | null>(null)
+  let inMarker = $state(false)
 
   onMount(load)
   onDestroy(() => {
@@ -616,6 +622,11 @@
       doc.defaultView?.addEventListener('blur', () => flushBookView())
       doc.addEventListener('paste', onBookPaste)
       doc.addEventListener('click', onBookClick)
+      doc.addEventListener('dblclick', (e) => {
+        if (!(e.target as Element | null)?.closest?.('a[href]') || !markerAt(saveRange(doc), doc.body)) return
+        e.preventDefault()
+        openFootnote()
+      })
       doc.addEventListener('keydown', keyInBookView)
       refreshFormat()
       if (findOpen && findQuery) {
@@ -661,6 +672,7 @@
     const doc = frame?.contentDocument
     if (!doc || preview?.edit !== 'book') return
     format = readFormat(doc)
+    inMarker = !!markerAt(saveRange(doc), doc.body)
   }
 
   function onBookPaste(e: ClipboardEvent) {
@@ -716,6 +728,7 @@
   }
 
   function keyInBookView(e: KeyboardEvent) {
+    if (footnoteKey(e)) return
     // (Ctrl and Alt together is AltGr, which types letters.)
     const mod = (e.ctrlKey || e.metaKey) && !e.altKey
     if (mod && (isLetter(e, 'z') || (isLetter(e, 'y') && !e.shiftKey))) {
@@ -757,7 +770,7 @@
       } else if (findOpen) {
         e.preventDefault()
         closeBookFind()
-      } else if (!confirm && !deleting && !renaming && !linkDialog && !imageDialog && !versionsOpen && !versionDialog && !copyDialog) {
+      } else if (!confirm && !deleting && !renaming && !linkDialog && !imageDialog && !noteDialog && !versionsOpen && !versionDialog && !copyDialog) {
         e.preventDefault()
         back()
       }
@@ -825,6 +838,91 @@
     if (!url) return
     const rel = epubHref(shown.path, dlg.path)
     withBookDoc((doc) => insertImage(doc, rel, url, dlg.alt))
+  }
+
+  /** Ctrl+Alt+F, as in Word; not AltGr+F, which types a letter on some keyboards. */
+  function footnoteKey(e: KeyboardEvent): boolean {
+    if (!(e.ctrlKey || e.metaKey) || !e.altKey || e.shiftKey || e.getModifierState('AltGraph') || !isLetter(e, 'f')) return false
+    e.preventDefault()
+    openFootnote()
+    return true
+  }
+
+  /** At a marker, its note, wherever in the book it is; elsewhere, a new one. */
+  function openFootnote() {
+    const doc = frame?.contentDocument
+    if (!doc?.body || preview?.edit !== 'book' || !shown || !ebook) return
+    savedRange = saveRange(doc) ?? savedRange
+    const marker = markerAt(savedRange, doc.body)
+    if (!marker) {
+      if (!savedRange || inNote(savedRange, doc.body)) return say(t('editor.footnoteNotHere'))
+      noteDialog = { title: t('editor.footnoteNew'), words: [] }
+      return
+    }
+    const title = t('editor.footnoteN', { n: labelOf(marker) })
+    const here = noteOf(marker)
+    if (here) {
+      const words = readNote(here, document)
+      if (words) noteDialog = { title, words, marker }
+      else here.scrollIntoView({ block: 'center' })
+      return
+    }
+    // In a file of its own, or in one with the book's other notes.
+    const href = marker.getAttribute('href') ?? ''
+    const path = resolveChapterHref(shown.path, href)
+    const file = path && path !== shown.path ? ebook.files.find((f) => f.path === path) : null
+    if (!file?.text) return
+    let id = href.slice(href.indexOf('#') + 1)
+    try {
+      id = decodeURIComponent(id)
+    } catch {
+      /* as it is written */
+    }
+    const other = new DOMParser().parseFromString(file.text, 'application/xml')
+    const note = other.getElementsByTagName('parsererror')[0] ? null : noteAt(other, id)
+    const words = note && readNote(note, document)
+    if (words) noteDialog = { title, words, file, id }
+    else {
+      pendingTarget = `[id="${CSS.escape(id)}"]`
+      open(file)
+      say(t('editor.footnoteOpened'))
+    }
+  }
+
+  function saveFootnote(box: HTMLElement) {
+    const dlg = noteDialog
+    noteDialog = null
+    if (!dlg) return
+    if (dlg.file) {
+      const other = new DOMParser().parseFromString(dlg.file.text ?? '', 'application/xml')
+      const note = noteAt(other, dlg.id ?? '')
+      if (!note || !writeNote(note, typedParagraphs(box, other))) return say(t('editor.notPut'))
+      dlg.file.text = serializeWithProlog(other, dlg.file.text ?? '')
+      rev++
+      return
+    }
+    withBookDoc((doc) => {
+      if (dlg.marker) {
+        const note = noteOf(dlg.marker)
+        if (note) writeNote(note, typedParagraphs(box, doc))
+        return
+      }
+      const range = saveRange(doc)
+      const opf = ebook?.files.find((f) => f.path === ebook?.opf)?.text ?? ''
+      const marker = range && addNote(doc.body, range, typedParagraphs(box, doc), !/<package\b[^>]*\bversion\s*=\s*["'][12]\b/.test(opf))
+      if (!marker) return say(t('editor.footnoteNotHere'))
+      const sel = doc.getSelection()
+      const after = doc.createRange()
+      after.setStartAfter(marker)
+      sel?.removeAllRanges()
+      sel?.addRange(after)
+    }, true)
+  }
+
+  function deleteFootnote() {
+    const marker = noteDialog?.marker
+    noteDialog = null
+    if (marker) withBookDoc((doc) => void removeNote(doc.body, marker), true)
   }
 
   function splitChapterHere() {
@@ -1327,7 +1425,7 @@
   }
 
   function keydown(e: KeyboardEvent) {
-    const modalOpen = !!(confirm || deleting || renaming || paragraph || linkDialog || imageDialog || naming != null || versionsOpen || versionDialog || copyDialog)
+    const modalOpen = !!(confirm || deleting || renaming || paragraph || linkDialog || imageDialog || noteDialog || naming != null || versionsOpen || versionDialog || copyDialog)
     const mod = (e.ctrlKey || e.metaKey) && !e.altKey
     if (mod && e.shiftKey && isLetter(e, 's') && !modalOpen) {
       e.preventDefault()
@@ -1630,6 +1728,8 @@
               onLink={openLinkDialog}
               onImage={openImageDialog}
               onRule={runRule}
+              onFootnote={openFootnote}
+              {inMarker}
               onSplit={splitChapterHere}
               onMerge={() => (confirm = 'merge')}
               onFindInput={() => runBookFind(true)}
@@ -1857,6 +1957,17 @@
       {/if}
     </div>
   </Dialog>
+{/if}
+
+{#if noteDialog}
+  <FootnoteDialog
+    title={noteDialog.title}
+    words={noteDialog.words}
+    elsewhere={noteDialog.file?.path.split('/').pop()}
+    onSave={saveFootnote}
+    onDelete={noteDialog.marker ? deleteFootnote : undefined}
+    onClose={() => (noteDialog = null)}
+  />
 {/if}
 
 {#if imageDialog && res}

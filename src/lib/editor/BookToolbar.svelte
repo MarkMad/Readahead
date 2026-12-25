@@ -27,6 +27,8 @@
     onLink,
     onImage,
     onRule,
+    onFootnote,
+    inMarker = false,
     onSplit,
     onMerge,
     onFindInput,
@@ -55,6 +57,9 @@
     onLink: () => void
     onImage: () => void
     onRule: () => void
+    onFootnote: () => void
+    /** The cursor is at a footnote's marker: the button opens that note. */
+    inMarker?: boolean
     onSplit: () => void
     onMerge?: () => void
     onFindInput?: () => void
@@ -132,6 +137,7 @@
   <span class="sep" aria-hidden="true"></span>
 
   <button class="tool" class:on={format.inLink} aria-pressed={format.inLink} title="{t('editor.link')} (Ctrl+K)" aria-label={t('editor.link')} onmousedown={keepFocus} onclick={onLink}><Icon name="link" size={16} /></button>
+  <button class="tool" class:on={inMarker} title="{t('editor.footnote')} (Ctrl+Alt+F)" aria-label={t('editor.footnote')} onmousedown={keepFocus} onclick={onFootnote}><Icon name="footnote" size={16} /></button>
   <button class="tool" title={t('editor.insertImage')} aria-label={t('editor.insertImage')} onmousedown={keepFocus} onclick={onImage}><Icon name="image" size={16} /></button>
   <button class="tool" title={t('editor.insertRule')} aria-label={t('editor.insertRule')} onmousedown={keepFocus} onclick={onRule}><Icon name="rule" size={16} /></button>
   {#if canSplit}

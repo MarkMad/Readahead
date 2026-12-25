@@ -579,6 +579,10 @@ export function putBodyBack(originalXhtml: string, editedBody: Element): string 
   const ns = body.namespaceURI || XHTML
 
   replaceBody(doc, body, cleanNodes(doc, ns, editedBody, true))
+  // The first footnote of a chapter that did not name EPUB's own attributes: once at the top, not on every element.
+  if (!originalXhtml.includes('xmlns:epub') && Array.from(body.querySelectorAll('*')).some((el) => el.hasAttributeNS(EPUB, 'type'))) {
+    doc.documentElement.setAttributeNS(XMLNS, 'xmlns:epub', EPUB)
+  }
   return serializeWithProlog(doc, originalXhtml)
 }
 
