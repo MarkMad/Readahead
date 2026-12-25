@@ -77,7 +77,6 @@ python scripts/store/books.py            # once: downloads the demo books into s
 npm run dev                              # the app's pages on port 1420 (npm run app serves them too)
 node scripts/store/capture.mjs           # every screen, plain, into scripts/store/.cache/raw/
 node scripts/store/compose.mjs           # captions, logos and sizes, into docs/store/
-python scripts/store/readme.py           # the README's screenshots, into docs/screenshots/
 python scripts/store/check-listing.py    # every field of listing.md against its limit
 ```
 

@@ -24,21 +24,25 @@ Opens the books you have · keeps your place and notes · syncs through Google D
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/desktop-library.webp" alt="The library on Windows: classic novels with their covers and reading progress" width="100%" />
+  <picture><source media="(prefers-color-scheme: dark)" srcset="website/public/shots/desktop-library-dark.webp"><img src="website/public/shots/desktop-library.webp" alt="The library on a computer: classic novels with their covers and reading progress" width="75%" /></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="website/public/shots/phone-reading-dark.webp"><img src="website/public/shots/phone-reading.webp" alt="Pride and Prejudice on a phone, with a highlight and an underline" width="23.7%" /></picture>
 </p>
 
-<p align="center">
-  <img src="docs/screenshots/desktop-reading.webp" alt="Pride and Prejudice in two columns on Windows, with highlights and an underline" width="100%" />
-</p>
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="website/public/shots/read-aloud-dark.webp"><img src="website/public/shots/read-aloud.webp" alt="Moby Dick read aloud: the sentence being read is marked, with the player under the text" width="100%" /></picture>
+      <br><b><a href="https://readaheadnow.com/en/read-aloud.html">Read aloud</a></b>: follow the sentence being read
+    </td>
+    <td width="50%" valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="website/public/shots/pdf-to-epub-dark.webp"><img src="website/public/shots/pdf-to-epub.webp" alt="The PDF to EPUB plugin: a scanned page of Alice in Wonderland beside the text and picture made from it" width="100%" /></picture>
+      <br><b><a href="#plugins">Plugins</a></b>: here, <a href="https://readaheadnow.com/en/pdf-to-epub.html">PDF to EPUB</a> turns a scan into a book
+    </td>
+  </tr>
+</table>
 
 <p align="center">
-  <img src="docs/screenshots/desktop-characters.webp" alt="The characters of Pride and Prejudice beside the text: Mr. Darcy opened, with his other names, who he is and a quote" width="100%" />
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/phone-library.webp" alt="The library on an Android phone, in the dark theme" width="31%" />
-  <img src="docs/screenshots/phone-reading.webp" alt="Reading with highlights on a phone" width="31%" />
-  <img src="docs/screenshots/phone-themes.webp" alt="Choosing a theme on a phone" width="31%" />
+  More: <a href="https://readaheadnow.com/en/character-tracker.html">who is who in a book</a> · <a href="https://readaheadnow.com/en/tabs-split-view.html">two books side by side</a>
 </p>
 
 <p align="center">
