@@ -18,7 +18,8 @@
   })
   // Keep the menu on screen: it opens down and right of the point, flipping when there is no room. From a button it
   // opens below it in the upper half of the screen and above it in the lower half, clear of the button either way.
-  const left = $derived(Math.max(8, Math.min(spot.x, innerWidth - (width || 250) - 8)))
+  // Its right end is the button's.
+  const left = $derived(Math.max(8, Math.min(spot.fromButton ? spot.x - (width || 250) : spot.x, innerWidth - (width || 250) - 8)))
   const top = $derived.by(() => {
     const h = height || 260
     if (!spot.fromButton) return spot.y + h + 8 > innerHeight ? Math.max(8, spot.y - h) : spot.y
@@ -92,7 +93,18 @@
     .popover :global(button:active) { background: color-mix(in srgb, var(--fg) 8%, transparent); }
     .popover :global(.danger:active) { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
   }
-  :global(html.mobile) .popover :global(button) { gap: 0.8rem; font-size: 1rem; }
-  :global(html.mobile) .popover :global(svg) { width: 20px; height: 20px; }
   .popover :global(hr) { flex-shrink: 0; width: 100%; margin: 4px 0; border: none; border-top: 1px solid color-mix(in srgb, var(--muted) 25%, transparent); }
+
+  /* A phone's own menus: no line around them but a surface a little lighter than the page, and rows from side to side. */
+  :global(html.mobile) .popover {
+    min-width: 200px; padding: 8px 0; border: none; border-radius: 20px; background: color-mix(in srgb, var(--fg) 10%, var(--bg));
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.2), 0 10px 32px rgb(0 0 0 / 0.3);
+  }
+  :global(html.mobile) .popover :global(button) { gap: 0.9rem; font-size: 1rem; }
+  :global(html.mobile) .popover :global(svg) { width: 21px; height: 21px; }
+  :global(html.mobile) .popover > :global(button) { min-height: 48px; padding: 0.4rem 1.15rem; border-radius: 0; }
+  :global(html.mobile) .popover > :global(hr) { margin: 8px 0; border-top-color: color-mix(in srgb, var(--fg) 10%, transparent); }
+  :global(html.mobile) .popover > :global(.title) { padding: 0.35rem 1.15rem 0.3rem; font-size: 0.82rem; }
+  /* What is not a plain row (books to put in order, the layouts) keeps clear of the round corners. */
+  :global(html.mobile) .popover > :global(:not(button, hr, .title)) { margin: 0 8px; }
 </style>

@@ -94,7 +94,7 @@
 
 {#if bookMenu.id === 'view'}
   <Menu>
-    {#each [['grid', t('lib.asGrid')], ['list', t('lib.asList')]] as const as [to, name] (to)}
+    {#each [['grid', t('lib.grid')], ['list', t('lib.list')]] as const as [to, name] (to)}
       <button role="menuitemradio" aria-checked={layout === to} onclick={menuAction(() => layout !== to && switchLayout())}>
         <Icon name={to} /> <span>{name}</span> {#if layout === to}<Icon name="check" />{/if}
       </button>
@@ -107,7 +107,7 @@
     {#if hasFolders}
       <hr />
       <button role="menuitemcheckbox" aria-checked={folderTiles} onclick={menuAction(() => (folderTiles = !folderTiles))}>
-        <Icon name="folderTiles" /> <span>{t('lib.folderTiles')}</span> {#if folderTiles}<Icon name="check" />{/if}
+        <Icon name="folderTiles" /> <span>{t('lib.folderCovers')}</span> {#if folderTiles}<Icon name="check" />{/if}
       </button>
     {/if}
   </Menu>
@@ -119,5 +119,7 @@
   .view[aria-expanded='true'] { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
   :global(html.mobile .tools) .view { width: 54px; height: 44px; }
   span { flex: 1; }
-  [aria-checked='true'] > :global(svg) { color: var(--accent); }
+  /* The layout in use is in the accent colour, as in the list beside it; what is on or off has just its tick. */
+  button[role='menuitemradio'][aria-checked='true'][aria-checked] { color: var(--accent); font-weight: 600; }
+  [role='menuitemradio'][aria-checked='true'][aria-checked] > :global(svg), [aria-checked='true'][aria-checked][role] > :global(svg:last-child) { color: var(--accent); }
 </style>

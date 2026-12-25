@@ -167,5 +167,11 @@
   :global(html.mobile) .value { height: 40px; min-height: 0; padding: 0 0.4rem 0 0.15rem; font-size: 0.98rem; }
   :global(html.mobile) .value:hover, :global(html.mobile) .value.open { background: transparent; }
   :global(html.mobile) .row .value { height: 42px; padding: 0; font-size: inherit; }
-  :global(html.mobile) .list button { font-size: 1rem; padding: 0.75rem 0.8rem; }
+  /* As a phone's menus (Menu.svelte). */
+  :global(html.mobile) .list {
+    --surface: var(--menu, color-mix(in srgb, var(--fg) 10%, var(--bg)));
+    padding: 8px 0; border: none; border-radius: 20px; background: var(--surface); box-shadow: 0 2px 6px rgb(0 0 0 / 0.2), 0 10px 32px rgb(0 0 0 / 0.3);
+  }
+  :global(html.mobile) .list button { min-height: 48px; padding: 0.4rem 1.15rem; border-radius: 0; font-size: 1rem; }
+  :global(html.mobile) .group { top: -8px; padding: 0.55rem 1.15rem 0.3rem; font-size: 0.82rem; background: var(--surface); }
 </style>
