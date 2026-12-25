@@ -87,7 +87,7 @@
     alignJustify: '<path d="M4 6h16M4 10.5h16M4 15h16M4 19.5h16"/>',
     listOrdered: '<path d="M11.5 6h9M11.5 12h9M11.5 18h9"/><path d="M4 5.2L6 4v6M3.8 15.7a1.8 1.8 0 0 1 3.5.5c0 1.5-3.5 2.3-3.5 4.3h3.7"/>',
     link: '<path d="M10 14l4-4M8.5 11.5l-2 2a3.5 3.5 0 0 0 5 5l2-2M15.5 12.5l2-2a3.5 3.5 0 0 0-5-5l-2 2"/>',
-    rule: '<path d="M4 12h16M8 7h8M8 17h8"/>',
+    rule: '<path d="M4 5h16M4 19h16"/><path stroke-width="2.6" d="M7.5 12h.01M12 12h.01M16.5 12h.01"/>',
     split: '<path d="M4 12h16M12 4v4.5M9.5 6.5L12 4l2.5 2.5M12 20v-4.5M9.5 17.5L12 20l2.5-2.5"/>',
     clearFormat: '<path d="M5 7.5L5.6 5H18l-.6 2.5M12 5L8.5 19M6 19h5"/><path d="M15.5 14.5l4.5 4.5M20 14.5L15.5 19"/>',
     chevronDown: '<path d="M6 9l6 6 6-6"/>',
