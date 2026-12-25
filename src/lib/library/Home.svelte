@@ -785,7 +785,7 @@
         <EmptyLibrary onAdd={addBooks} />
       {:else if loaded}
         <!-- A phone has the logo and name in the title bar, and the search here in their place. -->
-        {#snippet find()}<LibrarySearch {books} {onOpen} onView={view} />{/snippet}
+        {#snippet find()}<LibrarySearch {books} {folders} {onOpen} onView={view} />{/snippet}
         {#if isMobile}<div class="find">{@render find()}<PluginMenu /></div>{:else}<PageHeader />{/if}
         {#if homeWidgets(!!current).length && !narrowed}
           <div transition:fold><HomeWidgets {books} {current} {onOpen} onHide={hideWidget} /></div>

@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { around, has, placesLike, read } from '../src/lib/library/searchWords.ts'
+import { around, excerpt, fold, has, placesLike, read, spans } from '../src/lib/library/searchWords.ts'
 
 const names = { in: ['dans', 'in'], for: ['pour', 'for'], places: { notes: ['notes'], bookmarks: ['signets', 'bookmarks'], text: ['texte', 'text', 'intext'] } }
 const words = (text) => read(text, names)
@@ -40,7 +40,21 @@ test('the words around a match', () => {
   const a = around(long, 'lamp')
   assert.ok(a.pre.startsWith('…') && a.pre.length < 45 && a.match === 'lamp' && a.post.endsWith('…'), JSON.stringify(a))
   assert.equal(around('nothing here', 'lamp').post, 'nothing here')
-  assert.equal(around('İstanbul lamp', 'lamp').match, '', 'letters that change length: no mark rather than a wrong one')
+  assert.equal(around('İstanbul lamp', 'lamp').match, 'lamp', 'a letter that gets longer in lower case')
   assert.equal(around('x'.repeat(300) + 'lamp', 'lamp').match, 'lamp', 'one long word before it')
   assert.ok(has('A LAMP', 'lamp') && !has(null, 'lamp'))
+})
+
+test('capitals, accents and quotes make no difference, and move nothing', () => {
+  for (const text of ['Étranger', 'İSTANBUL', 'Ceață și țară', 'Ёлка', 'ΟΔΟΣ', 'don’t “stop”', 'straße']) assert.equal(fold(text).length, text.length, text)
+  assert.ok(has('L’Étranger', "l'etranger") && has('Ёлка', 'елка') && has('țară', 'TARA') && has('ΟΔΟΣ', 'οδος'))
+  assert.ok(!has('йод', 'иод'), 'й is a letter of its own')
+})
+
+test('every place in a text', () => {
+  const text = 'A cold\n   Lamp. The cold lamp, the COLD LAMP'
+  assert.deepEqual(spans(text, 'cold lamp').map((p) => text.slice(p.at, p.end)), ['cold\n   Lamp', 'cold lamp', 'COLD LAMP'])
+  assert.deepEqual(spans(text, '  '), [])
+  assert.equal(spans('a.b axb', 'a.b').length, 1, 'signs mean themselves')
+  assert.deepEqual(excerpt(text, spans(text, 'cold lamp')[0]), { pre: 'A ', match: 'cold Lamp', post: '. The cold lamp, the COLD LAMP' })
 })

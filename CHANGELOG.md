@@ -22,8 +22,9 @@ each with a list.
   folder and then move it.
 - A portable version for Windows: unpack the ZIP file and start it, with nothing to install. Books, notes and settings
   stay in its folder, so it can move to another computer or live on a USB stick.
-- The library's search finds your notes and bookmarks too. Pick where to look and in which books as you type, or write it:
-  `in:notes`, `for:dune`. It can also open a book and look for the words in its text.
+- The library's search finds your notes and bookmarks too, and looks in the text of the books you pick: some of them,
+  whole folders, or all. What it finds is listed by book, and opens at its place. Pick where to look as you type, or
+  write it: `in:notes`, `for:dune`.
 
 ### Fixed
 

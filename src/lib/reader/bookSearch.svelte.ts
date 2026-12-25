@@ -44,12 +44,13 @@ export function createBookSearch(opts: {
     if (cfi) drawMark(cfi)
   }
 
-  async function run(q: string) {
+  /** `aim`: the match already gone to, counted once it is found. */
+  async function run(q: string, aim: string | null = null) {
     const v = opts.getView()
     const currentToken = ++token
     results = []
     at = -1
-    markMatch(null)
+    markMatch(aim)
     v?.clearSearch()
     if (!v || q.length < 2) {
       searching = false
@@ -75,6 +76,7 @@ export function createBookSearch(opts: {
           label = `${t('reader.page', { n: to.index + 1 })}${label ? ` · ${label}` : ''}`
         }
         results = [...results, { label, items: item.subitems }]
+        if (aim && at < 0) at = matches.findIndex((m) => m.cfi === aim)
       }
     } catch (err) {
       console.warn('Search failed', err)
@@ -88,6 +90,15 @@ export function createBookSearch(opts: {
     if (q === query && matches.length) return
     query = q
     void run(q)
+  }
+
+  /** The book was opened at this match (from the library's search): the others are found around it. */
+  function goOnFrom(q: string, cfi: string) {
+    opts.onOpen()
+    open = true
+    query = q
+    void run(q, cfi)
+    void showOnPage(cfi)
   }
 
   /** Turning an option on or off searches again for the same words. */
@@ -203,6 +214,7 @@ export function createBookSearch(opts: {
       return at
     },
     submit,
+    goOnFrom,
     setOptions,
     goToMatch,
     stepMatch,

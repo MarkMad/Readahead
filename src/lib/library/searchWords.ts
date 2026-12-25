@@ -40,22 +40,57 @@ export function read(text: string, names: Names): Written {
   return place ? { words: tidy(before + after), asking: null, place } : plain
 }
 
-export const has = (text: string | null | undefined, words: string) => !!text && text.toLowerCase().includes(words.toLowerCase())
+/** Letters that are the same to someone searching. */
+const same = new Map([['ς', 'σ'], ['‘', "'"], ['’', "'"], ['“', '"'], ['”', '"'], ['„', '"'], ['«', '"'], ['»', '"']])
+function plain(letter: string) {
+  let to = same.get(letter)
+  if (!to) same.set(letter, (to = letter.normalize('NFD')[0]!))
+  return to
+}
 
-/** The part of a text with the first match in it, cut in three around the match. Without a match, its beginning. */
-export function around(text: string, words: string, before = 36, after = 110) {
-  const flat = tidy(text)
-  const lower = flat.toLowerCase()
-  // A few letters get longer in lower case, and the places in the two no longer agree.
-  const at = words && lower.length === flat.length ? lower.indexOf(words.toLowerCase()) : -1
-  const end = at < 0 ? 0 : at + words.length
-  let from = at > before + 8 ? at - before : 0
-  if (from) from = flat.indexOf(' ', from) + 1 || from // from a whole word on
-  if (from > at) from = Math.max(0, at)
-  const cut = flat.length > end + after
-  return {
-    pre: (from ? '…' : '') + flat.slice(from, Math.max(at, 0)),
-    match: at < 0 ? '' : flat.slice(at, end),
-    post: flat.slice(end, end + after).trimEnd() + (cut ? '…' : ''),
+/** The text without capitals and accents, letter for letter: a place in it is the same place in the text. */
+export const fold = (text: string) =>
+  // İ is the one letter that gets longer in lower case.
+  text.replace(/İ/g, 'I').toLowerCase().replace(/[\u00c0-\u024f\u1e00-\u1eff\u0390-\u03ce\u1f00-\u1fffё‘’“”„«»]/g, plain)
+
+export interface Span {
+  at: number
+  end: number
+}
+
+/** Where the words are in a text. There may be more white space between them, as at the end of a line. */
+export function spans(text: string, words: string): Span[] {
+  const parts = fold(tidy(words)).split(' ').filter(Boolean)
+  if (!parts.length) return []
+  const like = new RegExp(parts.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'), 'g')
+  return Array.from(fold(text).matchAll(like), (m) => ({ at: m.index, end: m.index + m[0].length }))
+}
+
+export const has = (text: string | null | undefined, words: string) => !!text && fold(tidy(text)).includes(fold(words))
+
+const even = (text: string) => text.replace(/\s+/g, ' ')
+
+/** A place in a text with a little around it, in three parts. */
+export function excerpt(text: string, { at, end }: Span, before = 36, after = 110) {
+  const first = Math.max(0, at - before * 3)
+  const lead = even(text.slice(first, at)).trimStart()
+  let from = lead.length > before + 8 ? lead.length - before : 0
+  if (from) {
+    const word = lead.indexOf(' ', from) + 1 // from a whole word on
+    if (word && word < lead.length) from = word
   }
+  const last = end + after * 3
+  const rest = even(text.slice(end, last)).trimEnd()
+  return {
+    pre: (from || (first && lead) ? '…' : '') + lead.slice(from),
+    match: even(text.slice(at, end)),
+    post: rest.slice(0, after).trimEnd() + (rest.length > after || last < text.length ? '…' : ''),
+  }
+}
+
+/** The part of a text with the first match in it. Without a match, its beginning. */
+export function around(text: string, words: string) {
+  const flat = tidy(text)
+  const found = spans(flat, words)[0]
+  return found ? excerpt(flat, found) : { ...excerpt(flat, { at: 0, end: 0 }), match: '' }
 }

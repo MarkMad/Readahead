@@ -8,6 +8,7 @@
 <script lang="ts">
   import { t } from '../i18n'
   import { tick, untrack } from 'svelte'
+  import { isMobile } from '../platform/platform'
   import Icon from '../ui/Icon.svelte'
   import { dropDown } from '../ui/motion'
 
@@ -62,8 +63,10 @@
   /** The results shown are those of what is in the field. */
   const current = $derived(!!query && text.trim() === query)
 
+  // Opened to type in. When it comes with words in it (from the library's search), a phone's keyboard would only cover the page.
+  const ready = untrack(() => !!query)
   $effect(() => {
-    input?.focus()
+    if (!(isMobile && ready)) input?.focus()
   })
   // Opening the list again shows the match you are at.
   $effect(() => {

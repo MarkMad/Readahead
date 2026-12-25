@@ -9,6 +9,7 @@
   import { invoke } from '@tauri-apps/api/core'
   import { settings } from '../settings/settings.svelte'
   import { editText } from './bookEdit.svelte'
+  import { forgetText } from './bookText'
   import { isMobile } from '../platform/platform'
   import {
     changeCover,
@@ -190,6 +191,7 @@
     const picture = cover.kind === 'picture' ? { bytes: new Uint8Array(await cover.blob.arrayBuffer()), mediaType: cover.blob.type || 'image/jpeg' } : undefined
     writeDetails(ebook, { title: title.trim(), author: author.trim(), ...trimmed }, picture)
     await invoke('replace_book_file', saveBook(ebook), { headers: { 'x-book-id': book.id } })
+    forgetText(book.id)
   }
 
   /** Saves, then closes; says whether it saved. */

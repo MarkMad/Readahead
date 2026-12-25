@@ -222,7 +222,8 @@ export function fillMissingCovers(books: Book[], onCover: () => void) {
   }
 }
 
-async function parseBook(book: Book): Promise<ParsedBook> {
+/** The book's file, read. Call its `destroy`, if it has one, when done with it. */
+export async function parseBook(book: Book): Promise<ParsedBook> {
   const file = await readBookFile(book)
   return (file instanceof File ? await makeBook(file) : file) as unknown as ParsedBook
 }
@@ -430,7 +431,7 @@ interface ParsedBook {
     rights?: unknown
   }
   rendition?: { layout?: string }
-  sections?: unknown[]
+  sections: { cfi?: string; size?: number; linear?: string; createDocument?: () => Promise<Document> | Document }[]
   toc?: TocItem[] | null
   resolveHref?: (href: string) => { index: number } | Promise<{ index: number }>
   getCover?: () => Promise<Blob | null>

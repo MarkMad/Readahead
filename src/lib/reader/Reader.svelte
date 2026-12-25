@@ -231,13 +231,12 @@
     },
   })
 
-  // Opened from the library's search to look inside: its own search takes over the words, once the book is there.
+  // Opened from the library's search at a place in the text: its own search goes on from there, once the book is shown.
   $effect(() => {
     if (!here || !active || wanted.book !== book.id) return
     untrack(() => {
       wanted.book = ''
-      searchCtrl.openSearch()
-      searchCtrl.submit(wanted.words)
+      searchCtrl.goOnFrom(wanted.words, wanted.cfi)
     })
   })
 
