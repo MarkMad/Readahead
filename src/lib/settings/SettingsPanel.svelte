@@ -42,6 +42,7 @@
   import UpdateSection from '../updates/UpdateSection.svelte'
   import ReminderSection from './ReminderSection.svelte'
   import FooterSection from './FooterSection.svelte'
+  import TapZonesSection from './TapZonesSection.svelte'
   import PdfPreview from './PdfPreview.svelte'
   import { coverAlone, cropMode, foundAlone, foundTrim, handCrop, hasOwn, pdfFor, setCropMode, setOwn, updatePdf, type CropMode } from './pdfSettings.svelte'
   import VoicesSection from './VoicesSection.svelte'
@@ -76,7 +77,7 @@
   type Section =
     | 'pdf' | 'theme' | 'highlights' | 'css' | 'font' | 'spacing' | 'layout' | 'buttons' | 'margins'
     | 'library' | 'reminder' | 'lookup' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'update' | 'about'
-    | 'language' | 'voices' | 'footer' | 'plugins' | 'tabs'
+    | 'language' | 'voices' | 'footer' | 'plugins' | 'tabs' | 'taps'
   interface TabInfo { id: Tab; label: string; icon: IconName; about?: string; sections: Section[] }
   /** Colours offered for the sentence being read aloud; the picker next to them takes any. */
   const ALOUD_COLORS = ['#ffc400', '#4fb866', '#4a95ee', '#ec5f95', '#ff8a3d', '#9a78e8']
@@ -84,14 +85,14 @@
   const PANEL_TABS: TabInfo[] = [
     { id: 'theme', label: t('set.tabTheme'), icon: 'palette', sections: ['theme', 'css'] },
     { id: 'text', label: t('set.tabText'), icon: 'font', sections: ['font', 'spacing'] },
-    { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', sections: ['pdf', 'layout', 'margins', 'footer', 'buttons'] },
+    { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', sections: ['pdf', 'layout', 'margins', 'footer', 'taps', 'buttons'] },
     { id: 'highlights', label: t('set.tabSelection'), icon: 'marker', sections: ['highlights', 'lookup'] },
     { id: 'screen', label: t('set.tabScreen'), icon: 'screen', sections: ['tabs', 'brightness', 'awake', 'fullscreen', 'motion'] },
   ]
   const PAGE_TABS: TabInfo[] = [
     { id: 'theme', label: t('set.tabAppearance'), icon: 'palette', about: t('set.aboutAppearance'), sections: ['language', 'theme', 'highlights'] },
     { id: 'text', label: t('set.tabText'), icon: 'font', about: t('set.aboutText'), sections: ['font', 'spacing'] },
-    { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', about: t('set.aboutPages'), sections: ['layout', 'margins', 'footer', 'buttons', 'pdf'] },
+    { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', about: t('set.aboutPages'), sections: ['layout', 'margins', 'footer', 'taps', 'buttons', 'pdf'] },
     { id: 'lookup', label: t('set.tabSelection'), icon: 'search', about: t('set.aboutSelection'), sections: ['lookup'] },
     { id: 'library', label: t('set.tabLibrary'), icon: 'book', about: t('set.aboutLibrary'), sections: ['library', 'reminder'] },
     ...(voicesHere || hasAndroidEngines
@@ -105,12 +106,12 @@
     { id: 'about', label: t('set.tabAbout'), icon: 'info', sections: isWeb ? ['about'] : ['update', 'about'] },
   ]
   const page = $derived(placement === 'page')
-  /** Fixed-layout books (PDFs, comics) have no text to reflow: no Text tab, and Pages only for a PDF's own choices. */
+  /** Fixed-layout books (PDFs, comics) have no text to reflow: no Text tab. */
   const tabs = $derived(
     page
       ? PAGE_TABS
       : [
-          ...PANEL_TABS.filter((t) => !fixedLayout || (t.id === 'pages' ? pdf : t.id !== 'text')),
+          ...PANEL_TABS.filter((t) => !fixedLayout || t.id !== 'text'),
           ...(inBook().length ? [{ id: 'plugins', label: t('plug.tab'), icon: 'puzzle', sections: ['plugins'] } satisfies TabInfo] : []),
         ],
   )
@@ -685,6 +686,7 @@
     {/if}
   {/if}
   {#if show('footer')}<FooterSection />{/if}
+  {#if show('taps')}<TapZonesSection />{/if}
   {#if !fixedLayout && show('buttons') && isMobile}
     <section>
       <h3>{t('set.buttons')}</h3>
