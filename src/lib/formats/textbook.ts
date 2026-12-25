@@ -24,9 +24,20 @@ const PART_LIMIT = 60_000
 
 export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-/** Plain-text lines that start a chapter. */
-export const CHAPTER_LINE =
-  /^(chapter|part|book|section|prologue|epilogue|preface|introduction|appendix|глава|часть|capitolul|partea)\b.{0,70}$/i
+/**
+ * Plain-text lines that start a chapter. "Глава" and "часть" are everyday words too ("the head of", "some of"), so they
+ * need a number after them. (`\b` knows only Latin letters, so it cannot end a Russian word.)
+ */
+export const CHAPTER_LINE = new RegExp(
+  '^(?:' +
+    [
+      String.raw`(?:chapter|part|book|section|prologue|epilogue|preface|introduction|appendix|capitolul|partea)\b.{0,70}`,
+      String.raw`(?:глава|часть|книга)\s+(?:№?\s*\d|[ivxlc]+\b|перв|втор|трет|четв[её]р|пят|шест|седьм|восьм|девят|десят|\p{L}+(?:надцат|дцат)|сорок|последн).{0,60}`,
+      String.raw`(?:пролог|эпилог|предисловие|послесловие|введение|приложение)[\s.:]*\d{0,3}\.?`,
+    ].join('|') +
+    ')$',
+  'iu',
+)
 
 const BASE_CSS = `
   body { line-height: 1.6; overflow-wrap: break-word; }
