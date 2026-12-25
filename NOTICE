@@ -26,10 +26,41 @@ Additional terms (section 7 of the GNU General Public License, version 3)
 
 Third-party parts
 
-Readahead includes software by others, each under its own license: foliate-js (MIT), pdf.js (Apache-2.0),
-sherpa-onnx (Apache-2.0), piper-phonemize and espeak-ng (GPL-3.0-or-later), and the fonts Literata, Source Serif 4,
-Lora, Atkinson Hyperlegible and OpenDyslexic (SIL Open Font License 1.1).
+Readahead includes software by others, each under its own license.
+
+In every version:
+
+- foliate-js, Copyright (c) 2022 John Factotum (MIT), with zip.js, Copyright (c) Gildas Lormeau (BSD-3-Clause)
+- pdf.js, by Mozilla and others (Apache-2.0), with OpenJPEG, the JBIG2 decoder of PDFium, qcms, and the Foxit and
+  Liberation fonts; their licenses are in vendor/foliate-js/vendor/pdfjs
+- djvu-rs, Copyright (c) 2026 Lev Matyushkin (MIT); src/lib/formats/bzz.ts is based on it
+- libarchive, Copyright (c) Tim Kientzle and others (BSD-2-Clause), through libarchive-wasm by ofk (MIT)
+- mammoth, lop, option, duck and dingbat-to-unicode, Copyright (c) Michael Williamson (BSD-2-Clause)
+- JSZip, Copyright (c) 2009-2016 Stuart Knightley, David Duponchel, Franz Buchinger, António Afonso (used under MIT)
+- pako, Copyright (c) 2014-2017 Vitaly Puzrin and Andrei Tuputcyn (MIT and Zlib)
+- fflate, Copyright (c) Arjun Barrett (MIT)
+- marked, Copyright (c) 2018+ MarkedJS and others (MIT)
+- CodeMirror and Lezer, Copyright (c) Marijn Haverbeke and others (MIT)
+- argparse, Copyright (c) Python Software Foundation (PSF-2.0)
+- Svelte, Copyright (c) Svelte contributors (MIT)
+- SQLite (public domain); in the web version through sqlite-wasm (Apache-2.0)
+- the fonts Literata, Source Serif 4, Lora, Atkinson Hyperlegible and OpenDyslexic (SIL Open Font License 1.1)
+
+In the apps for computers and phones:
+
+- Tauri, Copyright (c) The Tauri Programme in the Commons Conservancy (MIT or Apache-2.0)
+- the Rust libraries named in src-tauri/Cargo.lock, most of them under MIT, Apache-2.0, BSD, ISC, Zlib or Unicode-3.0.
+  cssparser, cssparser-macros, dtoa-short, option-ext and selectors are under MPL-2.0; their source is at
+  https://crates.io
+
+In the apps for computers only:
+
+- sherpa-onnx (Apache-2.0), with ONNX Runtime, Copyright (c) Microsoft Corporation (MIT)
+- piper-phonemize and espeak-ng (GPL-3.0-or-later)
+
+The full list of the JavaScript libraries is in package-lock.json. Each library's license comes with its source.
 
 The natural voices are not part of Readahead: they are downloaded when a person asks for them, and each keeps its own
-license. Supertonic 3 (Supertone Inc.): OpenRAIL-M. Kokoro (hexgrad): Apache-2.0. Piper voices: each its own, given in
-the MODEL_CARD file that comes with it.
+license. Supertonic 3 (Supertone Inc.): OpenRAIL-M. Kokoro (hexgrad): Apache-2.0; its Russian voices (zaakirio):
+OpenRAIL. Piper voices: each its own, given in the MODEL_CARD file that comes with it. The models that place the stress
+in Russian words (RUAccent) are downloaded too: MIT.
