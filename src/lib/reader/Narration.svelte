@@ -12,6 +12,7 @@
   import { letters } from './textIndex'
   import type { FoliateView } from '../formats/foliate'
   import type { Book } from '../library/library'
+  import type { VoiceTime } from './readingLeft.svelte'
 
   // The narration of an EPUB 3 book that has a recording synced to its text (media overlays): a person's voice, not a
   // synthetic one. foliate's player (vendor/foliate-js/epub.js) plays the clips and marks the sentence being said;
@@ -20,6 +21,7 @@
     view,
     book,
     chapter,
+    time,
     startAt = null,
     onClose,
     onSwitch,
@@ -30,6 +32,8 @@
     book: Book
     /** The chapter on screen. */
     chapter: string
+    /** How far into it the voice is. */
+    time: VoiceTime | null
     /** Where to start (text picked on the page, or where the synthetic voice was); else the page on screen. */
     startAt?: Range | null
     onClose: () => void
@@ -186,7 +190,6 @@
     report(clip)
     movedAt = performance.now()
     userActive()
-    onPhone.goesOn()
   }
   // A page the player did not turn to (after it has begun to speak: before, pages are still settling): the reader went
   // there. It stops following, and says how to come back.
@@ -227,7 +230,7 @@
     next: () => overlay.next(),
     stop: close,
   })
-  $effect(() => onPhone.show({ book, chapter, playing, recorded: true }))
+  $effect(() => onPhone.show({ book, chapter, time, playing, recorded: true }))
 </script>
 
 <AloudPill label={t('narration.label')}>

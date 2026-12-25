@@ -19,6 +19,7 @@
   import { letters } from './textIndex'
   import type { FoliateView } from '../formats/foliate'
   import type { Book } from '../library/library'
+  import type { VoiceTime } from './readingLeft.svelte'
 
   // Reading the book aloud from the page that is open: a paragraph at a time, the sentence being said marked and kept
   // in view, on into the next chapter. foliate's TTS (vendor/foliate-js/tts.js) splits a chapter into paragraphs and
@@ -27,6 +28,7 @@
     view,
     book,
     chapter,
+    time,
     startAt = null,
     onClose,
     onSwitch,
@@ -37,6 +39,8 @@
     book: Book
     /** The chapter on screen. */
     chapter: string
+    /** How far into it the voice is. */
+    time: VoiceTime | null
     startAt?: Range | null
     onClose: () => void
     /** A narrated book (EPUB 3 media overlays): go back to its recording, from the sentence being said. */
@@ -443,7 +447,6 @@
       waiting = false
       pulseStop()
       at = i
-      onPhone.goesOn()
       timing = { id, since: performance.now(), rate: settings.speechRate, pace: pace() }
       if (lines[i]!.mark) tts?.setMark(lines[i]!.mark!)
       userActive()
@@ -503,7 +506,7 @@
     next: () => sentence(1),
     stop: close,
   })
-  $effect(() => onPhone.show({ book, chapter, playing }))
+  $effect(() => onPhone.show({ book, chapter, time, playing }))
 
   function close() {
     stop()

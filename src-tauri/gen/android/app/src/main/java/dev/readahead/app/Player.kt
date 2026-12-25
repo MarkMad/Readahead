@@ -33,8 +33,19 @@ import androidx.core.content.ContextCompat
 import java.io.File
 import org.json.JSONObject
 
-/** What is being read aloud. `about` is the line under the title; `recorded` is a narrator's recording, not a voice. */
-class Playing(val title: String, val about: String, val cover: String, val playing: Boolean, val recorded: Boolean)
+/**
+ * What is being read aloud. `about` is the line under the title; `recorded` is a narrator's recording, not a voice.
+ * `at` is how far into the chapter it is and `of` how long the chapter takes, in milliseconds; 0 when not known.
+ */
+class Playing(
+  val title: String,
+  val about: String,
+  val cover: String,
+  val playing: Boolean,
+  val recorded: Boolean,
+  val at: Long,
+  val of: Long,
+)
 
 /** What the page says of its player (phonePlayer.ts): what it reads aloud and whether it is paused, or that it is closed. */
 class Player(private val activity: MainActivity) {
@@ -47,6 +58,8 @@ class Player(private val activity: MainActivity) {
       data.optString("cover"),
       data.getBoolean("playing"),
       data.optBoolean("recorded"),
+      data.optLong("at"),
+      data.optLong("of"),
     )
     activity.runOnUiThread { PlayerService.show(activity, now) }
   }
@@ -127,6 +140,7 @@ class PlayerService : Service(), AudioManager.OnAudioFocusChangeListener {
         .putString(MediaMetadata.METADATA_KEY_TITLE, now.title)
         .putString(MediaMetadata.METADATA_KEY_ARTIST, now.about)
         .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art)
+        .apply { if (now.of > 0) putLong(MediaMetadata.METADATA_KEY_DURATION, now.of) }
         .build(),
     )
     session.setPlaybackState(
@@ -137,7 +151,8 @@ class PlayerService : Service(), AudioManager.OnAudioFocusChangeListener {
         )
         .setState(
           if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
-          PlaybackState.PLAYBACK_POSITION_UNKNOWN,
+          // From here Android counts on by itself.
+          if (now.of > 0) now.at else PlaybackState.PLAYBACK_POSITION_UNKNOWN,
           if (playing) 1f else 0f,
         )
         // Android 13 and later draw the player from this, not from the notification's buttons.

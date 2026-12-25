@@ -42,6 +42,9 @@ interface Left {
   /** How far through the chapter the page is, 0..1. */
   chapterShare: number | null
 }
+/** Of a chapter that is read aloud, in seconds. */
+export interface VoiceTime { at: number; of: number }
+
 const NOTHING: Left = { chapterPages: null, bookPages: null, chapterLetters: null, bookLetters: null, chapterShare: null }
 
 // A pace outside these (letters a second) is leafing through, or a book left open.
@@ -55,8 +58,8 @@ export function createReadingLeft(opts: {
   getScreens: () => ScreenPages | null
 }) {
   let left = $state.raw<Left>(NOTHING)
-  /** What the voice has left to say, and how fast it goes. */
-  let voice = $state.raw<{ chapter: number; book: number; pace: Pace } | null>(null)
+  /** What the voice has left to say, what it has said of the chapter, and how fast it goes. */
+  let voice = $state.raw<{ chapter: number; book: number; said: number; pace: Pace } | null>(null)
   /** The letters and words of what has been read aloud in this book, for how long its words are. */
   let heard = $state.raw({ letters: 0, words: 0 })
   let heardLast = ''
@@ -311,9 +314,16 @@ export function createReadingLeft(opts: {
       if (!doc || index === undefined) return
       read(index, doc)
       const here: Place = { index, at: lettersBefore(doc, range.startContainer, range.startOffset) }
-      const next = starts.find((s) => s.index > index || (s.index === index && (s.at ?? 0) > here.at))
+      const after = starts.findIndex((s) => s.index > index || (s.index === index && (s.at ?? 0) > here.at))
+      const next = after < 0 ? undefined : starts[after]
+      const current = starts[(after < 0 ? starts.length : after) - 1]
       if (next?.at === null) peek(next.index)
-      voice = { chapter: between(here, next ? { index: next.index, at: next.at ?? 0 } : null), book: between(here, null), pace }
+      voice = {
+        chapter: between(here, next ? { index: next.index, at: next.at ?? 0 } : null),
+        book: between(here, null),
+        said: between({ index: current?.index ?? 0, at: current?.at ?? 0 }, here),
+        pace,
+      }
     },
     stopListening: () => void (voice = null),
     /** How many words a minute the voice says at `rate`, to the nearest five; null when none is reading. */
@@ -342,6 +352,12 @@ export function createReadingLeft(opts: {
       if (!voice) return null
       const perSecond = voice.pace.perSecond * settings.speechRate
       return { chapter: minutes(voice.chapter, perSecond) ?? 0, book: minutes(voice.book, perSecond) ?? 0 }
+    },
+    /** How far into the chapter the voice is, and how long the chapter takes it, in seconds. */
+    get voiceTime(): VoiceTime | null {
+      if (!voice) return null
+      const perSecond = voice.pace.perSecond * settings.speechRate
+      return { at: voice.said / perSecond, of: (voice.said + voice.chapter) / perSecond }
     },
   }
 }
