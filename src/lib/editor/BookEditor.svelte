@@ -6,6 +6,7 @@
   import ConfirmDialog from '../ui/ConfirmDialog.svelte'
   import Dialog from '../ui/Dialog.svelte'
   import { isMobile } from '../platform/platform'
+  import { isLetter } from '../platform/keys'
   import type { Book } from '../library/library'
   import { forgetText } from '../library/bookText'
   import CodeEditor from './CodeEditor.svelte'
@@ -688,37 +689,37 @@
   }
 
   function keyInBookView(e: KeyboardEvent) {
-    const mod = e.ctrlKey || e.metaKey
-    const key = e.key.toLowerCase()
-    if (mod && (key === 'z' || (key === 'y' && !e.shiftKey))) {
+    // (Ctrl and Alt together is AltGr, which types letters.)
+    const mod = (e.ctrlKey || e.metaKey) && !e.altKey
+    if (mod && (isLetter(e, 'z') || (isLetter(e, 'y') && !e.shiftKey))) {
       e.preventDefault()
-      undoInBook(e.shiftKey || key === 'y')
-    } else if (mod && e.shiftKey && key === 's') {
+      undoInBook(e.shiftKey || isLetter(e, 'y'))
+    } else if (mod && e.shiftKey && isLetter(e, 's')) {
       e.preventDefault()
       openSaveVersionDialog()
-    } else if (mod && e.shiftKey && key === 'e') {
+    } else if (mod && e.shiftKey && isLetter(e, 'e')) {
       e.preventDefault()
       exportToDisk()
-    } else if (mod && key === 's') {
+    } else if (mod && isLetter(e, 's')) {
       e.preventDefault()
       save()
-    } else if (mod && key === 'f') {
+    } else if (mod && isLetter(e, 'f')) {
       e.preventDefault()
       openBookFind(false)
-    } else if (mod && key === 'h') {
+    } else if (mod && isLetter(e, 'h')) {
       e.preventDefault()
       openBookFind(true)
-    } else if (mod && key === 'k') {
+    } else if (mod && isLetter(e, 'k')) {
       e.preventDefault()
       openLinkDialog()
     } else if (mod && e.key === 'Enter') {
       e.preventDefault()
       splitChapterHere()
-    } else if (mod && e.shiftKey && key === 'v') {
+    } else if (mod && e.shiftKey && isLetter(e, 'v')) {
       pastePlain = true
-    } else if (mod && !e.shiftKey && (key === 'b' || key === 'i' || key === 'u')) {
+    } else if (mod && !e.shiftKey && (isLetter(e, 'b') || isLetter(e, 'i') || isLetter(e, 'u'))) {
       e.preventDefault()
-      runInline(key === 'b' ? 'bold' : key === 'i' ? 'italic' : 'underline')
+      runInline(isLetter(e, 'b') ? 'bold' : isLetter(e, 'i') ? 'italic' : 'underline')
     } else if (e.key === 'F2') {
       e.preventDefault()
       toggleBookCode()
@@ -1300,21 +1301,20 @@
 
   function keydown(e: KeyboardEvent) {
     const modalOpen = !!(confirm || deleting || renaming || paragraph || linkDialog || imageDialog || naming != null || versionsOpen || versionDialog || copyDialog)
-    const mod = e.ctrlKey || e.metaKey
-    const key = e.key.toLowerCase()
-    if (mod && e.shiftKey && key === 's' && !modalOpen) {
+    const mod = (e.ctrlKey || e.metaKey) && !e.altKey
+    if (mod && e.shiftKey && isLetter(e, 's') && !modalOpen) {
       e.preventDefault()
       openSaveVersionDialog()
-    } else if (mod && e.shiftKey && key === 'e' && !modalOpen) {
+    } else if (mod && e.shiftKey && isLetter(e, 'e') && !modalOpen) {
       e.preventDefault()
       exportToDisk()
-    } else if (mod && key === 's' && !modalOpen) {
+    } else if (mod && isLetter(e, 's') && !modalOpen) {
       e.preventDefault()
       save()
-    } else if (mod && key === 'f' && !modalOpen && useBookActions) {
+    } else if (mod && isLetter(e, 'f') && !modalOpen && useBookActions) {
       e.preventDefault()
       openBookFind(false)
-    } else if (mod && key === 'h' && !modalOpen && useBookActions) {
+    } else if (mod && isLetter(e, 'h') && !modalOpen && useBookActions) {
       e.preventDefault()
       openBookFind(true)
     } else if (e.key === 'F2' && !modalOpen) {
