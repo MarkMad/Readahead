@@ -2,6 +2,7 @@
 
 pub(crate) const SUPPORTED: &[&str] = &[
     "epub", "mobi", "azw3", "azw", "fb2", "fbz", "cbz", "pdf", "txt", "md", "markdown", "docx", "pptx", "xlsx", "csv",
+    "rtf",
 ];
 
 /// The title of a book whose name nothing told.
@@ -48,6 +49,9 @@ pub(crate) fn sniff_format(bytes: &[u8]) -> Option<&'static str> {
     if bytes.starts_with(b"%PDF") {
         return Some("pdf");
     }
+    if bytes.starts_with(b"{\\rtf") {
+        return Some("rtf");
+    }
     if bytes.starts_with(b"PK\x03\x04") {
         // Office files are zips too; the names of their parts are listed at the end.
         let tail = &bytes[bytes.len().saturating_sub(256 * 1024)..];
@@ -93,6 +97,7 @@ mod tests {
     #[test]
     fn formats_are_recognised_from_content() {
         assert_eq!(sniff_format(b"%PDF-1.7 ..."), Some("pdf"));
+        assert_eq!(sniff_format(b"{\\rtf1\\ansi Hello}"), Some("rtf"));
         let mut epub = b"PK\x03\x04".to_vec();
         epub.extend_from_slice(&[0; 26]);
         epub.extend_from_slice(b"mimetypeapplication/epub+zip");

@@ -50,8 +50,8 @@ export const NO_DETAILS: BookDetails = { series: '', seriesIndex: '', publisher:
 export const setBookDetails = (id: string, title: string, author: string, details: BookDetails) =>
   invoke('set_book_details', { id, title, author, details })
 
-/** Word, PowerPoint and spreadsheet files, which `office.ts` turns into books. */
-const OFFICE_FORMATS = ['docx', 'pptx', 'xlsx', 'csv']
+/** Word, RTF, PowerPoint and spreadsheet files, which `office.ts` turns into books. */
+const OFFICE_FORMATS = ['docx', 'rtf', 'pptx', 'xlsx', 'csv']
 
 export const SUPPORTED_EXTENSIONS = ['epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', 'cbz', 'pdf', 'txt', 'md', 'markdown', ...OFFICE_FORMATS]
 

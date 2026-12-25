@@ -17,7 +17,7 @@ export class NotConnected extends Error {}
 function mimeOf(name: string): string {
   const types: Record<string, string> = {
     json: 'application/json',
-    epub: 'application/epub+zip', pdf: 'application/pdf', txt: 'text/plain', csv: 'text/csv', md: 'text/markdown', markdown: 'text/markdown',
+    epub: 'application/epub+zip', pdf: 'application/pdf', txt: 'text/plain', rtf: 'application/rtf', csv: 'text/csv', md: 'text/markdown', markdown: 'text/markdown',
     docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
     xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

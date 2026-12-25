@@ -25,7 +25,7 @@ const PART_LIMIT = 60_000
 export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 /** Plain-text lines that start a chapter. */
-const CHAPTER_LINE =
+export const CHAPTER_LINE =
   /^(chapter|part|book|section|prologue|epilogue|preface|introduction|appendix|глава|часть|capitolul|partea)\b.{0,70}$/i
 
 const BASE_CSS = `
