@@ -383,6 +383,40 @@ const LINKS = [
   /(@import\s+)(["'])(.*?)\2()/g,
 ]
 
+export interface Place {
+  path: string
+  /** The id in the file; '' for the file itself. */
+  id: string
+}
+
+/** Point links in the book's files elsewhere: `to` is given the file a link is in and where it goes, and says where it
+ *  goes now, or null to leave it. `writtenIn` is the path a file's links are written for, when it is about to change.
+ *  The package file's list of files is left alone. */
+export function relink(book: EditableBook, to: (from: BookFile, place: Place) => Place | null, writtenIn = (f: BookFile) => f.path) {
+  const change = (f: BookFile, text: string) => {
+    const here = writtenIn(f)
+    for (const re of LINKS) {
+      text = text.replace(re, (whole, before: string, quote: string, href: string, after: string) => {
+        if (/^[a-z][\w+.-]*:/i.test(href)) return whole
+        let goes: Place | null
+        try {
+          goes = to(f, { path: resolvePath(f.path, href), id: decodeURIComponent(/#(.*)$/.exec(href)?.[1] ?? '') })
+        } catch {
+          return whole // a link with a stray %
+        }
+        if (!goes) return whole
+        const file = goes.path === here && goes.id ? '' : relativePath(here, goes.path).split('/').map(encodeURIComponent).join('/')
+        return `${before}${quote}${file}${goes.id ? `#${encodeURIComponent(goes.id)}` : ''}${quote}${after}`
+      })
+    }
+    return text
+  }
+  for (const f of book.files) {
+    if (f.text == null) continue
+    f.text = f.path === book.opf ? f.text.replace(/<(?:\w+:)?reference\b[^>]*>/g, (ref) => change(f, ref)) : change(f, f.text)
+  }
+}
+
 /** Rename the file at `path` to `name` in its own folder, and every link to it in the book's other files, the package
  *  file and the contents among them, with it. Says the new path, or null if a file there has that name already. */
 export function renameFile(book: EditableBook, path: string, name: string): string | null {

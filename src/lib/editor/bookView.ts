@@ -647,20 +647,6 @@ export function splitBodyAtRange(
   return { first, second, title }
 }
 
-/** Merge `secondXhtml`'s body children onto the end of `firstXhtml`'s body. */
-export function mergeChapters(firstXhtml: string, secondXhtml: string): string | null {
-  const firstDoc = new DOMParser().parseFromString(firstXhtml, 'application/xml')
-  const secondDoc = new DOMParser().parseFromString(secondXhtml, 'application/xml')
-  if (firstDoc.getElementsByTagName('parsererror')[0] || secondDoc.getElementsByTagName('parsererror')[0]) return null
-  const firstBody = firstDoc.getElementsByTagName('body')[0]
-  const secondBody = secondDoc.getElementsByTagName('body')[0]
-  if (!firstBody || !secondBody) return null
-  for (const child of Array.from(secondBody.childNodes)) {
-    firstBody.appendChild(firstDoc.importNode(child, true))
-  }
-  return serializeWithProlog(firstDoc, firstXhtml)
-}
-
 /** Compute the relative href from `fromPath` to `toPath` inside an EPUB (used by the Link and Image dialogs). */
 export function epubHref(fromPath: string, toPath: string): string {
   return relativePath(fromPath, toPath)
@@ -819,7 +805,7 @@ export function countWords(text: string): number {
 
 // ---- Internal DOM & XHTML normalization helpers -------------------------------------------------------------------
 
-function serializeWithProlog(doc: Document, original: string): string {
+export function serializeWithProlog(doc: Document, original: string): string {
   // Line breaks as the parser gives them for the rest of the file, so a file does not end up with both kinds.
   const prolog = (/^\s*(<\?xml[^>]*\?>\s*)?(<!DOCTYPE(?:[^>[]|\[[\s\S]*?\]\s*(?=>))*>\s*)?/i.exec(original)?.[0] ?? '').replace(/\r\n?/g, '\n')
   const raw = new XMLSerializer()

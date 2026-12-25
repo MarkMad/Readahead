@@ -31,6 +31,7 @@
     type TocEntry,
     renameFile,
   } from './bookFiles'
+  import { mergeInto, relinkSplit } from './chapters'
   import { buildPreview, paragraphAt, putBack, Resources, type Preview } from './preview'
   import {
     BookHistory,
@@ -48,7 +49,6 @@
     insertImage,
     insertRule,
     keepStyles,
-    mergeChapters,
     prepareBookView,
     putBodyBack,
     readFormat,
@@ -813,6 +813,7 @@
     const slug = (split.title || 'chapter').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'chapter'
     const path = freePath(ebook, folderFor(ebook, 'text'), `${slug}.xhtml`)
     const added = addFile(ebook, path, split.second, bookFile.path)
+    relinkSplit(ebook, bookFile, added)
     lastSyncedText = ''
     rev++
     open(added)
@@ -825,11 +826,9 @@
     if (!ebook || ebook.format !== 'epub' || !shown || at <= 0) return
     const prev = chapters[at - 1]
     if (!prev?.text || !shown.text) return
-    const merged = mergeChapters(prev.text, shown.text)
-    if (!merged) return say(t('editor.notPut'))
-    prev.text = merged
-    removeFile(ebook, shown.path)
-    originals.delete(shown.path)
+    const gone = shown.path
+    if (!mergeInto(ebook, prev, shown)) return say(t('editor.notPut'))
+    originals.delete(gone)
     deletedSome = true
     lastSyncedText = ''
     rev++
