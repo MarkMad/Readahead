@@ -366,6 +366,10 @@ const renderLayers = async (page, doc, viewport) => {
         container, viewport,
     })
     await textLayer.render()
+    // Readahead patch: it sizes itself to the page only for pdf.js's own viewports, and DjVu has another.
+    const { pageWidth, pageHeight } = viewport.rawDims
+    container.style.width ||= `calc(var(--total-scale-factor) * ${pageWidth}px)`
+    container.style.height ||= `calc(var(--total-scale-factor) * ${pageHeight}px)`
 
     // hide "offscreen" canvases appended to docuemnt when rendering text layer
     // https://github.com/mozilla/pdf.js/blob/642b9a5ae67ef642b9a8808fd9efd447e8c350e2/web/pdf_viewer.css#L51-L58
@@ -388,6 +392,8 @@ const renderLayers = async (page, doc, viewport) => {
     container.onpointerdown = () => container.classList.add('selecting')
     container.onpointerup = () => container.classList.remove('selecting')
 
+    const annotations = await page.getAnnotations()
+    if (!annotations.length) return
     const div = doc.querySelector('.annotationLayer')
     const linkService = {
         goToDestination: () => {},
@@ -395,7 +401,7 @@ const renderLayers = async (page, doc, viewport) => {
         addLinkAttributes: (link, url) => link.href = url,
     }
     await new pdfjsLib.AnnotationLayer({ page, viewport, div, linkService })
-        .render({ annotations: await page.getAnnotations() })
+        .render({ annotations })
 }
 
 // Readahead patch: where the words of a page are on it, as pdf.js writes it on their elements: in shares of its size.
@@ -524,7 +530,11 @@ export const makePDF = async file => {
         wasmUrl: pdfjsPath('wasm/'),
         isEvalSupported: false,
     }).promise
+    return makeBookOf(pdf)
+}
 
+/** Readahead patch: the book of a pdf.js document, or of what looks like one (DjVu: see src/lib/formats/djvu.ts). */
+export const makeBookOf = async pdf => {
     // Readahead patch: `pdf`, for what the app wants to know of the file itself (src/lib/formats/pdfCover.ts).
     const book = { rendition: { layout: 'pre-paginated' }, pdf, words: { placeOf, areaAt, first: firstWords } }
 
@@ -569,6 +579,8 @@ export const makePDF = async file => {
         const parsed = JSON.parse(href)
         const dest = typeof parsed === 'string'
             ? await pdf.getDestination(parsed) : parsed
+        // Readahead patch: an entry of the contents may lead nowhere.
+        if (!dest) return null
         const index = await pdf.getPageIndex(dest[0])
         return { index }
     }
@@ -576,6 +588,7 @@ export const makePDF = async file => {
         const parsed = JSON.parse(href)
         const dest = typeof parsed === 'string'
             ? await pdf.getDestination(parsed) : parsed
+        if (!dest) return [-1, null]
         const index = await pdf.getPageIndex(dest[0])
         return [index, null]
     }
