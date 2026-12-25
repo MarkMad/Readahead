@@ -817,6 +817,18 @@ export class Paginator extends HTMLElement {
     get pages() {
         return Math.round(this.viewSize / this.size)
     }
+    #told = 0
+    /**
+     * Readahead patch: put the scrolled text at a place, in pixels from its top, again and again as it moves by itself.
+     * That is only told every second or so: the place is told by itself when scrolling ends, which it does not here.
+     */
+    scrollOn(to) {
+        // FIXME: vertical-rl only, not -lr
+        this.#container[this.scrollProp] = this.#vertical ? -to : to
+        if (performance.now() - this.#told < 1500) return
+        this.#told = performance.now()
+        this.#afterScroll('scroll')
+    }
     scrollBy(dx, dy) {
         const delta = this.#vertical ? dy : dx
         const element = this.#container

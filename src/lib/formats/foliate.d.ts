@@ -88,6 +88,12 @@ export interface FoliateView extends HTMLElement {
     getContents?(): { doc: Document; index?: number }[]
     scrollToAnchor?(anchor: Range | Element | number, select?: boolean): Promise<void>
     scrollBy?(dx: number, dy: number): void
+    /** Text that scrolls: how far down it is, how high it is and how high the window, in pixels (not a fixed layout). */
+    start?: number
+    viewSize?: number
+    size?: number
+    /** Readahead patch: put it at a place, over and over as it moves by itself. */
+    scrollOn?(to: number): void
     /** Re-run the layout after changing an attribute that doesn't do so itself. */
     render?(): void
     /** Jump to a section; a numeric `anchor` is a 0..1 position inside it. */
