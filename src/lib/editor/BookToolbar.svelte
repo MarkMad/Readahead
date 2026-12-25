@@ -285,10 +285,13 @@
     border-bottom: 1px solid var(--line);
     color: var(--fg);
   }
-  .find-row { display: flex; align-items: center; gap: 0.3rem; flex: 1 1 260px; min-width: 0; }
+  /* Each row takes a line of its own before its field gets too short to read what is typed in it; in a very narrow page
+     the buttons go below the field. */
+  .find-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; flex: 1 1 520px; min-width: 0; }
+  .find-row + .find-row { flex-basis: 380px; }
   .find input {
-    flex: 1;
-    min-width: 0;
+    flex: 1 1 150px;
+    min-width: min(150px, 100%);
     height: 30px;
     padding: 0 0.6rem;
     border: 1px solid color-mix(in srgb, var(--fg) 18%, transparent);
