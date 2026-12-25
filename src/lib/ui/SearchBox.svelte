@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from '../i18n'
+  import { isMobile } from '../platform/platform'
   import Icon from './Icon.svelte'
 
   // A page's search field.
@@ -13,11 +14,18 @@
     /** What it searches, where the placeholder does not say. */
     label?: string
   } = $props()
+
+  /** Its cross pressed on a phone is the end of the search: the keyboard goes too. ("search" comes with that and Enter.) */
+  function onCleared(input: HTMLInputElement) {
+    const done = () => isMobile && !input.value && input.blur()
+    input.addEventListener('search', done)
+    return () => input.removeEventListener('search', done)
+  }
 </script>
 
 <label class="search">
   <Icon name="search" size={15} />
-  <input type="search" {placeholder} title={label} aria-label={label} bind:value={query} />
+  <input type="search" {placeholder} title={label} aria-label={label} bind:value={query} {@attach onCleared} />
 </label>
 
 <style>
