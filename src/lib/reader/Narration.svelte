@@ -263,7 +263,7 @@
   .msg {
     margin: 0; box-sizing: border-box; max-width: min(21rem, calc(100vw - 1.5rem)); padding: 0.5rem 0.9rem; border-radius: 14px;
     text-align: center; line-height: 1.35; color: var(--muted);
-    background: var(--bg); border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
+    background: var(--surface); border: 1px solid var(--edge);
     animation: rise 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   :global(html.no-motion) .msg { animation: none; }

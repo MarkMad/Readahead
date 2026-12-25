@@ -520,53 +520,51 @@
       <SpeedPanel onRate={setRate} {wordsAt} />
     {:else if panel && voice}
       <div class="panel" role="group" aria-label={t('aloud.settings')}>
-        <div class="row">
+        <div class="row voice">
           <span class="name">{t('aloud.voice')}</span>
-          <PillSelect value={inUse ?? ''} options={voiceOptions} label={t('aloud.voice')} up wide onchange={setVoice} />
+          <PillSelect value={inUse ?? ''} options={voiceOptions} label={t('aloud.voice')} up row onchange={setVoice} />
         </div>
         {#if !forLang.length}
           <p class="hint">{t('aloud.noVoice', { language: langName(lang) })} {isMobile ? t('aloud.addAndroid') : t('aloud.addWindows')}{voicesHere ? ` ${t('aloud.orDownload')}` : ''}</p>
         {/if}
-
-        <div class="row">
+        <div class="slide speed">
           <button class="name" title={t('set.resetLabel', { label: t('aloud.speed') })} onclick={() => setRate(1)}>{t('aloud.speed')}</button>
+          <button class="value" title={t('set.resetLabel', { label: t('aloud.speed') })} onclick={() => setRate(1)}>{formatRate(rateShown)}</button>
           <input type="range" min={SPEECH_RATE.min} max={SPEECH_RATE.max} step={SPEECH_RATE.step} value={settings.speechRate}
+            style:--fill="{((rateShown - SPEECH_RATE.min) / (SPEECH_RATE.max - SPEECH_RATE.min)) * 100}%"
             oninput={(e) => (rateDraft = +(e.target as HTMLInputElement).value)}
             onchange={(e) => setRate(+(e.target as HTMLInputElement).value)}
             ondblclick={() => setRate(1)} aria-label={t('aloud.speed')} />
-          <button class="value" title={t('set.resetLabel', { label: t('aloud.speed') })} onclick={() => setRate(1)}>{formatRate(rateShown)}</button>
         </div>
-
-        <div class="row">
+        <div class="slide pitch">
           <button class="name" title={t('set.resetLabel', { label: t('aloud.pitch') })} onclick={() => setPitch(1)}>{t('aloud.pitch')}</button>
+          <button class="value" title={t('set.resetLabel', { label: t('aloud.pitch') })} onclick={() => setPitch(1)}>{fmtPitch(pitchShown)}</button>
           <input type="range" min={SPEECH_PITCH.min} max={SPEECH_PITCH.max} step={SPEECH_PITCH.step} value={settings.speechPitch}
+            style:--fill="{((pitchShown - SPEECH_PITCH.min) / (SPEECH_PITCH.max - SPEECH_PITCH.min)) * 100}%"
             oninput={(e) => (pitchDraft = +(e.target as HTMLInputElement).value)}
             onchange={(e) => setPitch(+(e.target as HTMLInputElement).value)}
             ondblclick={() => setPitch(1)} aria-label={t('aloud.pitch')} />
-          <button class="value" title={t('set.resetLabel', { label: t('aloud.pitch') })} onclick={() => setPitch(1)}>{fmtPitch(pitchShown)}</button>
         </div>
-
-        <div class="row">
-          <span class="name">{t('aloud.sleep')}</span>
+        <div class="row sleeps">
+          <span class="name">{t('aloud.sleepTimer')}</span>
           <PillSelect
             value={String(SLEEP.findIndex((o) => o.id === sleep))}
             options={SLEEP.map((o, i) => ({ id: String(i), label: o.label }))}
             label={t('aloud.sleepTimer')}
             up
-            wide
+            row
             onchange={(i) => setSleep(SLEEP[+i]!.id)}
           />
         </div>
-
         {#if hasPhonePlayer}
-          <div class="row">
+          <div class="row time">
             <span class="name">{t('aloud.time')}</span>
             <PillSelect
               value={settings.aloudTime}
               options={[{ id: 'chapter', label: t('aloud.timeChapter') }, { id: 'book', label: t('aloud.timeBook') }]}
               label={t('aloud.time')}
               up
-              wide
+              row
               onchange={(id) => updateSettings({ aloudTime: id === 'book' ? 'book' : 'chapter' })}
             />
           </div>
@@ -597,10 +595,11 @@
 </AloudPill>
 
 <style>
+  /* Rows as wide as the panel, what they are on the left and how it is set on the right, as in a phone's own menus. */
   .panel {
-    background: var(--bg); border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
-    width: min(21rem, calc(100vw - 1.5rem)); box-sizing: border-box; padding: 0.75rem 0.9rem; border-radius: 16px;
-    display: flex; flex-direction: column; gap: 0.55rem;
+    background: var(--surface); border: 1px solid var(--edge);
+    width: min(21rem, calc(100vw - 1.5rem)); box-sizing: border-box; padding: 0.4rem 0; border-radius: 16px;
+    display: flex; flex-direction: column;
     animation: rise 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   @keyframes rise { from { opacity: 0; translate: 0 12px; } }
@@ -608,13 +607,28 @@
   .sleep { padding: 0 0.3rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .note { padding: 0 0.6rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  .row { display: flex; align-items: center; gap: 0.5rem; }
-  .name { width: 3rem; flex-shrink: 0; color: var(--muted); }
-  .value { min-width: 3.2rem; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
-  /* Pressed, the speed or the pitch is the voice's own again. Easier to hit than its words are high, in a row no higher. */
-  .row button.name, .row button.value { min-height: 0; margin: -0.5rem 0; padding: 0.5rem 0; border: none; font: inherit; }
-  .row button.name { text-align: left; }
-  .row button.value { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .row input[type='range'] { flex: 1; min-width: 0; accent-color: var(--accent); }
-  .hint { margin: 0; color: var(--muted); font-size: 0.8rem; }
+  .row, .slide { --inset: 1rem; padding: 0 var(--inset); }
+  .row { position: relative; display: flex; align-items: center; gap: 0.8rem; min-height: 38px; }
+  .row .name { flex-shrink: 0; }
+  .slide { display: grid; grid-template-columns: auto 1fr; align-items: center; padding-bottom: 0.3rem; }
+  .slide input { grid-column: 1 / -1; width: 100%; min-width: 0; margin: 0; accent-color: var(--accent); }
+  /* Pressed, the speed or the pitch is the voice's own again. */
+  .slide button { min-height: 0; padding: 0.4rem 0 0.1rem; border: none; font: inherit; }
+  .slide .name { text-align: left; }
+  .slide .value { justify-self: end; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .hint { margin: 0; padding: 0 1rem 0.4rem; color: var(--muted); font-size: 0.8rem; }
+
+  :global(html.mobile) .panel { width: min(20rem, calc(100vw - 1.5rem)); border-radius: 24px; font-size: 0.95rem; }
+  :global(html.mobile) .row, :global(html.mobile) .slide { --inset: 1.15rem; }
+  :global(html.mobile) .row { min-height: 42px; }
+  :global(html.mobile) .slide { padding-bottom: 0; }
+  :global(html.mobile) .hint { padding: 0 1.15rem 0.4rem; font-size: 0.85rem; }
+  /* A phone on its side is not high enough for them all under each other. */
+  @media (max-height: 480px) and (min-width: 600px) {
+    .panel { display: grid; grid-template-columns: 1fr 1fr; align-items: center; width: min(40rem, calc(100vw - 1.5rem)); }
+    .sleeps { order: 1; }
+    .slide { order: 2; }
+    .time, .hint { order: 3; grid-column: 1 / -1; }
+    :global(html.mobile) .panel { width: min(38rem, calc(100vw - 1.5rem)); }
+  }
 </style>

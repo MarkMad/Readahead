@@ -35,7 +35,7 @@
     </div>
     <button class="step" onclick={() => set(settings.speechRate + SPEECH_RATE.step)} disabled={same(settings.speechRate, SPEECH_RATE.max)} title={t('aloud.faster')} aria-label={t('aloud.faster')}>+</button>
   </div>
-  <input type="range" min={SPEECH_RATE.min} max={SPEECH_RATE.max} step={SPEECH_RATE.step} value={settings.speechRate}
+  <input type="range" min={SPEECH_RATE.min} max={SPEECH_RATE.max} step={SPEECH_RATE.step} value={settings.speechRate} style:--fill="{((shown - SPEECH_RATE.min) / (SPEECH_RATE.max - SPEECH_RATE.min)) * 100}%"
     oninput={(e) => (draft = +e.currentTarget.value)} onchange={(e) => set(+e.currentTarget.value)} aria-label={t('aloud.speed')} />
   <div class="usual">
     {#each SPEECH_RATE_PRESETS as rate (rate)}
@@ -46,7 +46,7 @@
 
 <style>
   .speed {
-    background: var(--bg); border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
+    background: var(--surface); border: 1px solid var(--edge);
     width: min(19rem, calc(100vw - 1.5rem)); box-sizing: border-box; padding: 0.7rem 0.8rem; border-radius: 16px;
     display: flex; flex-direction: column; gap: 0.6rem; font-variant-numeric: tabular-nums;
     animation: rise 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -64,6 +64,10 @@
   button:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 13%, transparent); }
   button:disabled { opacity: 0.4; }
   .step { width: 40px; height: 40px; font-size: 1.3rem; line-height: 1; }
+  /* A phone makes every button 44px high, which would make these oval. */
+  :global(html.mobile) button { min-height: 0; }
+  :global(html.mobile) .speed { width: min(20rem, calc(100vw - 1.5rem)); padding: 0.8rem 0.9rem 0.9rem; border-radius: 24px; font-size: 0.95rem; }
+  :global(html.mobile) .usual button { height: 38px; }
   input { width: 100%; margin: 0; accent-color: var(--accent); }
   .usual { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.35rem; }
   .usual button { height: 34px; }
