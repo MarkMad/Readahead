@@ -31,6 +31,7 @@
     onSeek,
     onToggleSettings,
     onCrop,
+    onAuto,
     onPointerEnter,
     onPointerLeave,
   }: {
@@ -60,6 +61,8 @@
     onToggleSettings: () => void
     /** Draw the areas a PDF's pages are cropped to. */
     onCrop: () => void
+    /** The book is to move by itself. */
+    onAuto: () => void
     onPointerEnter: () => void
     onPointerLeave: () => void
   } = $props()
@@ -120,7 +123,7 @@
       </button>
     </div>
   </div>
-  {#if settingsOpen}<SettingsPanel {fixedLayout} pdf={isPaged(book.format) ? book.id : null} {onCrop} />{/if}
+  {#if settingsOpen}<SettingsPanel {fixedLayout} pdf={isPaged(book.format) ? book.id : null} {onCrop} {onAuto} />{/if}
 </div>
 
 <style>

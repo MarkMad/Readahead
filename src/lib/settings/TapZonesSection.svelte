@@ -8,7 +8,7 @@
   // A small page with its nine zones: one is picked by tapping it, then what it does from the list.
   const ICONS: Record<TapAction, IconName | null> = {
     none: null, previous: 'back', next: 'chevron', controls: 'sliders', contents: 'toc', search: 'search', notes: 'notes',
-    bookmark: 'bookmark', aloud: 'listen', theme: 'palette', fullscreen: 'fullscreen',
+    bookmark: 'bookmark', aloud: 'listen', auto: 'autoScroll', theme: 'palette', fullscreen: 'fullscreen',
   }
   /** A phone has no full screen to go into. */
   const actions = TAP_ACTIONS.filter((a) => !isMobile || a !== 'fullscreen')

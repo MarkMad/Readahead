@@ -1,10 +1,10 @@
 /** What a tap or a click on the page does, by where it is: the page is divided into three rows of three zones. */
 
 export type TapAction =
-  | 'none' | 'previous' | 'next' | 'controls' | 'contents' | 'search' | 'notes' | 'bookmark' | 'aloud' | 'theme' | 'fullscreen'
+  | 'none' | 'previous' | 'next' | 'controls' | 'contents' | 'search' | 'notes' | 'bookmark' | 'aloud' | 'auto' | 'theme' | 'fullscreen'
 
 export const TAP_ACTIONS: TapAction[] = [
-  'previous', 'next', 'controls', 'contents', 'search', 'notes', 'bookmark', 'aloud', 'theme', 'fullscreen', 'none',
+  'previous', 'next', 'controls', 'contents', 'search', 'notes', 'bookmark', 'aloud', 'auto', 'theme', 'fullscreen', 'none',
 ]
 
 /** The nine zones, row by row. */

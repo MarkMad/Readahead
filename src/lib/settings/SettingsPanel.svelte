@@ -43,6 +43,7 @@
   import ReminderSection from './ReminderSection.svelte'
   import FooterSection from './FooterSection.svelte'
   import TapZonesSection from './TapZonesSection.svelte'
+  import { AUTO_PACE } from '../reader/autoPace'
   import PdfPreview from './PdfPreview.svelte'
   import { coverAlone, cropMode, foundAlone, foundTrim, handCrop, hasOwn, pdfFor, setCropMode, setOwn, updatePdf, type CropMode } from './pdfSettings.svelte'
   import VoicesSection from './VoicesSection.svelte'
@@ -63,13 +64,15 @@
 
   /** Fixed-layout books (comics) have no text to reflow, so only the theme applies. */
   // "above": a panel over the book, above the reader's controls. "page": the library's settings, on a page of their own.
-  // `pdf`: the id of the open book, if it is a PDF. `onCrop`: draw the areas its pages are cropped to.
+  // `pdf`: the id of the open book, if it is a PDF. `onCrop`: draw the areas its pages are cropped to. `onAuto`: let the
+  // book move by itself.
   let {
     fixedLayout = false,
     pdf = null,
     placement = 'above',
     onCrop,
-  }: { fixedLayout?: boolean; pdf?: string | null; placement?: 'above' | 'page'; onCrop?: () => void } = $props()
+    onAuto,
+  }: { fixedLayout?: boolean; pdf?: string | null; placement?: 'above' | 'page'; onCrop?: () => void; onAuto?: () => void } = $props()
 
   // The settings are in tabs, each a few groups of them (sections). Over a book: four, in a panel of one fixed
   // height, so the page behind it stays in view while a setting changes. On the library's settings page there is room
@@ -77,7 +80,7 @@
   type Section =
     | 'pdf' | 'theme' | 'highlights' | 'css' | 'font' | 'spacing' | 'layout' | 'buttons' | 'margins'
     | 'library' | 'reminder' | 'lookup' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'update' | 'about'
-    | 'language' | 'voices' | 'footer' | 'plugins' | 'tabs' | 'taps'
+    | 'language' | 'voices' | 'footer' | 'plugins' | 'tabs' | 'taps' | 'auto'
   interface TabInfo { id: Tab; label: string; icon: IconName; about?: string; sections: Section[] }
   /** Colours offered for the sentence being read aloud; the picker next to them takes any. */
   const ALOUD_COLORS = ['#ffc400', '#4fb866', '#4a95ee', '#ec5f95', '#ff8a3d', '#9a78e8']
@@ -85,14 +88,14 @@
   const PANEL_TABS: TabInfo[] = [
     { id: 'theme', label: t('set.tabTheme'), icon: 'palette', sections: ['theme', 'css'] },
     { id: 'text', label: t('set.tabText'), icon: 'font', sections: ['font', 'spacing'] },
-    { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', sections: ['pdf', 'layout', 'margins', 'footer', 'taps', 'buttons'] },
+    { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', sections: ['pdf', 'layout', 'margins', 'footer', 'auto', 'taps', 'buttons'] },
     { id: 'highlights', label: t('set.tabSelection'), icon: 'marker', sections: ['highlights', 'lookup'] },
     { id: 'screen', label: t('set.tabScreen'), icon: 'screen', sections: ['tabs', 'brightness', 'awake', 'fullscreen', 'motion'] },
   ]
   const PAGE_TABS: TabInfo[] = [
     { id: 'theme', label: t('set.tabAppearance'), icon: 'palette', about: t('set.aboutAppearance'), sections: ['language', 'theme', 'highlights'] },
     { id: 'text', label: t('set.tabText'), icon: 'font', about: t('set.aboutText'), sections: ['font', 'spacing'] },
-    { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', about: t('set.aboutPages'), sections: ['layout', 'margins', 'footer', 'taps', 'buttons', 'pdf'] },
+    { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', about: t('set.aboutPages'), sections: ['layout', 'margins', 'footer', 'auto', 'taps', 'buttons', 'pdf'] },
     { id: 'lookup', label: t('set.tabSelection'), icon: 'search', about: t('set.aboutSelection'), sections: ['lookup'] },
     { id: 'library', label: t('set.tabLibrary'), icon: 'book', about: t('set.aboutLibrary'), sections: ['library', 'reminder'] },
     ...(voicesHere || hasAndroidEngines
@@ -686,6 +689,28 @@
     {/if}
   {/if}
   {#if show('footer')}<FooterSection />{/if}
+  {#if show('auto')}
+    <section>
+      <h3>{t('auto.title')}</h3>
+      <div class="row">
+        <div class="row-head">
+          <span>{t('aloud.speed')}</span>
+          <span class="val">{t('foot.wordsMinute', { n: settings.autoPace })}</span>
+        </div>
+        <input
+          type="range"
+          min={AUTO_PACE.min}
+          max={AUTO_PACE.max}
+          step={AUTO_PACE.step}
+          value={settings.autoPace}
+          aria-label={t('aloud.speed')}
+          oninput={(e) => updateSettings({ autoPace: +e.currentTarget.value })}
+        />
+      </div>
+      {#if onAuto}<div class="aligns"><button class="align" onclick={onAuto}>{t('auto.start')}</button></div>{/if}
+      <p class="note">{t('auto.note')}</p>
+    </section>
+  {/if}
   {#if show('taps')}<TapZonesSection />{/if}
   {#if !fixedLayout && show('buttons') && isMobile}
     <section>

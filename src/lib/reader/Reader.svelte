@@ -62,6 +62,8 @@
   import { colorValue, type HighlightStyle } from './highlights'
   import { exitFullscreen, fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
   import { zoneAt, type TapAction } from './tapZones'
+  import { createAutoScroll } from './autoScroll.svelte'
+  import AutoScrollPill from './AutoScrollPill.svelte'
   import { settings, toggleTheme, marginValues, PAGE_TURNS, KEEP_AWAKE, pdfAcrossOf, type ReaderSettings } from '../settings/settings.svelte'
   import { coverAlone, cropMode, lookForCover, lookForTrim, pageCrop, pdfFor } from '../settings/pdfSettings.svelte'
   import type { PdfFile } from '../formats/pdfCover'
@@ -205,6 +207,26 @@
   }
   $effect(() => {
     if (tabs.voice !== tab || !shown) untrack(() => (aloud = false))
+  })
+  /** The book moves by itself (AutoScrollPill.svelte); it waits while anything is open over the page. */
+  const auto = createAutoScroll({
+    getView: () => view,
+    getDetail: () => lastDetail,
+    waits: () =>
+      !active || controlsVisible || settingsOpen || tocOpen || !!drawer || searchCtrl.open || noteOpen || !!hlCtrl.toolbar || !!hlCtrl.noting
+      || !!selCtrl.handles || !!looking || !!viewing || !!quoting || cropping || !!charCtrl.picking || !!charCtrl.editing || !!bookMenu.id
+      || !!held || (view?.renderer.getContents?.() ?? []).some((c) => c.doc?.getSelection()?.isCollapsed === false),
+  })
+  onDestroy(auto.stop)
+  function setAuto(to: boolean) {
+    if (!to) return auto.stop()
+    aloud = false
+    closeSettings()
+    hideControls()
+    auto.start()
+  }
+  $effect(() => {
+    if (aloud) untrack(auto.stop)
   })
   $effect(() => {
     if (aloud) left.interrupt()
@@ -619,12 +641,18 @@
   function runTap(action: TapAction) {
     if (action === 'previous') void view?.prev()
     else if (action === 'next') void view?.next()
-    else if (action === 'controls') controlsVisible ? hideControls() : showControls()
+    else if (action === 'controls') {
+      if (controlsVisible) hideControls()
+      // While the book moves by itself, the first tap stops it where it is; the next one shows the controls.
+      else if (auto.playing) auto.toggle()
+      else showControls()
+    }
     else if (action === 'contents') tocOpen = true
     else if (action === 'search') searchCtrl.openSearch()
     else if (action === 'notes') toggleDrawer('notes')
     else if (action === 'bookmark') void bookmarkCtrl.toggle()
     else if (action === 'aloud') void setAloud(!aloud)
+    else if (action === 'auto') setAuto(!auto.on)
     else if (action === 'theme') toggleTheme()
     else if (action === 'fullscreen') void toggleFullscreen()
   }
@@ -1024,6 +1052,8 @@
         tellPlugins('section', { section: index })
       }
       doc.addEventListener('pointerdown', () => onActivate?.(), true)
+      for (const type of ['pointerdown', 'touchstart']) doc.addEventListener(type, auto.grab, { passive: true })
+      for (const type of ['pointerup', 'touchend', 'touchcancel', 'wheel']) doc.addEventListener(type, auto.release, { passive: true })
       darkenPage(doc, pdfNow.pdfInvert)
       // Events inside the book's frame don't reach the window; its coordinates are the frame's own. A fixed page
       // (PDF) turns off the browser's own pinch in its CSS, so its listeners need not hold up scrolling.
@@ -1133,7 +1163,7 @@
   }
 
   // The screen stays on while a book is open, as long as the setting says.
-  $effect(() => (active ? keepScreenOn(KEEP_AWAKE.find((k) => k.id === settings.keepAwake)?.minutes ?? 0) : undefined))
+  $effect(() => (active ? keepScreenOn(auto.playing ? -1 : (KEEP_AWAKE.find((k) => k.id === settings.keepAwake)?.minutes ?? 0)) : undefined))
   $effect(() => (active ? screenBrightness(settings.brightness) : undefined))
 
   // A PDF scrolling on a computer: its scrollbar is never under the title bar or the controls. The scrolling area always
@@ -1236,6 +1266,7 @@
       else if (bookmarkCtrl.cornerOpen) bookmarkCtrl.cornerOpen = false
       else if (hlCtrl.toolbar) hlCtrl.closeToolbar()
       else if (closeAloudPanel()) return
+      else if (auto.on && !controlsVisible && !drawer && !tocOpen && !searchCtrl.open) auto.stop()
       else if (tocOpen) tocOpen = false
       else if (drawer) drawer = null
       else if (searchCtrl.listOpen) searchCtrl.listOpen = false
@@ -1248,7 +1279,10 @@
       return
     }
     if (!view) return
-    if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) {
+    if (e.key === ' ' && auto.on) {
+      e.preventDefault()
+      auto.toggle()
+    } else if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) {
       e.preventDefault()
       view.goRight()
     } else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) {
@@ -1366,6 +1400,11 @@
     >
       <Icon name="listen" />
     </button>
+    {#if !isMobile}
+      <button class="ghost nav" class:on={auto.on} aria-pressed={auto.on} onclick={() => setAuto(!auto.on)} title={t('auto.title')} aria-label={t('auto.title')}>
+        <Icon name="autoScroll" />
+      </button>
+    {/if}
     <PluginButton />
     <button
       class="ghost nav"
@@ -1436,7 +1475,11 @@
     class="reader"
     bind:this={bookArea}
     class:settling={!pullMark.pulling}
-    class:aloud
+    class:aloud={aloud || auto.on}
+    onpointerdown={auto.grab}
+    onpointerup={auto.release}
+    onpointercancel={auto.release}
+    onwheel={auto.release}
     style:flex={held ? 'none' : undefined}
     style:height={held ? `${held.height}px` : undefined}
     style:transform={pullMark.pull ? `translateY(${pullMark.pull}px)` : undefined}
@@ -1532,6 +1575,11 @@
       {/if}
     </div>
   {/if}
+  {#if auto.on}
+    <div class="aloud-slot" class:hidden={controlsVisible}>
+      <AutoScrollPill playing={auto.playing} share={auto.share} onToggle={auto.toggle} onClose={auto.stop} />
+    </div>
+  {/if}
   <FootnotePopup
     bind:this={notePopup}
     bind:open={noteOpen}
@@ -1577,6 +1625,7 @@
       closeSettings()
       cropping = true
     }}
+    onAuto={() => setAuto(true)}
     onPointerEnter={() => {
       hovering = true
       clearTimeout(hideTimer)
