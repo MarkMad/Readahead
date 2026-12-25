@@ -1275,6 +1275,8 @@ const en = {
   "plug.microphone": "Record with the microphone, only while you have it open",
   "plug.recording": "Recording",
   "plug.network": "Talk to {site}, and send it anything it can see",
+  "app.openingFreeBook": "Opening {title}…",
+  "app.freeBookSource": "Free public-domain edition from Project Gutenberg",
 } as const satisfies Record<string, string | Plural>
 
 export default en

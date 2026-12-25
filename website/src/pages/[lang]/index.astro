@@ -4,6 +4,7 @@ import Downloads from '../../components/Downloads.astro'
 import Get from '../../components/Get.astro'
 import Guides from '../../components/Guides.astro'
 import Shot from '../../components/Shot.astro'
+import Toys from '../../components/Toys.astro'
 import Versions from '../../components/Versions.astro'
 import { day, versions } from '../../lib/changelog'
 import { fragment } from '../../lib/fragments'
@@ -54,6 +55,7 @@ const latest = versions()[0]
     </section>
 
     <Fragment set:html={fragment(lang, 'home')} />
+    <Toys lang={lang} />
     <Guides lang={lang} />
 
     <section id="get" class="get">

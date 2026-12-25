@@ -12,4 +12,6 @@ export default defineConfig({
   build: { format: 'preserve' },
   trailingSlash: 'ignore',
   devToolbar: { enabled: false },
+  // Shares src/lib/catalogs/freeBooks.json with the web app in the folder above.
+  vite: { server: { fs: { allow: ['..'] } } },
 })

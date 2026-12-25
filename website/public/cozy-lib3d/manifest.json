@@ -1,0 +1,106 @@
+{
+  "id": "Library3D",
+  "name": "3D library",
+  "version": "1.0.0",
+  "author": "Readahead",
+  "authorUrl": "https://readaheadnow.com/",
+  "permissions": ["library:read"],
+  "settings": [
+    {
+      "key": "group",
+      "name": "Group by",
+      "description": "Each group has a brass plate with its name. Without folders, the books are grouped by whether they are read.",
+      "type": "select",
+      "default": "folder",
+      "options": [
+        { "value": "folder", "name": "Folder" },
+        { "value": "author", "name": "Author" },
+        { "value": "series", "name": "Series" },
+        { "value": "tag", "name": "Tag" },
+        { "value": "status", "name": "Read or not" },
+        { "value": "none", "name": "Not at all" }
+      ]
+    },
+    {
+      "key": "order",
+      "name": "Order in a group",
+      "type": "select",
+      "default": "author",
+      "options": [
+        { "value": "author", "name": "Author" },
+        { "value": "title", "name": "Title" },
+        { "value": "recent", "name": "Last read" },
+        { "value": "added", "name": "Last added" }
+      ]
+    },
+    {
+      "key": "wood",
+      "name": "Wood",
+      "type": "select",
+      "default": "walnut",
+      "options": [
+        { "value": "walnut", "name": "Walnut" },
+        { "value": "oak", "name": "Oak" },
+        { "value": "cherry", "name": "Cherry" },
+        { "value": "white", "name": "White" },
+        { "value": "black", "name": "Black" }
+      ]
+    },
+    {
+      "key": "wall",
+      "name": "Walls",
+      "type": "select",
+      "default": "sage",
+      "options": [
+        { "value": "sage", "name": "Sage" },
+        { "value": "navy", "name": "Navy" },
+        { "value": "clay", "name": "Clay" },
+        { "value": "cream", "name": "Cream" },
+        { "value": "plum", "name": "Plum" }
+      ]
+    },
+    {
+      "key": "light",
+      "name": "Hour",
+      "type": "select",
+      "default": "theme",
+      "options": [
+        { "value": "theme", "name": "As the theme" },
+        { "value": "day", "name": "Day" },
+        { "value": "evening", "name": "Evening" }
+      ]
+    },
+    {
+      "key": "weather",
+      "name": "Weather",
+      "type": "select",
+      "default": "rain",
+      "options": [
+        { "value": "clear", "name": "Clear" },
+        { "value": "rain", "name": "Rain" },
+        { "value": "storm", "name": "Thunderstorm" },
+        { "value": "snow", "name": "Snow" }
+      ]
+    },
+    {
+      "key": "hands",
+      "name": "Hands",
+      "type": "select",
+      "default": "tan",
+      "options": [
+        { "value": "light", "name": "Light" },
+        { "value": "tan", "name": "Tan" },
+        { "value": "brown", "name": "Brown" },
+        { "value": "dark", "name": "Dark" },
+        { "value": "none", "name": "None" }
+      ]
+    },
+    {
+      "key": "alive",
+      "name": "Moving fire and rain",
+      "description": "Off, the room is still until you do something, which saves the battery.",
+      "type": "toggle",
+      "default": true
+    }
+  ]
+}

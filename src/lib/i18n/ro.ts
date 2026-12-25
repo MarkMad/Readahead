@@ -1270,6 +1270,8 @@ const ro: Messages = {
   "plug.microphone": "Înregistra cu microfonul, doar cât timp este deschis",
   "plug.recording": "Se înregistrează",
   "plug.network": "Comunica cu {site} și trimite acolo orice vede",
+  "app.openingFreeBook": "Se deschide „{title}”…",
+  "app.freeBookSource": "Ediție gratuită din domeniul public (Project Gutenberg)",
 }
 
 export default ro

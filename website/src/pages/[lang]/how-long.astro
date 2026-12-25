@@ -1,0 +1,362 @@
+---
+// Interactive "How Long Will War and Peace Take You?" Reading vs. Listening Calculator.
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import Base from '../../layouts/Base.astro'
+import { FREE_BOOKS } from '../../lib/freeBooks'
+import { WEB_APP, langPaths, strings, type Lang } from '../../lib/site'
+import { TOY_STRINGS } from '../../lib/toys'
+
+export const getStaticPaths = langPaths
+const lang = Astro.params.lang as Lang
+const all = strings(lang)
+const t = TOY_STRINGS[lang].howLong
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
+const webApp = import.meta.env.PUBLIC_WEB_APP || WEB_APP
+
+const samples = JSON.parse(readFileSync(resolve('public/audio/kokoro-samples.json'), 'utf8'))
+const speeds = [1, 1.25, 1.5, 2, 2.5, 3, 4]
+
+const payload = {
+  lang,
+  base,
+  webApp,
+  books: FREE_BOOKS,
+  samples,
+  strings: {
+    wordsLabel: t.wordsLabel,
+    pagesLabel: t.pagesLabel,
+    listeningCardTitle: t.listeningCardTitle,
+    hoursSaved: t.hoursSaved,
+    finishBy: t.finishBy,
+    kokoroHeading: t.kokoroHeading,
+    kokoroPlay: t.kokoroPlay,
+    kokoroStop: t.kokoroStop,
+    openFreeBtn: t.openFreeBtn,
+    dropReading: t.dropReading,
+    dropError: t.dropError,
+    copyResult: t.copyResult,
+    copiedResult: t.copiedResult,
+  },
+}
+---
+<Base
+  lang={lang}
+  page="how-long"
+  title={t.title}
+  description={t.description}
+  social={{ title: t.heading, description: t.description, imageAlt: all.home.ogImageAlt }}
+>
+  <main class="calc-page" id="how-long-root">
+    <p class="calc-eyebrow">{t.eyebrow}</p>
+    <h1>{t.heading}</h1>
+    <p class="lead">{t.lead}</p>
+
+    <div class="calc-stack">
+    <!-- 1. Free Classics Picker + Local EPUB Dropzone -->
+    <section class="calc-card">
+      <div class="calc-sec-head">
+        <h2>{t.pickLabel}</h2>
+        <button type="button" class="calc-link-btn" data-clear-local hidden>{t.dropClear}</button>
+      </div>
+      <div class="calc-books">
+        {FREE_BOOKS.map((b, i) => (
+          <button type="button" class={`calc-book-chip ${i === 0 ? 'is-active' : ''}`} data-book-slug={b.slug}>
+            <strong>{b.title.split(';')[0]}</strong>
+            <small>{b.author} · {Math.round(b.words / 1000)}k</small>
+          </button>
+        ))}
+      </div>
+
+      <label class="calc-drop" data-drop-zone>
+        <input type="file" accept=".epub,application/epub+zip" data-file-input hidden>
+        <strong>{t.dropTitle}</strong>
+        <span>{t.dropHint}</span>
+        <small>{t.dropPrivacy}</small>
+        <em class="calc-drop-status" data-drop-status></em>
+      </label>
+    </section>
+
+    <!-- 2. Selected Book + Controls + Results -->
+    <section class="calc-card calc-results-card">
+      <div class="calc-active-book">
+        <div>
+          <h2 data-active-title>War and Peace</h2>
+          <p class="calc-author" data-active-author>Leo Tolstoy (1869)</p>
+        </div>
+        <div class="calc-counts">
+          <span class="calc-pill" data-active-words>587,287 {t.wordsLabel}</span>
+          <span class="calc-pill" data-active-pages>1,225 {t.pagesLabel}</span>
+        </div>
+      </div>
+
+      <!-- Sliders -->
+      <div class="calc-controls">
+        <div class="calc-control">
+          <div class="calc-control-top">
+            <label for="wpm-range">{t.readingSpeedLabel}</label>
+            <strong data-wpm-value>238 WPM</strong>
+          </div>
+          <input id="wpm-range" type="range" min="100" max="600" step="2" value="238" data-wpm-slider>
+          <div class="calc-presets">
+            <button type="button" data-wpm-preset="180">{t.presets.slow}</button>
+            <button type="button" data-wpm-preset="238">{t.presets.avg}</button>
+            <button type="button" data-wpm-preset="320">{t.presets.fast}</button>
+            <a href="speed-test.html">{t.testSpeedLink}</a>
+          </div>
+        </div>
+
+        <div class="calc-control">
+          <div class="calc-control-top">
+            <label for="daily-range">{t.dailyHabitLabel}</label>
+            <strong><span data-daily-value>30</span> {t.minPerDay}</strong>
+          </div>
+          <input id="daily-range" type="range" min="10" max="180" step="5" value="30" data-daily-slider>
+        </div>
+      </div>
+
+      <!-- Listening speed pills -->
+      <div class="calc-speed-block">
+        <p class="calc-speed-label">{t.listenSpeedLabel}</p>
+        <div class="calc-speeds">
+          {speeds.map((sp) => (
+            <button type="button" class={`calc-speed-pill ${sp === 2 ? 'is-active' : ''}`} data-listen-speed={sp}>
+              {sp}×
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <!-- Side-by-side Reading vs Listening cards -->
+      <div class="calc-compare">
+        <article class="calc-metric">
+          <span class="calc-metric-label">{t.readingCardTitle}</span>
+          <strong class="calc-metric-big" data-read-time>41h 7m</strong>
+          <small data-read-finish></small>
+        </article>
+        <article class="calc-metric calc-metric-accent">
+          <span class="calc-metric-label" data-listen-title>Listening at 2×</span>
+          <strong class="calc-metric-big" data-listen-time>29h 39m</strong>
+          <small data-listen-finish></small>
+          <span class="calc-saved" data-saved-badge></span>
+        </article>
+      </div>
+
+      <!-- Real-world perspective -->
+      <div class="calc-perspective">
+        <div><strong data-workdays>5.1</strong><span>{t.workdays}</span></div>
+        <div><strong data-movies>21</strong><span>{t.movies}</span></div>
+        <div><strong data-commutes>59</strong><span>{t.commutes}</span></div>
+      </div>
+
+      <!-- Live 5-second Real Kokoro Neural TTS Player -->
+      <div class="calc-kokoro">
+        <div class="calc-kokoro-top">
+          <span class="calc-kokoro-badge">{t.kokoroBadge}</span>
+          <h3 data-kokoro-heading>Hear how 2× actually sounds</h3>
+        </div>
+        <blockquote class="calc-kokoro-quote" data-kokoro-quote></blockquote>
+        <div class="calc-kokoro-bar"><div class="calc-kokoro-fill" data-kokoro-progress></div></div>
+        <div class="calc-kokoro-actions">
+          <button type="button" class="btn btn-main" data-kokoro-play><strong>Play 5s Kokoro sample at 2×</strong></button>
+          <small>{t.kokoroSub}</small>
+        </div>
+      </div>
+
+      <!-- Primary Launch CTA: Free books open directly; local EPUBs stay private -->
+      <div class="calc-launch" data-free-action>
+        <button type="button" class="btn btn-main" data-open-free><strong>Start reading War and Peace now (free)</strong></button>
+        <button type="button" class="btn" data-copy-summary><strong>{t.copyResult}</strong></button>
+        <a class="btn" href="cozy.html"><strong>{TOY_STRINGS[lang].cozy.heading}</strong></a>
+        <p class="calc-launch-sub">{t.openFreeSub}</p>
+      </div>
+
+      <div class="calc-launch" data-local-action hidden>
+        <p class="calc-launch-sub">{t.localCtaTitle}</p>
+        <div class="calc-launch-row">
+          <a class="btn btn-main" href={webApp}><strong>{t.localCtaWeb}</strong></a>
+          <a class="btn" href="./#get"><strong>{t.localCtaDownload}</strong></a>
+        </div>
+      </div>
+    </section>
+    </div>
+  </main>
+
+  <!-- Embedded Free-Book Reader Modal (same architecture as /cozy; strictly allowlisted free classics only) -->
+  <section id="calc-reader" class="calc-reader" role="dialog" aria-modal="true" aria-label={t.freeEdition} hidden>
+    <header class="calc-reader-bar">
+      <button id="calc-reader-back" class="calc-reader-back" type="button">← {t.backToCalc}</button>
+      <div class="calc-reader-meta">
+        <strong id="calc-reader-title"></strong>
+        <small><span id="calc-reader-author"></span> · {t.freeEdition}</small>
+      </div>
+      <a id="calc-reader-external" class="calc-reader-ext" href={webApp} target="_blank" rel="noopener noreferrer">
+        <span>{t.openFullApp}</span> ↗
+      </a>
+    </header>
+    <div class="calc-reader-stage">
+      <div id="calc-reader-frame-host" style="position:absolute;inset:0"></div>
+    </div>
+  </section>
+
+  <script id="how-long-config" type="application/json" set:html={JSON.stringify(payload)} />
+  <script>
+    import { initHowLong } from '../../scripts/howLong'
+    const config = JSON.parse(document.getElementById('how-long-config')!.textContent!)
+    initHowLong(document.getElementById('how-long-root')!, config)
+  </script>
+</Base>
+
+<style is:global>
+  .calc-page { max-width: calc(54rem + 3rem); padding-top: 3.2rem; }
+  .calc-page [hidden] { display: none !important; }
+  .calc-page h1 { font-size: clamp(2.1rem, 4.8vw, 3.1rem); }
+  .calc-eyebrow { margin: 0 0 0.65rem; font: 600 0.82rem/1.3 var(--sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }
+  .calc-card {
+    margin-top: 1.8rem; padding: 1.65rem; border-radius: 16px;
+    background: var(--raised); border: 1px solid var(--line);
+    box-shadow: 0 12px 34px -26px rgb(0 0 0 / 0.35);
+  }
+  .calc-sec-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+  .calc-sec-head h2 { margin: 0; font-size: 1.1rem; }
+  .calc-link-btn { background: none; border: none; color: var(--accent); font: 600 0.88rem var(--sans); cursor: pointer; padding: 0; }
+  .calc-link-btn:hover { text-decoration: underline; }
+
+  .calc-books { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 0.55rem; }
+  .calc-book-chip {
+    text-align: left; padding: 0.65rem 0.8rem; border-radius: 11px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer;
+    display: flex; flex-direction: column; gap: 0.15rem; transition: border-color 120ms, background 120ms;
+  }
+  .calc-book-chip strong { font-size: 0.88rem; line-height: 1.25; }
+  .calc-book-chip small { font-size: 0.76rem; color: var(--muted); }
+  .calc-book-chip:hover { background: var(--hover); border-color: color-mix(in srgb, var(--fg) 32%, transparent); }
+  .calc-book-chip.is-active {
+    border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg));
+  }
+
+  .calc-drop {
+    margin-top: 1.1rem; padding: 1rem 1.2rem; border-radius: 12px;
+    border: 1.5px dashed color-mix(in srgb, var(--fg) 24%, transparent);
+    background: color-mix(in srgb, var(--fg) 2.5%, var(--bg));
+    display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.2rem; cursor: pointer;
+    transition: border-color 140ms, background 140ms;
+  }
+  .calc-drop:hover, .calc-drop.is-drag { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--bg)); }
+  .calc-drop strong { font-size: 0.92rem; }
+  .calc-drop span { font-size: 0.84rem; color: var(--fg-2); }
+  .calc-drop small { font-size: 0.78rem; color: var(--muted); }
+  .calc-drop-status { font-style: normal; font-size: 0.84rem; color: var(--accent); margin-top: 0.2rem; }
+
+  .calc-active-book {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 0.8rem;
+    padding-bottom: 1.2rem; border-bottom: 1px solid var(--line);
+  }
+  .calc-active-book h2 { margin: 0; font-size: 1.65rem; letter-spacing: -0.02em; }
+  .calc-author { margin: 0.2rem 0 0; color: var(--fg-2); font-size: 0.95rem; }
+  .calc-counts { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+  .calc-pill {
+    padding: 0.28rem 0.7rem; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+    background: color-mix(in srgb, var(--fg) 7%, transparent); color: var(--fg);
+  }
+
+  .calc-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.4rem; margin-top: 1.35rem; }
+  .calc-control-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 0.92rem; margin-bottom: 0.45rem; }
+  .calc-control input[type='range'] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+  .calc-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-top: 0.55rem; font-size: 0.8rem; }
+  .calc-presets button {
+    padding: 0.22rem 0.55rem; border-radius: 999px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--fg-2); cursor: pointer; font: inherit;
+  }
+  .calc-presets button:hover { border-color: var(--accent); color: var(--fg); }
+  .calc-presets a { margin-left: auto; color: var(--accent); font-weight: 600; text-decoration: none; }
+  .calc-presets a:hover { text-decoration: underline; }
+
+  .calc-speed-block { margin-top: 1.35rem; }
+  .calc-speed-label { margin: 0 0 0.55rem; font-size: 0.9rem; color: var(--fg-2); }
+  .calc-speeds { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+  .calc-speed-pill {
+    padding: 0.42rem 0.85rem; border-radius: 999px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--fg); font: 600 0.88rem var(--sans); cursor: pointer;
+    transition: background 120ms, border-color 120ms, color 120ms;
+  }
+  .calc-speed-pill:hover { background: var(--hover); }
+  .calc-speed-pill.is-active { background: #a4202a; border-color: #a4202a; color: #fff; }
+
+  .calc-compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+  .calc-metric {
+    padding: 1.25rem 1.35rem; border-radius: 14px; border: 1px solid var(--line); background: var(--bg);
+    display: flex; flex-direction: column; gap: 0.25rem;
+  }
+  .calc-metric-accent {
+    border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+    background: color-mix(in srgb, var(--accent) 7%, var(--bg));
+  }
+  .calc-metric-label { font-size: 0.84rem; font-weight: 600; color: var(--muted); }
+  .calc-metric-big { font: 700 clamp(1.9rem, 4vw, 2.5rem)/1.1 var(--display); letter-spacing: -0.02em; }
+  .calc-metric small { font-size: 0.84rem; color: var(--fg-2); }
+  .calc-saved {
+    align-self: flex-start; margin-top: 0.35rem; padding: 0.18rem 0.6rem; border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);
+    font-size: 0.78rem; font-weight: 600;
+  }
+
+  .calc-perspective {
+    margin-top: 1.15rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem;
+    padding: 0.95rem 1.1rem; border-radius: 12px; background: color-mix(in srgb, var(--fg) 3.5%, var(--bg));
+    border: 1px solid var(--line); text-align: center;
+  }
+  .calc-perspective strong { display: block; font-size: 1.35rem; line-height: 1.2; }
+  .calc-perspective span { font-size: 0.8rem; color: var(--muted); }
+
+  .calc-kokoro {
+    margin-top: 1.5rem; padding: 1.25rem 1.35rem; border-radius: 14px;
+    background: #fbf8f1; color: #1d1b18; border: 1px solid rgb(90 70 40 / 0.18);
+  }
+  @media (prefers-color-scheme: dark) {
+    .calc-kokoro { background: #1d1a16; color: #ece5d8; border-color: rgb(255 240 210 / 0.14); }
+  }
+  .calc-kokoro-badge {
+    display: inline-block; padding: 0.16rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
+    background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); margin-bottom: 0.45rem;
+  }
+  .calc-kokoro h3 { margin: 0; font-size: 1.05rem; }
+  .calc-kokoro-quote {
+    margin: 0.8rem 0 0; font: 1.1rem/1.7 Georgia, 'Times New Roman', serif;
+  }
+  .calc-kokoro-quote span { padding: 0.04em 0.08em; border-radius: 4px; transition: background 120ms; }
+  .calc-kokoro-quote span.is-spoken { background: color-mix(in srgb, #e5a93c 38%, transparent); }
+  .calc-kokoro-bar { height: 4px; border-radius: 999px; background: rgb(128 128 128 / 0.22); margin-top: 0.95rem; overflow: hidden; }
+  .calc-kokoro-fill { height: 100%; width: 0%; background: #a4202a; transition: width 80ms linear; }
+  .calc-kokoro-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem; margin-top: 1rem; }
+  .calc-kokoro-actions button.btn { cursor: pointer; font: inherit; }
+  .calc-kokoro-actions small { color: var(--muted); font-size: 0.8rem; max-width: 26rem; }
+
+  .calc-launch { margin-top: 1.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; }
+  .calc-launch button.btn { cursor: pointer; font: inherit; }
+  .calc-launch-sub { flex-basis: 100%; margin: 0.25rem 0 0; font-size: 0.86rem; color: var(--muted); }
+  .calc-launch-row { display: flex; flex-wrap: wrap; gap: 0.65rem; margin-top: 0.5rem; }
+
+  /* Embedded reader modal */
+  .calc-reader { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: #121212; }
+  .calc-reader[hidden] { display: none !important; }
+  .calc-reader-bar {
+    display: flex; align-items: center; gap: 0.9rem; padding: 0.55rem 0.9rem;
+    background: #171412; color: #efe8dc; border-bottom: 1px solid rgb(255 255 255 / 0.1); font-size: 0.86rem;
+  }
+  .calc-reader-back {
+    padding: 0.35rem 0.75rem; border-radius: 8px; border: 1px solid rgb(255 255 255 / 0.18);
+    background: transparent; color: inherit; font: 500 0.86rem var(--sans); cursor: pointer;
+  }
+  .calc-reader-back:hover { border-color: #e4606a; background: rgb(255 255 255 / 0.08); }
+  .calc-reader-meta { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.25; }
+  .calc-reader-meta strong, .calc-reader-meta small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .calc-reader-meta small { color: #a69c8e; font-size: 0.76rem; }
+  .calc-reader-ext {
+    padding: 0.35rem 0.75rem; border-radius: 8px; background: #a4202a; color: #fff;
+    text-decoration: none; font-size: 0.82rem; font-weight: 600; white-space: nowrap;
+  }
+  .calc-reader-ext:hover { background: #8b1a23; color: #fff; }
+  .calc-reader-stage { position: relative; flex: 1; min-height: 0; }
+  .calc-iframe { position: relative; display: block; width: 100%; height: 100%; border: 0; }
+</style>

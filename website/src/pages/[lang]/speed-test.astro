@@ -1,0 +1,219 @@
+---
+// Interactive 60-second Bionic Reading / FixationReader benchmark.
+import Base from '../../layouts/Base.astro'
+import { WEB_APP, langPaths, strings, type Lang } from '../../lib/site'
+import { TOY_STRINGS } from '../../lib/toys'
+
+export const getStaticPaths = langPaths
+const lang = Astro.params.lang as Lang
+const all = strings(lang)
+const t = TOY_STRINGS[lang].speedTest
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
+const webApp = import.meta.env.PUBLIC_WEB_APP || WEB_APP
+const payload = {
+  lang,
+  strings: t,
+  howLongUrl: 'how-long.html',
+}
+---
+<Base
+  lang={lang}
+  page="speed-test"
+  title={t.title}
+  description={t.description}
+  social={{ title: t.heading, description: t.description, imageAlt: all.home.ogImageAlt }}
+>
+  <main class="toy-page" id="speed-test-root">
+    <p class="toy-eyebrow">{t.eyebrow}</p>
+    <h1>{t.heading}</h1>
+    <p class="lead">{t.lead}</p>
+
+    <div class="toy-stack">
+    <!-- Stage 1: Intro + Live FixationReader preview -->
+    <section class="toy-card" data-stage="intro">
+      <h2>{t.introTitle}</h2>
+      <p class="toy-sub">{t.introBody}</p>
+
+      <div class="st-preview">
+        <div class="st-preview-head">
+          <span>{t.previewLabel}</span>
+          <label class="st-switch">
+            <input type="checkbox" checked data-preview-toggle>
+            <span>{t.previewBionic}</span>
+          </label>
+        </div>
+        <p class="st-sample-text" data-preview-text></p>
+      </div>
+
+      <div class="toy-actions">
+        <button type="button" class="btn btn-main" data-start><strong>{t.startBtn}</strong></button>
+        <a class="btn" href="cozy.html"><strong>{TOY_STRINGS[lang].cozy.heading}</strong></a>
+      </div>
+    </section>
+
+    <!-- Stage 2: Reading Passage -->
+    <section class="toy-card st-book-paper" data-stage="read" hidden>
+      <div class="st-read-meta">
+        <span class="st-pill" data-round-badge></span>
+        <span class="st-pill st-pill-mode" data-mode-badge></span>
+        <span class="st-timer" data-timer>0s</span>
+      </div>
+      <div class="st-passage" data-passage></div>
+      <div class="st-read-foot">
+        <small data-book-credit></small>
+        <button type="button" class="btn btn-main" data-done-reading><strong>{t.doneReadingBtn}</strong></button>
+      </div>
+    </section>
+
+    <!-- Stage 3: Quick Comprehension Check -->
+    <section class="toy-card" data-stage="check" hidden>
+      <p class="toy-eyebrow">{t.checkTitle}</p>
+      <h2 data-question></h2>
+      <div class="st-options" data-options></div>
+    </section>
+
+    <!-- Stage 4: Shareable Results Card -->
+    <section class="toy-card st-results" data-stage="result" hidden>
+      <p class="toy-eyebrow">{t.resultTitle}</p>
+      <h2 class="st-verdict" data-verdict></h2>
+      <p class="st-comp" data-comprehension></p>
+
+      <div class="st-bars">
+        <div class="st-bar-row">
+          <div class="st-bar-labels">
+            <span>{t.bionicLabel}</span>
+            <strong data-bionic-wpm></strong>
+          </div>
+          <div class="st-track"><div class="st-fill st-fill-accent" data-bionic-bar></div></div>
+        </div>
+        <div class="st-bar-row">
+          <div class="st-bar-labels">
+            <span>{t.normalLabel}</span>
+            <strong data-normal-wpm></strong>
+          </div>
+          <div class="st-track"><div class="st-fill st-fill-muted" data-normal-bar></div></div>
+        </div>
+      </div>
+
+      <div class="st-insight-box">
+        <p data-insight></p>
+        <a class="st-inline-link" href="how-long.html" data-calc-link>{t.bookInsightBtn}</a>
+      </div>
+
+      <div class="toy-actions">
+        <button type="button" class="btn btn-main" data-download-card><strong>{t.downloadCardBtn}</strong></button>
+        <button type="button" class="btn" data-copy><strong>{t.copyBtn}</strong></button>
+        <button type="button" class="btn" data-retake><strong>{t.retakeBtn}</strong></button>
+      </div>
+
+      <p class="toy-note">{t.honestNote}</p>
+    </section>
+
+    <!-- Footer CTA into Readahead -->
+    <section class="toy-cta">
+      <div>
+        <h2>{t.ctaTitle}</h2>
+        <p>{t.ctaBody}</p>
+      </div>
+      <div class="toy-actions">
+        <a class="btn btn-main" href={`${webApp}/?book=pride-and-prejudice`}><strong>{t.ctaWeb}</strong></a>
+        <a class="btn" href="./#get"><strong>{t.ctaDownload}</strong></a>
+      </div>
+    </section>
+    </div>
+  </main>
+
+  <script id="speed-test-config" type="application/json" set:html={JSON.stringify(payload)} />
+  <style set:html={`@font-face { font-family: 'Literata'; src: url('${base}fonts/literata-latin-wght-normal.woff2') format('woff2-variations'); font-weight: 200 900; font-style: normal; font-display: swap; }`} />
+  <script>
+    import { initSpeedTest } from '../../scripts/speedTest'
+    const config = JSON.parse(document.getElementById('speed-test-config')!.textContent!)
+    initSpeedTest(document.getElementById('speed-test-root')!, config)
+  </script>
+</Base>
+
+<style is:global>
+  .toy-page { max-width: calc(48rem + 3rem); padding-top: 3.2rem; }
+  .toy-page [hidden] { display: none !important; }
+  .toy-page h1 { font-size: clamp(2.1rem, 4.8vw, 3.1rem); }
+  .toy-eyebrow { margin: 0 0 0.65rem; font: 600 0.82rem/1.3 var(--sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }
+  .toy-card {
+    margin-top: 2rem; padding: 1.75rem; border-radius: 16px;
+    background: var(--raised); border: 1px solid var(--line);
+    box-shadow: 0 12px 34px -26px rgb(0 0 0 / 0.35);
+  }
+  .toy-card h2 { margin: 0; font-size: 1.45rem; letter-spacing: -0.015em; }
+  .toy-sub { margin: 0.65rem 0 0; color: var(--fg-2); }
+  .toy-actions { display: flex; flex-wrap: wrap; gap: 0.65rem; margin-top: 1.5rem; }
+  .toy-actions button.btn { cursor: pointer; font: inherit; }
+  .toy-note { margin: 1.35rem 0 0; font-size: 0.88rem; color: var(--muted); }
+  .toy-cta {
+    margin-top: 2.5rem; padding: 1.65rem 1.75rem; border-radius: 16px;
+    border: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 5%, var(--raised));
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.25rem;
+  }
+  .toy-cta h2 { margin: 0; font-size: 1.2rem; }
+  .toy-cta p { margin: 0.35rem 0 0; color: var(--fg-2); font-size: 0.94rem; max-width: 34rem; }
+  .toy-cta .toy-actions { margin-top: 0; }
+
+  /* Warm white paper surface in both light and dark modes so fixation bolding always reads like ink on paper. */
+  .st-preview {
+    margin-top: 1.35rem; padding: 1.2rem 1.35rem; border-radius: 12px;
+    background: #fbf9f3; color: #1d1b18; border: 1px solid rgb(90 70 40 / 0.22);
+    box-shadow: 0 8px 24px -18px rgb(0 0 0 / 0.35);
+  }
+  .st-preview-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.6rem; font-size: 0.82rem; color: #5e5a52; margin-bottom: 0.75rem; }
+  .st-switch { display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer; color: #1d1b18; font-weight: 600; }
+  .st-switch input { accent-color: #a4202a; width: 1rem; height: 1rem; }
+  .st-sample-text {
+    margin: 0; font-family: 'Literata', Georgia, serif; font-size: 1.14rem; line-height: 1.78;
+    font-weight: 400; color: #24211d; -webkit-font-smoothing: antialiased;
+  }
+
+  .st-book-paper {
+    background: #fbf9f3; color: #1d1b18; border-color: rgb(90 70 40 / 0.22);
+    box-shadow: 0 18px 44px -26px rgb(0 0 0 / 0.55);
+  }
+  .st-read-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; margin-bottom: 1.3rem; font-size: 0.82rem; }
+  .st-pill { padding: 0.22rem 0.65rem; border-radius: 999px; background: rgb(29 27 24 / 0.08); color: #1d1b18; font-weight: 600; }
+  .st-pill-mode[data-mode='bionic'] { background: rgb(164 32 42 / 0.12); color: #a4202a; }
+  .st-timer { margin-left: auto; font-variant-numeric: tabular-nums; color: #5e5a52; font-weight: 600; }
+  .st-passage {
+    font-family: 'Literata', Georgia, serif; font-size: 1.2rem; line-height: 1.88;
+    font-weight: 400; color: #24211d; max-width: 39rem; -webkit-font-smoothing: antialiased;
+  }
+  .st-passage p { margin: 0 0 1.1rem; }
+  .st-passage p:last-child { margin-bottom: 0; }
+  .fx-start { font-weight: 660; color: #141210; }
+  .fx-rest { font-weight: 400; color: #2d2a25; }
+  .fx-muted { opacity: 0.72; }
+  .st-read-foot {
+    margin-top: 1.6rem; padding-top: 1.1rem; border-top: 1px solid rgb(29 27 24 / 0.14);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.9rem;
+  }
+  .st-read-foot small { color: #5e5a52; font-size: 0.85rem; }
+
+  .st-options { display: grid; gap: 0.65rem; margin-top: 1.25rem; }
+  .st-option {
+    text-align: left; padding: 0.85rem 1.05rem; border-radius: 12px; font: 500 1rem/1.4 var(--sans);
+    background: var(--bg); color: var(--fg); border: 1px solid var(--line); cursor: pointer;
+    transition: border-color 120ms, background 120ms;
+  }
+  .st-option:hover { border-color: var(--accent); background: var(--hover); }
+
+  .st-verdict { font-size: clamp(1.5rem, 3.6vw, 2.2rem); margin: 0.1rem 0 0; }
+  .st-comp { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.95rem; }
+  .st-bars { display: grid; gap: 1rem; margin-top: 1.5rem; }
+  .st-bar-labels { display: flex; justify-content: space-between; font-size: 0.92rem; margin-bottom: 0.35rem; }
+  .st-track { height: 14px; border-radius: 999px; background: color-mix(in srgb, var(--fg) 9%, transparent); overflow: hidden; }
+  .st-fill { height: 100%; border-radius: 999px; transition: width 450ms ease; }
+  .st-fill-accent { background: #a4202a; }
+  .st-fill-muted { background: var(--fg-2); }
+  .st-insight-box {
+    margin-top: 1.5rem; padding: 1rem 1.15rem; border-radius: 12px;
+    background: color-mix(in srgb, var(--fg) 4%, var(--bg)); border: 1px solid var(--line);
+  }
+  .st-insight-box p { margin: 0; font-size: 0.96rem; }
+  .st-inline-link { display: inline-block; margin-top: 0.45rem; font-weight: 600; color: var(--accent); text-decoration: none; }
+  .st-inline-link:hover { text-decoration: underline; }
+</style>

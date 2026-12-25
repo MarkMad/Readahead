@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - 'website/**'
+      - 'src/lib/catalogs/freeBooks.json'
       - 'CHANGELOG.md'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
@@ -29,6 +30,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check out Library3D plugin store (optional, falls back to synced snapshot)
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          repository: TimurCravtov/ReadaheadPluginStore
+          path: plugins-store
+          sparse-checkout: plugins/Library3D
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -38,6 +46,8 @@ jobs:
         working-directory: website
       - run: npm run build
         working-directory: website
+        env:
+          READAHEAD_PLUGINS_DIR: ${{ github.workspace }}/plugins-store
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -1270,6 +1270,8 @@ const ru: Messages = {
   "plug.microphone": "Записывать с микрофона, только пока он открыт",
   "plug.recording": "Идёт запись",
   "plug.network": "Связываться с {site} и отправлять туда всё, что видит",
+  "app.openingFreeBook": "Открываем «{title}»…",
+  "app.freeBookSource": "Бесплатное издание из общественного достояния (Project Gutenberg)",
 }
 
 export default ru

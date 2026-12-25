@@ -1,0 +1,22 @@
+{
+  "war-and-peace": {
+    "text": "Well, Prince, so Genoa and Lucca are now just family estates of the Buonapartes.",
+    "seconds": 4.12,
+    "bytes": 33644
+  },
+  "pride-and-prejudice": {
+    "text": "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.",
+    "seconds": 6.47,
+    "bytes": 52460
+  },
+  "frankenstein": {
+    "text": "It was on a dreary night of November that I beheld the accomplishment of my toils.",
+    "seconds": 4.36,
+    "bytes": 35564
+  },
+  "moby-dick": {
+    "text": "Call me Ishmael. Some years ago, having little or no money in my purse, I thought I would sail about a little.",
+    "seconds": 5.64,
+    "bytes": 45932
+  }
+}

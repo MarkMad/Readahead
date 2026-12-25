@@ -1,0 +1,242 @@
+---
+// Live Public-Domain Library3D Room: runs the real unmodified Library3D plugin with 12 verified public-domain classics.
+// Clicking any book's Read button opens it straight inside Readahead's embedded free-book web reader.
+import { FOLDER_NAMES, FREE_BOOKS } from '../../lib/freeBooks'
+import { LANGS, LANG_NAMES, ORIGIN, WEB_APP, file, langPaths, type Lang } from '../../lib/site'
+import { TOY_STRINGS } from '../../lib/toys'
+
+export const getStaticPaths = langPaths
+const lang = Astro.params.lang as Lang
+const t = TOY_STRINGS[lang].cozy
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
+const url = (l: string) => `${ORIGIN}${l}/${file('cozy')}`
+const locales: Record<Lang, string> = { en: 'en_US', ru: 'ru_RU', ro: 'ro_RO', fr: 'fr_FR' }
+
+const folders = (Object.entries(FOLDER_NAMES[lang]) as [string, string][]).map(([id, name]) => ({ id, name }))
+const payload = {
+  lang,
+  base,
+  webApp: import.meta.env.PUBLIC_WEB_APP || WEB_APP,
+  books: FREE_BOOKS,
+  folders,
+  strings: {
+    backToRoom: t.backToRoom,
+    openFullApp: t.openFullApp,
+    freeEdition: t.freeEdition,
+    loadingBook: t.loadingBook,
+    failed: t.failed,
+  },
+}
+---
+<!doctype html>
+<html lang={lang} data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{t.title}</title>
+  <meta name="description" content={t.description}>
+  <link rel="canonical" href={url(lang)}>
+  {LANGS.map((l) => <link rel="alternate" hreflang={l} href={url(l)}>)}
+  <link rel="alternate" hreflang="x-default" href={`${ORIGIN}cozy/`}>
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#0d0b0a">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Readahead">
+  <meta property="og:title" content={t.heading}>
+  <meta property="og:description" content={t.description}>
+  <meta property="og:url" content={url(lang)}>
+  <meta property="og:image" content={`${ORIGIN}og.jpg`}>
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content={locales[lang]}>
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content={t.heading}>
+  <meta name="twitter:description" content={t.description}>
+  <meta name="twitter:image" content={`${ORIGIN}og.jpg`}>
+  <link rel="icon" type="image/svg+xml" href={`${base}logo.svg`}>
+  <style is:global>
+    /* Matches Readahead's plugin host tokens (`src/lib/plugins/frame/look.css`) so Library3D renders identically. */
+    :root {
+      --bg: #171412;
+      --fg: #efe8dc;
+      --muted: #a69c8e;
+      --accent: #e4606a;
+      --danger: #e5484d;
+      color-scheme: dark;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation: none !important; transition: none !important; }
+    html, body { height: 100%; margin: 0; overflow: hidden; background: #0d0b0a; color: var(--fg); font-size: 0.9rem; line-height: 1.45; }
+    h1, h2, h3 { margin: 0; line-height: 1.3; }
+    h1 { font-size: 1.15rem; }
+    h2 { font-size: 1rem; }
+    p { margin: 0; }
+    a { color: inherit; }
+
+    button {
+      font: inherit; color: inherit; background: transparent; cursor: pointer; user-select: none; -webkit-user-select: none;
+      border: 1px solid color-mix(in srgb, var(--muted) 55%, transparent); border-radius: 8px; padding: 0.4rem 0.85rem;
+    }
+    button:hover { border-color: var(--accent); color: var(--accent); }
+    button:disabled { opacity: 0.4; cursor: default; }
+    button.ghost { display: inline-flex; align-items: center; gap: 0.4rem; height: 30px; padding: 0 0.7rem; font-size: 0.85rem; border: none; }
+    button.ghost:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
+    button.ra-main { border-color: transparent; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); font-weight: 600; }
+
+    input[type='search'], select {
+      width: 100%; padding: 0.5rem 0.65rem; border-radius: 10px; font: inherit; color: var(--fg);
+      background: color-mix(in srgb, var(--fg) 6%, transparent); border: 1px solid transparent; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    ::placeholder { color: var(--muted); }
+    select option { background: var(--bg); color: var(--fg); }
+    input[type='checkbox'][role='switch'] {
+      --w: 2.5rem; --h: 1.4rem; --pad: 3px;
+      appearance: none; position: relative; flex-shrink: 0; width: var(--w); height: var(--h); margin: 0;
+      border: none; border-radius: 999px; background: color-mix(in srgb, var(--fg) 22%, transparent); cursor: pointer;
+      transition: background-color 180ms ease;
+    }
+    input[type='checkbox'][role='switch']::before {
+      content: ''; position: absolute; top: var(--pad); left: var(--pad);
+      width: calc(var(--h) - 2 * var(--pad)); height: calc(var(--h) - 2 * var(--pad)); border-radius: 50%;
+      background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.35); transition: transform 180ms ease;
+    }
+    input[type='checkbox'][role='switch']:checked { background: var(--accent); }
+    input[type='checkbox'][role='switch']:checked::before { transform: translateX(calc(var(--w) - var(--h))); }
+    input[type='range'] { width: 100%; accent-color: var(--accent); }
+    .ra-library { position: fixed; inset: 0; overflow: hidden; }
+    .ra-quiet { color: var(--muted); font-size: 0.82rem; }
+    [hidden] { display: none !important; }
+    html.mobile body { font-size: 1rem; }
+    :where(html.mobile) button { min-height: 44px; }
+    html.mobile input[type='checkbox'][role='switch'] { --w: 3.2rem; --h: 1.8rem; }
+
+    /* Minimal floating brand pill in the clear bottom-left corner (desktop) */
+    .cozy-brand {
+      position: fixed; bottom: 0.9rem; left: 0.9rem; z-index: 20;
+      display: flex; align-items: center; gap: 0.65rem; padding: 0.36rem 0.72rem;
+      border-radius: 12px; background: color-mix(in srgb, var(--bg) 80%, transparent);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 2px 16px rgb(0 0 0 / 0.28); font-size: 0.8rem;
+      transition: opacity 200ms;
+    }
+    .cozy-brand a { text-decoration: none; color: var(--muted); display: inline-flex; align-items: center; gap: 0.4rem; }
+    .cozy-brand a:hover { color: var(--fg); }
+    .cozy-brand .cozy-home { color: var(--fg); font-weight: 600; }
+    .cozy-brand .cozy-sep { color: color-mix(in srgb, var(--muted) 55%, transparent); }
+    .cozy-brand .cozy-get { color: var(--accent); font-weight: 600; }
+    .cozy-brand details { position: relative; }
+    .cozy-brand summary { list-style: none; cursor: pointer; color: var(--muted); }
+    .cozy-brand summary::-webkit-details-marker { display: none; }
+    .cozy-brand summary:hover { color: var(--fg); }
+    .cozy-brand .cozy-lang-menu {
+      position: absolute; bottom: calc(100% + 0.5rem); left: 0; display: flex; flex-direction: column;
+      min-width: 7.5rem; padding: 0.3rem 0; border-radius: 10px;
+      background: var(--bg); border: 1px solid color-mix(in srgb, var(--fg) 14%, transparent);
+      box-shadow: 0 12px 30px rgb(0 0 0 / 0.45);
+    }
+    .cozy-brand .cozy-lang-menu a { padding: 0.32rem 0.75rem; }
+    body.reading-open .cozy-brand { opacity: 0; pointer-events: none; }
+    @media (max-width: 960px) {
+      .cozy-brand .cozy-extra { display: none; }
+    }
+    @media (max-width: 640px) {
+      .cozy-brand { top: 4.1rem; bottom: auto; left: 0.6rem; padding: 0.28rem 0.58rem; font-size: 0.75rem; }
+    }
+
+    .cozy-notice {
+      position: fixed; top: 4.2rem; left: 50%; transform: translateX(-50%); z-index: 35;
+      padding: 0.5rem 0.95rem; border-radius: 12px; font-size: 0.84rem;
+      background: color-mix(in srgb, var(--bg) 92%, transparent);
+      border: 1px solid color-mix(in srgb, var(--fg) 15%, transparent);
+      backdrop-filter: blur(14px); box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+    }
+
+    /* Full-screen embedded free-book reader overlay */
+    .cozy-reader {
+      position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column;
+      background: #121212; animation: cozy-fade 220ms ease-out;
+    }
+    @keyframes cozy-fade { from { opacity: 0; } }
+    .cozy-reader-bar {
+      display: flex; align-items: center; gap: 0.9rem; padding: 0.55rem 0.9rem;
+      background: #171412; border-bottom: 1px solid rgb(255 255 255 / 0.1);
+      font-size: 0.86rem; flex-shrink: 0;
+    }
+    .cozy-reader-back {
+      display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.75rem;
+      border-radius: 8px; border: 1px solid rgb(255 255 255 / 0.16); color: var(--fg); font-weight: 500;
+    }
+    .cozy-reader-back:hover { background: rgb(255 255 255 / 0.08); border-color: var(--accent); color: var(--fg); }
+    .cozy-reader-meta { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; }
+    .cozy-reader-meta strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cozy-reader-meta small { color: var(--muted); font-size: 0.76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cozy-reader-ext {
+      padding: 0.35rem 0.75rem; border-radius: 8px; background: #a4202a; color: #fff;
+      text-decoration: none; font-size: 0.82rem; font-weight: 600; white-space: nowrap;
+    }
+    .cozy-reader-ext:hover { background: #8b1a23; color: #fff; }
+    .cozy-reader-stage { position: relative; flex: 1; min-height: 0; background: #121212; }
+    .cozy-iframe { position: relative; z-index: 2; display: block; width: 100%; height: 100%; border: 0; }
+    .cozy-reader-hint {
+      position: absolute; inset: 0; z-index: 1; display: grid; place-items: center;
+      color: var(--muted); font-size: 0.9rem; pointer-events: none;
+    }
+    @media (max-width: 600px) {
+      .cozy-reader-ext span { display: none; }
+      .cozy-reader-meta small { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="cozy-stage" class="ra-library" aria-label={t.heading}></div>
+  <div id="cozy-notice" class="cozy-notice" role="status" aria-live="polite" hidden></div>
+
+  <nav class="cozy-brand" aria-label="Readahead">
+    <a class="cozy-home" href="./">
+      <img src={`${base}logo.svg`} alt="" width="18" height="18">
+      <span>{t.homeLink}</span>
+    </a>
+    <span class="cozy-sep cozy-extra" aria-hidden="true">·</span>
+    <a class="cozy-extra" href="speed-test.html">{t.speedLink}</a>
+    <span class="cozy-sep cozy-extra" aria-hidden="true">·</span>
+    <a class="cozy-extra" href="how-long.html">{t.calcLink}</a>
+    <span class="cozy-sep" aria-hidden="true">·</span>
+    <details>
+      <summary>{lang.toUpperCase()}</summary>
+      <div class="cozy-lang-menu">
+        {LANGS.map((l) => (
+          <a href={`../${l}/cozy.html`} hreflang={l} lang={l}>{LANG_NAMES[l]}</a>
+        ))}
+      </div>
+    </details>
+    <span class="cozy-sep" aria-hidden="true">·</span>
+    <a class="cozy-get" href="./#get">{t.downloadLink}</a>
+  </nav>
+
+  <section id="cozy-reader" class="cozy-reader" role="dialog" aria-modal="true" aria-label={t.freeEdition} hidden>
+    <header class="cozy-reader-bar">
+      <button id="cozy-reader-back" class="cozy-reader-back" type="button">← {t.backToRoom}</button>
+      <div class="cozy-reader-meta">
+        <strong id="cozy-reader-title"></strong>
+        <small><span id="cozy-reader-author"></span> · {t.freeEdition}</small>
+      </div>
+      <a id="cozy-reader-external" class="cozy-reader-ext" href={WEB_APP} target="_blank" rel="noopener noreferrer">
+        <span>{t.openFullApp}</span> ↗
+      </a>
+    </header>
+    <div class="cozy-reader-stage">
+      <div class="cozy-reader-hint">{t.loadingBook}</div>
+      <div id="cozy-reader-frame-host" style="position:absolute;inset:0"></div>
+    </div>
+  </section>
+
+  <script id="cozy-config" type="application/json" set:html={JSON.stringify(payload)} />
+  <script>
+    import { mountCozyRoom } from '../../scripts/cozyHost'
+    const config = JSON.parse(document.getElementById('cozy-config')!.textContent!)
+    mountCozyRoom(document.getElementById('cozy-stage')!, config)
+  </script>
+</body>
+</html>

@@ -1270,6 +1270,8 @@ const fr: Messages = {
   "plug.microphone": "Enregistrer avec le micro, seulement pendant qu’elle est ouverte",
   "plug.recording": "Enregistrement",
   "plug.network": "Communiquer avec {site} et lui envoyer tout ce qu’elle voit",
+  "app.openingFreeBook": "Ouverture de « {title} »…",
+  "app.freeBookSource": "Édition gratuite du domaine public (Project Gutenberg)",
 }
 
 export default fr
