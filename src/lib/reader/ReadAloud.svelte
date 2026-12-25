@@ -13,16 +13,20 @@
   import { settings, updateSettings, SPEECH_RATE, SPEECH_PITCH } from '../settings/settings.svelte'
   import { isMobile } from '../platform/platform'
   import { userActive } from '../platform/keepAwake'
+  import { phonePlayer } from '../platform/phonePlayer'
   import { ALOUD_MARK, ALOUD_STRENGTH, paintAloud } from './aloudMark'
   import { voicePace, type Pace } from './pace.svelte'
   import { letters } from './textIndex'
   import type { FoliateView } from '../formats/foliate'
+  import type { Book } from '../library/library'
 
   // Reading the book aloud from the page that is open: a paragraph at a time, the sentence being said marked and kept
   // in view, on into the next chapter. foliate's TTS (vendor/foliate-js/tts.js) splits a chapter into paragraphs and
   // sentences; speech.ts says them.
   let {
     view,
+    book,
+    chapter,
     startAt = null,
     onClose,
     onSwitch,
@@ -30,6 +34,9 @@
     wordsAt,
   }: {
     view: FoliateView
+    book: Book
+    /** The chapter on screen. */
+    chapter: string
     startAt?: Range | null
     onClose: () => void
     /** A narrated book (EPUB 3 media overlays): go back to its recording, from the sentence being said. */
@@ -257,7 +264,13 @@
     }
     await view.renderer.goTo({ index: i })
     // A PDF page's words come a moment after the page, a few at a time: reading only those there would skip the rest.
-    for (let tries = 0; tries < 50 && !wordsReady(i); tries++) await new Promise((r) => setTimeout(r, 100))
+    // (With the screen off the timers are slow, so the page tells too.)
+    for (let tries = 0; tries < 50 && !wordsReady(i); tries++) {
+      await new Promise((r) => {
+        view.renderer.getContents?.().find((c) => c.index === i)?.doc?.addEventListener('readahead:text', r, { once: true })
+        setTimeout(r, 100)
+      })
+    }
     if (!setUp(i)) return stop()
     say(tts?.start())
   }
@@ -430,6 +443,7 @@
       waiting = false
       pulseStop()
       at = i
+      onPhone.goesOn()
       timing = { id, since: performance.now(), rate: settings.speechRate, pace: pace() }
       if (lines[i]!.mark) tts?.setMark(lines[i]!.mark!)
       userActive()
@@ -479,7 +493,17 @@
   onDestroy(() => {
     clearInterval(ticking)
     stop()
+    onPhone.close()
   })
+
+  const onPhone = phonePlayer({
+    play: () => playing || play(),
+    pause: () => playing && pause(),
+    previous: () => sentence(-1),
+    next: () => sentence(1),
+    stop: close,
+  })
+  $effect(() => onPhone.show({ book, chapter, playing }))
 
   function close() {
     stop()

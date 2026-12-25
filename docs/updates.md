@@ -202,6 +202,12 @@ That build differs from the APK on GitHub, as Play's rules ask:
 - It has no `USE_EXACT_ALARM` permission, which Play keeps for alarm and calendar apps. On Android 13 and later the
   reading reminder may then arrive late, by up to an hour.
 
+Reading aloud with the screen off uses a foreground service of the type **media playback** (`Player.kt`), which Play
+wants declared once, before the first release that has it: Play Console → Monitor and improve → App content → Foreground
+service permissions. It asks for what the service does, what happens to the reader when Android puts it off or stops it,
+the use case (**Media Playback**), and a link to a video of a person starting to read a book aloud, then turning the
+screen off ([Google's rules](https://support.google.com/googleplay/android-developer/answer/13392821)).
+
 It is signed with the same keystore as the APK. When setting up Play App Signing, give Google that key rather than
 letting it make a new one, or people with the GitHub APK cannot move to the Play version without uninstalling.
 

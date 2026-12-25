@@ -1452,6 +1452,8 @@
         <Narration
           bind:this={narrator}
           {view}
+          {book}
+          {chapter}
           startAt={aloudFrom}
           onClose={() => ((aloud = false), (aloudFrom = null))}
           onSwitch={(from) => ((aloudFrom = from), (synthetic = true))}
@@ -1461,6 +1463,8 @@
         <ReadAloud
           bind:this={player}
           {view}
+          {book}
+          {chapter}
           startAt={aloudFrom}
           onClose={() => ((aloud = false), (aloudFrom = null))}
           onSwitch={view.mediaOverlay ? (from) => ((aloudFrom = from), (synthetic = false)) : undefined}

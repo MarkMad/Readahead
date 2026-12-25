@@ -19,6 +19,12 @@
     <string name="speech_failed">"La voix n’a pas pu le dire"</string>
     <string name="speech_failed_code" formatted="true">"La voix n’a pas pu le dire (%1$d)"</string>
     <string name="speech_not_ready">"La voix n’est pas encore prête"</string>
+    <string name="player_channel">"Lecture à voix haute"</string>
+    <string name="player_previous">"Phrase précédente"</string>
+    <string name="player_pause">"Pause"</string>
+    <string name="player_play">"Lire"</string>
+    <string name="player_next">"Phrase suivante"</string>
+    <string name="player_stop">"Arrêter la lecture à voix haute"</string>
     <string-array name="reminder_lines">
         <item>"Avec cette attitude, vous n’atteindrez jamais votre objectif de lecture."</item>
         <item>"Votre livre prend la poussière numérique."</item>

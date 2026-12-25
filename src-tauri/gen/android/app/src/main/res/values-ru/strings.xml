@@ -19,6 +19,12 @@
     <string name="speech_failed">"Голос не смог это произнести"</string>
     <string name="speech_failed_code" formatted="true">"Голос не смог это произнести (%1$d)"</string>
     <string name="speech_not_ready">"Голос ещё не готов"</string>
+    <string name="player_channel">"Чтение вслух"</string>
+    <string name="player_previous">"Предыдущее предложение"</string>
+    <string name="player_pause">"Пауза"</string>
+    <string name="player_play">"Воспроизвести"</string>
+    <string name="player_next">"Следующее предложение"</string>
+    <string name="player_stop">"Остановить чтение вслух"</string>
     <string-array name="reminder_lines">
         <item>"С таким настроем до цели по чтению не дойти."</item>
         <item>"Ваша книга покрывается цифровой пылью."</item>

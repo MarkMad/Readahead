@@ -11,6 +11,8 @@ each with a list.
 
 ### New
 
+- On Android, a book read aloud is on the lock screen and in the notifications, with its cover and the play, sentence and
+  stop buttons, and headphone buttons work too. It goes on with the screen off, and pauses for a call.
 - The margins of a PDF's pages can be cropped, so the words get larger: by themselves, or to an area you draw. For books
   in two columns, draw two areas and they are shown one after the other. In a PDF: Settings → Pages → Page margins.
 - When you stop syncing a book, you can also delete it from Google Drive, or wherever you sync, to free up space. The

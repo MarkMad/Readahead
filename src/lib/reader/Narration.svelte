@@ -6,16 +6,20 @@
   import SpeedPanel from './SpeedPanel.svelte'
   import { settings, updateSettings, SPEECH_RATE } from '../settings/settings.svelte'
   import { userActive } from '../platform/keepAwake'
+  import { phonePlayer } from '../platform/phonePlayer'
   import { paintAloud } from './aloudMark'
   import { narratorPace, type Pace } from './pace.svelte'
   import { letters } from './textIndex'
   import type { FoliateView } from '../formats/foliate'
+  import type { Book } from '../library/library'
 
   // The narration of an EPUB 3 book that has a recording synced to its text (media overlays): a person's voice, not a
   // synthetic one. foliate's player (vendor/foliate-js/epub.js) plays the clips and marks the sentence being said;
   // this is its controls. It starts from the page on screen and goes on into the next chapter by itself.
   let {
     view,
+    book,
+    chapter,
     startAt = null,
     onClose,
     onSwitch,
@@ -23,6 +27,9 @@
     wordsAt,
   }: {
     view: FoliateView
+    book: Book
+    /** The chapter on screen. */
+    chapter: string
     /** Where to start (text picked on the page, or where the synthetic voice was); else the page on screen. */
     startAt?: Range | null
     onClose: () => void
@@ -179,6 +186,7 @@
     report(clip)
     movedAt = performance.now()
     userActive()
+    onPhone.goesOn()
   }
   // A page the player did not turn to (after it has begun to speak: before, pages are still settling): the reader went
   // there. It stops following, and says how to come back.
@@ -209,7 +217,17 @@
     view.removeEventListener('relocate', onRelocate)
     follow(true)
     overlay.stop()
+    onPhone.close()
   })
+
+  const onPhone = phonePlayer({
+    play: () => playing || play(),
+    pause: () => playing && pause(),
+    previous: () => overlay.prev(),
+    next: () => overlay.next(),
+    stop: close,
+  })
+  $effect(() => onPhone.show({ book, chapter, playing, recorded: true }))
 </script>
 
 <AloudPill label={t('narration.label')}>
