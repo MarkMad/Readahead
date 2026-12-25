@@ -36,6 +36,25 @@ cd src-tauri && cargo test
 - Follow the style of the code around you, and don't reformat what you aren't changing.
 - `vendor/foliate-js` is a copy of another project: mark changes there with a `Readahead patch` comment.
 
-## License
+## License and contributor terms
 
-What you contribute is under the project's [license](LICENSE).
+Readahead is under the [GPL, version 3 or later](LICENSE). Some places it could be offered, such as Apple's App Store, have
+terms that do not fit the GPL, so the project needs your permission to offer your work there too. By contributing, you
+agree that:
+
+1. **You keep the copyright** to your contribution, and can use it anywhere else as you like.
+2. **It is under the project's license**, the GPL, version 3 or later, for everyone.
+3. **You also give Timur Cravtov**, the author of Readahead, a perpetual, worldwide, non-exclusive, royalty-free and
+   irrevocable license to use, copy, change, publish, distribute and sublicense your contribution, and to license it under
+   other terms, as part of Readahead or of works based on it. That includes paid versions and app stores. It covers
+   any patents of yours that your contribution would otherwise infringe.
+4. **It is yours to give:** you wrote it, or have the right to contribute it on these terms. If your employer has rights
+   to what you write, you have their permission. If part of it is someone else's, say so in the pull request, with its
+   license.
+5. It comes as it is, without any warranty.
+
+To agree, write this in your first pull request:
+
+> I have read the contributor terms in CONTRIBUTING.md and I agree to them, for this and my later contributions.
+
+A pull request can only be merged once that is there.
