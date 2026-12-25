@@ -62,6 +62,7 @@ export interface FoliateView extends HTMLElement {
       | Promise<{ index: number; anchor: (doc: Document) => Element | Range | number | null | undefined } | null>
       | null
     isExternal?: (uri: string) => boolean
+    destroy?: () => void
   }
   /** EPUB 3 narration (media overlays): set when the book has audio synced to its text. */
   mediaOverlay?: MediaOverlay | null

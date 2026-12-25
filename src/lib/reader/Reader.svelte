@@ -929,6 +929,8 @@
       flush()
       view?.close()
       view?.remove()
+      // Its pictures, and the worker that draws a PDF or unpacks a comic.
+      view?.book?.destroy?.()
     }
   })
 
