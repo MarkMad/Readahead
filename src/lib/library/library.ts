@@ -53,7 +53,10 @@ export const setBookDetails = (id: string, title: string, author: string, detail
 /** Word, RTF, PowerPoint and spreadsheet files, which `office.ts` turns into books. */
 const OFFICE_FORMATS = ['docx', 'rtf', 'pptx', 'xlsx', 'csv']
 
-export const SUPPORTED_EXTENSIONS = ['epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', 'cbz', 'pdf', 'txt', 'md', 'markdown', ...OFFICE_FORMATS]
+/** Comics: pictures in an archive (ZIP, RAR, 7z). */
+export const COMIC_FORMATS = ['cbz', 'cbr', 'cb7']
+
+export const SUPPORTED_EXTENSIONS = ['epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', ...COMIC_FORMATS, 'pdf', 'txt', 'md', 'markdown', ...OFFICE_FORMATS]
 
 export const listBooks = () => invoke<Book[]>('list_books')
 
@@ -97,6 +100,11 @@ async function fileFrom(book: Book, bytes: ArrayBuffer): Promise<File | TextBook
   if (kind) return makeTextBook(decodeText(bytes), kind)
   // Loaded only when such a file is opened: the Word reader is large.
   if (OFFICE_FORMATS.includes(book.format)) return (await import('../formats/office')).makeOfficeBook(bytes, book.format)
+  if (COMIC_FORMATS.includes(book.format)) {
+    // By what the file is, not by its name: many a .cbr is a ZIP, which foliate reads by itself.
+    const { isZip, makeArchiveComic } = await import('../formats/comic')
+    return isZip(bytes) ? new File([bytes], `${book.id}.cbz`) : makeArchiveComic(bytes)
+  }
   return new File([bytes], `${book.id}.${book.format}`)
 }
 

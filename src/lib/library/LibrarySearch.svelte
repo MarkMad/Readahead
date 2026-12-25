@@ -12,7 +12,7 @@
   import { nearEnd } from '../ui/nearEnd'
   import { cfiOf, textAtHand } from './bookText'
   import type { Folder } from './folders'
-  import { coverUrl, titleHue, type Book } from './library'
+  import { COMIC_FORMATS, coverUrl, titleHue, type Book } from './library'
   import { visibleBooks } from './libraryView'
   import SearchBooks from './SearchBooks.svelte'
   import { outline, shelves, ticked, toggle, without, type Picked } from './searchScope'
@@ -132,7 +132,7 @@
   /** Reading many books takes a while, and battery: not before being asked to. */
   const AT_ONCE = isMobile ? 8 : 20
   let agreed = $state.raw<Picked | null>(null)
-  const mustAsk = $derived(inText && agreed !== search.books && lookedIn.filter((b) => b.format !== 'cbz' && !textAtHand(b.id)).length > AT_ONCE)
+  const mustAsk = $derived(inText && agreed !== search.books && lookedIn.filter((b) => !COMIC_FORMATS.includes(b.format) && !textAtHand(b.id)).length > AT_ONCE)
   $effect(() => {
     if (!search.open || !inText || mustAsk || asking) return
     const list = lookedIn

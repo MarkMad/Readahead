@@ -1110,6 +1110,8 @@ const ro: Messages = {
   "fmt.empty": "Gol",
   "fmt.slide": "Diapozitivul {n}",
   "fmt.start": "Început",
+  "fmt.rarSolid": "Această bandă desenată este un fișier RAR 4 comprimat într-un singur bloc, care nu poate fi citit aici. Împachetează-i din nou paginile ca CBZ sau RAR 5.",
+  "fmt.archiveLocked": "Această bandă desenată este protejată cu parolă.",
   // Characters: one more
   "chr.addQuote": "Adaugă ca citat",
   // Natural voices for reading aloud

@@ -1,5 +1,5 @@
 import { textOf } from './bookText'
-import type { Book } from './library'
+import { COMIC_FORMATS, type Book } from './library'
 import { excerpt, spans, type Span } from './searchWords'
 
 export interface Occurrence extends Span {
@@ -41,7 +41,7 @@ export function createTextSearch() {
     all = books.length
     for (const book of books) {
       try {
-        const text = book.format === 'cbz' ? { paged: true, parts: [] } : await textOf(book, () => mine === turn)
+        const text = COMIC_FORMATS.includes(book.format) ? { paged: true, parts: [] } : await textOf(book, () => mine === turn)
         if (mine !== turn || !text) return
         if (!text.parts.length) wordless++
         const hit: InText = { count: 0, places: [] }

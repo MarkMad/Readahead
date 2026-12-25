@@ -1110,6 +1110,8 @@ const fr: Messages = {
   "fmt.empty": "Vide",
   "fmt.slide": "Diapositive {n}",
   "fmt.start": "Début",
+  "fmt.rarSolid": "Cette BD est un fichier RAR 4 compressé d'un seul bloc, qui ne peut pas être lu ici. Recompressez ses pages en CBZ ou en RAR 5.",
+  "fmt.archiveLocked": "Cette BD est protégée par un mot de passe.",
   // Characters: one more
   "chr.addQuote": "Ajouter comme citation",
   // Natural voices for reading aloud

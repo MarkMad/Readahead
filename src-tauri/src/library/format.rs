@@ -1,7 +1,7 @@
 //! Book format detection and file-name helpers.
 
 pub(crate) const SUPPORTED: &[&str] = &[
-    "epub", "mobi", "azw3", "azw", "fb2", "fbz", "cbz", "pdf", "txt", "md", "markdown", "docx", "pptx", "xlsx", "csv",
+    "epub", "mobi", "azw3", "azw", "fb2", "fbz", "cbz", "cbr", "cb7", "pdf", "txt", "md", "markdown", "docx", "pptx", "xlsx", "csv",
     "rtf",
 ];
 
@@ -68,6 +68,12 @@ pub(crate) fn sniff_format(bytes: &[u8]) -> Option<&'static str> {
         let head = &bytes[..bytes.len().min(120)];
         return Some(if head.windows(20).any(|w| w == b"application/epub+zip") { "epub" } else { "cbz" });
     }
+    if bytes.starts_with(b"Rar!\x1a\x07") {
+        return Some("cbr");
+    }
+    if bytes.starts_with(b"7z\xbc\xaf\x27\x1c") {
+        return Some("cb7");
+    }
     if bytes.len() > 68 && matches!(&bytes[60..68], b"BOOKMOBI" | b"TEXtREAd") {
         return Some("mobi");
     }
@@ -106,6 +112,8 @@ mod tests {
         assert_eq!(sniff_format(b"PK\x03\x04 .. word/document.xml"), Some("docx"));
         assert_eq!(sniff_format(b"PK\x03\x04 .. ppt/presentation.xml"), Some("pptx"));
         assert_eq!(sniff_format(b"PK\x03\x04 .. xl/workbook.xml"), Some("xlsx"));
+        assert_eq!(sniff_format(b"Rar!\x1a\x07\x01\x00"), Some("cbr"));
+        assert_eq!(sniff_format(b"7z\xbc\xaf\x27\x1c\x00\x04"), Some("cb7"));
         let mut mobi = vec![0u8; 60];
         mobi.extend_from_slice(b"BOOKMOBI");
         mobi.extend_from_slice(&[0; 20]);

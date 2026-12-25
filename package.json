@@ -10,7 +10,7 @@
     "dev:web": "vite --mode web",
     "build:web": "vite build --mode web",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "node --test scripts/plugins.test.mjs scripts/github.test.mjs scripts/plugin-sync.test.mjs scripts/book-sync.test.mjs scripts/manifest.test.mjs scripts/pdf-cover.test.mjs scripts/pdf-crop.test.mjs scripts/speech-text.test.mjs scripts/webm.test.mjs scripts/tabs.test.mjs scripts/tabLayout.test.mjs scripts/library-search.test.mjs scripts/rtf.test.mjs",
+    "test": "node --test scripts/plugins.test.mjs scripts/github.test.mjs scripts/plugin-sync.test.mjs scripts/book-sync.test.mjs scripts/manifest.test.mjs scripts/pdf-cover.test.mjs scripts/pdf-crop.test.mjs scripts/speech-text.test.mjs scripts/webm.test.mjs scripts/tabs.test.mjs scripts/tabLayout.test.mjs scripts/library-search.test.mjs scripts/rtf.test.mjs scripts/archive.test.mjs",
     "tauri": "tauri",
     "app": "tauri dev --config src-tauri/tauri.dev.conf.json",
     "icon": "node scripts/set-icon.mjs icon-bw.svg",
@@ -42,6 +42,7 @@
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "codemirror": "^6.0.2",
     "fflate": "^0.8.4",
+    "libarchive-wasm": "^1.2.0",
     "mammoth": "^1.13.1",
     "marked": "^18.4.0"
   }

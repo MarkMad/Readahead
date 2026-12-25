@@ -361,6 +361,8 @@ fn mime_of(name: &str) -> &'static str {
         "gif" => "image/gif",
         "svg" => "image/svg+xml",
         "cbz" | "fbz" => "application/zip",
+        "cbr" => "application/vnd.rar",
+        "cb7" => "application/x-7z-compressed",
         _ => "application/octet-stream",
     }
 }

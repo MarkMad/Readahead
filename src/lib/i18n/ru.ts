@@ -1110,6 +1110,8 @@ const ru: Messages = {
   "fmt.empty": "Пусто",
   "fmt.slide": "Слайд {n}",
   "fmt.start": "Начало",
+  "fmt.rarSolid": "Этот комикс — файл RAR 4, сжатый одним блоком: прочитать его здесь нельзя. Упакуйте его страницы заново в CBZ или RAR 5.",
+  "fmt.archiveLocked": "Этот комикс защищён паролем.",
   // Characters: one more
   "chr.addQuote": "Добавить как цитату",
   // Natural voices for reading aloud

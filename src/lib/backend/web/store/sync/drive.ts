@@ -22,7 +22,7 @@ function mimeOf(name: string): string {
     pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
     xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml',
-    cbz: 'application/zip', fbz: 'application/zip',
+    cbz: 'application/zip', cbr: 'application/vnd.rar', cb7: 'application/x-7z-compressed', fbz: 'application/zip',
   }
   return types[name.slice(name.lastIndexOf('.') + 1)] ?? 'application/octet-stream'
 }

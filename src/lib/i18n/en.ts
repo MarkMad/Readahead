@@ -1115,6 +1115,8 @@ const en = {
   "fmt.empty": "Empty",
   "fmt.slide": "Slide {n}",
   "fmt.start": "Start",
+  "fmt.rarSolid": "This comic is a RAR 4 file packed as one piece, which can't be read here. Pack its pages again as CBZ or RAR 5.",
+  "fmt.archiveLocked": "This comic is locked with a password.",
   // Characters: one more
   "chr.addQuote": "Add as a quote",
   // Natural voices for reading aloud
