@@ -599,7 +599,6 @@
 <style>
   .panel {
     background: var(--bg); border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
-    box-shadow: 0 8px 30px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.12);
     width: min(21rem, calc(100vw - 1.5rem)); box-sizing: border-box; padding: 0.75rem 0.9rem; border-radius: 16px;
     display: flex; flex-direction: column; gap: 0.55rem;
     animation: rise 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
