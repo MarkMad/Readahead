@@ -277,7 +277,7 @@
 
   /** Start from the top of the page on screen. */
   function fromPage() {
-    const range = view.renderer.start ?? view.lastLocation?.range
+    const range = view.renderer.firstWords ?? view.lastLocation?.range
     const owner = range?.startContainer.ownerDocument
     const content = view.renderer.getContents?.() ?? []
     const here = content.find((c) => c.doc === owner) ?? content[0]

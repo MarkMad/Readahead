@@ -988,7 +988,7 @@ export class FixedLayout extends HTMLElement {
         return doc && areas?.length > 1 ? this.book.words?.first(doc, areas, part) ?? null : null
     }
     /** The words that reading begins at when that is not the top of the page: its second area is on show. */
-    get start() {
+    get firstWords() {
         const unit = this.#index >= 0 ? this.#unit() : null
         return unit?.part ? this.#wordsOf(unit) : null
     }

@@ -98,7 +98,7 @@ export interface FoliateView extends HTMLElement {
       options?: { across: number; cover: boolean; gap: number; rowGap: number; sides: number; crop: PageCrop | null },
     ) => Promise<void>
     /** PDFs: where reading begins, if not at the top of the page: its second area (see PageCrop) is on show. */
-    start?: Range | null
+    firstWords?: Range | null
     /** PDFs: a page in two areas is open twice. These words, on the one that shows them. */
     inSight?(range: Range): Range
     /** PDFs: bring words of a page that is open into view. */
