@@ -629,6 +629,17 @@ function run({ manifest, granted, app, settings, look, code }, port) {
       },
     },
 
+    camera: {
+      async take(options, onPhoto) {
+        fn(onPhoto, 'onPhoto')
+        const { refused } = await call('camera.open', options ?? {})
+        if (refused) throw Object.assign(new Error(`There is no camera to take photos with (${refused})`), { reason: refused })
+        let count = 0
+        for (let photo; (photo = await call('camera.next')); count++) await guarded(() => onPhoto(photo))
+        return count
+      },
+    },
+
     async fetch(url, { method, headers, body } = {}) {
       const plain = headers instanceof Headers ? Object.fromEntries(headers) : headers
       const r = await call('fetch', { url: String(url), method, headers: plain ?? {}, body })

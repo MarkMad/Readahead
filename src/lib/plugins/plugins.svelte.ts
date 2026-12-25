@@ -14,6 +14,7 @@ import { listElsewhere, listPlugins, framePages, codeOf, foldersHere, fromStore,
 import { STORE } from './github'
 import { onReading, reading, type Kind } from './reading'
 import { openRealm, type Realm } from './realm'
+import { camera, closeCamera, dropPhotos } from './camera.svelte'
 import { dropRecording, endRecording, recorder } from './recorder.svelte'
 import { keeper } from './kept'
 import { keepSigns, keepSignsOf, keptSigns, type Sign } from './signs'
@@ -316,6 +317,7 @@ function stop(id: string) {
   runs.delete(id)
   forget(id)
   dropRecording(id)
+  dropPhotos(id)
   delete plugins.status[id]
   void run.realm.stop()
 }
@@ -695,9 +697,10 @@ export function runPlugins(into: HTMLElement): () => void {
         void settings.pluginDeveloper
         untrack(reconcile)
       })
-      // No plugin listens on behind the reader's back.
+      // No plugin listens on behind the reader's back, or looks.
       $effect(() => {
         if (recorder.plugin && !isShowing(recorder.plugin)) untrack(endRecording)
+        if (camera.on && !isShowing(camera.on.plugin)) untrack(closeCamera)
       })
       $effect(() => {
         void [settings.theme, settings.animations, settings.customTheme?.bg, settings.customTheme?.fg, settings.customTheme?.accent]

@@ -9,6 +9,8 @@
   import { animDuration } from '../ui/motion'
   import TitleBar from '../ui/TitleBar.svelte'
   import { settings } from '../settings/settings.svelte'
+  import { camera, closeCamera } from './camera.svelte'
+  import Viewfinder from './Viewfinder.svelte'
   import CommandPalette from './CommandPalette.svelte'
   import { closeDialog, closePage, closePanel, frameOf, libraryView, pluginKey, plugins, runPlugins } from './plugins.svelte'
   import { reading } from './reading'
@@ -71,6 +73,11 @@
 
   function keydown(e: KeyboardEvent) {
     if (plugins.link) return
+    if (camera.on) {
+      if (e.key === 'Escape') closeCamera()
+      e.stopImmediatePropagation()
+      return
+    }
     if (e.key !== 'Escape') {
       // Under a page there is still the library or a book: its keys are not for now.
       if (page && !dialog && !plugins.palette && !/^F\d/.test(e.key)) (pluginKey(e), e.stopImmediatePropagation())
@@ -127,6 +134,8 @@
 {/if}
 
 {#if plugins.palette}<CommandPalette />{/if}
+
+{#if camera.on}<Viewfinder />{/if}
 
 {#if plugins.link}
   {@const link = plugins.link}

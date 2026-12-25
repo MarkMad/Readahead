@@ -24,6 +24,7 @@ gets only what the reader agreed to when adding it.
 | `src/lib/backend/web/plugins/` | What Rust does, for the web version |
 | `src/lib/plugins/signs.ts` | What plugins have at words in books |
 | `src/lib/plugins/recorder.svelte.ts` | The microphone, for plugins that may record |
+| `src/lib/plugins/camera.svelte.ts` | The camera, for plugins that may take photos, and `Viewfinder.svelte`, its screen |
 | `src/lib/plugins/reading.ts` | What the reader (`Reader.svelte`) lets plugins do with the open book |
 
 ## The wall around a plugin
@@ -94,6 +95,17 @@ refuse, so there the app answers for it (`lib.rs`).
 
 A recording is kept as any other item, so it syncs, and counts towards the 5 MB of `api.items`: about 16 minutes of speech
 at 32 kbit/s, as text (base64) takes a third more than the sound.
+
+## The camera
+
+It works as the microphone does, but the plugin does not decide when a photo is taken: the app shows what the camera sees
+over the whole window (`Viewfinder.svelte`), and the reader presses the button. The plugin gets each photo as it is taken,
+upright and as a JPEG of at most 3200 pixels, and nothing of what the camera saw in between.
+
+A photo of the camera's own (`ImageCapture`) is sharper than a picture out of its film, but Apple's webview has none and
+some phones give none: then it is a picture out of the film.
+
+It is asked for by the manifest's `CAMERA` on Android, by `NSCameraUsageDescription` on Apple's, and for Linux in `lib.rs`.
 
 ## Plugins from GitHub
 

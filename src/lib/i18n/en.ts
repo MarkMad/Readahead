@@ -1264,6 +1264,11 @@ const en = {
   "plug.fsFolder": "Read and write text files in one folder you pick",
   "plug.microphone": "Record with the microphone, only while you have it open",
   "plug.recording": "Recording",
+  "plug.camera": "Take photos with the camera: only the ones you take yourself",
+  "cam.take": "Take a photo",
+  "cam.light": "Light",
+  "cam.other": "Another camera",
+  "cam.taken": { one: "{n} photo", other: "{n} photos" },
   "plug.network": "Talk to {site}, and send it anything it can see",
 } as const satisfies Record<string, string | Plural>
 

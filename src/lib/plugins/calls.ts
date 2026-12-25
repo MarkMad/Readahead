@@ -6,6 +6,7 @@ import { coverUrl, importBytes, listBooks, readBookBytes, readMetadata, SUPPORTE
 import { deleteBookmark, listBookmarks, saveBookmark } from '../reader/bookmarks'
 import { deleteHighlight, HIGHLIGHT_COLORS, listHighlights, saveHighlight, type HighlightColor } from '../reader/highlights'
 import { toBase64 } from './github'
+import { nextPhoto, openCamera } from './camera.svelte'
 import { fits, savePluginSettings, valuesOf, type Plugin } from './plugins'
 import { openBook, reading, showBook, type Kind } from './reading'
 import { dropRecording, pauseRecording, recordingNow, startRecording, takeRecording } from './recorder.svelte'
@@ -540,6 +541,17 @@ const calls: Record<string, Call> = {
   'microphone.pause': ['microphone', (p, _, on) => pauseRecording(p.id, on === true)],
   'microphone.stop': ['microphone', (p) => takeRecording(p.id)],
   'microphone.cancel': ['microphone', (p) => dropRecording(p.id)],
+
+  // ---- The camera: the same, and the plugin gets only the photos the reader takes
+  'camera.open': [
+    'camera',
+    (p, host, options) => {
+      const o = record(options, 'What to take')
+      if (!host.isShown()) throw new Error('A plugin can take photos only while its dialog, panel or page is open')
+      return openCamera(p.id, { title: text(o.title ?? p.manifest!.name, 'title', 60), hint: optional(o.hint, 'hint', 120), most: Math.round(clamp(o.most ?? 1000, 'most', 1, 1000)) }, host.isShown)
+    },
+  ],
+  'camera.next': ['camera', (p) => nextPhoto(p.id)],
 
   // ---- Outside the app: Rust checks these two again (plugins/net.rs, plugins/folder.rs)
   fetch: [null, (p, _, ask) => invoke('plugin_fetch', { id: p.id, ask })],

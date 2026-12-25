@@ -23,5 +23,8 @@
 	<!-- Said by the system when a plugin that records, such as voice notes, first does. -->
 	<key>NSMicrophoneUsageDescription</key>
 	<string>To record voice notes, when you press record.</string>
+	<!-- The same for one that takes photos, such as pages of a paper book. -->
+	<key>NSCameraUsageDescription</key>
+	<string>To take photos of the pages of a book, when you scan one.</string>
 </dict>
 </plist>
