@@ -11,7 +11,7 @@
 [![website](https://img.shields.io/badge/website-readaheadnow.com-2d2d2d?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjkiLz48cGF0aCBkPSJNMyAxMmgxOE0xMiAzYzIuNSAyLjcgMy44IDUuNyAzLjggOXMtMS4zIDYuMy0zLjggOWMtMi41LTIuNy0zLjgtNS43LTMuOC05UzkuNSA1LjcgMTIgM3oiLz48L3N2Zz4%3D)](https://readaheadnow.com/)
 [![release](https://img.shields.io/github/v/release/TimurCravtov/Readahead?style=flat-square&color=a4202a&logo=github&logoColor=white)](https://github.com/TimurCravtov/Readahead/releases/latest)
 [![platforms](https://img.shields.io/badge/platforms-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Android%20%C2%B7%20iOS-2d2d2d?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxyZWN0IHg9IjIiIHk9IjQiIHdpZHRoPSIxNCIgaGVpZ2h0PSIxMCIgcng9IjEuNSIvPjxwYXRoIGQ9Ik02IDE4aDZNOSAxNHY0Ii8%2BPHJlY3QgeD0iMTciIHk9IjkiIHdpZHRoPSI1LjUiIGhlaWdodD0iMTEiIHJ4PSIxLjIiLz48L3N2Zz4%3D)](#download)
-[![formats](https://img.shields.io/badge/formats-EPUB%20%C2%B7%20PDF%20%C2%B7%20MOBI%20%C2%B7%20FB2%20%C2%B7%20CBZ-a4202a?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yIDUuNWMzLTEuMyA2LTEuMyAxMCAxIDQtMi4zIDctMi4zIDEwLTFWMTljLTMtMS4zLTYtMS4zLTEwIDEtNC0yLjMtNy0yLjMtMTAtMXoiLz48cGF0aCBkPSJNMTIgNi41VjIwIi8%2BPC9zdmc%2B)](#about)
+[![formats](https://img.shields.io/badge/formats-EPUB%20%C2%B7%20PDF%20%C2%B7%20MOBI%20%C2%B7%20FB2%20%C2%B7%20DjVu%20%C2%B7%20CBZ%20%C2%B7%20CBR-a4202a?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yIDUuNWMzLTEuMyA2LTEuMyAxMCAxIDQtMi4zIDctMi4zIDEwLTFWMTljLTMtMS4zLTYtMS4zLTEwIDEtNC0yLjMtNy0yLjMtMTAtMXoiLz48cGF0aCBkPSJNMTIgNi41VjIwIi8%2BPC9zdmc%2B)](#about)
 [![built with](https://img.shields.io/badge/built%20with-Rust%20%C2%B7%20Tauri%20%C2%B7%20Svelte-2d2d2d?style=flat-square&logo=rust&logoColor=white)](#built-with)
 [![license](https://img.shields.io/badge/license-GPL--3.0-2d2d2d?style=flat-square&logo=gnu&logoColor=white)](LICENSE)
 [![sponsor](https://img.shields.io/badge/sponsor-%E2%9D%A4-a4202a?style=flat-square&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/TimurCravtov)
@@ -62,17 +62,17 @@ Opens the books you have · keeps your place and notes · syncs through Google D
 
 ## About
 
-Readahead is an ebook reader. It opens the books you already have (**EPUB, PDF, MOBI, AZW3, FB2, CBZ comics, plain text,
-Markdown, Word, PowerPoint and spreadsheets**), keeps your place, highlights and bookmarks, and can carry them between your devices. Your library stays on your
+Readahead is an ebook reader. It opens the books you already have (**EPUB, PDF, DjVu, MOBI, AZW3, FB2, CBZ, CBR and CB7 comics,
+plain text, Markdown, Word, RTF, PowerPoint and spreadsheets**), keeps your place, highlights and bookmarks, and can carry them between your devices. Your library stays on your
 own machine unless you turn sync on.
 
 ## Features
 
 - **Library:** covers in a grid or a list, search and sorting, folders, tags, pinned books and Continue reading.
 - **Reading:** pages or scrolling, one or two columns, themes (or your own colours), fonts, spacing and margins, a table of
-  contents, search inside the book, footnotes in a popup and full screen.
+  contents, search inside the book, footnotes in a popup, auto-scroll, taps that do what you choose, and full screen.
 - **Notes:** highlights and underlines in several colours, named bookmarks, and one page with the highlights from all books.
-  PDFs and comics can be bookmarked but not highlighted.
+  Comics, and scans without text, can be bookmarked but not highlighted.
 - **Phones:** swipe to turn pages, pinch to zoom, pull a page down to bookmark it, and share a book to a messenger.
 - **Sync:** Google Drive, a WebDAV server (Nextcloud, a NAS...), or any folder that is already kept in sync; several at once if you like.
 
@@ -181,7 +181,8 @@ Preview it with `npm install && npm run dev` in `website` (http://localhost:4321
 
 [Tauri 2](https://tauri.app) and Rust, [Svelte 5](https://svelte.dev), with
 [foliate-js](https://github.com/johnfactotum/foliate-js) and [pdf.js](https://mozilla.github.io/pdf.js/) for rendering.
-The natural voices for reading aloud run with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) and
+DjVu pages are drawn by [djvu-rs](https://github.com/matyushkin/djvu-rs), and CBR and CB7 comics are unpacked by
+[libarchive](https://www.libarchive.org). The natural voices for reading aloud run with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) and
 [espeak-ng](https://github.com/espeak-ng/espeak-ng); the voices themselves (Supertonic, Kokoro, Piper) are downloaded
 in the app when wanted, each under its own license.
 

@@ -32,7 +32,7 @@ Read EPUB, PDF and more. Highlight, keep notes, track characters, and sync.
 Your way to read anything. Readahead is an ebook reader for Android and Windows. It opens the books you already have, keeps your place, your highlights and your notes, and can carry them between your phone and your computer. No account, no ads.
 
 <b>Reads what you have</b>
-EPUB, PDF, MOBI, AZW3, FB2, CBZ comics, plain text and Markdown, and also Word documents, PowerPoint slides and spreadsheets. Open a book from your files or share it to Readahead from another app. Importing the same book twice never makes a duplicate.
+EPUB, PDF, DjVu, MOBI, AZW3, FB2, CBZ and CBR comics, plain text and Markdown, and also Word and RTF documents, PowerPoint slides and spreadsheets. Open a book from your files or share it to Readahead from another app. Importing the same book twice never makes a duplicate.
 
 <b>A library that is easy to scan</b>
 Covers in a grid or a list, with search, sorting, folders and tags. Continue reading picks up the book you were in with one tap. Each book has its own page: its description, your progress, your notes and its characters.
@@ -120,7 +120,7 @@ Readahead (reserve it in Partner Center first; the listing must use the reserved
 Your way to read anything. Readahead is an ebook reader for Windows and Android. It opens the books you already have, keeps your place, your highlights and your notes, and can carry them between your computer and your phone. No account, no ads.
 
 Reads what you have
-EPUB, PDF, MOBI, AZW3, FB2, CBZ comics, plain text and Markdown, and also Word documents, PowerPoint slides and spreadsheets. Drop files onto the window or pick them from disk. Importing the same book twice never makes a duplicate.
+EPUB, PDF, DjVu, MOBI, AZW3, FB2, CBZ and CBR comics, plain text and Markdown, and also Word and RTF documents, PowerPoint slides and spreadsheets. Drop files onto the window or pick them from disk. Importing the same book twice never makes a duplicate.
 
 A library that is easy to scan
 Covers in a grid or a list, with search, sorting, folders and tags. Continue reading opens the book you were in with one click. Each book has its own page: its description, your progress, your notes and its characters.
@@ -158,7 +158,7 @@ Your way to read anything. An ebook reader for Windows and Android that opens EP
 ### Product features
 
 <!-- field: ms.features, max 200 each, at most 20 -->
-1. Reads EPUB, PDF, MOBI, AZW3, FB2, CBZ comics, text, Markdown, Word, PowerPoint and spreadsheets
+1. Reads EPUB, PDF, DjVu, MOBI, AZW3, FB2, CBZ and CBR comics, text, Markdown, Word, PowerPoint and spreadsheets
 2. A library of covers in a grid or a list, with search, sorting, folders and tags
 3. One page, two pages side by side, or continuous scrolling
 4. Themes (light, dark, sepia and more) or your own colours, fonts, margins and spacing
