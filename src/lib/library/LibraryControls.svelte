@@ -1,17 +1,18 @@
 <script lang="ts">
   import { t } from '../i18n'
-  import { flushSync } from 'svelte'
-  import { ControlsRow, IconButton, PillSelect, SearchBox } from '../ui'
+  import { flushSync, type Snippet } from 'svelte'
+  import { ControlsRow, IconButton, PillSelect } from '../ui'
   import Icon from '../ui/Icon.svelte'
   import Menu from '../ui/Menu.svelte'
   import { bookMenu, menuAction, toggleMenuAtButton } from '../ui/menuState.svelte'
   import { settings } from '../settings/settings.svelte'
   import { isMobile } from '../platform/platform'
   import { viewTransition } from '../ui/viewTransition'
+  import { chooseLibraryView, iconOf, plugins } from '../plugins/plugins.svelte'
   import { SORTS, type Sort, type Layout } from './libraryView'
 
   let {
-    query = $bindable(),
+    search,
     sort = $bindable(),
     layout = $bindable(),
     folderTiles = $bindable(false),
@@ -20,7 +21,8 @@
     onSelect,
     selecting = false,
   }: {
-    query: string
+    /** The search. A phone has it above these (Home). */
+    search?: Snippet
     sort: Sort
     layout: Layout
     /** Folders as tiles with their books' covers, not as chips (FolderBar.svelte). */
@@ -59,12 +61,7 @@
   }
 </script>
 
-{#snippet find()}
-  <SearchBox bind:query label={t('lib.searchLabel')} />
-{/snippet}
-
-<!-- A phone has its search above these (Home). -->
-<ControlsRow search={isMobile ? undefined : find}>
+<ControlsRow {search}>
   <PillSelect bind:value={sort} options={SORTS} label={t('lib.sortBy')} />
   {#snippet tools()}
     {#if onSelect}<IconButton icon="select" size={19} label={selecting ? t('lib.stopSelecting') : t('lib.selectBooks')} pressed={selecting} onclick={onSelect} />{/if}
@@ -84,21 +81,29 @@
         label={layout === 'grid' ? t('lib.asList') : t('lib.asGrid')}
         onclick={switchLayout}
       />
+      {#each plugins.libraryViews as v (`${v.plugin}/${v.id}`)}
+        <IconButton icon={iconOf(v)} size={19} label={v.name} onclick={() => chooseLibraryView(v)} />
+      {/each}
     {/if}
   {/snippet}
 </ControlsRow>
 
 {#if bookMenu.id === 'view'}
   <Menu>
-    {#each [['grid', t('lib.asGrid')], ['list', t('lib.asList')]] as const as [to, name] (to)}
+    {#each [['grid', t('lib.grid')], ['list', t('lib.list')]] as const as [to, name] (to)}
       <button role="menuitemradio" aria-checked={layout === to} onclick={menuAction(() => layout !== to && switchLayout())}>
         <Icon name={to} /> <span>{name}</span> {#if layout === to}<Icon name="check" />{/if}
+      </button>
+    {/each}
+    {#each plugins.libraryViews as v (`${v.plugin}/${v.id}`)}
+      <button role="menuitemradio" aria-checked="false" onclick={menuAction(() => chooseLibraryView(v))}>
+        <Icon name={iconOf(v)} /> <span>{v.name}</span>
       </button>
     {/each}
     {#if hasFolders}
       <hr />
       <button role="menuitemcheckbox" aria-checked={folderTiles} onclick={menuAction(() => (folderTiles = !folderTiles))}>
-        <Icon name="folderTiles" /> <span>{t('lib.folderTiles')}</span> {#if folderTiles}<Icon name="check" />{/if}
+        <Icon name="folderTiles" /> <span>{t('lib.folderCovers')}</span> {#if folderTiles}<Icon name="check" />{/if}
       </button>
     {/if}
   </Menu>
@@ -110,5 +115,7 @@
   .view[aria-expanded='true'] { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
   :global(html.mobile .tools) .view { width: 54px; height: 44px; }
   span { flex: 1; }
-  [aria-checked='true'] > :global(svg) { color: var(--accent); }
+  /* The layout in use is in the accent colour, as in the list beside it; what is on or off has just its tick. */
+  button[role='menuitemradio'][aria-checked='true'][aria-checked] { color: var(--accent); font-weight: 600; }
+  [role='menuitemradio'][aria-checked='true'][aria-checked] > :global(svg), [aria-checked='true'][aria-checked][role] > :global(svg:last-child) { color: var(--accent); }
 </style>

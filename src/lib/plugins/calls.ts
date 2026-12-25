@@ -1,12 +1,13 @@
 import { invoke } from '@tauri-apps/api/core'
 import { emit } from '@tauri-apps/api/event'
 import { listCharacters, deleteCharacter, newCharacter, quotesOf, saveCharacter, type Character } from '../characters/characters'
+import { listFolders } from '../library/folders'
 import { coverUrl, importBytes, listBooks, readBookBytes, readMetadata, SUPPORTED_EXTENSIONS, type Book } from '../library/library'
 import { deleteBookmark, listBookmarks, saveBookmark } from '../reader/bookmarks'
 import { deleteHighlight, HIGHLIGHT_COLORS, listHighlights, saveHighlight, type HighlightColor } from '../reader/highlights'
 import { toBase64 } from './github'
 import { fits, savePluginSettings, valuesOf, type Plugin } from './plugins'
-import { openBook, reading, type Kind } from './reading'
+import { openBook, reading, showBook, type Kind } from './reading'
 import { dropRecording, pauseRecording, recordingNow, startRecording, takeRecording } from './recorder.svelte'
 import type { Sign } from './signs'
 import type { WidgetView } from './widgets'
@@ -16,8 +17,8 @@ import type { WidgetView } from './widgets'
  * what comes through it was written by someone else, so every call checks what it is given.
  */
 
-/** What a plugin can add: a command, a button over selected words, a line in a book's menu, a panel, a page, a widget, signs at words. */
-export type AddedKind = 'command' | 'action' | 'bookAction' | 'panel' | 'page' | 'widget' | 'sign'
+/** What a plugin can add: a command, a button over selected words, a line in a book's menu, a panel, a page, a way to show the library, a widget, signs at words. */
+export type AddedKind = 'command' | 'action' | 'bookAction' | 'panel' | 'page' | 'libraryView' | 'widget' | 'sign'
 
 /** Where something can be used: anywhere, only while a book is open, or only in the library. */
 export type Where = '' | 'book' | 'library'
@@ -93,6 +94,13 @@ const place = (v: unknown): string => {
 const section = (v: unknown): number => {
   if (!Number.isInteger(v) || (v as number) < 0) throw new TypeError('section must be the number of the chapter the passage is in')
   return v as number
+}
+
+const cacheKey = (v: unknown): string => {
+  const k = filled(v, 'The key', 120)
+  if (!/^[A-Za-z0-9._-]+$/.test(k) || k.startsWith('.') || k.endsWith('.') || k.includes('..'))
+    throw new TypeError('The cache key can use only letters, digits, ., _ and -')
+  return k
 }
 
 async function bookOf(id: unknown): Promise<Book> {
@@ -201,6 +209,7 @@ const bookFor = (b: Book) => ({
   totalPages: b.totalPages,
   read: b.read,
   tags: [...b.tags],
+  folder: b.folderId,
   ...b.details,
 })
 export type PluginBook = ReturnType<typeof bookFor>
@@ -247,6 +256,8 @@ const calls: Record<string, Call> = {
   'page.remove': [null, (_, host, id: string) => host.remove('page', id)],
   'page.show': [null, (_, host, id: string, given) => host.showPage(id, true, given)],
   'page.hide': [null, (_, host, id: string) => host.showPage(id, false)],
+  'libraryView.add': [null, (_, host, about) => host.add('libraryView', thing(about))],
+  'libraryView.remove': [null, (_, host, id: string) => host.remove('libraryView', id)],
   'widget.add': [null, (_, host, about) => host.add('widget', thing(about))],
   'widget.remove': [null, (_, host, id: string) => host.remove('widget', id)],
   'widget.draw': [null, (_, host, id: string, view) => host.drawWidget(id, view == null ? null : widgetView(view))],
@@ -313,10 +324,42 @@ const calls: Record<string, Call> = {
       await emit('plugin-items', { id: p.id, from: here })
     },
   ],
+  'cache.list': [null, (p) => invoke<{ key: string; size: number }[]>('plugin_cache_list', { id: p.id })],
+  'cache.get': [
+    null,
+    async (p, _, key) => {
+      try {
+        return new Uint8Array(await invoke<ArrayBuffer>('plugin_cache_get', { id: p.id, key: cacheKey(key) }))
+      } catch (e) {
+        if (String(e) === 'NOT_FOUND') return null
+        throw e
+      }
+    },
+  ],
+  'cache.set': [
+    null,
+    async (p, _, key, bytes: unknown) => {
+      if (!(bytes instanceof Uint8Array)) throw new TypeError('The value must be a Uint8Array')
+      const k = cacheKey(key)
+      await invoke('plugin_cache_set', bytes.slice(), { headers: { 'x-plugin-id': p.id, 'x-cache-key': k } })
+    },
+  ],
+  'cache.remove': [null, (p, _, key) => invoke('plugin_cache_remove', { id: p.id, key: cacheKey(key) })],
+  'cache.fetch': [
+    null,
+    (p, _, key, url, sha256) =>
+      invoke<{ key: string; size: number }>('plugin_cache_fetch', {
+        id: p.id,
+        key: cacheKey(key),
+        url: text(url, 'The URL', 4000),
+        sha256: sha256 == null ? null : text(sha256, 'sha256', 128),
+      }),
+  ],
 
   // ---- The library
   'library.books': ['library:read', async () => (await listBooks()).map(bookFor)],
   'library.book': ['library:read', async (_p, _h, id) => bookFor(await bookOf(id))],
+  'library.folders': ['library:read', async () => (await listFolders()).map(({ id, name, parentId }) => ({ id, name, parent: parentId }))],
   'library.cover': [
     'library:read',
     async (_p, _h, id) => {
@@ -332,6 +375,14 @@ const calls: Record<string, Call> = {
       const at = cfi == null ? null : place(cfi)
       host.stepAside()
       await openBook(book, at)
+    },
+  ],
+  'library.show': [
+    'library:read',
+    async (_p, host, id) => {
+      const book = await bookOf(id)
+      host.stepAside()
+      showBook(book)
     },
   ],
 

@@ -36,41 +36,37 @@ pub(super) fn meta_set(db: &Connection, key: &str, value: Option<&str>) -> Resul
 
 /// Secrets (the Google refresh token and client secret, WebDAV passwords) go to the OS credential store on a
 /// computer. Phones have no such store the app can reach, so there they are kept in the
-/// app's private database (which other apps cannot read).
-#[cfg(desktop)]
-pub(super) fn secret_get(_lib: &Library, name: &str) -> Option<String> {
-    keyring::Entry::new(KEYRING_SERVICE, name).ok()?.get_password().ok()
-}
-
-#[cfg(desktop)]
-pub(super) fn secret_set(_lib: &Library, name: &str, value: &str) -> Result<(), String> {
-    keyring::Entry::new(KEYRING_SERVICE, name)
-        .map_err(err)?
-        .set_password(value)
-        .map_err(|e| format!("Could not save to the system credential store: {e}"))
-}
-
-#[cfg(desktop)]
-pub(super) fn secret_clear(_lib: &Library, name: &str) {
-    if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, name) {
-        let _ = entry.delete_credential();
-    }
-}
-
-#[cfg(mobile)]
+/// app's private database (which other apps cannot read). The portable app keeps them in its database too, so that they
+/// move with it and nothing of it stays on the computer: whoever has its folder has them.
 pub(super) fn secret_get(lib: &Library, name: &str) -> Option<String> {
+    #[cfg(desktop)]
+    if !crate::portable::on() {
+        return keyring::Entry::new(KEYRING_SERVICE, name).ok()?.get_password().ok();
+    }
     let db = lib.db.lock().ok()?;
     meta_get(&db, &format!("secret.{name}"))
 }
 
-#[cfg(mobile)]
 pub(super) fn secret_set(lib: &Library, name: &str, value: &str) -> Result<(), String> {
+    #[cfg(desktop)]
+    if !crate::portable::on() {
+        return keyring::Entry::new(KEYRING_SERVICE, name)
+            .map_err(err)?
+            .set_password(value)
+            .map_err(|e| format!("Could not save to the system credential store: {e}"));
+    }
     let db = lib.db()?;
     meta_set(&db, &format!("secret.{name}"), Some(value))
 }
 
-#[cfg(mobile)]
 pub(super) fn secret_clear(lib: &Library, name: &str) {
+    #[cfg(desktop)]
+    if !crate::portable::on() {
+        if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, name) {
+            let _ = entry.delete_credential();
+        }
+        return;
+    }
     if let Ok(db) = lib.db.lock() {
         let _ = meta_set(&db, &format!("secret.{name}"), None);
     }

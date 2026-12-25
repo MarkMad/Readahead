@@ -42,6 +42,9 @@ interface Left {
   /** How far through the chapter the page is, 0..1. */
   chapterShare: number | null
 }
+/** Of a chapter or a book that is read aloud, in seconds. */
+export interface VoiceTime { at: number; of: number }
+
 const NOTHING: Left = { chapterPages: null, bookPages: null, chapterLetters: null, bookLetters: null, chapterShare: null }
 
 // A pace outside these (letters a second) is leafing through, or a book left open.
@@ -55,8 +58,8 @@ export function createReadingLeft(opts: {
   getScreens: () => ScreenPages | null
 }) {
   let left = $state.raw<Left>(NOTHING)
-  /** What the voice has left to say, and how fast it goes. */
-  let voice = $state.raw<{ chapter: number; book: number; pace: Pace } | null>(null)
+  /** What the voice has left to say, what comes before that in the chapter and in the book, and how fast it goes. */
+  let voice = $state.raw<{ chapter: number; book: number; chapterSaid: number; bookSaid: number; pace: Pace } | null>(null)
   /** The letters and words of what has been read aloud in this book, for how long its words are. */
   let heard = $state.raw({ letters: 0, words: 0 })
   let heardLast = ''
@@ -137,7 +140,7 @@ export function createReadingLeft(opts: {
    * The sections on screen that have loaded. While the next one loads, foliate already lists it as open, with an empty
    * page: counting that would lose the chapters that begin in it.
    */
-  const contents = () => (opts.getView()?.renderer.getContents?.() ?? []).filter((c) => c.doc && loaded.get(c.doc) === c.index)
+  const contents = () => (opts.getView()?.renderer.getContents?.() ?? []).filter((c) => c.doc && c.index !== undefined && loaded.get(c.doc) === c.index)
 
   /** Letters a byte of this book makes; 0 when it has no text (a comic, a scanned PDF). */
   function lettersPerByte(): number {
@@ -311,9 +314,17 @@ export function createReadingLeft(opts: {
       if (!doc || index === undefined) return
       read(index, doc)
       const here: Place = { index, at: lettersBefore(doc, range.startContainer, range.startOffset) }
-      const next = starts.find((s) => s.index > index || (s.index === index && (s.at ?? 0) > here.at))
+      const after = starts.findIndex((s) => s.index > index || (s.index === index && (s.at ?? 0) > here.at))
+      const next = after < 0 ? undefined : starts[after]
+      const current = starts[(after < 0 ? starts.length : after) - 1]
       if (next?.at === null) peek(next.index)
-      voice = { chapter: between(here, next ? { index: next.index, at: next.at ?? 0 } : null), book: between(here, null), pace }
+      voice = {
+        chapter: between(here, next ? { index: next.index, at: next.at ?? 0 } : null),
+        book: between(here, null),
+        chapterSaid: between({ index: current?.index ?? 0, at: current?.at ?? 0 }, here),
+        bookSaid: between({ index: 0, at: 0 }, here),
+        pace,
+      }
     },
     stopListening: () => void (voice = null),
     /** How many words a minute the voice says at `rate`, to the nearest five; null when none is reading. */
@@ -342,6 +353,13 @@ export function createReadingLeft(opts: {
       if (!voice) return null
       const perSecond = voice.pace.perSecond * settings.speechRate
       return { chapter: minutes(voice.chapter, perSecond) ?? 0, book: minutes(voice.book, perSecond) ?? 0 }
+    },
+    /** How far into the chapter or the book (`settings.aloudTime`) the voice is, and how long that takes it, in seconds. */
+    get voiceTime(): VoiceTime | null {
+      if (!voice) return null
+      const perSecond = voice.pace.perSecond * settings.speechRate
+      const [said, toSay] = settings.aloudTime === 'book' ? [voice.bookSaid, voice.book] : [voice.chapterSaid, voice.chapter]
+      return { at: said / perSecond, of: (said + toSay) / perSecond }
     },
   }
 }

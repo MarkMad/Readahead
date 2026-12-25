@@ -7,6 +7,7 @@
   import Dialog from '../ui/Dialog.svelte'
   import { isMobile } from '../platform/platform'
   import type { Book } from '../library/library'
+  import { forgetText } from '../library/bookText'
   import CodeEditor from './CodeEditor.svelte'
   import BookToolbar from './BookToolbar.svelte'
   import {
@@ -1097,6 +1098,7 @@
     saving = true
     try {
       await invoke('replace_book_file', bytes, { headers: { 'x-book-id': book.id } })
+      forgetText(book.id)
       originals = new Map(ebook.files.map((f) => [f.path, f.text ?? '']))
       if (bookFile && frame?.contentDocument?.body) {
         const savedText = bookFile.text ?? ''
@@ -1599,7 +1601,7 @@
               <span class="where">
                 <span class="where-name">{nameOf(chapters[at]!)}</span>
                 <small>
-                  {#if chapters.length > 1}{t('editor.chapterOf', { n: at + 1, total: chapters.length })} · {/if}{t('editor.wordCount', { n: chapterWords.toLocaleString() })}
+                  {#if chapters.length > 1}{t('editor.chapterOf', { n: at + 1, total: chapters.length })}{' · '}{/if}{t('editor.wordCount', { n: chapterWords.toLocaleString() })}
                 </small>
               </span>
               {#if chapters.length > 1}

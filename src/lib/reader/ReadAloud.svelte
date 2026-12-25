@@ -7,22 +7,28 @@
   import AloudPill, { formatRate } from './AloudPill.svelte'
   import SpeedPanel from './SpeedPanel.svelte'
   import { speaker, baseLang, speaks, type Voice } from './speech'
-  import { cleanSpeechText, detectLangFromText, normalizeLang, shouldMergeWithNext } from './speechText'
+  import { cleanSpeechText, detectLangFromText, LINE_END, normalizeLang, shouldMergeWithNext } from './speechText'
   import { voicesHere } from './voices.svelte'
   import PillSelect from '../ui/PillSelect.svelte'
   import { settings, updateSettings, SPEECH_RATE, SPEECH_PITCH } from '../settings/settings.svelte'
   import { isMobile } from '../platform/platform'
   import { userActive } from '../platform/keepAwake'
+  import { hasPhonePlayer, phonePlayer } from '../platform/phonePlayer'
   import { ALOUD_MARK, ALOUD_STRENGTH, paintAloud } from './aloudMark'
   import { voicePace, type Pace } from './pace.svelte'
   import { letters } from './textIndex'
   import type { FoliateView } from '../formats/foliate'
+  import type { Book } from '../library/library'
+  import type { VoiceTime } from './readingLeft.svelte'
 
   // Reading the book aloud from the page that is open: a paragraph at a time, the sentence being said marked and kept
   // in view, on into the next chapter. foliate's TTS (vendor/foliate-js/tts.js) splits a chapter into paragraphs and
   // sentences; speech.ts says them.
   let {
     view,
+    book,
+    chapter,
+    time,
     startAt = null,
     onClose,
     onSwitch,
@@ -30,6 +36,11 @@
     wordsAt,
   }: {
     view: FoliateView
+    book: Book
+    /** The chapter on screen. */
+    chapter: string
+    /** How far into it, or into the book, the voice is. */
+    time: VoiceTime | null
     startAt?: Range | null
     onClose: () => void
     /** A narrated book (EPUB 3 media overlays): go back to its recording, from the sentence being said. */
@@ -83,9 +94,11 @@
   )
 
   /** Mark the sentence being said, and bring it into view when the voice has gone past the page. */
-  function highlight(range: Range) {
-    saying = range
-    onPlace?.(range, pace(), lines.map((l) => l.text).join(' '))
+  function highlight(said: Range) {
+    saying = said
+    onPlace?.(said, pace(), lines.map((l) => l.text).join(' '))
+    // A PDF page cropped to two areas is open twice: the mark goes where the words are to be seen.
+    const range = view.renderer.inSight?.(said) ?? said
     const win = range.startContainer.ownerDocument?.defaultView as (Window & typeof globalThis) | null
     if (!win?.CSS?.highlights) return
     if (marked && marked !== win) (marked as Window & typeof globalThis).CSS.highlights.delete(MARK)
@@ -152,6 +165,7 @@
       if (top >= box.top - 2 && f.top + r.bottom * sy <= box.bottom + 2 && left >= box.left - 2 && left < box.right) return
     }
     if (view.renderer.scrollToAnchor) void view.renderer.scrollToAnchor(range)
+    else if (view.renderer.showWords) void view.renderer.showWords(range)
     else void view.renderer.goTo({ index: section })
   }
 
@@ -162,9 +176,10 @@
     marked = null
   }
 
-  /** Get ready to read chapter `index`, as it is on screen now. */
-  function setUp(index: number) {
-    const content = view.renderer.getContents?.().find((c) => c.index === index)
+  /** Get ready to read chapter `index`, as it is on screen now (in `from`, if it is open more than once). */
+  function setUp(index: number, from?: Document | null) {
+    const open = view.renderer.getContents?.().filter((c) => c.index === index)
+    const content = open?.find((c) => c.doc === from) ?? open?.[0]
     if (!content) return false
     doc = content.doc
     section = index
@@ -186,7 +201,8 @@
           if ((child as Element).localName === 'mark') {
             raw.push(current)
             current = { id: '', text: '', mark: (child as Element).getAttribute('name') }
-          } else walk(child)
+          } else if ((child as Element).localName === 'break') current.text += LINE_END
+          else walk(child)
         }
       }
     }
@@ -237,6 +253,11 @@
     if (lines[0]?.mark) tts?.setMark(lines[0].mark)
   }
 
+  function wordsReady(index: number) {
+    const page = view.renderer.getContents?.().find((c) => c.index === index)?.doc?.documentElement
+    return !!page && (!view.book.words || page.dataset.words === 'ready')
+  }
+
   async function nextChapter() {
     const sections = view.book.sections
     let i = section + 1
@@ -246,19 +267,25 @@
       return stop()
     }
     await view.renderer.goTo({ index: i })
-    // A PDF page's text comes a moment after the page.
-    for (let tries = 0; tries < 20 && !setUp(i); tries++) await new Promise((r) => setTimeout(r, 100))
-    if (section !== i) return stop()
+    // A PDF page's words come a moment after the page, a few at a time: reading only those there would skip the rest.
+    // (With the screen off the timers are slow, so the page tells too.)
+    for (let tries = 0; tries < 50 && !wordsReady(i); tries++) {
+      await new Promise((r) => {
+        view.renderer.getContents?.().find((c) => c.index === i)?.doc?.addEventListener('readahead:text', r, { once: true })
+        setTimeout(r, 100)
+      })
+    }
+    if (!setUp(i)) return stop()
     say(tts?.start())
   }
 
   /** Start from the top of the page on screen. */
   function fromPage() {
-    const range = view.lastLocation?.range
+    const range = view.renderer.firstWords ?? view.lastLocation?.range
     const owner = range?.startContainer.ownerDocument
     const content = view.renderer.getContents?.() ?? []
     const here = content.find((c) => c.doc === owner) ?? content[0]
-    if (!here || !setUp(here.index ?? 0)) return null
+    if (!here || !setUp(here.index ?? 0, owner)) return null
     try {
       if (range && range.startContainer.ownerDocument === doc) return tts!.from(range)
     } catch {
@@ -330,7 +357,7 @@
   /** Read from `range` (text picked on the page), whatever was being read. */
   export function readFrom(range: Range) {
     const content = view.renderer.getContents?.().find((c) => c.doc === range.startContainer.ownerDocument)
-    if (!voice || !content || !setUp(content.index ?? 0)) return
+    if (!voice || !content || !setUp(content.index ?? 0, content.doc)) return
     round++
     voice.stop()
     failed = ''
@@ -378,6 +405,12 @@
 
   // The panel over the player: the voice, pitch and sleep timer with the speed, or the speed alone.
   let panel = $state<'all' | 'speed' | null>(null)
+  /** Close the panel over the player; says whether there was one. */
+  export function closePanel() {
+    const open = panel !== null
+    panel = null
+    return open
+  }
   // While a slider is dragged it shows its value; the voice takes it when let go.
   let rateDraft = $state<number | null>(null)
   let pitchDraft = $state<number | null>(null)
@@ -469,7 +502,17 @@
   onDestroy(() => {
     clearInterval(ticking)
     stop()
+    onPhone.close()
   })
+
+  const onPhone = phonePlayer({
+    play: () => playing || play(),
+    pause: () => playing && pause(),
+    previous: () => sentence(-1),
+    next: () => sentence(1),
+    stop: close,
+  })
+  $effect(() => onPhone.show({ book, chapter, time, playing }))
 
   function close() {
     stop()
@@ -483,43 +526,55 @@
       <SpeedPanel onRate={setRate} {wordsAt} />
     {:else if panel && voice}
       <div class="panel" role="group" aria-label={t('aloud.settings')}>
-        <div class="row">
+        <div class="row voice">
           <span class="name">{t('aloud.voice')}</span>
-          <PillSelect value={inUse ?? ''} options={voiceOptions} label={t('aloud.voice')} up wide onchange={setVoice} />
+          <PillSelect value={inUse ?? ''} options={voiceOptions} label={t('aloud.voice')} up row onchange={setVoice} />
         </div>
         {#if !forLang.length}
           <p class="hint">{t('aloud.noVoice', { language: langName(lang) })} {isMobile ? t('aloud.addAndroid') : t('aloud.addWindows')}{voicesHere ? ` ${t('aloud.orDownload')}` : ''}</p>
         {/if}
-
-        <div class="row">
-          <span class="name">{t('aloud.speed')}</span>
+        <div class="slide speed">
+          <button class="name" title={t('set.resetLabel', { label: t('aloud.speed') })} onclick={() => setRate(1)}>{t('aloud.speed')}</button>
+          <button class="value" title={t('set.resetLabel', { label: t('aloud.speed') })} onclick={() => setRate(1)}>{formatRate(rateShown)}</button>
           <input type="range" min={SPEECH_RATE.min} max={SPEECH_RATE.max} step={SPEECH_RATE.step} value={settings.speechRate}
+            style:--fill="{((rateShown - SPEECH_RATE.min) / (SPEECH_RATE.max - SPEECH_RATE.min)) * 100}%"
             oninput={(e) => (rateDraft = +(e.target as HTMLInputElement).value)}
             onchange={(e) => setRate(+(e.target as HTMLInputElement).value)}
             ondblclick={() => setRate(1)} aria-label={t('aloud.speed')} />
-          <span class="value">{formatRate(rateShown)}</span>
         </div>
-
-        <div class="row">
-          <span class="name">{t('aloud.pitch')}</span>
+        <div class="slide pitch">
+          <button class="name" title={t('set.resetLabel', { label: t('aloud.pitch') })} onclick={() => setPitch(1)}>{t('aloud.pitch')}</button>
+          <button class="value" title={t('set.resetLabel', { label: t('aloud.pitch') })} onclick={() => setPitch(1)}>{fmtPitch(pitchShown)}</button>
           <input type="range" min={SPEECH_PITCH.min} max={SPEECH_PITCH.max} step={SPEECH_PITCH.step} value={settings.speechPitch}
+            style:--fill="{((pitchShown - SPEECH_PITCH.min) / (SPEECH_PITCH.max - SPEECH_PITCH.min)) * 100}%"
             oninput={(e) => (pitchDraft = +(e.target as HTMLInputElement).value)}
             onchange={(e) => setPitch(+(e.target as HTMLInputElement).value)}
             ondblclick={() => setPitch(1)} aria-label={t('aloud.pitch')} />
-          <span class="value">{fmtPitch(pitchShown)}</span>
         </div>
-
-        <div class="row">
-          <span class="name">{t('aloud.sleep')}</span>
+        <div class="row sleeps">
+          <span class="name">{t('aloud.sleepTimer')}</span>
           <PillSelect
             value={String(SLEEP.findIndex((o) => o.id === sleep))}
             options={SLEEP.map((o, i) => ({ id: String(i), label: o.label }))}
             label={t('aloud.sleepTimer')}
             up
-            wide
+            row
             onchange={(i) => setSleep(SLEEP[+i]!.id)}
           />
         </div>
+        {#if hasPhonePlayer}
+          <div class="row time">
+            <span class="name">{t('aloud.time')}</span>
+            <PillSelect
+              value={settings.aloudTime}
+              options={[{ id: 'chapter', label: t('aloud.timeChapter') }, { id: 'book', label: t('aloud.timeBook') }]}
+              label={t('aloud.time')}
+              up
+              row
+              onchange={(id) => updateSettings({ aloudTime: id === 'book' ? 'book' : 'chapter' })}
+            />
+          </div>
+        {/if}
       </div>
     {/if}
   {/snippet}
@@ -546,11 +601,11 @@
 </AloudPill>
 
 <style>
+  /* Rows as wide as the panel, what they are on the left and how it is set on the right, as in a phone's own menus. */
   .panel {
-    background: var(--bg); border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
-    box-shadow: 0 8px 30px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.12);
-    width: min(21rem, calc(100vw - 1.5rem)); box-sizing: border-box; padding: 0.75rem 0.9rem; border-radius: 16px;
-    display: flex; flex-direction: column; gap: 0.55rem;
+    background: var(--surface); border: 1px solid var(--edge);
+    width: min(21rem, calc(100vw - 1.5rem)); box-sizing: border-box; padding: 0.4rem 0; border-radius: 16px;
+    display: flex; flex-direction: column;
     animation: rise 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   @keyframes rise { from { opacity: 0; translate: 0 12px; } }
@@ -558,9 +613,28 @@
   .sleep { padding: 0 0.3rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .note { padding: 0 0.6rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  .row { display: flex; align-items: center; gap: 0.5rem; }
-  .name { width: 3rem; flex-shrink: 0; color: var(--muted); }
-  .value { min-width: 3.2rem; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
-  .row input[type='range'] { flex: 1; min-width: 0; accent-color: var(--accent); }
-  .hint { margin: 0; color: var(--muted); font-size: 0.8rem; }
+  .row, .slide { --inset: 1rem; padding: 0 var(--inset); }
+  .row { position: relative; display: flex; align-items: center; gap: 0.8rem; min-height: 38px; }
+  .row .name { flex-shrink: 0; }
+  .slide { display: grid; grid-template-columns: auto 1fr; align-items: center; padding-bottom: 0.3rem; }
+  .slide input { grid-column: 1 / -1; width: 100%; min-width: 0; margin: 0; accent-color: var(--accent); }
+  /* Pressed, the speed or the pitch is the voice's own again. */
+  .slide button { min-height: 0; padding: 0.4rem 0 0.1rem; border: none; font: inherit; }
+  .slide .name { text-align: left; }
+  .slide .value { justify-self: end; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .hint { margin: 0; padding: 0 1rem 0.4rem; color: var(--muted); font-size: 0.8rem; }
+
+  :global(html.mobile) .panel { width: min(20rem, calc(100vw - 1.5rem)); border-radius: 24px; font-size: 0.95rem; }
+  :global(html.mobile) .row, :global(html.mobile) .slide { --inset: 1.15rem; }
+  :global(html.mobile) .row { min-height: 42px; }
+  :global(html.mobile) .slide { padding-bottom: 0; }
+  :global(html.mobile) .hint { padding: 0 1.15rem 0.4rem; font-size: 0.85rem; }
+  /* A phone on its side is not high enough for them all under each other. */
+  @media (max-height: 480px) and (min-width: 600px) {
+    .panel { display: grid; grid-template-columns: 1fr 1fr; align-items: center; width: min(40rem, calc(100vw - 1.5rem)); }
+    .sleeps { order: 1; }
+    .slide { order: 2; }
+    .time, .hint { order: 3; grid-column: 1 / -1; }
+    :global(html.mobile) .panel { width: min(38rem, calc(100vw - 1.5rem)); }
+  }
 </style>

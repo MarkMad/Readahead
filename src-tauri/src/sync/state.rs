@@ -71,6 +71,10 @@ pub struct BookState {
     /// Latest time any device removed it. Adding it again later brings it back.
     #[serde(default)]
     pub removed_at: Option<i64>,
+    /// When a device took it out of sync and out of the store; 0 if none did, or it was added again since. The devices
+    /// that have the book keep it, each for itself.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub left_at: i64,
     #[serde(default)]
     pub progress: Option<ProgressState>,
     #[serde(default)]
@@ -186,6 +190,16 @@ impl BookState {
     pub fn is_removed(&self) -> bool {
         self.removed_at.is_some_and(|r| r >= self.added_at)
     }
+
+    /// Taken out of sync more recently than it was added: no device syncs it, and those that have it keep it.
+    pub fn has_left(&self) -> bool {
+        self.left_at > 0 && self.left_at >= self.added_at && !self.is_removed()
+    }
+
+    /// Nothing of it should be stored, for either reason.
+    pub fn is_gone(&self) -> bool {
+        self.is_removed() || self.has_left()
+    }
 }
 
 /// Something with an address (`cfi`) and a time it last changed.
@@ -288,6 +302,16 @@ fn merge_folders(
 }
 
 pub fn merge_book(a: &BookState, b: &BookState, now: i64) -> BookState {
+    let added_at = a.added_at.max(b.added_at);
+    let removed_at = a.removed_at.max(b.removed_at);
+    // Forgotten once the book is added again.
+    let left_at = Some(a.left_at.max(b.left_at)).filter(|&at| at >= added_at).unwrap_or(0);
+    let gone = BookState { added_at, removed_at, left_at, ..Default::default() };
+    if gone.has_left() {
+        // Its title, notes and the rest leave the document too. Each device has its own.
+        return gone;
+    }
+
     // The most recently read position wins.
     let progress = match (&a.progress, &b.progress) {
         (Some(x), Some(y)) => Some(if y.last_read_at > x.last_read_at { y } else { x }.clone()),
@@ -361,8 +385,9 @@ pub fn merge_book(a: &BookState, b: &BookState, now: i64) -> BookState {
         cover: if b.cover_at > a.cover_at { b.cover.clone() } else { a.cover.clone() },
         cover_at: a.cover_at.max(b.cover_at),
         format: prefer(&a.format, &b.format),
-        added_at: a.added_at.max(b.added_at),
-        removed_at: a.removed_at.max(b.removed_at),
+        added_at,
+        removed_at,
+        left_at,
         progress,
         highlights,
         bookmarks,
@@ -549,6 +574,36 @@ mod tests {
         assert!(merge_book(&kept, &removed, 1000).is_removed());
         let readded = BookState { added_at: 12, ..Default::default() };
         assert!(!merge_book(&removed, &readded, 1000).is_removed());
+    }
+
+    #[test]
+    fn a_book_that_left_sync_takes_its_notes_along_until_it_is_added_again() {
+        let full = BookState {
+            title: "Secret".into(),
+            added_at: 5,
+            progress: progress(6, "x"),
+            ..book(vec![hl("a", "yellow", 5)], vec![])
+        };
+        let left = BookState { left_at: 9, ..Default::default() };
+        let m = merge_book(&full, &left, 1000);
+        assert_eq!(m, BookState { added_at: 5, left_at: 9, ..Default::default() });
+        assert!(m.has_left() && !m.is_removed());
+        assert_eq!(m, merge_book(&left, &full, 1000));
+        assert_eq!(m, merge_book(&m, &full, 1000), "a device that has not heard of it changes nothing");
+
+        // Added again later: back with everything, and that it had left is forgotten.
+        let again = BookState { added_at: 12, ..full.clone() };
+        let m = merge_book(&m, &again, 1000);
+        assert_eq!((m.has_left(), m.left_at, m.highlights.len()), (false, 0, 1));
+        assert_eq!(m, merge_book(&m, &left, 1000));
+
+        // A removal still counts as one, whichever came first.
+        let removed = BookState { removed_at: Some(7), ..full };
+        let m = merge_book(&removed, &left, 1000);
+        assert!(m.is_removed() && !m.has_left() && m.is_gone());
+        let old: BookState = serde_json::from_str(r#"{"title":"Old","addedAt":0}"#).unwrap();
+        assert!(!old.is_gone(), "a document from before this still reads");
+        assert!(!serde_json::to_string(&old).unwrap().contains("leftAt"));
     }
 
     #[test]

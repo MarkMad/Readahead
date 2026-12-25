@@ -113,8 +113,8 @@
   <button class="tool txt" class:on={format.italic} aria-pressed={format.italic} title="{t('editor.italic')} (Ctrl+I)" aria-label={t('editor.italic')} onmousedown={keepFocus} onclick={() => onInline('italic')}><em>I</em></button>
   <button class="tool txt" class:on={format.underline} aria-pressed={format.underline} title="{t('editor.underline')} (Ctrl+U)" aria-label={t('editor.underline')} onmousedown={keepFocus} onclick={() => onInline('underline')}><u>U</u></button>
   <button class="tool txt" class:on={format.strike} aria-pressed={format.strike} title={t('editor.strike')} aria-label={t('editor.strike')} onmousedown={keepFocus} onclick={() => onInline('strike')}><s>S</s></button>
-  <button class="tool txt small" class:on={format.sup} aria-pressed={format.sup} title={t('editor.superscript')} aria-label={t('editor.superscript')} onmousedown={keepFocus} onclick={() => onInline('sup')}>x<sup>2</sup></button>
-  <button class="tool txt small" class:on={format.sub} aria-pressed={format.sub} title={t('editor.subscript')} aria-label={t('editor.subscript')} onmousedown={keepFocus} onclick={() => onInline('sub')}>x<sub>2</sub></button>
+  <button class="tool txt small" class:on={format.sup} aria-pressed={format.sup} title={t('editor.superscript')} aria-label={t('editor.superscript')} onmousedown={keepFocus} onclick={() => onInline('sup')}><span>x<sup>2</sup></span></button>
+  <button class="tool txt small" class:on={format.sub} aria-pressed={format.sub} title={t('editor.subscript')} aria-label={t('editor.subscript')} onmousedown={keepFocus} onclick={() => onInline('sub')}><span>x<sub>2</sub></span></button>
   <button class="tool" title={t('editor.clearFormat')} aria-label={t('editor.clearFormat')} onmousedown={keepFocus} onclick={() => onInline('clear')}><Icon name="clearFormat" size={16} /></button>
 
   <span class="sep" aria-hidden="true"></span>

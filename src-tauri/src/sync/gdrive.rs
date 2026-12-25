@@ -1,6 +1,8 @@
 //! Google Drive REST client implementing `Provider`.
 
-#[cfg(mobile)]
+#[cfg(target_os = "ios")]
+pub use super::gdrive_oauth::close_sign_in_page;
+#[cfg(target_os = "android")]
 pub use super::gdrive_oauth::set_in_front;
 pub use super::gdrive_oauth::{authorize, cancel_sign_in};
 
@@ -347,6 +349,7 @@ fn mime_of(name: &str) -> &'static str {
         "epub" => "application/epub+zip",
         "pdf" => "application/pdf",
         "txt" => "text/plain",
+        "rtf" => "application/rtf",
         "csv" => "text/csv",
         "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
@@ -357,7 +360,10 @@ fn mime_of(name: &str) -> &'static str {
         "webp" => "image/webp",
         "gif" => "image/gif",
         "svg" => "image/svg+xml",
+        "djvu" | "djv" => "image/vnd.djvu",
         "cbz" | "fbz" => "application/zip",
+        "cbr" => "application/vnd.rar",
+        "cb7" => "application/x-7z-compressed",
         _ => "application/octet-stream",
     }
 }

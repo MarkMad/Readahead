@@ -44,12 +44,13 @@ export function createBookSearch(opts: {
     if (cfi) drawMark(cfi)
   }
 
-  async function run(q: string) {
+  /** `aim`: the match already gone to, counted once it is found. */
+  async function run(q: string, aim: string | null = null) {
     const v = opts.getView()
     const currentToken = ++token
     results = []
     at = -1
-    markMatch(null)
+    markMatch(aim)
     v?.clearSearch()
     if (!v || q.length < 2) {
       searching = false
@@ -75,6 +76,7 @@ export function createBookSearch(opts: {
           label = `${t('reader.page', { n: to.index + 1 })}${label ? ` · ${label}` : ''}`
         }
         results = [...results, { label, items: item.subitems }]
+        if (aim && at < 0) at = matches.findIndex((m) => m.cfi === aim)
       }
     } catch (err) {
       console.warn('Search failed', err)
@@ -88,6 +90,15 @@ export function createBookSearch(opts: {
     if (q === query && matches.length) return
     query = q
     void run(q)
+  }
+
+  /** The book was opened at this match (from the library's search): the others are found around it. */
+  function goOnFrom(q: string, cfi: string) {
+    opts.onOpen()
+    open = true
+    query = q
+    void run(q, cfi)
+    void showOnPage(cfi)
   }
 
   /** Turning an option on or off searches again for the same words. */
@@ -105,9 +116,19 @@ export function createBookSearch(opts: {
     // The page's text arrives a moment after its picture.
     for (let i = 0; i < 20; i++) {
       const doc = v.renderer.getContents?.().find((c) => c.index === index)?.doc
-      const frame = doc ? frameRect(doc) : null
-      if (doc && frame && doc.querySelector('.textLayer span')) {
-        const r = anchor(doc).getBoundingClientRect()
+      if (doc?.querySelector('.textLayer span')) {
+        let found: Range
+        try {
+          found = anchor(doc)
+        } catch {
+          await sleep(100) // only part of the text is there yet
+          continue
+        }
+        // A page in two areas is open twice: the one with the match on show.
+        const range = v.renderer.inSight?.(found) ?? found
+        const frame = frameRect(range.startContainer.ownerDocument!)
+        if (!frame) return
+        const r = range.getBoundingClientRect()
         const box = v.renderer.getBoundingClientRect()
         const x = frame.left + r.left + r.width / 2
         const y = frame.top + r.top + r.height / 2
@@ -193,6 +214,7 @@ export function createBookSearch(opts: {
       return at
     },
     submit,
+    goOnFrom,
     setOptions,
     goToMatch,
     stepMatch,

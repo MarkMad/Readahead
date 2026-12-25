@@ -5,7 +5,6 @@
     "ogTitle": "Readahead :: Lisez tout, à votre façon",
     "ogDescription": "Une liseuse d'ebooks gratuite pour Windows, Mac, Linux, Android, iPhone et iPad : EPUB, PDF, MOBI et plus, avec surlignages, signets et synchronisation.",
     "ogImageAlt": "Readahead sur deux téléphones : une bibliothèque de romans classiques et une page avec des surlignages",
-    "ogLocale": "fr_FR",
     "ld": [
       {
         "@context": "https://schema.org",
@@ -101,23 +100,32 @@
     "note": "Gratuit et open source. <a href=\"{{repo}}\">Code source sur GitHub</a>"
   },
   "download": {
+    "all": "Tous les téléchargements",
+    "setup": "Installateur",
+    "portable": "Portable (ZIP)",
+    "how": "Comment installer",
     "windows": {
+      "name": "Windows",
       "label": "Télécharger pour Windows",
       "note": "Windows 10 et 11"
     },
     "mac": {
+      "name": "Mac",
       "label": "Télécharger pour Mac",
-      "note": "Apple silicon et Intel"
+      "note": "macOS 13.3 ou plus récent, Apple silicon et Intel"
     },
     "linux": {
+      "name": "Linux",
       "label": "Télécharger pour Linux",
-      "note": "AppImage, 64 bits"
+      "note": "64 bits (x64). Fichiers ARM dans « Toutes les versions »"
     },
     "android": {
+      "name": "Android",
       "label": "Télécharger pour Android",
-      "note": "APK, téléphones 64 bits"
+      "note": "Téléphones et tablettes 64 bits"
     },
     "ios": {
+      "name": "iPhone et iPad",
       "label": "Installer sur iPhone et iPad",
       "note": "Avec AltStore ou SideStore"
     }
@@ -152,14 +160,64 @@
   "web": {
     "label": "Essayer dans le navigateur",
     "short": "Version web",
-    "note": "Rien à installer : votre bibliothèque reste dans le navigateur."
+    "note": "Rien à installer : votre bibliothèque reste dans le navigateur.",
+    "open": "Ouvrir"
   },
-  "or": "ou téléchargez l’application",
   "changelog": {
     "version": "Version",
     "New": "Nouveautés",
     "Improved": "Améliorations",
     "Fixed": "Corrections",
     "note": "La liste des changements est pour l’instant en anglais seulement."
+  },
+  "guides": {
+    "more": "En savoir plus sur Readahead",
+    "pages": {
+      "character-tracker": {
+        "title": "Suivi des personnages dans vos ebooks, gratuit · Readahead",
+        "description": "Vous ne savez plus qui est ce personnage ? Sélectionnez son nom : votre note, ses autres noms, ses répliques. Liseuse gratuite, hors ligne, sans spoilers.",
+        "heading": "Une liseuse qui se souvient de qui est qui",
+        "lead": "Readahead est une liseuse d'ebooks gratuite qui suit les personnages. Sélectionnez un nom et écrivez qui c'est. Quand il revient 200 pages plus loin, sélectionnez-le : votre note s'affiche, sans quitter la page.",
+        "alt": "Un roman ouvert dans Readahead, avec la liste de ses personnages à côté du texte",
+        "link": "Suivre les personnages",
+        "about": "Sélectionnez un nom dans un roman et voyez qui c'est."
+      },
+      "tabs-split-view": {
+        "title": "Liseuse d'ebooks avec onglets et vue partagée · Readahead",
+        "description": "Lisez deux, trois ou quatre livres côte à côte, ou gardez-les dans des onglets, comme dans un navigateur. Un EPUB à côté d'un PDF. Gratuit, sur ordinateur et téléphone.",
+        "heading": "Une liseuse avec des onglets et une vue partagée",
+        "lead": "Readahead est une liseuse d'ebooks gratuite qui garde plusieurs livres ouverts. Affichez-en jusqu'à quatre côte à côte et passez aux autres par des onglets, comme dans un navigateur.",
+        "alt": "Deux livres côte à côte dans Readahead, chaque partie de la fenêtre avec ses propres onglets",
+        "link": "Onglets et vue partagée",
+        "about": "Jusqu'à quatre livres à l'écran, et d'autres dans des onglets."
+      },
+      "pdf-to-epub": {
+        "title": "Convertir un PDF en EPUB avec OCR, hors ligne · Readahead",
+        "description": "Transformez un PDF en EPUB dont le texte s'adapte à l'écran, même un livre scanné. OCR en 11 langues sur votre appareil : aucun envoi, aucune limite, gratuit.",
+        "heading": "Transformer un PDF en EPUB, même scanné",
+        "lead": "Readahead est une liseuse d'ebooks gratuite avec un convertisseur de PDF en EPUB. Il reprend le texte du PDF tel quel, lit les pages scannées par reconnaissance de texte, et fait tout sur votre appareil.",
+        "alt": "Une page d'un PDF dans Readahead et, à côté, le texte qu'elle devient dans l'EPUB",
+        "link": "PDF en EPUB, avec OCR",
+        "about": "Faites d'un PDF ou d'un scan un livre dont le texte s'adapte à l'écran."
+      },
+      "read-aloud": {
+        "title": "Liseuse qui lit vos ebooks à voix haute, gratuite · Readahead",
+        "description": "Écoutez vos livres EPUB, PDF, MOBI et FB2 avec des voix naturelles, hors ligne. Jusqu'à 4x, minuterie de sommeil, chaque phrase surlignée. Gratuit, sans compte.",
+        "heading": "Une liseuse qui lit vos livres à voix haute",
+        "lead": "Readahead est une liseuse d'ebooks gratuite avec synthèse vocale. Elle lit à voix haute les EPUB, les PDF et d'autres livres, et surligne chaque phrase sur la page : écoutez, suivez le texte, ou les deux.",
+        "alt": "Readahead lit un roman à voix haute : la phrase lue est surlignée, avec le lecteur en dessous",
+        "link": "Lecture à voix haute",
+        "about": "Écoutez vos livres avec des voix naturelles, hors ligne."
+      },
+      "readahead-readest-calibre": {
+        "title": "Readahead, Readest ou Calibre : comparaison honnête",
+        "description": "Trois logiciels d'ebooks libres et gratuits comparés : systèmes, prix, formats, lecture à voix haute, synchro, PDF. Les points forts de chacun, et nos retards.",
+        "heading": "Readahead, Readest ou Calibre ?",
+        "lead": "Trois logiciels d'ebooks gratuits, ce que chacun fait le mieux, et ce que le nôtre fait moins bien.",
+        "alt": "",
+        "link": "Readahead, Readest ou Calibre ?",
+        "about": "Ce que chacun fait le mieux, et ce que le nôtre fait moins bien."
+      }
+    }
   }
 }

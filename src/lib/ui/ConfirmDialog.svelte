@@ -72,14 +72,14 @@
     background: rgb(0 0 0 / 0.45); animation: fade 140ms ease-out;
   }
   .dialog {
-    width: 100%; max-width: 400px; padding: 1.35rem 1.35rem 1.15rem; border-radius: 22px; color: var(--fg);
+    width: 100%; max-width: 400px; padding: 1.2rem 1.3rem; border-radius: 12px; color: var(--fg);
     background: color-mix(in srgb, var(--fg) 4%, var(--bg));
-    border: 1px solid color-mix(in srgb, var(--fg) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
     box-shadow: 0 24px 70px rgb(0 0 0 / 0.4); animation: pop 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   h2 { margin: 0 0 0.45rem; font-size: 1.05rem; font-weight: 600; }
   p { margin: 0 0 1.25rem; color: var(--muted); font-size: 0.9rem; line-height: 1.5; overflow-wrap: anywhere; }
-  .buttons { display: flex; justify-content: flex-end; align-items: center; gap: 0.45rem; }
+  .buttons { display: flex; justify-content: flex-end; align-items: center; gap: 0.5rem; }
   /* Stacked: the strongest choice on top, Cancel last. */
   .buttons.stacked { flex-direction: column-reverse; }
   .buttons.stacked button { width: 100%; }
@@ -88,21 +88,18 @@
   .buttons.row .alt:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); }
   .buttons.row .alt.danger:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
 
+  /* As in the other dialogs (Dialog.svelte). */
   button {
-    padding: 0.5rem 1.05rem; border: none; border-radius: 999px; font-size: 0.9rem; font-weight: 500;
-    color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent);
+    min-width: 5.5rem; padding: 0.45rem 1rem; border: none; border-radius: 7px; font-size: 0.9rem;
+    color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent);
   }
-  button:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 12%, transparent); }
+  button:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 13%, transparent); }
   .alt.danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
   .alt.danger:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 18%, transparent); }
-  .confirm {
-    font-weight: 600;
-    color: color-mix(in srgb, var(--accent) 85%, var(--fg));
-    background: color-mix(in srgb, var(--accent) 16%, transparent);
-  }
-  .confirm:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 24%, transparent); }
-  .confirm.danger { color: #fff; background: var(--danger); }
-  .confirm.danger:hover { color: #fff; filter: brightness(1.08); background: var(--danger); }
+  .confirm { font-weight: 600; color: #fff; background: var(--accent); }
+  .confirm.danger { background: var(--danger); }
+  :global(html:not(.mobile)) .confirm:hover { color: #fff; background: var(--accent); filter: brightness(1.08); }
+  :global(html:not(.mobile)) .confirm.danger:hover { background: var(--danger); }
 
   /* A phone's own dialogs: round, the title large, and the choices plain coloured words at the bottom right, never
      filled boxes across the width. Too long for one row, they stand one under the other, still at the right. */
@@ -118,7 +115,7 @@
   :global(html.mobile) .buttons.row .alt { margin-right: auto; }
   :global(html.mobile) button,
   :global(html.mobile) .buttons.stacked button {
-    width: auto; min-height: 44px; padding: 0 0.75rem; border: none; border-radius: 22px; background: none;
+    width: auto; min-width: 0; min-height: 44px; padding: 0 0.75rem; border: none; border-radius: 22px; background: none;
     color: var(--accent); font-size: 0.95rem; font-weight: 600; filter: none;
   }
   :global(html.mobile) .cancel { color: var(--muted); }

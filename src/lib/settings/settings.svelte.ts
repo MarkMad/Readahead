@@ -4,6 +4,8 @@ import { t } from '../i18n'
 import { isMobile } from '../platform/platform'
 import { ALOUD_COLOR } from '../reader/aloudMark'
 import { FOOTER_ITEMS, FOOTER_LINES, type FooterItem, type FooterLine } from '../reader/footerItems'
+import { AUTO_PACE } from '../reader/autoPace'
+import { USUAL_ZONES, cleanZones, type TapZones } from '../reader/tapZones'
 
 export type ThemeName =
   | 'system' | 'light' | 'dark' | 'sepia' | 'book' | 'paper' | 'mint' | 'solarized-light'
@@ -73,6 +75,10 @@ export interface ReaderSettings {
   animations: boolean
   /** Phones: the volume buttons turn pages while reading. */
   volumeKeys: boolean
+  /** What a tap or a click does in each of the nine zones of the page. */
+  tapZones: TapZones
+  /** How fast a book moves that moves by itself, in words a minute. See AUTO_PACE. */
+  autoPace: number
   /** PDF pages with their colours turned over: light words on a dark page. */
   pdfInvert: boolean
   /** How a PDF's pages are laid out. See PDF_LAYOUTS. */
@@ -85,6 +91,8 @@ export interface ReaderSettings {
   pdfGap: number
   pdfRowGap: number
   pdfSides: number
+  /** The white margins of PDF pages are cropped (formats/pdfCrop.ts). A PDF can have areas drawn by hand instead. */
+  pdfTrim: boolean
   /** Keep the screen on while a book is open: for this long without a touch, key or page turn. See KEEP_AWAKE. */
   keepAwake: KeepAwakeName
   /** Reading aloud: how fast, 1 being the voice's own pace. See SPEECH_RATE. */
@@ -93,6 +101,8 @@ export interface ReaderSettings {
   speechPitch: number
   /** Reading aloud: the voice picked for each language ("ru", "en"), by its id. */
   speechVoices: Record<string, string>
+  /** Android: whether the time on the lock screen, while a book is read aloud, is that of the chapter or of the book. */
+  aloudTime: 'chapter' | 'book'
   /** The colour of the sentence being read aloud or narrated, as #rrggbb. */
   aloudColor: string
   /** Phones: chosen Android TTS engine package name ("" for the system default). */
@@ -352,6 +362,8 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   pageTurn: 'normal',
   turnStyle: 'slide',
   volumeKeys: false,
+  tapZones: [...USUAL_ZONES],
+  autoPace: AUTO_PACE.usual,
   pdfInvert: false,
   pdfLayout: 'pages',
   pdfAcross: 2,
@@ -359,10 +371,12 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   pdfGap: 8,
   pdfRowGap: 12,
   pdfSides: 0,
+  pdfTrim: false,
   keepAwake: 'system',
   speechRate: 1,
   speechPitch: 1,
   speechVoices: {},
+  aloudTime: 'chapter',
   aloudColor: ALOUD_COLOR,
   speechEngine: '',
   brightness: null,
@@ -381,13 +395,14 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
 }
 
 /** The settings a PDF can have of its own (pdfSettings.svelte.ts). */
-export type PdfSettings = Pick<ReaderSettings, 'pdfInvert' | 'pdfLayout' | 'pdfAcross' | 'pdfCover' | 'pdfGap' | 'pdfRowGap' | 'pdfSides'>
+export type PdfSettings = Pick<ReaderSettings, 'pdfInvert' | 'pdfLayout' | 'pdfAcross' | 'pdfCover' | 'pdfGap' | 'pdfRowGap' | 'pdfSides' | 'pdfTrim'>
 
 /** Those of `saved`, and the usual one for each that is missing or no longer exists. */
 export function cleanPdf(saved: Partial<PdfSettings>): PdfSettings {
-  const { pdfInvert, pdfLayout, pdfAcross, pdfCover, pdfGap, pdfRowGap, pdfSides } = defaults
-  const s = { pdfInvert, pdfLayout, pdfAcross, pdfCover, pdfGap, pdfRowGap, pdfSides }
+  const { pdfInvert, pdfLayout, pdfAcross, pdfCover, pdfGap, pdfRowGap, pdfSides, pdfTrim } = defaults
+  const s = { pdfInvert, pdfLayout, pdfAcross, pdfCover, pdfGap, pdfRowGap, pdfSides, pdfTrim }
   if (typeof saved.pdfInvert === 'boolean') s.pdfInvert = saved.pdfInvert
+  if (typeof saved.pdfTrim === 'boolean') s.pdfTrim = saved.pdfTrim
   if (PDF_LAYOUTS.some((l) => l.id === saved.pdfLayout)) s.pdfLayout = saved.pdfLayout!
   if (PDF_ACROSS.includes(saved.pdfAcross!)) s.pdfAcross = saved.pdfAcross!
   else if (s.pdfLayout !== 'pages') s.pdfAcross = 1
@@ -426,12 +441,15 @@ function load(): ReaderSettings {
     if (typeof saved.tabs === 'boolean') s.tabs = saved.tabs
     if (typeof saved.animations === 'boolean') s.animations = saved.animations
     if (typeof saved.volumeKeys === 'boolean') s.volumeKeys = saved.volumeKeys
+    s.tapZones = cleanZones(saved.tapZones)
+    s.autoPace = Math.round(clampOrNull(saved.autoPace, AUTO_PACE) ?? AUTO_PACE.usual)
     Object.assign(s, cleanPdf(saved))
     if (KEEP_AWAKE.some((k) => k.id === saved.keepAwake)) s.keepAwake = saved.keepAwake!
     if (PAGE_TURNS.some((p) => p.id === saved.pageTurn)) s.pageTurn = saved.pageTurn!
     if (saved.turnStyle === 'slide' || saved.turnStyle === 'fade') s.turnStyle = saved.turnStyle
     s.speechRate = clampOrNull(saved.speechRate, SPEECH_RATE) ?? 1
     s.speechPitch = clampOrNull(saved.speechPitch, SPEECH_PITCH) ?? 1
+    if (saved.aloudTime === 'book') s.aloudTime = 'book'
     s.brightness = clampOrNull(saved.brightness, BRIGHTNESS)
     const picked = saved.speechVoices
     if (picked && typeof picked === 'object')

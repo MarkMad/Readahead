@@ -1,11 +1,12 @@
 import { t } from '../i18n'
-import { decodeText, esc, makeHtmlBook, type TextBook } from './textbook'
+import { readRtf } from './rtf'
+import { CHAPTER_LINE, decodeText, esc, makeHtmlBook, type TextBook } from './textbook'
 
 /**
- * Word, PowerPoint and spreadsheet files (all but CSV are zips of XML), turned into the kind of book object foliate
- * opens:
+ * Word, RTF, PowerPoint and spreadsheet files (all but RTF and CSV are zips of XML), turned into the kind of book object
+ * foliate opens:
  *
- * - Word: `mammoth` turns it into plain HTML, which reflows like any other book.
+ * - Word: `mammoth` turns it into plain HTML, which reflows like any other book. RTF goes the same way (rtf.ts).
  * - PowerPoint: one fixed page per slide, with its text boxes, pictures, shapes and tables. Charts, diagrams,
  *   animations and fancy effects are not drawn.
  * - Spreadsheets: fixed pages of cells. Formulas show the value the file was saved with.
@@ -14,6 +15,7 @@ import { decodeText, esc, makeHtmlBook, type TextBook } from './textbook'
  */
 export async function makeOfficeBook(bytes: ArrayBuffer, format: string): Promise<TextBook> {
   if (format === 'csv') return sheetBook([{ name: t('fmt.sheet'), rows: parseCsv(decodeText(bytes)) }], {})
+  if (format === 'rtf') return rtfBook(bytes)
   const zip = await openZip(bytes)
   const core = await zip.xml('docProps/core.xml')
   const meta = { title: text(core, 'title'), author: text(core, 'creator') }
@@ -144,6 +146,22 @@ async function wordBook(bytes: ArrayBuffer, meta: Meta): Promise<TextBook> {
     },
   )
   return makeHtmlBook(value, { ...meta, h1IsTitle: true, urls })
+}
+
+// ---- RTF --------------------------------------------------------------------
+
+function rtfBook(bytes: ArrayBuffer): TextBook {
+  const urls: string[] = []
+  const { html, ...meta } = readRtf(new Uint8Array(bytes), (type, data) => {
+    const url = URL.createObjectURL(new Blob([data as BlobPart], { type }))
+    urls.push(url)
+    return url
+  })
+  // Many files have no heading styles: then a line that says "Chapter 3" is one.
+  const chapters = /<h[1-6]/.test(html)
+    ? html
+    : html.replace(/^<p([^>]*)>(.{1,200})<\/p>$/gm, (all, how, inside) => (CHAPTER_LINE.test(inside.replace(/<[^>]*>/g, '').trim()) ? `<h2${how}>${inside}</h2>` : all))
+  return makeHtmlBook(chapters, { ...meta, h1IsTitle: true, urls })
 }
 
 // ---- spreadsheets -----------------------------------------------------------

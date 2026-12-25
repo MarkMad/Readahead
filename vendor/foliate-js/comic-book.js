@@ -1,4 +1,4 @@
-export const makeComicBook = ({ entries, loadBlob, getSize }, file) => {
+export const makeComicBook = ({ entries, loadBlob, getSize }) => {
     const cache = new Map()
     const urls = new Map()
     const load = async name => {
@@ -19,13 +19,15 @@ export const makeComicBook = ({ entries, loadBlob, getSize }, file) => {
     const exts = ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.svg', '.jxl', '.avif']
     const files = entries
         .map(entry => entry.filename)
-        .filter(name => exts.some(ext => name.endsWith(ext)))
+        // Readahead: ".JPG" too, and not the hidden copies a Mac puts beside each file (__MACOSX/._page.jpg).
+        .filter(name => exts.some(ext => name.toLowerCase().endsWith(ext)) && !/(^|\/)(\._|__MACOSX\/)/.test(name))
         .sort(new Intl.Collator([], { numeric: true }).compare)
     if (!files.length) throw new Error('No supported image files in archive')
 
     const book = {}
     book.getCover = () => loadBlob(files[0])
-    book.metadata = { title: file.name }
+    // Readahead: no title. The library's files are named by their id, which became the comic's title.
+    book.metadata = {}
     book.sections = files.map(name => ({
         id: name,
         load: () => load(name),

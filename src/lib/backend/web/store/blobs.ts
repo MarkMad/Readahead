@@ -1,7 +1,7 @@
 // Where the files go: books and covers. In the browser's private file system (OPFS), which keeps them between visits,
 // or, when that is not there, in memory for as long as the page is open.
 
-export type Folder = 'books' | 'covers'
+export type Folder = 'books' | 'covers' | 'plugins'
 
 export interface Blobs {
   /** Whether what is kept here is still there after the page is closed. */
@@ -10,6 +10,7 @@ export interface Blobs {
   write(folder: Folder, name: string, bytes: Uint8Array): Promise<void>
   remove(folder: Folder, name: string): Promise<void>
   exists(folder: Folder, name: string): Promise<boolean>
+  list(folder: Folder): Promise<{ name: string; size: number }[]>
 }
 
 export class MemoryBlobs implements Blobs {
@@ -28,6 +29,12 @@ export class MemoryBlobs implements Blobs {
   }
   async exists(folder: Folder, name: string) {
     return this.files.has(this.key(folder, name))
+  }
+  async list(folder: Folder) {
+    const prefix = `${folder}/`
+    const out: { name: string; size: number }[] = []
+    for (const [k, v] of this.files) if (k.startsWith(prefix)) out.push({ name: k.slice(prefix.length), size: v.length })
+    return out
   }
 }
 
@@ -121,6 +128,23 @@ export class OpfsBlobs implements Blobs {
         if (missing(e)) return false
         throw e
       }
+    })
+  }
+
+  list(folder: Folder) {
+    return this.serial(async () => {
+      const d = (await this.dir(folder)) as FileSystemDirectoryHandle & { entries(): AsyncIterable<[string, FileSystemHandle]> }
+      const out: { name: string; size: number }[] = []
+      for await (const [name, handle] of d.entries()) {
+        if (handle.kind !== 'file') continue
+        try {
+          const file = await (handle as FileSystemFileHandle).getFile()
+          out.push({ name, size: file.size })
+        } catch {
+          // A file removed while listing.
+        }
+      }
+      return out
     })
   }
 }

@@ -180,7 +180,7 @@
   {#if who && onCharacter}
     <button class="who" onclick={onCharacter}>
       <Icon name="person" size={14} />
-      <span><strong>{who.name}</strong>{#if who.about} · {who.about}{/if}</span>
+      <span><strong>{who.name}</strong>{#if who.about}{' · '}{who.about}{/if}</span>
     </button>
   {/if}
   {#if note}<button class="written" onclick={onNote}>{note}</button>{/if}

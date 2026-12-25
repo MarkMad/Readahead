@@ -8,7 +8,7 @@
   import BookActions from './BookActions.svelte'
   import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from '../ui/menuState.svelte'
   import type { TagAction } from './folders'
-  import { coverUrl, languageLabel, readDetails, titleHue, type Book, type FileDetails } from './library'
+  import { coverUrl, isPaged, languageLabel, readDetails, titleHue, type Book, type FileDetails } from './library'
   import { bookSyncInfo, isFinished } from './libraryView'
   import { listBookmarks, type Bookmark } from '../reader/bookmarks'
   import { colorValue, listHighlights, type Highlight } from '../reader/highlights'
@@ -251,7 +251,7 @@
           title={cover ? t('page.holdCover', { action: book.lastReadAt ? t('page.continue') : t('page.read') }) : undefined}
         >
           {#if cover}
-            <img src={cover} alt="" draggable="false" class:page={book.format === 'pdf'} />
+            <img src={cover} alt="" draggable="false" class:page={isPaged(book.format)} />
           {:else}
             <div class="placeholder" style="--h: {hue}">{book.title}</div>
           {/if}

@@ -4,12 +4,9 @@
   import Menu from '../ui/Menu.svelte'
   import { bookMenu, menuAction, openMenuAtPointer, toggleMenuAtButton } from '../ui/menuState.svelte'
   import { booksWithin, childFolders, folderPath, MAX_DEPTH, type Folder } from './folders'
-  import { coverUrl, titleHue, type Book } from './library'
-  import { visibleBooks, type Layout, type Sort } from './libraryView'
+  import { coverUrl, isPaged, titleHue, type Book } from './library'
+  import { tileBooks, type Layout, type Sort } from './libraryView'
   import { pins } from './pins.svelte'
-  import { flushSync } from 'svelte'
-  import { settings } from '../settings/settings.svelte'
-  import { viewTransition } from '../ui/viewTransition'
 
   let {
     folders,
@@ -50,39 +47,7 @@
 
   const path = $derived(folderPath(folders, current))
   const children = $derived(childFolders(folders, current))
-  /** The covers a folder's tile shows: its first books in the shelf's order, those in its subfolders too. */
-  const TILE_COVERS = 4
-  const firstBooks = (folder: Folder) =>
-    visibleBooks(booksWithin(books, folders, folder.id), '', sort, pins.ids).slice(0, TILE_COVERS)
 
-  /**
-   * Open a folder from its tile: the tile's box opens out into the folder's shelf, and each small cover in it grows into
-   * that book's cover there (a view transition, as the grid and list switch in LibraryControls).
-   */
-  function openTile(folder: Folder, box: HTMLElement) {
-    if (!settings.animations) return onGo(folder.id)
-    const minis = [...box.querySelectorAll<HTMLElement>('.mini[data-id]')]
-    const named: HTMLElement[] = []
-    const name = (el: HTMLElement | null, as: string) => {
-      if (!el) return
-      el.style.viewTransitionName = as
-      named.push(el)
-    }
-    name(box, 'folder-open')
-    minis.forEach((m, i) => name(m, `folder-book-${i}`))
-    const clear = () => named.splice(0).forEach((el) => (el.style.viewTransitionName = ''))
-    const playing = viewTransition(() => {
-      flushSync(() => onGo(folder.id))
-      clear()
-      name(document.querySelector<HTMLElement>('.books'), 'folder-open')
-      minis.forEach((m, i) => name(document.querySelector(`article[data-book="${CSS.escape(m.dataset.id!)}"] .cover`), `folder-book-${i}`))
-    })
-    if (!playing) {
-      clear()
-      return onGo(folder.id)
-    }
-    playing.finally(clear)
-  }
 </script>
 
 {#snippet menu(folder: Folder)}
@@ -138,17 +103,17 @@
   <div class="tiles {layout}">
     {#each children as folder (folder.id)}
       {@const count = booksWithin(books, folders, folder.id).length}
-      {@const first = firstBooks(folder)}
+      {@const first = tileBooks(books, folders, folder.id, sort, pins.ids)}
       {@const label = `${folder.name}, ${t('lib.books', { n: count })}`}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="tile" data-drop-folder={folder.id} data-folder-tile oncontextmenu={(e) => openMenuAtPointer(`folder:${folder.id}`, e)}>
-        <button class="box" class:empty={!first.length} onclick={(e) => openTile(folder, e.currentTarget)} title={label} aria-label={label}>
+      <div class="tile" data-folder={folder.id} data-drop-folder={folder.id} data-folder-tile oncontextmenu={(e) => openMenuAtPointer(`folder:${folder.id}`, e)}>
+        <button class="box" class:empty={!first.length} onclick={() => onGo(folder.id)} title={label} aria-label={label}>
           {#if first.length}
             <span class="minis">
               {#each first as book (book.id)}
                 {@const url = coverUrl(book)}
                 <span class="mini" data-id={book.id} style="--h: {titleHue(book.title)}">
-                  {#if url}<img src={url} alt="" loading="lazy" class:page={book.format === 'pdf'} />{/if}
+                  {#if url}<img src={url} alt="" loading="lazy" class:page={isPaged(book.format)} />{/if}
                 </span>
               {/each}
             </span>
@@ -157,7 +122,7 @@
           {/if}
         </button>
         <div class="meta">
-          <button class="name" onclick={(e) => openTile(folder, e.currentTarget.closest('.tile')!.querySelector('.box')!)}>{folder.name}</button>
+          <button class="name" onclick={() => onGo(folder.id)}>{folder.name}</button>
           <div class="row">
             <span class="count">{t('lib.books', { n: count })}</span>
             {@render more(folder)}
@@ -172,7 +137,7 @@
     {#each children as folder (folder.id)}
       {@const count = booksWithin(books, folders, folder.id).length}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="folder" data-drop-folder={folder.id} oncontextmenu={(e) => openMenuAtPointer(`folder:${folder.id}`, e)}>
+      <div class="folder" data-folder={folder.id} data-drop-folder={folder.id} oncontextmenu={(e) => openMenuAtPointer(`folder:${folder.id}`, e)}>
         <button class="open" onclick={() => onGo(folder.id)} title="{folder.name}, {t('lib.books', { n: count })}">
           <Icon name="folder" size={18} />
           <span class="name">{folder.name}</span>
@@ -212,7 +177,7 @@
   .tiles.grid .tile { display: flex; flex-direction: column; gap: 0.6rem; }
   .tiles.list .tile { display: flex; align-items: center; gap: 1rem; padding: 0.6rem; border-radius: 12px; }
   .tiles.list .tile:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); }
-  /* A book dropped on it lands in it (BookDrag.svelte): no ring, the box just grows a little to take it. */
+  /* What is dropped on it lands in it (BookDrag.svelte): no ring, the box just grows a little to take it. */
   .tile:global(.drop-over) { outline: none; }
 
   /* The folder: a tinted box the shape of a cover, holding the covers of up to four of its books, two by two, as a book

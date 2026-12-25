@@ -1,0 +1,32 @@
+---
+// A page about one thing the app does (GUIDES in src/lib/site.ts). Its title and opening are in src/i18n, its text in
+// src/fragments/<lang>/<guide>.html.
+import Base from '../../layouts/Base.astro'
+import Get from '../../components/Get.astro'
+import Guides from '../../components/Guides.astro'
+import Shot from '../../components/Shot.astro'
+import { fragment } from '../../lib/fragments'
+import { GUIDES, langPaths, strings, type Lang } from '../../lib/site'
+
+export const getStaticPaths = () => langPaths().flatMap(({ params }) => GUIDES.map((guide) => ({ params: { ...params, guide: guide.id }, props: { guide } })))
+const lang = Astro.params.lang as Lang
+const { guide } = Astro.props
+const all = strings(lang)
+const t = all.guides.pages[guide.id]
+---
+<Base lang={lang} page={guide.id} title={t.title} description={t.description} social={{ title: t.heading, description: t.description, imageAlt: all.home.ogImageAlt }}>
+  <main class="guide">
+    <h1>{t.heading}</h1>
+    <p class="lead">{t.lead}</p>
+    {guide.shot && (
+      <Get lang={lang} />
+      <figure class="shot">
+        <Shot name={guide.id} alt={t.alt} width={guide.shot[0]} height={guide.shot[1]} first />
+      </figure>
+    )}
+    <Fragment set:html={fragment(lang, guide.id)} />
+    {/* The comparison comes first on its page, and the downloads after it. */}
+    {!guide.shot && <Get lang={lang} />}
+    <Guides lang={lang} here={guide.id} />
+  </main>
+</Base>

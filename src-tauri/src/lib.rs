@@ -13,6 +13,8 @@ mod pictures;
 mod ort_lite;
 mod plugins;
 #[cfg(desktop)]
+mod portable;
+#[cfg(desktop)]
 mod ru_g2p;
 mod sync;
 mod updater;
@@ -46,7 +48,10 @@ fn migrate_old_data(root: &std::path::Path) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let context = tauri::generate_context!();
+    #[allow(unused_mut)]
+    let mut context = tauri::generate_context!();
+    #[cfg(desktop)]
+    portable::set_up(&mut context);
     let builder = tauri::Builder::default();
     // Opening a book while the app runs goes to the window that is there. The app is told apart by its identifier, so
     // a development build with the real app's (not Readahead Dev's) would hand itself to the installed app: not then.
@@ -99,6 +104,10 @@ pub fn run() {
     builder
         .setup(|app| {
             let root = app.path().app_data_dir()?;
+            #[cfg(desktop)]
+            if portable::on() {
+                app.asset_protocol_scope().allow_directory(root.join("covers"), false)?;
+            }
             migrate_old_data(&root);
             app.manage(library::Library::open(root)?);
             #[cfg(desktop)]
@@ -182,6 +191,11 @@ pub fn run() {
             plugins::plugins_elsewhere,
             plugins::plugin_stamp,
             plugins::plugin_fetch,
+            plugins::plugin_cache_list,
+            plugins::plugin_cache_get,
+            plugins::plugin_cache_set,
+            plugins::plugin_cache_remove,
+            plugins::plugin_cache_fetch,
             plugins::plugin_choose_folder,
             plugins::plugin_folder_write,
             plugins::plugin_folder_read,
@@ -215,9 +229,14 @@ pub fn run() {
             #[cfg(any(target_os = "macos", target_os = "ios"))]
             if let tauri::RunEvent::Opened { urls } = &_event {
                 opened::handed_over(_app, urls);
+                // The link on the last page of the Google sign-in, which is over the app.
+                #[cfg(target_os = "ios")]
+                if urls.iter().any(|url| url.scheme() == "readahead") {
+                    sync::gdrive::close_sign_in_page(_app);
+                }
             }
-            // Phones: the Google sign-in needs to know when the app is back in front (see gdrive::IN_FRONT).
-            #[cfg(mobile)]
+            // Android: the Google sign-in needs to know when the app is back in front (see gdrive::IN_FRONT).
+            #[cfg(target_os = "android")]
             if let tauri::RunEvent::WindowEvent { event, .. } = &_event {
                 match event {
                     tauri::WindowEvent::Suspended => sync::gdrive::set_in_front(false),

@@ -50,11 +50,19 @@ const FORMATS: Record<string, string> = {
   'application/x-zip-compressed-fb2': 'fbz',
   'application/x-cbz': 'cbz',
   'application/vnd.comicbook+zip': 'cbz',
+  'application/x-cbr': 'cbr',
+  'application/vnd.comicbook-rar': 'cbr',
+  'application/x-cb7': 'cb7',
   'application/pdf': 'pdf',
+  'image/vnd.djvu': 'djvu',
+  'image/x-djvu': 'djvu',
+  'image/x.djvu': 'djvu',
+  'application/rtf': 'rtf',
+  'text/rtf': 'rtf',
   'text/plain': 'txt',
 }
 /** Which to take when a book comes in several. */
-const PREFERRED = ['epub', 'azw3', 'mobi', 'fb2', 'fbz', 'cbz', 'pdf', 'txt']
+const PREFERRED = ['epub', 'azw3', 'mobi', 'fb2', 'fbz', 'cbz', 'cbr', 'cb7', 'pdf', 'djvu', 'rtf', 'txt']
 const ACQUIRE = 'http://opds-spec.org/acquisition'
 
 // The parsed documents are loosely shaped: OPDS 2 allows strings, objects or lists in most places.

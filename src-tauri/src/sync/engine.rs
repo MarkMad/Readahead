@@ -253,7 +253,7 @@ async fn download_book(
         ],
     )
     .map_err(err)?;
-    db.execute("DELETE FROM tombstones WHERE book_id = ?1 AND kind = 'book'", [id])
+    db.execute("DELETE FROM tombstones WHERE book_id = ?1 AND kind IN ('book', 'left')", [id])
         .map_err(err)?;
     if at > 0 {
         db.execute("UPDATE books SET file_at = ?2, file_stored_at = ?2 WHERE id = ?1", params![id, at])
@@ -300,7 +300,7 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
         (local_books(&db)?, excluded)
     };
     for (id, book) in &merged.books {
-        if book.is_removed() || have.contains_key(id) || excluded.contains(id) || book.format.is_empty() {
+        if book.is_gone() || have.contains_key(id) || excluded.contains(id) || book.format.is_empty() {
             continue;
         }
         let Some(orig_name) = find_book_blob(&books_blobs, id, &book.format) else {
@@ -321,6 +321,12 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
             }
         }
     }
+    // And those another device took out of sync: this one keeps its copy, for itself.
+    for (id, book) in &merged.books {
+        if book.has_left() && have.get(id).is_some_and(|b| b.enabled) && lib.leave_sync(id, book.left_at)? {
+            report.books_updated += 1;
+        }
+    }
 
     // 3. Edited book files that this place lacks: stored before the sync document tells other devices about them.
     let edits: Vec<(String, String, i64)> = {
@@ -337,7 +343,7 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
     };
     let mut uploaded_edits = false;
     for (id, format, edit_at) in edits {
-        if merged.books.get(&id).is_none_or(|b| b.is_removed() || b.file_at > edit_at) {
+        if merged.books.get(&id).is_none_or(|b| b.is_gone() || b.file_at > edit_at) {
             continue;
         }
         let edit_name = edit_file_name(&id, edit_at, &format);
@@ -367,7 +373,7 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
 
     // 4. Book files and covers another device changed later than this one did.
     for (id, book) in &merged.books {
-        if book.is_removed() || !have.get(id).is_some_and(|b| b.enabled) || (book.file_at == 0 && book.cover_at == 0) {
+        if book.is_gone() || !have.get(id).is_some_and(|b| b.enabled) || (book.file_at == 0 && book.cover_at == 0) {
             continue;
         }
         let (local_at, cover_at) = {
@@ -438,7 +444,7 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
         local_books(&db)?
     };
     for (id, b) in &current {
-        if !b.enabled || merged.books.get(id).is_some_and(BookState::is_removed) {
+        if !b.enabled || merged.books.get(id).is_some_and(BookState::is_gone) {
             continue;
         }
         let mut stored = find_book_blob(&books_blobs, id, &b.format).is_some();
@@ -471,23 +477,23 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
         }
     }
 
-    // Prune books whose IDs are marked removed.
+    // Prune books whose IDs are marked removed, or taken out of sync.
     for name in &books_blobs {
         let Some((tag, _)) = parse_book_file(name) else { continue };
-        let any_active = merged.books.iter().any(|(id, b)| id_tag(id) == tag && !b.is_removed());
-        let any_removed = merged.books.iter().any(|(id, b)| id_tag(id) == tag && b.is_removed());
-        if !any_active && any_removed {
+        let any_active = merged.books.iter().any(|(id, b)| id_tag(id) == tag && !b.is_gone());
+        let any_gone = merged.books.iter().any(|(id, b)| id_tag(id) == tag && b.is_gone());
+        if !any_active && any_gone {
             if let Err(e) = provider.delete_area(Area::Books, name).await {
                 problems.push(e);
             }
         }
     }
 
-    // Prune covers of removed books and superseded covers once the newer cover is stored.
+    // Prune covers of books that are gone and superseded covers once the newer cover is stored.
     for name in &covers_blobs {
         let id = cover_book_id(name);
         let Some(book) = merged.books.get(id) else { continue };
-        if book.is_removed() {
+        if book.is_gone() {
             if let Err(e) = provider.delete_area(Area::Covers, name).await {
                 problems.push(e);
             }
@@ -506,11 +512,11 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
         }
     }
 
-    // Prune edits of removed books and edits older than the latest stored edit.
+    // Prune edits of books that are gone and edits older than the latest stored edit.
     for name in &edits_blobs {
         let Some((id, file_at, _)) = parse_edit_file(name) else { continue };
         let Some(book) = merged.books.get(id) else { continue };
-        if book.is_removed()
+        if book.is_gone()
             || (file_at < book.file_at && edits_blobs.contains(&edit_file_name(id, book.file_at, &book.format)))
         {
             if let Err(e) = provider.delete_area(Area::Edits, name).await {

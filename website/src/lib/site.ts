@@ -36,9 +36,20 @@ const STRINGS = { en: fillAll(en), ru: fillAll(ru), ro: fillAll(ro), fr: fillAll
 export type Strings = typeof en
 export const strings = (lang: Lang): Strings => STRINGS[lang] as Strings
 
+/** A page about one thing the app does, for people who search for that (src/pages/[lang]/[guide].astro). Its address
+ *  says what it is about, in English in every language. Its picture is in public/shots. */
+export const GUIDES = [
+  { id: 'character-tracker', shot: [1600, 900] },
+  { id: 'tabs-split-view', shot: [1600, 800] },
+  { id: 'pdf-to-epub', shot: [1600, 950] },
+  { id: 'read-aloud', shot: [1600, 896] },
+  { id: 'readahead-readest-calibre', shot: null },
+] as const
+export type Guide = (typeof GUIDES)[number]['id']
+
 /** The pages each language has, and the file each is served as. */
-export type Page = 'index' | 'privacy' | 'terms' | 'whats-new'
-export const PAGES: Page[] = ['index', 'whats-new', 'privacy', 'terms']
+export type Page = 'index' | 'privacy' | 'terms' | 'whats-new' | Guide
+export const PAGES: Page[] = ['index', ...GUIDES.map((g) => g.id), 'whats-new', 'privacy', 'terms']
 export const file = (page: Page) => (page === 'index' ? '' : `${page}.html`)
 
 /** For pages built once per language: src/pages/[lang]/... */

@@ -240,6 +240,7 @@ pub async fn sync_now(lib: State<'_, Library>) -> Result<SyncReport, String> {
 #[cfg(test)]
 mod tests {
     use super::{engine::run, *};
+    use super::layout::{book_file_name, STATE_FILE};
     use crate::library::{now, Removal};
     use rusqlite::params;
     use std::{collections::BTreeMap, sync::Mutex};
@@ -714,6 +715,118 @@ mod tests {
             run(&b, &cloud).await.unwrap();
         });
         assert_eq!(book_ids(&b), ["novel"]);
+    }
+
+    /// What the store holds: files, and the sync document as text.
+    fn stored(cloud: &Memory) -> (usize, String) {
+        let state = cloud.root.lock().unwrap().get(STATE_FILE).cloned().unwrap_or_default();
+        (cloud.areas.lock().unwrap().len(), String::from_utf8(state).unwrap())
+    }
+
+    fn is_synced(lib: &Library, id: &str) -> bool {
+        lib.db().unwrap().query_row("SELECT sync_enabled FROM books WHERE id = ?1", [id], |r| r.get(0)).unwrap()
+    }
+
+    fn give_cover(lib: &Library, id: &str) {
+        let file = format!("{id}.jpg");
+        std::fs::write(lib.root.join("covers").join(&file), b"cover").unwrap();
+        lib.db().unwrap().execute("UPDATE books SET cover = ?2, cover_at = 1 WHERE id = ?1", params![id, file]).unwrap();
+    }
+
+    #[test]
+    fn a_book_taken_out_of_sync_is_deleted_from_the_store_and_kept_on_every_device() {
+        let (a, b, c, cloud) = (device("left-a"), device("left-b"), device("left-c"), Memory::default());
+        add_book(&a, "novel");
+        add_book(&a, "other");
+        a.db().unwrap().execute("UPDATE books SET title = 'Hidden' WHERE id = 'novel'", []).unwrap();
+        give_cover(&a, "novel");
+        highlight(&a, "novel", "one");
+        a.replace_file("novel", b"edited").unwrap();
+        let sync = |lib: &Library| block_on(run(lib, &cloud)).unwrap();
+        sync(&a);
+        sync(&b);
+        highlight(&b, "novel", "only on b");
+        assert_eq!(stored(&cloud).0, 4, "two books, a cover and an edit");
+        assert!(stored(&cloud).1.contains("Hidden"));
+
+        assert!(a.leave_sync("novel", now()).unwrap());
+        assert!(!a.leave_sync("novel", now()).unwrap(), "it has left already");
+        sync(&a);
+        assert_eq!(cloud.area_names(Area::Books).len(), 1, "the other book stays");
+        assert_eq!(stored(&cloud).0, 1);
+        assert!(!stored(&cloud).1.contains("Hidden"), "nor is anything told of it");
+        assert!(!stored(&cloud).1.contains("\"one\""));
+
+        // B has it still, with its notes, and does not store it again. C, which never had it, does not get it.
+        let r = sync(&b);
+        assert_eq!((r.books_uploaded, r.books_removed), (0, 0));
+        sync(&c);
+        assert_eq!(book_ids(&a), ["novel", "other"]);
+        assert_eq!(book_ids(&b), ["novel", "other"]);
+        assert_eq!(book_ids(&c), ["other"]);
+        assert_eq!(edited(&b, "novel"), b"edited");
+        assert_eq!(highlights(&a, "novel"), ["one"]);
+        assert_eq!(highlights(&b, "novel"), ["one", "only on b"]);
+        assert!(b.root.join("covers").join("novel.jpg").exists());
+        assert!(!is_synced(&a, "novel") && !is_synced(&b, "novel"));
+        assert!(is_synced(&b, "other"));
+        for lib in [&a, &b, &c] {
+            assert!(!sync(lib).uploaded, "nothing left to tell");
+        }
+        assert_eq!(stored(&cloud).0, 1);
+
+        // Put in sync again on B: C gets it, as edited, and A keeps its own to itself.
+        b.start_sync("novel").unwrap();
+        assert_eq!(sync(&b).books_uploaded, 1);
+        sync(&a);
+        sync(&c);
+        assert_eq!(book_ids(&c), ["novel", "other"]);
+        assert_eq!(edited(&c, "novel"), b"edited");
+        assert_eq!(highlights(&c, "novel"), ["one", "only on b"]);
+        assert!(!is_synced(&a, "novel"));
+        assert_eq!(highlights(&a, "novel"), ["one"]);
+        // And on A too: both have everything.
+        highlight(&a, "novel", "only on a");
+        a.start_sync("novel").unwrap();
+        sync(&a);
+        sync(&b);
+        assert_eq!(highlights(&a, "novel"), ["one", "only on a", "only on b"]);
+        assert_eq!(highlights(&b, "novel"), ["one", "only on a", "only on b"]);
+        assert!(!sync(&a).uploaded);
+    }
+
+    #[test]
+    fn a_book_out_of_sync_leaves_every_place_and_an_older_app_does_not_bring_it_back_for_good() {
+        let (a, b, clouds) = (device("places-a"), device("places-b"), [Memory::default(), Memory::default()]);
+        let sync = |lib: &Library, which: &[usize]| {
+            let places: Vec<(String, &dyn Provider)> =
+                which.iter().map(|&i| (i.to_string(), &clouds[i] as &dyn Provider)).collect();
+            block_on(run_all(lib, &places)).unwrap().0
+        };
+        add_book(&a, "novel");
+        sync(&a, &[0]);
+        sync(&b, &[0, 1]);
+        assert_eq!((stored(&clouds[0]).0, stored(&clouds[1]).0), (1, 1));
+
+        // Deleted from this device before a sync told of it: it still leaves the store. B clears its other place too.
+        let before = clouds[0].root.lock().unwrap().clone();
+        a.leave_sync("novel", now()).unwrap();
+        a.remove("novel", Removal::ThisDevice).unwrap();
+        sync(&a, &[0]);
+        assert_eq!(stored(&clouds[0]).0, 0);
+        sync(&b, &[1, 0]);
+        sync(&b, &[1, 0]);
+        assert_eq!((stored(&clouds[0]).0, stored(&clouds[1]).0), (0, 0));
+        assert_eq!(book_ids(&b), ["novel"]);
+        assert!(book_ids(&a).is_empty());
+
+        // An app from before this writes the document as it knew it, and stores the book again.
+        *clouds[0].root.lock().unwrap() = before;
+        block_on(clouds[0].write_area(Area::Books, &book_file_name("novel", "T", "", "epub"), b"again".to_vec())).unwrap();
+        sync(&b, &[0]);
+        assert_eq!(stored(&clouds[0]).0, 0);
+        assert!(stored(&clouds[0]).1.contains("leftAt"));
+        assert_eq!(edited(&b, "novel"), b"contents of novel");
     }
 
     #[test]

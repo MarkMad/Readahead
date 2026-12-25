@@ -19,10 +19,15 @@ body:
     id: platform
     attributes:
       label: Where
+      multiple: true
       options:
-        - Windows and Android
+        - Everywhere
         - Windows
+        - Mac
+        - Linux
         - Android
+        - iPhone or iPad
+        - Web version
     validations:
       required: true
   - type: textarea

@@ -3179,6 +3179,8 @@ dependencies = [
  "bzip2 0.4.4",
  "flate2",
  "keyring",
+ "objc2",
+ "objc2-ui-kit",
  "percent-encoding",
  "piper-phonemize",
  "rand 0.9.5",

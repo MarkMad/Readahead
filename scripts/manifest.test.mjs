@@ -15,7 +15,7 @@ const signed = [
   'Readahead-1.2.3-1.aarch64.rpm',
   'Readahead_1.2.3_universal.app.tar.gz',
 ]
-const files = [...signed, ...signed.map((n) => `${n}.sig`), 'Readahead_1.2.3_universal.dmg', 'Readahead-v1.2.3-android-arm64.apk', 'Readahead-v1.2.3-ios-unsigned.ipa']
+const files = [...signed, ...signed.map((n) => `${n}.sig`), 'Readahead_1.2.3_x64-portable.zip', 'Readahead_1.2.3_universal.dmg', 'Readahead-v1.2.3-android-arm64.apk', 'Readahead-v1.2.3-ios-unsigned.ipa']
 const made = () => manifest('v1.2.3', files, (n) => `signature of ${n}\n`, 'notes')
 
 test('a whole release has nothing missing', () => {
@@ -26,6 +26,7 @@ test('a whole release has nothing missing', () => {
 test('a missing file or signature is named', () => {
   assert.deepEqual(missing(files.filter((n) => !n.endsWith('.dmg'))), ['no Mac disk image'])
   assert.deepEqual(missing(files.filter((n) => !n.endsWith('.ipa'))), ['no iOS .ipa'])
+  assert.deepEqual(missing(files.filter((n) => !n.endsWith('.zip'))), ['no portable Windows app'])
   assert.deepEqual(missing(files.filter((n) => n !== 'Readahead_1.2.3_amd64.deb.sig')), ['no signature for Readahead_1.2.3_amd64.deb'])
   assert.deepEqual(missing(files.filter((n) => !n.includes('app.tar.gz'))), ['no update for darwin-aarch64-app'])
 })

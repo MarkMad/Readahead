@@ -96,6 +96,9 @@ export function placeName(p: SyncPlace): string {
   return p.url.split('/')[2] ?? p.url
 }
 
+/** All the places by name, for a sentence: "Google Drive", or "Google Drive and Books". */
+export const placeNames = () => new Intl.ListFormat(locale).format((sync.status?.places ?? []).map(placeName))
+
 /** What is wrong with syncing, if anything: each place by name when there are several. */
 export function syncProblem(): string {
   const several = (sync.status?.places.length ?? 0) > 1

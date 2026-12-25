@@ -108,6 +108,11 @@ jobs:
           fi
           npx tauri build --ci --bundles "$BUNDLES" ${TARGET:+--target "$TARGET"}
 
+      # Unpacks and starts it too: Windows' installers cannot be tried here, and this is the same app.
+      - name: Pack the portable app and see that it starts
+        if: matrix.id == 'windows'
+        run: node scripts/portable.mjs --check
+
       - name: Check the Mac app's signature
         if: matrix.id == 'macos'
         env:
@@ -147,7 +152,7 @@ jobs:
           mkdir out
           # Only ours: the tools that make the AppImage are left there, and are AppImages too.
           find src-tauri/target -path '*/release/bundle/*' -type f -name 'Readahead*' \( \
-            -name '*.exe' -o -name '*.msi' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.dmg' \
+            -name '*.exe' -o -name '*.msi' -o -name '*-portable.zip' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.dmg' \
             -o -name '*.app.tar.gz' -o -name '*.sig' \) -exec cp {} out/ \;
           # The Mac update has no version in its name.
           for ending in app.tar.gz app.tar.gz.sig; do

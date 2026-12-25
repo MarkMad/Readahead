@@ -21,6 +21,14 @@
     <string name="speech_failed">"The voice could not say it"</string>
     <string name="speech_failed_code" formatted="true">"The voice could not say it (%1$d)"</string>
     <string name="speech_not_ready">"The voice is not ready yet"</string>
+    <string name="player_channel">"Reading aloud"</string>
+    <string name="player_previous">"Previous sentence"</string>
+    <string name="player_pause">"Pause"</string>
+    <string name="player_play">"Play"</string>
+    <string name="player_next">"Next sentence"</string>
+    <string name="player_stop">"Stop reading aloud"</string>
+    <string name="player_time_book">"Show the time in the book"</string>
+    <string name="player_time_chapter">"Show the time in the chapter"</string>
     <string-array name="reminder_lines">
         <item>"You’ll never reach your reading goal with that attitude."</item>
         <item>"Your book is collecting digital dust."</item>

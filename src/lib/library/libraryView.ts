@@ -1,6 +1,7 @@
 import { t } from '../i18n'
 // What the library page shows: which books, and in which order.
 import type { Book } from './library'
+import { booksWithin, type Folder } from './folders'
 import type { IconName } from '../ui/Icon.svelte'
 import { ago } from '../sync/sync.svelte'
 
@@ -47,3 +48,8 @@ export function visibleBooks(books: Book[], query: string, sort: Sort, pinned: s
   const rank = (b: Book) => (pinned.includes(b.id) ? 0 : isFinished(b) ? 2 : 1)
   return list.sort((a, b) => rank(a) - rank(b) || ORDER[sort](a, b))
 }
+
+/** The covers a folder's tile shows: its first books in the shelf's order, those in its subfolders too. */
+const TILE_COVERS = 4
+export const tileBooks = (books: Book[], folders: Folder[], folder: string, sort: Sort, pinned: string[]) =>
+  visibleBooks(booksWithin(books, folders, folder), '', sort, pinned).slice(0, TILE_COVERS)

@@ -56,6 +56,7 @@ class MainActivity : TauriActivity() {
 
   override fun onWebViewCreate(webView: WebView) {
     page = webView
+    PlayerService.app = this
     webView.addJavascriptInterface(Browser(this), "ReadaheadBrowser")
     webView.addJavascriptInterface(Files(this), "ReadaheadFiles")
     webView.addJavascriptInterface(Share(this), "ReadaheadShare")
@@ -63,6 +64,7 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(Keys(this), "ReadaheadKeys")
     webView.addJavascriptInterface(Screen(this), "ReadaheadScreen")
     webView.addJavascriptInterface(speech, "ReadaheadSpeech")
+    webView.addJavascriptInterface(Player(this), "ReadaheadPlayer")
     webView.addJavascriptInterface(Shortcuts(this), "ReadaheadShortcuts")
     webView.addJavascriptInterface(ContinueWidget.Bridge(applicationContext), "ReadaheadWidget")
     webView.addJavascriptInterface(Translate(this), "ReadaheadTranslate")
@@ -76,6 +78,11 @@ class MainActivity : TauriActivity() {
 
   override fun onDestroy() {
     speech.shutdown()
+    // Not when Android has already opened another in its place.
+    if (PlayerService.app === this) {
+      PlayerService.app = null
+      PlayerService.hide(this)
+    }
     super.onDestroy()
   }
 

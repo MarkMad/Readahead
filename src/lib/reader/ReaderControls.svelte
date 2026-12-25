@@ -6,7 +6,7 @@
   import { formatPage, formatPercent } from './pageinfo'
   import { isMobile } from '../platform/platform'
   import type { PageInfo } from '../formats/foliate'
-  import type { Book } from '../library/library'
+  import { isPaged, type Book } from '../library/library'
 
   let {
     book,
@@ -30,6 +30,8 @@
     onScrub,
     onSeek,
     onToggleSettings,
+    onCrop,
+    onAuto,
     onPointerEnter,
     onPointerLeave,
   }: {
@@ -57,6 +59,10 @@
     onScrub: (v: number | null) => void
     onSeek: (f: number) => void
     onToggleSettings: () => void
+    /** Draw the areas a PDF's pages are cropped to. */
+    onCrop: () => void
+    /** The book is to move by itself. */
+    onAuto: () => void
     onPointerEnter: () => void
     onPointerLeave: () => void
   } = $props()
@@ -117,7 +123,7 @@
       </button>
     </div>
   </div>
-  {#if settingsOpen}<SettingsPanel {fixedLayout} pdf={book.format === 'pdf' ? book.id : null} />{/if}
+  {#if settingsOpen}<SettingsPanel {fixedLayout} pdf={isPaged(book.format) ? book.id : null} {onCrop} {onAuto} />{/if}
 </div>
 
 <style>

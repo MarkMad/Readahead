@@ -11,6 +11,7 @@
 //!   library.db          the `plugins` table: what the reader allowed and chose, and what the plugin keeps; and
 //!                       `plugin_items` (items.rs), which other devices get too
 
+mod cache;
 mod folder;
 mod items;
 mod manifest;
@@ -32,6 +33,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::library::{err, now, Library};
+pub use cache::*;
 pub use folder::*;
 pub use items::*;
 use manifest::{is_id, Manifest};
@@ -310,6 +312,7 @@ pub async fn plugin_remove(app: AppHandle, lib: State<'_, Library>, id: String, 
     if files.exists() {
         fs::remove_dir_all(files).map_err(err)?;
     }
+    cache::remove_cache(&lib.root, &id);
     Ok(())
 }
 

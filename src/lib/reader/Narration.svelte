@@ -6,16 +6,22 @@
   import SpeedPanel from './SpeedPanel.svelte'
   import { settings, updateSettings, SPEECH_RATE } from '../settings/settings.svelte'
   import { userActive } from '../platform/keepAwake'
+  import { phonePlayer } from '../platform/phonePlayer'
   import { paintAloud } from './aloudMark'
   import { narratorPace, type Pace } from './pace.svelte'
   import { letters } from './textIndex'
   import type { FoliateView } from '../formats/foliate'
+  import type { Book } from '../library/library'
+  import type { VoiceTime } from './readingLeft.svelte'
 
   // The narration of an EPUB 3 book that has a recording synced to its text (media overlays): a person's voice, not a
   // synthetic one. foliate's player (vendor/foliate-js/epub.js) plays the clips and marks the sentence being said;
   // this is its controls. It starts from the page on screen and goes on into the next chapter by itself.
   let {
     view,
+    book,
+    chapter,
+    time,
     startAt = null,
     onClose,
     onSwitch,
@@ -23,6 +29,11 @@
     wordsAt,
   }: {
     view: FoliateView
+    book: Book
+    /** The chapter on screen. */
+    chapter: string
+    /** How far into it, or into the book, the voice is. */
+    time: VoiceTime | null
     /** Where to start (text picked on the page, or where the synthetic voice was); else the page on screen. */
     startAt?: Range | null
     onClose: () => void
@@ -150,6 +161,12 @@
 
   /** The speeds, over the player. */
   let speeds = $state(false)
+  /** Close them; says whether they were open. */
+  export function closePanel() {
+    const open = speeds
+    speeds = false
+    return open
+  }
 
   /** The colour of the mark on every page of the book that is open (a new page has none until the next sentence). */
   const paint = () => view.renderer.getContents?.().forEach((c) => paintAloud(c.doc, settings.aloudColor))
@@ -209,7 +226,17 @@
     view.removeEventListener('relocate', onRelocate)
     follow(true)
     overlay.stop()
+    onPhone.close()
   })
+
+  const onPhone = phonePlayer({
+    play: () => playing || play(),
+    pause: () => playing && pause(),
+    previous: () => overlay.prev(),
+    next: () => overlay.next(),
+    stop: close,
+  })
+  $effect(() => onPhone.show({ book, chapter, time, playing, recorded: true }))
 </script>
 
 <AloudPill label={t('narration.label')}>
@@ -242,8 +269,7 @@
   .msg {
     margin: 0; box-sizing: border-box; max-width: min(21rem, calc(100vw - 1.5rem)); padding: 0.5rem 0.9rem; border-radius: 14px;
     text-align: center; line-height: 1.35; color: var(--muted);
-    background: var(--bg); border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
-    box-shadow: 0 8px 30px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.12);
+    background: var(--surface); border: 1px solid var(--edge);
     animation: rise 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   :global(html.no-motion) .msg { animation: none; }

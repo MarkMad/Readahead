@@ -50,10 +50,18 @@ export const NO_DETAILS: BookDetails = { series: '', seriesIndex: '', publisher:
 export const setBookDetails = (id: string, title: string, author: string, details: BookDetails) =>
   invoke('set_book_details', { id, title, author, details })
 
-/** Word, PowerPoint and spreadsheet files, which `office.ts` turns into books. */
-const OFFICE_FORMATS = ['docx', 'pptx', 'xlsx', 'csv']
+/** Word, RTF, PowerPoint and spreadsheet files, which `office.ts` turns into books. */
+const OFFICE_FORMATS = ['docx', 'rtf', 'pptx', 'xlsx', 'csv']
 
-export const SUPPORTED_EXTENSIONS = ['epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', 'cbz', 'pdf', 'txt', 'md', 'markdown', ...OFFICE_FORMATS]
+/** Comics: pictures in an archive (ZIP, RAR, 7z). */
+export const COMIC_FORMATS = ['cbz', 'cbr', 'cb7']
+
+/** Scanned books, which are shown as PDFs are. */
+const DJVU_FORMATS = ['djvu', 'djv']
+/** Books of fixed pages as they were printed: the settings for PDFs are for these, and their cover is a whole page. */
+export const isPaged = (format: string) => format === 'pdf' || DJVU_FORMATS.includes(format)
+
+export const SUPPORTED_EXTENSIONS = ['epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', ...COMIC_FORMATS, 'pdf', ...DJVU_FORMATS, 'txt', 'md', 'markdown', ...OFFICE_FORMATS]
 
 export const listBooks = () => invoke<Book[]>('list_books')
 
@@ -64,7 +72,8 @@ export const removeBook = (id: string, everywhere: boolean) => invoke<void>('rem
 export const setBookRead = (bookId: string, read: boolean | null) => invoke<void>('set_book_read', { bookId, read })
 
 /** Keep a book in sync, or keep it on this device only. */
-export const setBookSync = (id: string, enabled: boolean) => invoke<void>('set_book_sync', { id, enabled })
+/** Sync a book, or stop; `deleteStored` then also deletes it from where it syncs, and other devices keep their copy. */
+export const setBookSync = (id: string, enabled: boolean, deleteStored = false) => invoke<void>('set_book_sync', { id, enabled, deleteStored })
 
 const APP_LINK = 'https://github.com/TimurCravtov/Readahead'
 
@@ -96,6 +105,12 @@ async function fileFrom(book: Book, bytes: ArrayBuffer): Promise<File | TextBook
   if (kind) return makeTextBook(decodeText(bytes), kind)
   // Loaded only when such a file is opened: the Word reader is large.
   if (OFFICE_FORMATS.includes(book.format)) return (await import('../formats/office')).makeOfficeBook(bytes, book.format)
+  if (DJVU_FORMATS.includes(book.format)) return (await import('../formats/djvu')).makeDjvuBook(bytes)
+  if (COMIC_FORMATS.includes(book.format)) {
+    // By what the file is, not by its name: many a .cbr is a ZIP, which foliate reads by itself.
+    const { isZip, makeArchiveComic } = await import('../formats/comic')
+    return isZip(bytes) ? new File([bytes], `${book.id}.cbz`) : makeArchiveComic(bytes)
+  }
   return new File([bytes], `${book.id}.${book.format}`)
 }
 
@@ -221,7 +236,8 @@ export function fillMissingCovers(books: Book[], onCover: () => void) {
   }
 }
 
-async function parseBook(book: Book): Promise<ParsedBook> {
+/** The book's file, read. Call its `destroy`, if it has one, when done with it. */
+export async function parseBook(book: Book): Promise<ParsedBook> {
   const file = await readBookFile(book)
   return (file instanceof File ? await makeBook(file) : file) as unknown as ParsedBook
 }
@@ -429,7 +445,7 @@ interface ParsedBook {
     rights?: unknown
   }
   rendition?: { layout?: string }
-  sections?: unknown[]
+  sections: { cfi?: string; size?: number; linear?: string; createDocument?: () => Promise<Document> | Document }[]
   toc?: TocItem[] | null
   resolveHref?: (href: string) => { index: number } | Promise<{ index: number }>
   getCover?: () => Promise<Blob | null>

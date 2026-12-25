@@ -1,6 +1,6 @@
 // Working out what a file is and what it is called (src-tauri/src/library.rs, the same rules).
 
-export const SUPPORTED = ['epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', 'cbz', 'pdf', 'txt', 'md', 'markdown', 'docx', 'pptx', 'xlsx', 'csv']
+export const SUPPORTED = ['epub', 'mobi', 'azw3', 'azw', 'fb2', 'fbz', 'cbz', 'cbr', 'cb7', 'pdf', 'djvu', 'djv', 'txt', 'md', 'markdown', 'docx', 'pptx', 'xlsx', 'csv', 'rtf']
 
 /** The title of a book whose name nothing told. */
 export const UNTITLED = 'Untitled'
@@ -47,6 +47,8 @@ const latin1 = (bytes: Uint8Array) => new TextDecoder('latin1').decode(bytes)
 export function sniffFormat(bytes: Uint8Array): string | null {
   const starts = (s: string) => s.length <= bytes.length && latin1(bytes.subarray(0, s.length)) === s
   if (starts('%PDF')) return 'pdf'
+  if (starts('AT&TFORM') && /^DJV[UM]/.test(latin1(bytes.subarray(12, 16)))) return 'djvu'
+  if (starts('{\\rtf')) return 'rtf'
   if (starts('PK\x03\x04')) {
     // Office files are zips too; the names of their parts are listed at the end.
     const tail = latin1(bytes.subarray(Math.max(0, bytes.length - 256 * 1024)))
@@ -56,6 +58,8 @@ export function sniffFormat(bytes: Uint8Array): string | null {
     // An EPUB is a zip whose first entry is "mimetype", holding this text; other zips are comics.
     return latin1(bytes.subarray(0, 120)).includes('application/epub+zip') ? 'epub' : 'cbz'
   }
+  if (starts('Rar!\x1a\x07')) return 'cbr'
+  if (starts('7z\xbc\xaf\x27\x1c')) return 'cb7'
   if (bytes.length > 68 && ['BOOKMOBI', 'TEXtREAd'].includes(latin1(bytes.subarray(60, 68)))) return 'mobi'
   const head = bytes.subarray(0, 4096)
   if (new TextDecoder().decode(head.subarray(0, 512)).includes('<FictionBook')) return 'fb2'

@@ -46,7 +46,12 @@ tar = "0.4"
 bzip2 = "0.4"
 flate2 = "1"
 
-# Windows: the jump list (jumplist.rs), and notes exported as PDF (export.rs; the same version Tauri's webview uses).
+# Windows: the jump list (jumplist.rs), what the portable app says when it cannot start (portable.rs), and notes exported as PDF (export.rs; the same version Tauri's webview uses).
+[target.'cfg(target_os = "ios")'.dependencies]
+# Closes the Google sign-in page, a browser sheet over the app (sync/gdrive_oauth.rs).
+objc2 = "0.6"
+objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "block2", "UIResponder", "UIViewController"] }
+
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
 windows = { version = "0.62", features = [
@@ -58,6 +63,7 @@ windows = { version = "0.62", features = [
   "Win32_UI_Shell",
   "Win32_UI_Shell_Common",
   "Win32_UI_Shell_PropertiesSystem",
+  "Win32_UI_WindowsAndMessaging",
 ] }
 
 # Small, fast release binaries.

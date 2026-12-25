@@ -20,7 +20,8 @@
   import BarBack from '../ui/BarBack.svelte'
   import PluginButton, { IN_BAR } from '../plugins/PluginButton.svelte'
   import PluginMenu from '../plugins/PluginMenu.svelte'
-  import { homeWidgets, pagesHere, tellPlugins } from '../plugins/plugins.svelte'
+  import { chooseLibraryView, homeWidgets, libraryView, libraryViewNow, pagesHere, showLibraryView, tellPlugins } from '../plugins/plugins.svelte'
+  import { setShower } from '../plugins/reading'
   import { CONTINUE, showWidget } from '../plugins/widgets'
   import BookDrag from './BookDrag.svelte'
   import BookPage from './BookPage.svelte'
@@ -35,7 +36,9 @@
   import { fold } from '../ui/motion'
   import { showRecentBooks } from '../platform/jumpList'
   import LibraryControls from './LibraryControls.svelte'
-  import { SearchBox } from '../ui'
+  import LibrarySearch from './LibrarySearch.svelte'
+  import { arrive, names, search } from './searchState.svelte'
+  import { read } from './searchWords'
   import { isMobile } from '../platform/platform'
   import BookShelf from './BookShelf.svelte'
   import EmptyLibrary from './EmptyLibrary.svelte'
@@ -46,11 +49,11 @@
   import { closeExport, exporting } from './exportNotes.svelte'
   import SyncStatus from '../sync/SyncStatus.svelte'
   import NotesPage from './NotesPage.svelte'
-  import { currentBook, isFinished, visibleBooks, type Sort, type Layout } from './libraryView'
+  import { currentBook, isFinished, tileBooks, visibleBooks, type Sort, type Layout } from './libraryView'
   import { remindAbout } from '../settings/reminder'
   import { learn } from '../tabs/tabs.svelte'
   import PullToSync from '../sync/PullToSync.svelte'
-  import { sync, autoSync, syncNow, syncSetUp, loadSyncStatus } from '../sync/sync.svelte'
+  import { sync, autoSync, syncNow, syncSetUp, loadSyncStatus, placeNames } from '../sync/sync.svelte'
   import { pins, isPinned, togglePin } from './pins.svelte'
   import { selection, clearSelection, isSelected, startSelecting } from './selection.svelte'
   import SelectionBar from './SelectionBar.svelte'
@@ -63,7 +66,8 @@
   import BookEditor from '../editor/BookEditor.svelte'
   import { bookEdit } from './bookEdit.svelte'
   import MergeTagsDialog from './MergeTagsDialog.svelte'
-  import { libraryNav } from './libraryNav.svelte'
+  import { folderUp, libraryNav } from './libraryNav.svelte'
+  import { zoomFolder } from './folderZoom'
   import { failure, pickFiles, supported } from './pickFiles'
   import {
     listFolders,
@@ -82,6 +86,7 @@
     subtree,
     childFolders,
     folderPath,
+    height,
     MAX_DEPTH,
     type Folder,
   } from './folders'
@@ -104,11 +109,13 @@
     | { kind: 'group'; books: string[]; parent: string | null; name: string }
     /** `everywhere` unset: the choice is the reader's (when the book is synced). */
     | { kind: 'remove'; book: Book; everywhere?: boolean }
-    | { kind: 'moveMany' | 'tagMany' | 'removeMany'; books: Book[] }
+    | { kind: 'moveMany' | 'tagMany' | 'removeMany' | 'stopSync'; books: Book[] }
     | null
   >(null)
   let loaded = $state(false)
-  let query = $state('')
+  arrive()
+  /** The words searched for, without the filters written among them (LibrarySearch). */
+  const words = $derived(read(search.text, names).words)
   let sort = $state<Sort>((localStorage.getItem('rh.sort') as Sort) || 'recent')
   let layout = $state<Layout>((localStorage.getItem('rh.layout') as Layout) || 'grid')
   /** Folders as tiles with their books' covers, among the books, not as chips above them. */
@@ -155,6 +162,32 @@
   $effect(() => {
     if (page === 'book' && loaded && !viewed) page = bookFrom
   })
+
+  // The library may be shown a plugin's way (plugins.svelte.ts, libraryView): its frame is then laid over the area the
+  // shelf is in, and the shelf is left out. An empty library is always the app's own, which says how to add a book.
+  const pluginView = $derived(page === 'library' && (!loaded || books.length > 0) ? libraryViewNow() : null)
+  $effect(() => {
+    const view = pluginView
+    if (view && view !== 'waiting') return untrack(() => showLibraryView(view))
+  })
+  $effect(() => {
+    if (!pluginView) return
+    const measure = () => {
+      const { left, top, width, height } = home.getBoundingClientRect()
+      libraryView.place = { left, top, width, height }
+    }
+    measure()
+    // Its place too, not only its size: a banner over the title bar moves it down.
+    const size = new ResizeObserver(measure)
+    size.observe(home)
+    addEventListener('resize', measure)
+    return () => {
+      size.disconnect()
+      removeEventListener('resize', measure)
+    }
+  })
+  onMount(() => setShower((book) => view(book)))
+
   /** How many notes the notes page is showing, for its title. */
   let noteCount = $state(0)
   /** Esc leaves the notes or settings page, unless it is for a dialog or a text field there. */
@@ -192,7 +225,7 @@
   const within = $derived(booksWithin(books, folders, libraryNav.folder))
   const tagged = $derived(within.filter((b) => pickedTags.every((t) => hasTag(b.tags, t))))
   // While searching or filtering by tag, matches from subfolders are listed too, instead of the folders.
-  const narrowed = $derived(!!query.trim() || pickedTags.length > 0)
+  const narrowed = $derived(!!search.text.trim() || pickedTags.length > 0)
   const current = $derived(currentBook(books))
   // A phone's search is in the title bar.
   /** The open books stay in reach here, as in the reader; a group can bring some back. */
@@ -200,7 +233,7 @@
   const shown = $derived(
     visibleBooks(
       narrowed ? tagged : books.filter((b) => b.folderId === libraryNav.folder),
-      query,
+      words,
       sort,
       pins.ids,
     ),
@@ -212,9 +245,27 @@
   })
 
   function goTo(id: string | null) {
-    libraryNav.folder = id
-    pickedTags = []
+    const go = () => {
+      libraryNav.folder = id
+      pickedTags = []
+    }
+    // Into a folder here or further down, or out of one: the tile that opens out, or that the open folder closes into.
+    const from = folderPath(folders, libraryNav.folder).map((f) => f.id)
+    const to = folderPath(folders, id).map((f) => f.id)
+    const opening = to.length > from.length
+    const [outer, inner] = opening ? [from, to] : [to, from]
+    const tile = outer.every((f, i) => inner[i] === f) ? inner[outer.length] : undefined
+    // A search lists books only, with no tiles.
+    if (!tile || !folderTiles || search.text.trim()) return go()
+    zoomFolder(tile, tileBooks(books, folders, tile, sort, pins.ids).map((b) => b.id), opening, go)
   }
+  onMount(() => {
+    const plain = folderUp.go
+    folderUp.go = () => goTo(libraryNav.parent)
+    return () => {
+      folderUp.go = plain
+    }
+  })
 
   /** Make a folder and open the one it is in, so it shows. */
   async function newFolder(name: string, parent: string | null) {
@@ -296,6 +347,24 @@
     if (!book || book.folderId === folder) return
     await organise(setBookFolder(id, folder))
     say(t('home.moved', { title: book.title, where: placeName(folders.find((f) => f.id === folder)) }))
+  }
+
+  /** Whether a folder can go into another (or to the top level) with the folders in it, as they only go so deep. */
+  const folderFits = (id: string, into: string | null) => folderPath(folders, into).length + height(folders, id) <= MAX_DEPTH
+
+  /** A folder dragged onto another (or onto a step of the path above): it goes in, with everything in it. */
+  async function dropFolderOn(id: string, into: string | null) {
+    const folder = folders.find((f) => f.id === id)
+    if (!folder || folder.parentId === into) return
+    if (!folderFits(id, into)) return say(t('home.tooDeep', { n: MAX_DEPTH }))
+    try {
+      await moveFolder(id, into)
+    } catch (e) {
+      // There may be one of the same name.
+      return say(e instanceof Error ? e.message : String(e))
+    }
+    await refresh()
+    say(t('home.moved', { title: folder.name, where: placeName(folders.find((f) => f.id === into)) }))
   }
 
   /** A book dragged onto another: ask what to call the folder that will hold both. */
@@ -425,13 +494,27 @@
   }
 
   async function syncPicked() {
-    const on = !picked.every((b) => b.syncEnabled)
-    const books = picked.filter((b) => b.syncEnabled !== on)
-    for (const b of books) await setBookSync(b.id, on)
+    if (picked.every((b) => b.syncEnabled)) {
+      dialog = { kind: 'stopSync', books: picked }
+      return
+    }
+    const books = picked.filter((b) => !b.syncEnabled)
+    for (const b of books) await setBookSync(b.id, true)
+    await refresh()
+    say(t('home.willSync', { books: t('lib.books', { n: books.length }) }))
+    syncNow()
+  }
+
+  /** The books stay here. What is stored of them stays for the other devices, or is deleted. */
+  async function stopSync(books: Book[], deleteStored: boolean) {
+    dialog = null
+    for (const b of books) await setBookSync(b.id, false, deleteStored)
     await refresh()
     const n = t('lib.books', { n: books.length })
-    say(on ? t('home.willSync', { books: n }) : t('home.stayHere', { books: n }))
-    if (on) syncNow()
+    const [title, place] = [books.length === 1 ? books[0]!.title : '', placeNames()]
+    if (deleteStored) say(title ? t('home.leftSyncOne', { title, place }) : t('home.leftSync', { books: n, place }))
+    else say(title ? t('home.stayHereOne', { title }) : t('home.stayHere', { books: n }))
+    if (deleteStored) syncNow() // delete it now rather than at the next sync
   }
 
   /** Tags for many books: those all of them have can be taken off, and any can be added to all. */
@@ -545,10 +628,14 @@
   }
 
   async function setSync(book: Book, enabled: boolean) {
-    await setBookSync(book.id, enabled)
+    if (!enabled) {
+      dialog = { kind: 'stopSync', books: [book] }
+      return
+    }
+    await setBookSync(book.id, true)
     await refresh()
-    say(enabled ? t('home.willSyncOne', { title: book.title }) : t('home.stayHereOne', { title: book.title }))
-    if (enabled) syncNow() // upload it now
+    say(t('home.willSyncOne', { title: book.title }))
+    syncNow() // upload it now
   }
 
   // A sync may have brought in books, progress or notes from other devices: show them.
@@ -607,8 +694,13 @@
   </BarBack>
 {/snippet}
 
-<TitleBar brand={false} divider={false} leading={page === 'library' ? undefined : back} middle={barBrand ? brand : undefined}>
+<TitleBar brand={false} divider={false} leading={page === 'library' ? undefined : back} middle={barBrand || pluginView ? brand : undefined}>
   {#snippet actions()}
+    {#if pluginView}
+      <!-- The way back to the app's own shelf. -->
+      {@const label = t(layout === 'grid' ? 'lib.asGrid' : 'lib.asList')}
+      <button class="ghost nav" onclick={() => chooseLibraryView(null)} aria-label={label} title={label}><Icon name={layout} /></button>
+    {/if}
     <button
       class="ghost nav"
       class:on={page === 'notes'}
@@ -623,7 +715,7 @@
       <Icon name="plus" size={18} />
     </button>
     <!-- A phone has them beside the search where there is one; a computer has a button for each, unless there are many. -->
-    {#if isMobile ? !barBrand : pagesHere().length > IN_BAR}<PluginMenu bar />{:else if !isMobile}<PluginButton pages />{/if}
+    {#if isMobile ? !barBrand || pluginView : pagesHere().length > IN_BAR}<PluginMenu bar />{:else if !isMobile}<PluginButton pages />{/if}
     <SyncStatus />
     <button
       class="ghost nav"
@@ -641,7 +733,7 @@
 <svelte:window onkeydown={(e) => (onEscape(e), selectionKeys(e))} />
 
 <div class="home" bind:this={home}>
-  {#if isMobile && page === 'library'}<PullToSync {say} />{/if}
+  {#if isMobile && page === 'library' && !pluginView}<PullToSync {say} />{/if}
   {#key page}
     <!-- Notes and settings come from the right; the library comes back from the left. -->
     <div
@@ -687,16 +779,19 @@
         {/if}
       {:else if page === 'catalogs'}
         <CatalogPage onRead={onOpen} onAdded={refresh} {say} />
+      {:else if pluginView}
+        <!-- Nothing: the plugin's frame is over it, or about to be. -->
       {:else if loaded && books.length === 0 && folders.length === 0}
         <EmptyLibrary onAdd={addBooks} />
       {:else if loaded}
         <!-- A phone has the logo and name in the title bar, and the search here in their place. -->
-        {#if isMobile}<div class="find"><SearchBox bind:query label={t('lib.searchLabel')} /><PluginMenu /></div>{:else}<PageHeader />{/if}
+        {#snippet find()}<LibrarySearch {books} {folders} {onOpen} onView={view} />{/snippet}
+        {#if isMobile}<div class="find">{@render find()}<PluginMenu /></div>{:else}<PageHeader />{/if}
         {#if homeWidgets(!!current).length && !narrowed}
           <div transition:fold><HomeWidgets {books} {current} {onOpen} onHide={hideWidget} /></div>
         {/if}
         <LibraryControls
-          bind:query
+          search={isMobile ? undefined : find}
           bind:sort
           bind:layout
           bind:folderTiles
@@ -756,6 +851,12 @@
     onRemove={dropOnBin}
     isRead={(id) => books.some((b) => b.id === id && isFinished(b))}
     onRead={dropOnRead}
+    onFolderInto={dropFolderOn}
+    {folderFits}
+    onRemoveFolder={(id) => {
+      const folder = folders.find((f) => f.id === id)
+      if (folder) void removeFolder(folder)
+    }}
   />{/if}
 
 
@@ -904,6 +1005,20 @@
     onSave={(tags) => organise(tagMany(books, common, tags))}
     onCancel={() => (dialog = null)}
   />
+{:else if dialog?.kind === 'stopSync'}
+  {@const d = dialog}
+  {@const place = placeNames()}
+  {@const only = d.books.length === 1 ? d.books[0]!.title : ''}
+  <ConfirmDialog
+    title={only ? t('book.stopSync') : t('home.stopSyncing', { what: which(d.books) })}
+    message={only ? t('home.stopSyncOneMsg', { title: only, place }) : t('home.stopSyncMsg', { place })}
+    confirmLabel={t('home.deleteFrom', { place })}
+    altLabel={t('home.keepIn', { place })}
+    altDanger={false}
+    onConfirm={() => stopSync(d.books, true)}
+    onAlt={() => stopSync(d.books, false)}
+    onCancel={() => (dialog = null)}
+  />
 {:else if dialog?.kind === 'removeMany'}
   {@const d = dialog}
   {@const n = which(d.books)}
@@ -989,7 +1104,7 @@
   @keyframes from-left { from { opacity: 0; transform: translateX(-48px); } }
 
   :global(.ghost.nav.on) { color: var(--accent); }
-  .find { display: flex; gap: 0.6rem; margin-bottom: 1rem; }
+  .find { position: relative; display: flex; gap: 0.6rem; margin-bottom: 1rem; }
   /* What the buttons leave for the name: on a small phone with many of them the mark stands alone (PageHeader.svelte). */
   .brand-room { flex: 1; min-width: 0; container-type: inline-size; }
 

@@ -14,6 +14,7 @@
   import { computeTicks, computeTocPages, placeToc, type TocPlace } from './tocMetrics'
   import { createPanGesture } from './panGesture'
   import { createPullBookmark } from './pullBookmark.svelte'
+  import { wanted } from '../library/searchState.svelte'
   import { createBookSearch, MATCH_COLOR } from './bookSearch.svelte'
   import { createBookmarkController } from './bookmarkController.svelte'
   import { joinCopies, type Notes } from './copies'
@@ -27,7 +28,7 @@
   import PageFootnotesOverlay from './PageFootnotesOverlay.svelte'
   import ReaderControls from './ReaderControls.svelte'
   import { bookCSS, onThemeChange } from './bookStyles'
-  import { coverUrl, readBookFile, type Book } from '../library/library'
+  import { coverUrl, isPaged, readBookFile, type Book } from '../library/library'
   import { openLink } from '../platform/links'
   import LookupSheet from '../lookup/LookupSheet.svelte'
   import ImageViewer from '../ui/ImageViewer.svelte'
@@ -60,9 +61,14 @@
   import { newCharacter, withAlias } from '../characters/characters'
   import { colorValue, type HighlightStyle } from './highlights'
   import { exitFullscreen, fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
+  import { zoneAt, type TapAction } from './tapZones'
+  import { createAutoScroll } from './autoScroll.svelte'
+  import AutoScrollPill from './AutoScrollPill.svelte'
   import { settings, toggleTheme, marginValues, PAGE_TURNS, KEEP_AWAKE, pdfAcrossOf, type ReaderSettings } from '../settings/settings.svelte'
-  import { coverAlone, lookForCover, pdfFor } from '../settings/pdfSettings.svelte'
+  import { coverAlone, cropMode, lookForCover, lookForTrim, pageCrop, pdfFor } from '../settings/pdfSettings.svelte'
   import type { PdfFile } from '../formats/pdfCover'
+  import type { PdfPages } from '../formats/pdfCrop'
+  import CropDialog from './CropDialog.svelte'
   import PluginButton from '../plugins/PluginButton.svelte'
   import { decoratePage } from '../plugins/decorations'
   import { closePanel, openSign, pluginKey, plugins, runAction, signsIn, tellPlugins, type Added } from '../plugins/plugins.svelte'
@@ -202,6 +208,26 @@
   $effect(() => {
     if (tabs.voice !== tab || !shown) untrack(() => (aloud = false))
   })
+  /** The book moves by itself (AutoScrollPill.svelte); it waits while anything is open over the page. */
+  const auto = createAutoScroll({
+    getView: () => view,
+    getDetail: () => lastDetail,
+    waits: () =>
+      !active || controlsVisible || settingsOpen || tocOpen || !!drawer || searchCtrl.open || noteOpen || !!hlCtrl.toolbar || !!hlCtrl.noting
+      || !!selCtrl.handles || !!looking || !!viewing || !!quoting || cropping || !!charCtrl.picking || !!charCtrl.editing || !!bookMenu.id
+      || !!held || (view?.renderer.getContents?.() ?? []).some((c) => c.doc?.getSelection()?.isCollapsed === false),
+  })
+  onDestroy(auto.stop)
+  function setAuto(to: boolean) {
+    if (!to) return auto.stop()
+    aloud = false
+    closeSettings()
+    hideControls()
+    auto.start()
+  }
+  $effect(() => {
+    if (aloud) untrack(auto.stop)
+  })
   $effect(() => {
     if (aloud) left.interrupt()
     else left.stopListening()
@@ -210,9 +236,11 @@
   let synthetic = $state(false)
   /** Where the player starts when it opens from selected text; else at the page. */
   let aloudFrom = $state.raw<Range | null>(null)
-  let player = $state<{ readFrom(range: Range): void } | null>(null)
+  let player = $state<{ readFrom(range: Range): void; closePanel(): boolean } | null>(null)
   /** The same, for the recorded narration of a narrated book (Narration.svelte). */
-  let narrator = $state<{ readFrom(range: Range): void } | null>(null)
+  let narrator = $state<{ readFrom(range: Range): void; closePanel(): boolean } | null>(null)
+  /** Close the settings over the player, if they are to be seen (the bars hide the player); says whether they were. */
+  const closeAloudPanel = () => !controlsVisible && !!(player?.closePanel() || narrator?.closePanel())
 
   // Search the whole book. The line stays up, and the matches marked in the text, until it is closed.
   const searchCtrl = createBookSearch({
@@ -224,6 +252,15 @@
       closeSettings()
       hideControls()
     },
+  })
+
+  // Opened from the library's search at a place in the text: its own search goes on from there, once the book is shown.
+  $effect(() => {
+    if (!here || !active || wanted.book !== book.id) return
+    untrack(() => {
+      wanted.book = ''
+      searchCtrl.goOnFrom(wanted.words, wanted.cfi)
+    })
   })
 
   function toggleDrawer(tab: PanelTab) {
@@ -422,6 +459,8 @@
   let controlsVisible = $state(false)
   /** 0..1 position under the pointer while dragging the progress line, else null. */
   let scrub = $state<number | null>(null)
+  /** Where the progress line was let go, until the book is there: the line stays at it, not at the old place meanwhile. */
+  let sought = $state<number | null>(null)
   let hovering = false
   let hideTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -566,8 +605,7 @@
   const TAP_MS = 400
 
   function tapMiddle() {
-    const r = stage.getBoundingClientRect()
-    onZoneClick(r.left + r.width / 2)
+    if (!closeOpen()) runTap('controls')
   }
 
   /** A tap on the running head does what a tap in the middle of the page does (phones; a mouse only has to go there). */
@@ -575,45 +613,67 @@
     if (isMobile && performance.now() - headPressedAt <= TAP_MS) tapMiddle()
   }
 
-  /** Left quarter: previous page. Right quarter: next page. Middle: show or hide controls. */
-  function onZoneClick(x: number) {
+  /** A click on the page just closes what is open over it: a note, a toolbar, a panel. True if there was something. */
+  function closeOpen(): boolean {
+    if (closeAloudPanel()) return true
     // The list of matches closes like the panels; the search line itself stays.
     if (searchCtrl.listOpen) {
       searchCtrl.listOpen = false
-      return
+      return true
     }
-    // A click on the page just closes an open note, toolbar or the settings panel.
     if (noteOpen || settingsOpen || hlCtrl.toolbar || drawer || tocOpen) {
       tocOpen = false
       notePopup?.close()
       closeSettings()
       hlCtrl.closeToolbar()
       drawer = null
-      return
+      return true
     }
-    const r = stage.getBoundingClientRect()
-    const f = (x - r.left) / r.width
-    if (f < 0.25) view?.goLeft()
-    else if (f > 0.75) view?.goRight()
-    else if (controlsVisible) hideControls()
-    else showControls()
+    return false
   }
 
-  // A mouse click on a word in the left or right quarter may be the first half of a double-click, which selects it:
-  // the page turn waits to see. A click beside the text turns at once.
+  /** What a tap at a place on the page does (settings, "Taps on the page"). */
+  function tapActionAt(x: number, y: number): TapAction {
+    const r = stage.getBoundingClientRect()
+    return settings.tapZones[zoneAt((x - r.left) / r.width, (y - r.top) / r.height, view?.book?.dir === 'rtl')] ?? 'controls'
+  }
+
+  function runTap(action: TapAction) {
+    if (action === 'previous') void view?.prev()
+    else if (action === 'next') void view?.next()
+    else if (action === 'controls') {
+      if (controlsVisible) hideControls()
+      // While the book moves by itself, the first tap stops it where it is; the next one shows the controls.
+      else if (auto.playing) auto.toggle()
+      else showControls()
+    }
+    else if (action === 'contents') tocOpen = true
+    else if (action === 'search') searchCtrl.openSearch()
+    else if (action === 'notes') toggleDrawer('notes')
+    else if (action === 'bookmark') void bookmarkCtrl.toggle()
+    else if (action === 'aloud') void setAloud(!aloud)
+    else if (action === 'auto') setAuto(!auto.on)
+    else if (action === 'theme') toggleTheme()
+    else if (action === 'fullscreen') void toggleFullscreen()
+  }
+
+  function onZoneClick(x: number, y: number) {
+    if (!closeOpen()) runTap(tapActionAt(x, y))
+  }
+
+  // A mouse click on a word may be the first half of a double-click, which selects it: turning the page, or what else the
+  // click is for, waits to see. A click beside the text does it at once, and so do the controls, which hide no words.
   const DOUBLE_CLICK_MS = 300
   let pendingClick: ReturnType<typeof setTimeout> | undefined
 
-  function onPageClick(x: number, onWord: boolean) {
-    const r = stage.getBoundingClientRect()
-    const side = Math.abs((x - r.left) / r.width - 0.5) > 0.25
-    if (!isMobile && onWord && side && !(searchCtrl.listOpen || noteOpen || settingsOpen || hlCtrl.toolbar || drawer || tocOpen))
-      pendingClick = setTimeout(() => onZoneClick(x), DOUBLE_CLICK_MS)
-    else onZoneClick(x)
+  function onPageClick(x: number, y: number, onWord: boolean) {
+    if (!isMobile && onWord && tapActionAt(x, y) !== 'controls' && !(searchCtrl.listOpen || noteOpen || settingsOpen || hlCtrl.toolbar || drawer || tocOpen))
+      pendingClick = setTimeout(() => onZoneClick(x, y), DOUBLE_CLICK_MS)
+    else onZoneClick(x, y)
   }
 
   /** Where the progress line sits: first page at the left end, last page at the right end. */
-  const position = $derived(page && page.total > 1 ? page.current / (page.total - 1) : 0)
+  const position = $derived(sought ?? (page && page.total > 1 ? page.current / (page.total - 1) : 0))
 
   /** Chapter starts along the progress line. */
   const ticks = $derived(computeTicks(view, page, screens))
@@ -639,13 +699,30 @@
     if (active) readerBar.up = titleUp
   })
 
-  /** The page the line points at while dragging, in the same shape as `page`. */
+  /** The page the line points at while dragging and until the book is there, in the same shape as `page`. */
   const previewPage = $derived.by((): PageInfo | null => {
-    if (scrub === null || !page) return null
-    return { ...page, current: Math.round(scrub * Math.max(0, page.total - 1)) }
+    const at = scrub ?? sought
+    if (at === null || !page) return null
+    return { ...page, current: Math.round(at * Math.max(0, page.total - 1)) }
   })
 
+  let seeks = 0
+  /** How many times the book has said where it is. */
+  let relocates = 0
   async function seek(f: number) {
+    const mine = ++seeks
+    const before = relocates
+    sought = f
+    try {
+      await jumpAlong(f)
+      // The new place can be told a moment after the jump; on the same page, never.
+      for (let i = 0; i < 10 && relocates === before; i++) await sleep(30)
+    } finally {
+      if (mine === seeks) sought = null // else the line has been moved again since
+    }
+  }
+
+  async function jumpAlong(f: number) {
     const v = view
     if (!v || !page) return
     const target = Math.round(f * Math.max(0, page.total - 1))
@@ -810,7 +887,7 @@
 
   /** A PDF page in dark colours, when wanted (the style is in vendor/foliate-js/pdf.js). */
   const darkenPage = (doc: Document, on: boolean) => {
-    if (book.format === 'pdf') doc.documentElement.classList.toggle('readahead-invert', on)
+    if (isPaged(book.format)) doc.documentElement.classList.toggle('readahead-invert', on)
   }
   $effect(() => {
     const on = pdfNow.pdfInvert
@@ -818,14 +895,24 @@
   })
 
   /** What is chosen for this PDF, or for all of them. */
-  const pdfId = $derived(book.format === 'pdf' ? book.id : null)
+  const pdfId = $derived(isPaged(book.format) ? book.id : null)
   const pdfNow = $derived(pdfFor(pdfId))
   /** Whether it matters if the first page is a cover, and the PDF is to say. */
   const coverWanted = $derived(!!pdfId && pdfNow.pdfCover === 'auto' && pdfNow.pdfLayout !== 'single' && pdfAcrossOf(pdfNow) > 1)
-  const findCover = () => (coverWanted ? lookForCover(book.id, (view?.book as { pdf?: PdfFile } | undefined)?.pdf) : undefined)
+  /** The PDF itself, once it is open (vendor/foliate-js/pdf.js). */
+  let pdfFile = $state.raw<(PdfPages & PdfFile) | undefined>()
+  const findCover = () => (coverWanted ? lookForCover(book.id, pdfFile) : undefined)
+  /** Whether the margins are to be cropped by themselves, for which a few pages have to be looked at first. */
+  const trimWanted = $derived(!!pdfId && cropMode(pdfId) === 'auto')
+  const findTrim = () => (trimWanted ? lookForTrim(book.id, pdfFile) : undefined)
+  /** The areas the pages are cropped to are being drawn. */
+  let cropping = $state(false)
   // Asked for later, with the book open. (Opening, it is looked at before the first page shows.)
   $effect(() => {
     if (coverWanted && fixedLayout) untrack(() => void findCover())
+  })
+  $effect(() => {
+    if (trimWanted && fixedLayout) untrack(() => void findTrim())
   })
 
   /** PDF pages: side by side or in a grid, one at a time and centred, or scrolling in rows; and the space around them. */
@@ -835,6 +922,7 @@
     gap: pdfNow.pdfGap,
     rowGap: pdfNow.pdfRowGap,
     sides: pdfNow.pdfSides,
+    crop: pdfId ? pageCrop(pdfId, pdfFile) : null,
   })
   const pdfLayout = (mode: ReaderSettings['pdfLayout'], options?: ReturnType<typeof pdfOptions>) =>
     view?.renderer.setLayout?.(mode, options)
@@ -844,10 +932,10 @@
     const options = pdfOptions()
     untrack(() => {
       // Another arrangement is fitted to the window anew; more or less space keeps the zoom.
-      const now = `${mode} ${options.across} ${options.cover}`
+      const now = `${mode} ${options.across} ${options.cover} ${options.crop?.key}`
       if (view?.isFixedLayout && now !== arranged) zoomCtrl.fitPage(view)
       arranged = now
-      pdfLayout(mode, book.format === 'pdf' ? options : undefined)
+      pdfLayout(mode, isPaged(book.format) ? options : undefined)
     })
   })
 
@@ -884,6 +972,8 @@
       flush()
       view?.close()
       view?.remove()
+      // Its pictures, and the worker that draws a PDF or unpacks a comic.
+      view?.book?.destroy?.()
     }
   })
 
@@ -904,6 +994,7 @@
       const detail = (e as CustomEvent<FoliateRelocate>).detail
       // Readest also skips late relocates that carry no location.
       if (!detail.location && !v.isFixedLayout) return
+      relocates++
       // A tap on a phone reports the same page again (it snaps into place): only a real move closes things.
       const moved = detail.cfi !== relocatedAt
       if (moved) {
@@ -961,6 +1052,8 @@
         tellPlugins('section', { section: index })
       }
       doc.addEventListener('pointerdown', () => onActivate?.(), true)
+      for (const type of ['pointerdown', 'touchstart']) doc.addEventListener(type, auto.grab, { passive: true })
+      for (const type of ['pointerup', 'touchend', 'touchcancel', 'wheel']) doc.addEventListener(type, auto.release, { passive: true })
       darkenPage(doc, pdfNow.pdfInvert)
       // Events inside the book's frame don't reach the window; its coordinates are the frame's own. A fixed page
       // (PDF) turns off the browser's own pinch in its CSS, so its listeners need not hold up scrolling.
@@ -1024,6 +1117,8 @@
         if (ev.defaultPrevented || ev.detail > 1) return
         if ((ev.target as Element | null)?.closest?.('a, button, input, select, textarea, summary')) return
         if (selectedAtPress || doc.getSelection()?.isCollapsed === false) return
+        // With the player's settings open, a click anywhere on the page only closes them.
+        if (closeAloudPanel()) return
         // A picture opens to be looked at closely; not in a comic or other fixed-layout book, where a tap turns the page
         // and the page itself zooms.
         const picture = v.isFixedLayout ? null : pictureAt(ev.target)
@@ -1035,15 +1130,16 @@
         // Foliate reports a click on a highlight in its own listener, which runs
         // just after this one: wait for it, and leave highlight clicks to the toolbar.
         setTimeout(() => {
-          if (Date.now() - hlCtrl.lastHitAt > 100) onPageClick(at.x, onWord)
+          if (Date.now() - hlCtrl.lastHitAt > 100) onPageClick(at.x, at.y, onWord)
         }, 0)
       })
     })
     await v.open(file)
     fixedLayout = !!v.isFixedLayout
-    if (book.format === 'pdf') {
+    if (isPaged(book.format)) {
+      pdfFile = (v.book as { pdf?: PdfPages & PdfFile }).pdf
       // Looked at once, before the first page shows, or it would jump. A slow phone does not wait for it long.
-      await Promise.race([findCover(), new Promise((done) => setTimeout(done, COVER_WAIT_MS))])
+      await Promise.race([Promise.all([findCover(), findTrim()]), new Promise((done) => setTimeout(done, COVER_WAIT_MS))])
       await pdfLayout(pdfNow.pdfLayout, pdfOptions())
       fitScrollArea()
     }
@@ -1067,7 +1163,7 @@
   }
 
   // The screen stays on while a book is open, as long as the setting says.
-  $effect(() => (active ? keepScreenOn(KEEP_AWAKE.find((k) => k.id === settings.keepAwake)?.minutes ?? 0) : undefined))
+  $effect(() => (active ? keepScreenOn(auto.playing ? -1 : (KEEP_AWAKE.find((k) => k.id === settings.keepAwake)?.minutes ?? 0)) : undefined))
   $effect(() => (active ? screenBrightness(settings.brightness) : undefined))
 
   // A PDF scrolling on a computer: its scrollbar is never under the title bar or the controls. The scrolling area always
@@ -1078,7 +1174,7 @@
   function fitScrollArea() {
     const v = view
     if (!v?.renderer || !host || !stage || !controlsEl) return
-    const on = !isMobile && book.format === 'pdf' && pdfNow.pdfLayout === 'scroll'
+    const on = !isMobile && isPaged(book.format) && pdfNow.pdfLayout === 'scroll'
     const area = host.getBoundingClientRect()
     const top = on ? Math.max(0, bar.height - area.top) : 0
     const bottom = on ? Math.max(0, area.bottom - (stage.getBoundingClientRect().bottom - controlsEl.offsetHeight)) : 0
@@ -1112,7 +1208,7 @@
   const volumeKeys = (window as unknown as { ReadaheadKeys?: { volumeTurnsPages(on: boolean): void } }).ReadaheadKeys
   $effect(() => {
     if (!active) return
-    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchCtrl.open && !hlCtrl.noting && !looking && !charCtrl.picking && !charCtrl.editing && !viewing && !quoting)
+    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchCtrl.open && !hlCtrl.noting && !looking && !charCtrl.picking && !charCtrl.editing && !viewing && !quoting && !cropping)
     return () => volumeKeys?.volumeTurnsPages(false)
   })
   const onVolume = (e: Event) => void (active && ((e as CustomEvent<number>).detail > 0 ? view?.next() : view?.prev()))
@@ -1123,7 +1219,7 @@
 
   function onKey(e: KeyboardEvent) {
     // A key is for one book, and not for the page under a question about the tabs.
-    if (!active || tabs.asking || tabKey?.(e)) return
+    if (!active || cropping || tabs.asking || tabKey?.(e)) return
     // Alt+Left / Alt+Right: back and forward through where you have jumped from.
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
       if (e.key === 'ArrowLeft') view?.history.back()
@@ -1169,6 +1265,8 @@
       else if (hlCtrl.noting) hlCtrl.noting = null
       else if (bookmarkCtrl.cornerOpen) bookmarkCtrl.cornerOpen = false
       else if (hlCtrl.toolbar) hlCtrl.closeToolbar()
+      else if (closeAloudPanel()) return
+      else if (auto.on && !controlsVisible && !drawer && !tocOpen && !searchCtrl.open) auto.stop()
       else if (tocOpen) tocOpen = false
       else if (drawer) drawer = null
       else if (searchCtrl.listOpen) searchCtrl.listOpen = false
@@ -1181,7 +1279,10 @@
       return
     }
     if (!view) return
-    if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) {
+    if (e.key === ' ' && auto.on) {
+      e.preventDefault()
+      auto.toggle()
+    } else if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) {
       e.preventDefault()
       view.goRight()
     } else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) {
@@ -1198,6 +1299,10 @@
   onfocusin={holdPage}
   onfocusout={() => setTimeout(releasePage, 300)}
   onresize={onResize}
+  onclick={(e) => {
+    // Beside the player, where there is no page to click. (What was pressed may be gone from the player by now.)
+    if (aloud && !e.composedPath().some((el) => el instanceof Element && el.matches('.aloud-slot'))) closeAloudPanel()
+  }}
   onmousedown={(e) => host?.contains(e.target as Node) && panGesture.start(e)}
   oncontextmenu={panGesture.menu}
   onmousemove={(e) => {
@@ -1295,6 +1400,11 @@
     >
       <Icon name="listen" />
     </button>
+    {#if !isMobile}
+      <button class="ghost nav" class:on={auto.on} aria-pressed={auto.on} onclick={() => setAuto(!auto.on)} title={t('auto.title')} aria-label={t('auto.title')}>
+        <Icon name="autoScroll" />
+      </button>
+    {/if}
     <PluginButton />
     <button
       class="ghost nav"
@@ -1365,13 +1475,17 @@
     class="reader"
     bind:this={bookArea}
     class:settling={!pullMark.pulling}
-    class:aloud
+    class:aloud={aloud || auto.on}
+    onpointerdown={auto.grab}
+    onpointerup={auto.release}
+    onpointercancel={auto.release}
+    onwheel={auto.release}
     style:flex={held ? 'none' : undefined}
     style:height={held ? `${held.height}px` : undefined}
     style:transform={pullMark.pull ? `translateY(${pullMark.pull}px)` : undefined}
     role="presentation"
     onclick={(e) => {
-      if (e.target === e.currentTarget || (e.target as Element).tagName === 'FOLIATE-VIEW') onZoneClick(e.clientX)
+      if (e.target === e.currentTarget || (e.target as Element).tagName === 'FOLIATE-VIEW') onZoneClick(e.clientX, e.clientY)
     }}
   >
     <div
@@ -1438,6 +1552,9 @@
         <Narration
           bind:this={narrator}
           {view}
+          {book}
+          {chapter}
+          time={left.voiceTime}
           startAt={aloudFrom}
           onClose={() => ((aloud = false), (aloudFrom = null))}
           onSwitch={(from) => ((aloudFrom = from), (synthetic = true))}
@@ -1447,12 +1564,20 @@
         <ReadAloud
           bind:this={player}
           {view}
+          {book}
+          {chapter}
+          time={left.voiceTime}
           startAt={aloudFrom}
           onClose={() => ((aloud = false), (aloudFrom = null))}
           onSwitch={view.mediaOverlay ? (from) => ((aloudFrom = from), (synthetic = false)) : undefined}
           onPlace={left.listen} wordsAt={left.wordsAt}
         />
       {/if}
+    </div>
+  {/if}
+  {#if auto.on}
+    <div class="aloud-slot" class:hidden={controlsVisible}>
+      <AutoScrollPill playing={auto.playing} share={auto.share} onToggle={auto.toggle} onClose={auto.stop} />
     </div>
   {/if}
   <FootnotePopup
@@ -1496,6 +1621,11 @@
       settingsOpen = !settingsOpen
       armHide()
     }}
+    onCrop={() => {
+      closeSettings()
+      cropping = true
+    }}
+    onAuto={() => setAuto(true)}
     onPointerEnter={() => {
       hovering = true
       clearTimeout(hideTimer)
@@ -1576,6 +1706,9 @@
   <LookupSheet words={looking.words} language={looking.language} onClose={() => (looking = null)} />
 {/if}
 
+{#if cropping && pdfFile}
+  <CropDialog id={book.id} pdf={pdfFile} at={(page?.current ?? 0) + 1} onClose={() => (cropping = false)} />
+{/if}
 {#if hlCtrl.noting}
   <NoteDialog quote={hlCtrl.noting.text} initial={hlCtrl.noting.note ?? ''} onSave={hlCtrl.saveNote} onCancel={() => (hlCtrl.noting = null)} />
 {/if}
@@ -1679,8 +1812,9 @@
   /* The read aloud player floats above the page numbers, and hides while the bottom bar is up. */
   .aloud-slot { position: absolute; left: 0; right: 0; bottom: calc(var(--footer-h) - 4px); z-index: 30; pointer-events: none; transition: opacity 160ms ease; }
   .aloud-slot.hidden { opacity: 0; }
-  .aloud-slot.hidden :global(.aloud) { pointer-events: none; }
-  .aloud-slot :global(.aloud) { pointer-events: auto; }
+  .aloud-slot.hidden :global(.aloud > *) { pointer-events: none; }
+  /* Its parts, not the room beside them: with its settings open it is wider than the player. */
+  .aloud-slot :global(.aloud > *) { pointer-events: auto; }
   /* A narrow window: the arrow alone. */
   @media (max-width: 800px) {
     :global(html:not(.mobile)) .to-library span { display: none; }

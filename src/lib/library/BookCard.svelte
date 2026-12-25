@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '../i18n'
-  import { coverUrl, titleHue, type Book } from './library'
+  import { coverUrl, isPaged, titleHue, type Book } from './library'
   import { bookSyncInfo, isFinished } from './libraryView'
   import Icon from '../ui/Icon.svelte'
   import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from '../ui/menuState.svelte'
@@ -72,7 +72,7 @@
 <article class="card {layout}" class:picked class:picking data-book={book.id} oncontextmenu={(e) => openMenuAtPointer(book.id, e)}>
   <button class="cover" onclick={click} onmousedown={noTextPick} title={picking ? undefined : t('card.about', { title: book.title })} aria-pressed={picking ? picked : undefined}>
     {#if cover}
-      <img src={cover} alt="" loading="lazy" class:page={book.format === 'pdf'} />
+      <img src={cover} alt="" loading="lazy" class:page={isPaged(book.format)} />
     {:else}
       <div class="placeholder" style="--h: {hue}">
         <span>{book.title}</span>

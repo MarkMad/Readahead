@@ -1,0 +1,18 @@
+---
+// A screenshot from public/shots, and its twin with "-dark" at the end for those whose system is dark.
+interface Props {
+  name: string
+  alt: string
+  width: number
+  height: number
+  class?: string
+  /** At the top of the page, so load it first; the others wait until they are near. */
+  first?: boolean
+}
+const { name, alt, width, height, class: cls, first = false } = Astro.props
+const src = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}shots/${name}`
+---
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset={`${src}-dark.webp`}>
+  <img class={cls} src={`${src}.webp`} alt={alt} width={width} height={height} loading={first ? 'eager' : 'lazy'} fetchpriority={first ? 'high' : undefined}>
+</picture>

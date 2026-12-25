@@ -9,6 +9,37 @@ each with a list.
 
 ## Unreleased
 
+### New
+
+- More kinds of books open: DjVu, with its contents, search and highlights; comics in CBR and CB7; and RTF documents.
+- Auto-scroll: the book moves by itself, at the words a minute you set. Text glides, and pages turn. Start it from the
+  title bar on a computer, or in Settings → Pages; a tap in the middle of the page pauses it.
+- Choose what a tap on each part of the page does: turn the page, open the contents or the search, add a bookmark, read
+  aloud and more, with a layout for one hand. In Settings → Pages.
+- On Android, a book read aloud is on the lock screen and in the notifications, with its cover, how far into the chapter
+  or the book it is, and the play, sentence and stop buttons. Headphone buttons work too. It goes on with the screen off,
+  and pauses for a call.
+- The margins of a PDF's pages can be cropped, so the words get larger: by themselves, or to an area you draw. For books
+  in two columns, draw two areas and they are shown one after the other. In a PDF: Settings → Pages → Page margins.
+- When you stop syncing a book, you can also delete it from Google Drive, or wherever you sync, to free up space. The
+  devices that have the book keep it.
+- Drag a folder onto another to put it inside, or onto the path above the books to take it out. On phones, hold the
+  folder and then move it.
+- A portable version for Windows: unpack the ZIP file and start it, with nothing to install. Books, notes and settings
+  stay in its folder, so it can move to another computer or live on a USB stick.
+- The library's search finds your notes and bookmarks too, and looks in the text of the books you pick: some of them,
+  whole folders, or all. What it finds is listed by book, and opens at its place. Pick where to look as you type, or
+  write it: `in:notes`, `for:dune`.
+
+### Fixed
+
+- Text files in Russian are divided into their chapters.
+- A comic you add has the name of its file for a title, not a row of letters and numbers. (Those added before keep it until you
+  edit their title.)
+- Comics whose pages are named .JPG, in capitals, open.
+- Reading a PDF aloud no longer runs together the last word of a line and the first of the next.
+- On iPhone and iPad, signing in to Google Drive finishes, instead of waiting on after Google says you are signed in.
+
 ## 0.17.0 — 2026-12-24
 
 ### New

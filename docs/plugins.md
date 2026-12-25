@@ -127,6 +127,8 @@ alone, and a problem with it holds up nothing else. It has, for each plugin:
   removed is remembered for 90 days.
 
 What stays on the device: what is kept with `api.data`, which is one piece and could only overwrite the other device's;
+binary files in `api.cache` (stored under `plugin-cache/<id>/` on desktop/mobile and in OPFS on web, up to 64 MB per
+file and 512 MB per plugin, removed with the plugin);
 the folder picked for the plugin; whether it is on. All of it is in `plugin_items` and `plugin_devices` in the library's
 database, for plugins that are not here too, so one that is added has its things at once. Removing a plugin while sync is
 set up leaves them there, or deletes them on every device, as the reader chooses. After a sync, `plugins-synced` has every running plugin compare its items with the ones it saw.

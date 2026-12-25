@@ -3,6 +3,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Keeps the app reachable behind Google's sign-in page (SignInService). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Reading aloud with the screen off, and its player on the lock screen (Player.kt). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- The daily reading reminder (Reminder.kt): a notification at the chosen minute, also after a restart. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -127,6 +130,13 @@
             android:name=".SignInService"
             android:exported="false"
             android:foregroundServiceType="shortService" />
+
+        <!-- The player on the lock screen while a book is read aloud (Player.kt). Closing the app ends the reading. -->
+        <service
+            android:name=".PlayerService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback"
+            android:stopWithTask="true" />
 
         <receiver
             android:name=".ReminderReceiver"

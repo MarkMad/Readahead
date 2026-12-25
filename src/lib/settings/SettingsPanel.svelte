@@ -42,8 +42,10 @@
   import UpdateSection from '../updates/UpdateSection.svelte'
   import ReminderSection from './ReminderSection.svelte'
   import FooterSection from './FooterSection.svelte'
+  import TapZonesSection from './TapZonesSection.svelte'
+  import { AUTO_PACE } from '../reader/autoPace'
   import PdfPreview from './PdfPreview.svelte'
-  import { coverAlone, foundAlone, hasOwn, pdfFor, setOwn, updatePdf } from './pdfSettings.svelte'
+  import { coverAlone, cropMode, foundAlone, foundTrim, handCrop, hasOwn, pdfFor, setCropMode, setOwn, updatePdf, type CropMode } from './pdfSettings.svelte'
   import VoicesSection from './VoicesSection.svelte'
   import { voicesHere } from '../reader/voices.svelte'
   import { hasAndroidEngines } from '../reader/speech'
@@ -62,8 +64,15 @@
 
   /** Fixed-layout books (comics) have no text to reflow, so only the theme applies. */
   // "above": a panel over the book, above the reader's controls. "page": the library's settings, on a page of their own.
-  // `pdf`: the id of the open book, if it is a PDF.
-  let { fixedLayout = false, pdf = null, placement = 'above' }: { fixedLayout?: boolean; pdf?: string | null; placement?: 'above' | 'page' } = $props()
+  // `pdf`: the id of the open book, if it is a PDF. `onCrop`: draw the areas its pages are cropped to. `onAuto`: let the
+  // book move by itself.
+  let {
+    fixedLayout = false,
+    pdf = null,
+    placement = 'above',
+    onCrop,
+    onAuto,
+  }: { fixedLayout?: boolean; pdf?: string | null; placement?: 'above' | 'page'; onCrop?: () => void; onAuto?: () => void } = $props()
 
   // The settings are in tabs, each a few groups of them (sections). Over a book: four, in a panel of one fixed
   // height, so the page behind it stays in view while a setting changes. On the library's settings page there is room
@@ -71,7 +80,7 @@
   type Section =
     | 'pdf' | 'theme' | 'highlights' | 'css' | 'font' | 'spacing' | 'layout' | 'buttons' | 'margins'
     | 'library' | 'reminder' | 'lookup' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'update' | 'about'
-    | 'language' | 'voices' | 'footer' | 'plugins' | 'tabs'
+    | 'language' | 'voices' | 'footer' | 'plugins' | 'tabs' | 'taps' | 'auto'
   interface TabInfo { id: Tab; label: string; icon: IconName; about?: string; sections: Section[] }
   /** Colours offered for the sentence being read aloud; the picker next to them takes any. */
   const ALOUD_COLORS = ['#ffc400', '#4fb866', '#4a95ee', '#ec5f95', '#ff8a3d', '#9a78e8']
@@ -79,14 +88,14 @@
   const PANEL_TABS: TabInfo[] = [
     { id: 'theme', label: t('set.tabTheme'), icon: 'palette', sections: ['theme', 'css'] },
     { id: 'text', label: t('set.tabText'), icon: 'font', sections: ['font', 'spacing'] },
-    { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', sections: ['pdf', 'layout', 'margins', 'footer', 'buttons'] },
+    { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', sections: ['pdf', 'layout', 'margins', 'footer', 'auto', 'taps', 'buttons'] },
     { id: 'highlights', label: t('set.tabSelection'), icon: 'marker', sections: ['highlights', 'lookup'] },
     { id: 'screen', label: t('set.tabScreen'), icon: 'screen', sections: ['tabs', 'brightness', 'awake', 'fullscreen', 'motion'] },
   ]
   const PAGE_TABS: TabInfo[] = [
     { id: 'theme', label: t('set.tabAppearance'), icon: 'palette', about: t('set.aboutAppearance'), sections: ['language', 'theme', 'highlights'] },
     { id: 'text', label: t('set.tabText'), icon: 'font', about: t('set.aboutText'), sections: ['font', 'spacing'] },
-    { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', about: t('set.aboutPages'), sections: ['layout', 'margins', 'footer', 'buttons', 'pdf'] },
+    { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', about: t('set.aboutPages'), sections: ['layout', 'margins', 'footer', 'auto', 'taps', 'buttons', 'pdf'] },
     { id: 'lookup', label: t('set.tabSelection'), icon: 'search', about: t('set.aboutSelection'), sections: ['lookup'] },
     { id: 'library', label: t('set.tabLibrary'), icon: 'book', about: t('set.aboutLibrary'), sections: ['library', 'reminder'] },
     ...(voicesHere || hasAndroidEngines
@@ -100,12 +109,12 @@
     { id: 'about', label: t('set.tabAbout'), icon: 'info', sections: isWeb ? ['about'] : ['update', 'about'] },
   ]
   const page = $derived(placement === 'page')
-  /** Fixed-layout books (PDFs, comics) have no text to reflow: no Text tab, and Pages only for a PDF's own choices. */
+  /** Fixed-layout books (PDFs, comics) have no text to reflow: no Text tab. */
   const tabs = $derived(
     page
       ? PAGE_TABS
       : [
-          ...PANEL_TABS.filter((t) => !fixedLayout || (t.id === 'pages' ? pdf : t.id !== 'text')),
+          ...PANEL_TABS.filter((t) => !fixedLayout || t.id !== 'text'),
           ...(inBook().length ? [{ id: 'plugins', label: t('plug.tab'), icon: 'puzzle', sections: ['plugins'] } satisfies TabInfo] : []),
         ],
   )
@@ -222,6 +231,19 @@
   function pickAnimation(id: 'off' | 'slide' | 'fade') {
     if (id === 'off') updateSettings({ pageTurn: 'off' })
     else updateSettings({ turnStyle: id, pageTurn: settings.pageTurn === 'off' ? 'normal' : settings.pageTurn })
+  }
+
+  /** By hand, areas belong to one PDF: on the library's settings page there is none to draw them on. */
+  const CROPS = $derived<{ id: CropMode; label: string }[]>([
+    { id: 'off', label: t('crop.off') },
+    { id: 'auto', label: t('crop.auto') },
+    ...(onCrop ? [{ id: 'hand' as const, label: t('crop.hand') }] : []),
+  ])
+  const crop = $derived(cropMode(pdf))
+  const drawn = $derived(handCrop(pdf))
+  function pickCrop(mode: CropMode) {
+    if (mode !== 'hand' || drawn) setCropMode(pdf, mode)
+    if (mode === 'hand') onCrop?.()
   }
 
   /** The finer PDF settings, folded away until asked for. */
@@ -348,7 +370,7 @@
   {/snippet}
   {#snippet pdfPages()}
     <section>
-      <h3>PDF</h3>
+      <h3>PDF, DjVu</h3>
       {#if pdf}
         <div class="own">
           {@render toggle(t('set.pdfOwn'), hasOwn(pdf), (on) => setOwn(pdf, on))}
@@ -400,6 +422,16 @@
           tall={isMobile}
         />
       </div>
+      {/if}
+      <p class="choice-label">{t('crop.margins')}</p>
+      {@render choices(CROPS, crop, pickCrop, '', t('crop.margins'))}
+      {#if crop === 'auto'}
+        <p class="note">{t(pdf && foundTrim(pdf) === undefined ? 'crop.looking' : 'crop.autoNote')}</p>
+      {:else if crop === 'hand'}
+        <p class="note crop-note">
+          <span>{t(drawn?.areas.length === 2 ? 'crop.twoNote' : 'crop.oneNote')}</span>
+          <button onclick={onCrop}>{t('crop.change')}</button>
+        </p>
       {/if}
       {#if !pdfScroll}{@render turning()}{/if}
       {@render toggle(t('set.pdfInvert'), pdfNow.pdfInvert, (pdfInvert) => updatePdf(pdf, { pdfInvert }))}
@@ -657,6 +689,29 @@
     {/if}
   {/if}
   {#if show('footer')}<FooterSection />{/if}
+  {#if show('auto')}
+    <section>
+      <h3>{t('auto.title')}</h3>
+      <div class="row">
+        <div class="row-head">
+          <span>{t('aloud.speed')}</span>
+          <span class="val">{t('foot.wordsMinute', { n: settings.autoPace })}</span>
+        </div>
+        <input
+          type="range"
+          min={AUTO_PACE.min}
+          max={AUTO_PACE.max}
+          step={AUTO_PACE.step}
+          value={settings.autoPace}
+          aria-label={t('aloud.speed')}
+          oninput={(e) => updateSettings({ autoPace: +e.currentTarget.value })}
+        />
+      </div>
+      {#if onAuto}<div class="aligns"><button class="align" onclick={onAuto}>{t('auto.start')}</button></div>{/if}
+      <p class="note">{t('auto.note')}</p>
+    </section>
+  {/if}
+  {#if show('taps')}<TapZonesSection />{/if}
   {#if !fixedLayout && show('buttons') && isMobile}
     <section>
       <h3>{t('set.buttons')}</h3>
@@ -804,8 +859,10 @@
   h3.sub { margin-top: 1.1rem; }
   .shades.aloud { align-items: center; justify-content: flex-start; gap: 0.6rem; }
   .shades.aloud input { flex: 0 0 44px; }
-  .dot { width: 30px; height: 30px; flex: none; border-radius: 50%; border: 2px solid transparent; outline: 2px solid transparent; outline-offset: 2px; cursor: pointer; padding: 0; }
+  /* A phone gives every button 44px of height, which would make the circles oval. */
+  .dot { width: 30px; height: 30px; min-height: 0; flex: none; border-radius: 50%; border: 2px solid transparent; outline: 2px solid transparent; outline-offset: 2px; cursor: pointer; padding: 0; }
   .dot.active { outline-color: var(--accent); }
+  :global(html.mobile) .dot { width: 32px; height: 32px; }
   .shades input { flex: 1; min-width: 0; height: 36px; padding: 2px; border: none; border-radius: 8px; background: transparent; cursor: pointer; }
 
   .tabbar { display: contents; }
@@ -939,6 +996,9 @@
   .choice-label { margin: 0.9rem 0 0.45rem; font-size: 0.9rem; }
   :global(html.mobile) .choice-label { font-size: 1rem; }
   .aligns + .note { margin-top: 0.4rem; }
+  .aligns + .note + .switch { margin-top: 0.8rem; }
+  .crop-note { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; }
+  .crop-note button { flex: none; padding: 0.35rem 0.8rem; border: none; border-radius: 999px; font-size: 0.8rem; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
   .switch + .switch { margin-top: 0.7rem; }
   .switch + .note { margin-top: 0.3rem; }
   :global(html.mobile) .address, :global(html.mobile) .pick select { height: 46px; font-size: 1rem; }

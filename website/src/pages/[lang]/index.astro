@@ -1,6 +1,9 @@
 ---
 import Base from '../../layouts/Base.astro'
+import Downloads from '../../components/Downloads.astro'
 import Get from '../../components/Get.astro'
+import Guides from '../../components/Guides.astro'
+import Shot from '../../components/Shot.astro'
 import Versions from '../../components/Versions.astro'
 import { day, versions } from '../../lib/changelog'
 import { fragment } from '../../lib/fragments'
@@ -10,14 +13,13 @@ export const getStaticPaths = langPaths
 const lang = Astro.params.lang as Lang
 const t = strings(lang)
 const latest = versions()[0]
-const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
 ---
 <Base
   lang={lang}
   page="index"
   title={t.home.title}
   description={t.home.description}
-  social={{ title: t.home.ogTitle, description: t.home.ogDescription, imageAlt: t.home.ogImageAlt, locale: t.home.ogLocale }}
+  social={{ title: t.home.ogTitle, description: t.home.ogDescription, imageAlt: t.home.ogImageAlt }}
   ld={t.home.ld}
 >
   <main id="top">
@@ -31,14 +33,14 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
         )}
         <h1 set:html={t.hero.title} />
         <p class="lead" set:html={t.hero.lead} />
-        <Get lang={lang} />
+        <Get lang={lang} home />
         <p class="note" set:html={t.hero.note} />
       </div>
-      <img class="hero-phone" src={`${base}shots/phone-reading.webp`} alt="" width="720" height="1280" fetchpriority="high">
+      <Shot name="phone-reading" class="hero-phone" alt="" width={720} height={1280} first />
     </section>
 
     <figure class="shot">
-      <img src={`${base}shots/desktop-library.webp`} alt="" width="1600" height="900" loading="lazy">
+      <Shot name="desktop-library" alt="" width={1600} height={900} />
     </figure>
 
     <section id="changes">
@@ -52,6 +54,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
     </section>
 
     <Fragment set:html={fragment(lang, 'home')} />
+    <Guides lang={lang} />
 
     <section id="get" class="get">
       <div class="sec-head">
@@ -59,7 +62,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
       </div>
       <div class="sec-body">
         <p class="sub" set:html={t.get.sub} />
-        <Get lang={lang} />
+        <Downloads lang={lang} />
         <p class="small" set:html={t.get.links} />
       </div>
     </section>

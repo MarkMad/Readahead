@@ -1,0 +1,24 @@
+---
+// Links to the pages about one thing each: on the front page as a section, and at the end of each of them.
+import { GUIDES, file, strings, type Guide, type Lang } from '../lib/site'
+
+interface Props {
+  lang: Lang
+  /** The page this is on, left out of the list. */
+  here?: Guide
+}
+const { lang, here } = Astro.props
+const t = strings(lang).guides
+const list = GUIDES.filter((g) => g.id !== here)
+const Tag = here ? 'div' : 'section'
+---
+<Tag id="guides">
+  <div class="sec-head"><h2>{t.more}</h2></div>
+  <div class="sec-body">
+    <ul class="more-guides">
+      {list.map(({ id }) => (
+        <li><a href={file(id)}><strong>{t.pages[id].link}</strong><span>{t.pages[id].about}</span></a></li>
+      ))}
+    </ul>
+  </div>
+</Tag>

@@ -6,6 +6,7 @@
   import { settings, updateSettings } from '../settings/settings.svelte'
   import { syncSetUp } from '../sync/sync.svelte'
   import ConfirmDialog from '../ui/ConfirmDialog.svelte'
+  import Dots from '../ui/Dots.svelte'
   import Icon from '../ui/Icon.svelte'
   import PluginCard from './PluginCard.svelte'
   import PluginDialog from './PluginDialog.svelte'
@@ -99,6 +100,8 @@
     </ul>
   {:else if plugins.loaded}
     <p class="note">{t('plug.none')}</p>
+  {:else}
+    <Dots />
   {/if}
   {#if error && !offer && !agreeing}<p class="error" role="alert"><strong>{t('plug.couldNotAdd')}.</strong> {error}</p>{/if}
 </section>
@@ -119,7 +122,7 @@
     </div>
     <form class="add" onsubmit={addLink}>
       <input type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" bind:value={link} placeholder="https://github.com/…" aria-label={t('plug.link')} />
-      <button disabled={!link.trim() || getting} aria-busy={getting}><Icon name="download" size={16} />{t('plug.addLink')}</button>
+      <button disabled={!link.trim() || getting} aria-busy={getting}>{#if getting}<Dots small />{:else}<Icon name="download" size={16} />{/if}{t('plug.addLink')}</button>
     </form>
     {#if foldersHere}<p class="note">{t('plug.addFolderNote')}</p>{/if}
   {/if}

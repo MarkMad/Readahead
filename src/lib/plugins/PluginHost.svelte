@@ -10,12 +10,12 @@
   import TitleBar from '../ui/TitleBar.svelte'
   import { settings } from '../settings/settings.svelte'
   import CommandPalette from './CommandPalette.svelte'
-  import { closeDialog, closePage, closePanel, frameOf, pluginKey, plugins, runPlugins } from './plugins.svelte'
+  import { closeDialog, closePage, closePanel, frameOf, libraryView, pluginKey, plugins, runPlugins } from './plugins.svelte'
   import { reading } from './reading'
   import { recorder } from './recorder.svelte'
 
-  // Where a window's plugins live, for as long as the window does, and what they put over the app: a panel, a page, a
-  // dialog, a notice, the list of commands, a link to open. A frame that is moved in the page starts again, so the
+  // Where a window's plugins live, for as long as the window does, and what they put over the app: a panel, a page, the
+  // library shown their way, a dialog, a notice, the list of commands, a link to open. A frame that is moved in the page starts again, so the
   // plugins' frames stay where they are and are only laid over the place for them, whose edges and titles are the app's.
   let place: HTMLElement
   onMount(() => runPlugins(place))
@@ -43,20 +43,26 @@
     const inPanel = panel && frameOf(panel.plugin)
     const inPage = page && frameOf(page.plugin)
     const inDialog = dialog && frameOf(dialog.plugin)
+    const inLibrary = libraryView.shown && frameOf(libraryView.shown.plugin)
+    const at = libraryView.place
     for (const frame of place.querySelectorAll('iframe')) {
       frame.classList.toggle('dialog', frame === inDialog)
       frame.classList.toggle('page', frame === inPage && frame !== inDialog)
       frame.classList.toggle('panel', frame === inPanel && frame !== inDialog)
+      const library = frame === inLibrary && ![inDialog, inPage, inPanel].includes(frame)
+      frame.classList.toggle('library', library)
       frame.style.cssText =
         frame === inDialog && card
           ? `left: ${card.left}px; top: ${card.top + HEAD}px; width: ${card.width}px; height: ${card.height}px`
-          : ''
+          : library && at
+            ? `left: ${at.left}px; top: ${at.top}px; width: ${at.width}px; height: ${at.height}px`
+            : ''
     }
   })
   // The keyboard goes with what has just opened, once there is something in the frame to take it: one that is focused
   // while it loads loses it.
   $effect(() => {
-    const top = dialog ?? page ?? panel
+    const top = dialog ?? page ?? panel ?? libraryView.shown
     if (!top || plugins.status[top.plugin] !== 'on') return
     const frame = frameOf(top.plugin)
     if (document.activeElement === frame) frame?.blur()
@@ -175,6 +181,11 @@
     top: var(--bar); z-index: 91; width: 100%; height: calc(100% - var(--bar) - env(safe-area-inset-bottom));
     transform: none; visibility: visible; transition: none; animation: page 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
+  /* The library: under everything the app puts over its own. */
+  .frames > :global(iframe.library) {
+    right: auto; z-index: 1; transform: none; visibility: visible; transition: none; animation: library 260ms ease-out;
+  }
+  @keyframes library { from { opacity: 0; } }
   @keyframes page { from { opacity: 0; transform: translateX(48px); } }
   .frames.still > :global(iframe) { transition: none; animation: none; }
   .backdrop { position: fixed; inset: 0; z-index: 96; background: rgb(0 0 0 / 0.45); }

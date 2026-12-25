@@ -817,6 +817,18 @@ export class Paginator extends HTMLElement {
     get pages() {
         return Math.round(this.viewSize / this.size)
     }
+    #told = 0
+    /**
+     * Readahead patch: put the scrolled text at a place, in pixels from its top, again and again as it moves by itself.
+     * That is only told every second or so: the place is told by itself when scrolling ends, which it does not here.
+     */
+    scrollOn(to) {
+        // FIXME: vertical-rl only, not -lr
+        this.#container[this.scrollProp] = this.#vertical ? -to : to
+        if (performance.now() - this.#told < 1500) return
+        this.#told = performance.now()
+        this.#afterScroll('scroll')
+    }
     scrollBy(dx, dy) {
         const delta = this.#vertical ? dy : dx
         const element = this.#container
@@ -1107,8 +1119,10 @@ export class Paginator extends HTMLElement {
         try {
             const prev = dir === -1
             const shouldGo = await (prev ? this.#scrollPrev(distance) : this.#scrollNext(distance))
-            if (shouldGo) await this.#goTo({
-                index: this.#adjacentIndex(dir),
+            // Readahead patch: past the last chapter, or before the first, there is nothing to load.
+            const index = shouldGo ? this.#adjacentIndex(dir) : null
+            if (index != null) await this.#goTo({
+                index,
                 anchor: prev ? () => 1 : () => 0,
             })
             if (shouldGo || !this.hasAttribute('animated')) await wait(100)

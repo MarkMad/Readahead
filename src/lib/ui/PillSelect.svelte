@@ -6,13 +6,16 @@
   // A choice that reads as a line of text (the sort order, how notes are grouped), with a list of our own that opens
   // under it: the system's looks different on every device.
   // `group`: options with one start under a heading. `up`: the list opens above (a panel at the bottom of the
-  // screen). `wide`: it takes the width it is given, and a long choice ends in "…".
+  // screen). `wide`: it takes the width it is given, and a long choice ends in "…". `row`: a line of a menu, with its
+  // name before it: the choice is at the line's right end, and pressing anywhere on the line opens the list (the line is
+  // positioned, and says how far in its words are with `--inset`).
   let {
     value = $bindable(),
     options,
     label,
     up = false,
     wide = false,
+    row = false,
     onchange,
   }: {
     value: T
@@ -20,6 +23,7 @@
     label: string
     up?: boolean
     wide?: boolean
+    row?: boolean
     onchange?: (id: T) => void
   } = $props()
 
@@ -42,7 +46,7 @@
     shifted = null
     open = true
     await tick()
-    if (list && !wide) {
+    if (list && !wide && !row) {
       const b = button.getBoundingClientRect()
       const width = list.offsetWidth
       const left = fromRight ? b.right - width : b.left
@@ -90,7 +94,7 @@
   onblur={() => (open = false)}
 />
 
-<span class="select" class:wide>
+<span class="select" class:wide class:row>
   <button
     bind:this={button}
     class="value"
@@ -131,7 +135,7 @@
     position: absolute; top: calc(100% + 4px); left: 0; z-index: 50; display: flex; flex-direction: column; min-width: 190px;
     width: max-content; max-width: calc(100vw - 16px); box-sizing: border-box;
     max-height: min(60dvh, 360px); overflow-y: auto; padding: 5px; border-radius: 14px; transform-origin: top left;
-    background: var(--bg); border: 1px solid color-mix(in srgb, var(--muted) 28%, transparent);
+    background: var(--menu, var(--bg)); border: 1px solid color-mix(in srgb, var(--muted) 28%, transparent);
     box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
   }
   .list.from-right { left: auto; right: 0; transform-origin: top right; }
@@ -140,10 +144,18 @@
   .wide { flex: 1; min-width: 0; }
   .wide .value { width: 100%; justify-content: space-between; }
   .wide .list { right: 0; width: auto; }
+  .row { position: static; flex: 1; }
+  .row .value { width: 100%; justify-content: flex-end; padding: 0; font-weight: 400; color: var(--muted); }
+  .row .value, .row .value:hover, .row .value.open { background: transparent; }
+  .row .value::after { content: ''; position: absolute; inset: 0; }
+  .row .value:hover::after { background: color-mix(in srgb, var(--fg) 5%, transparent); }
+  .row .value:active::after, .row .value.open::after { background: color-mix(in srgb, var(--fg) 9%, transparent); }
+  .row .list { left: auto; right: var(--inset, 0); max-width: calc(100% - 2 * var(--inset, 0)); transform-origin: top right; }
+  .row .list.up { transform-origin: bottom right; }
   .current { overflow: hidden; text-overflow: ellipsis; }
   .group {
     padding: 0.55rem 0.7rem 0.25rem; color: var(--muted); font-size: 0.75rem; font-weight: 600;
-    position: sticky; top: -5px; background: var(--bg);
+    position: sticky; top: -5px; background: var(--menu, var(--bg));
   }
   .list button {
     display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-shrink: 0; padding: 0.5rem 0.7rem;
@@ -154,5 +166,12 @@
   /* A phone: the words start at the left edge of the page. */
   :global(html.mobile) .value { height: 40px; min-height: 0; padding: 0 0.4rem 0 0.15rem; font-size: 0.98rem; }
   :global(html.mobile) .value:hover, :global(html.mobile) .value.open { background: transparent; }
-  :global(html.mobile) .list button { font-size: 1rem; padding: 0.75rem 0.8rem; }
+  :global(html.mobile) .row .value { height: 42px; padding: 0; font-size: inherit; }
+  /* As a phone's menus (Menu.svelte). */
+  :global(html.mobile) .list {
+    --surface: var(--menu, color-mix(in srgb, var(--fg) 10%, var(--bg)));
+    padding: 8px 0; border: none; border-radius: 20px; background: var(--surface); box-shadow: 0 2px 6px rgb(0 0 0 / 0.2), 0 10px 32px rgb(0 0 0 / 0.3);
+  }
+  :global(html.mobile) .list button { min-height: 48px; padding: 0.4rem 1.15rem; border-radius: 0; font-size: 1rem; }
+  :global(html.mobile) .group { top: -8px; padding: 0.55rem 1.15rem 0.3rem; font-size: 0.82rem; background: var(--surface); }
 </style>

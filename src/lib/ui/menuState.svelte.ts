@@ -3,7 +3,7 @@ export const bookMenu = $state({ id: '', x: 0, y: 0, fromButton: false, above: 0
 
 export const closeBookMenu = () => (bookMenu.id = '')
 
-/** From a button, `above` is where its top is, and `up` says to open above it (it is in the lower half of the screen). */
+/** From a button, `x` is its right end, `above` is where its top is, and `up` says to open above it (it is in the lower half of the screen). */
 function openAt(id: string, x: number, y: number, fromButton = false, above = y, up = false) {
   bookMenu.fromButton = fromButton
   bookMenu.above = above
@@ -24,7 +24,7 @@ export function toggleMenuAtButton(id: string, e: MouseEvent) {
   e.stopPropagation()
   if (bookMenu.id === id) return closeBookMenu()
   const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-  openAt(id, r.right - 250, r.bottom + 4, true, r.top - 4, (r.top + r.bottom) / 2 > innerHeight / 2)
+  openAt(id, r.right, r.bottom + 4, true, r.top - 4, (r.top + r.bottom) / 2 > innerHeight / 2)
 }
 
 /** A menu item's click handler: close the menu, then run the action. */

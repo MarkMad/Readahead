@@ -22,6 +22,7 @@
     trash: '<path d="M5 7h14M10 4h4M7 7l.8 11.2A2 2 0 0 0 9.8 20h4.4a2 2 0 0 0 2-1.8L17 7"/><path d="M10 11v5M14 11v5"/>',
     font: '<path d="M3.5 19L8.5 6l5 13M5.2 14.5h6.6"/><circle cx="17.5" cy="15.5" r="2.5"/><path d="M20 13v6"/>',
     layoutScroll: '<rect x="6" y="3.5" width="12" height="17" rx="3"/><path d="M10 9h4M10 12h4M10 15h4"/>',
+    autoScroll: '<path d="M5 5h14M5 9h14M5 13h5"/><path d="M16 12.5v7M12.8 16.5l3.2 3.2 3.2-3.2"/>',
     layoutSingle: '<rect x="7" y="4" width="10" height="16" rx="2.5"/>',
     layoutDouble: '<rect x="3.5" y="5" width="7.5" height="14" rx="2"/><rect x="13" y="5" width="7.5" height="14" rx="2"/>',
     panes: '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M12 5v14"/>',
