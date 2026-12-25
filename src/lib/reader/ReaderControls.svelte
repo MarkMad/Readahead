@@ -6,7 +6,7 @@
   import { formatPage, formatPercent } from './pageinfo'
   import { isMobile } from '../platform/platform'
   import type { PageInfo } from '../formats/foliate'
-  import type { Book } from '../library/library'
+  import { isPaged, type Book } from '../library/library'
 
   let {
     book,
@@ -120,7 +120,7 @@
       </button>
     </div>
   </div>
-  {#if settingsOpen}<SettingsPanel {fixedLayout} pdf={book.format === 'pdf' ? book.id : null} {onCrop} />{/if}
+  {#if settingsOpen}<SettingsPanel {fixedLayout} pdf={isPaged(book.format) ? book.id : null} {onCrop} />{/if}
 </div>
 
 <style>

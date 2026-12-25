@@ -4,7 +4,7 @@
   import Menu from '../ui/Menu.svelte'
   import { bookMenu, menuAction, openMenuAtPointer, toggleMenuAtButton } from '../ui/menuState.svelte'
   import { booksWithin, childFolders, folderPath, MAX_DEPTH, type Folder } from './folders'
-  import { coverUrl, titleHue, type Book } from './library'
+  import { coverUrl, isPaged, titleHue, type Book } from './library'
   import { tileBooks, type Layout, type Sort } from './libraryView'
   import { pins } from './pins.svelte'
 
@@ -113,7 +113,7 @@
               {#each first as book (book.id)}
                 {@const url = coverUrl(book)}
                 <span class="mini" data-id={book.id} style="--h: {titleHue(book.title)}">
-                  {#if url}<img src={url} alt="" loading="lazy" class:page={book.format === 'pdf'} />{/if}
+                  {#if url}<img src={url} alt="" loading="lazy" class:page={isPaged(book.format)} />{/if}
                 </span>
               {/each}
             </span>

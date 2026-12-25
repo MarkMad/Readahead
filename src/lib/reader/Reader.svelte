@@ -28,7 +28,7 @@
   import PageFootnotesOverlay from './PageFootnotesOverlay.svelte'
   import ReaderControls from './ReaderControls.svelte'
   import { bookCSS, onThemeChange } from './bookStyles'
-  import { coverUrl, readBookFile, type Book } from '../library/library'
+  import { coverUrl, isPaged, readBookFile, type Book } from '../library/library'
   import { openLink } from '../platform/links'
   import LookupSheet from '../lookup/LookupSheet.svelte'
   import ImageViewer from '../ui/ImageViewer.svelte'
@@ -844,7 +844,7 @@
 
   /** A PDF page in dark colours, when wanted (the style is in vendor/foliate-js/pdf.js). */
   const darkenPage = (doc: Document, on: boolean) => {
-    if (book.format === 'pdf') doc.documentElement.classList.toggle('readahead-invert', on)
+    if (isPaged(book.format)) doc.documentElement.classList.toggle('readahead-invert', on)
   }
   $effect(() => {
     const on = pdfNow.pdfInvert
@@ -852,7 +852,7 @@
   })
 
   /** What is chosen for this PDF, or for all of them. */
-  const pdfId = $derived(book.format === 'pdf' ? book.id : null)
+  const pdfId = $derived(isPaged(book.format) ? book.id : null)
   const pdfNow = $derived(pdfFor(pdfId))
   /** Whether it matters if the first page is a cover, and the PDF is to say. */
   const coverWanted = $derived(!!pdfId && pdfNow.pdfCover === 'auto' && pdfNow.pdfLayout !== 'single' && pdfAcrossOf(pdfNow) > 1)
@@ -892,7 +892,7 @@
       const now = `${mode} ${options.across} ${options.cover} ${options.crop?.key}`
       if (view?.isFixedLayout && now !== arranged) zoomCtrl.fitPage(view)
       arranged = now
-      pdfLayout(mode, book.format === 'pdf' ? options : undefined)
+      pdfLayout(mode, isPaged(book.format) ? options : undefined)
     })
   })
 
@@ -1091,7 +1091,7 @@
     })
     await v.open(file)
     fixedLayout = !!v.isFixedLayout
-    if (book.format === 'pdf') {
+    if (isPaged(book.format)) {
       pdfFile = (v.book as { pdf?: PdfPages & PdfFile }).pdf
       // Looked at once, before the first page shows, or it would jump. A slow phone does not wait for it long.
       await Promise.race([Promise.all([findCover(), findTrim()]), new Promise((done) => setTimeout(done, COVER_WAIT_MS))])
@@ -1129,7 +1129,7 @@
   function fitScrollArea() {
     const v = view
     if (!v?.renderer || !host || !stage || !controlsEl) return
-    const on = !isMobile && book.format === 'pdf' && pdfNow.pdfLayout === 'scroll'
+    const on = !isMobile && isPaged(book.format) && pdfNow.pdfLayout === 'scroll'
     const area = host.getBoundingClientRect()
     const top = on ? Math.max(0, bar.height - area.top) : 0
     const bottom = on ? Math.max(0, area.bottom - (stage.getBoundingClientRect().bottom - controlsEl.offsetHeight)) : 0

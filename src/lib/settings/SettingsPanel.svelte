@@ -366,7 +366,7 @@
   {/snippet}
   {#snippet pdfPages()}
     <section>
-      <h3>PDF</h3>
+      <h3>PDF, DjVu</h3>
       {#if pdf}
         <div class="own">
           {@render toggle(t('set.pdfOwn'), hasOwn(pdf), (on) => setOwn(pdf, on))}
