@@ -4,6 +4,7 @@ import { t } from '../i18n'
 import { isMobile } from '../platform/platform'
 import { ALOUD_COLOR } from '../reader/aloudMark'
 import { FOOTER_ITEMS, FOOTER_LINES, type FooterItem, type FooterLine } from '../reader/footerItems'
+import { USUAL_ZONES, cleanZones, type TapZones } from '../reader/tapZones'
 
 export type ThemeName =
   | 'system' | 'light' | 'dark' | 'sepia' | 'book' | 'paper' | 'mint' | 'solarized-light'
@@ -73,6 +74,8 @@ export interface ReaderSettings {
   animations: boolean
   /** Phones: the volume buttons turn pages while reading. */
   volumeKeys: boolean
+  /** What a tap or a click does in each of the nine zones of the page. */
+  tapZones: TapZones
   /** PDF pages with their colours turned over: light words on a dark page. */
   pdfInvert: boolean
   /** How a PDF's pages are laid out. See PDF_LAYOUTS. */
@@ -356,6 +359,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   pageTurn: 'normal',
   turnStyle: 'slide',
   volumeKeys: false,
+  tapZones: [...USUAL_ZONES],
   pdfInvert: false,
   pdfLayout: 'pages',
   pdfAcross: 2,
@@ -433,6 +437,7 @@ function load(): ReaderSettings {
     if (typeof saved.tabs === 'boolean') s.tabs = saved.tabs
     if (typeof saved.animations === 'boolean') s.animations = saved.animations
     if (typeof saved.volumeKeys === 'boolean') s.volumeKeys = saved.volumeKeys
+    s.tapZones = cleanZones(saved.tapZones)
     Object.assign(s, cleanPdf(saved))
     if (KEEP_AWAKE.some((k) => k.id === saved.keepAwake)) s.keepAwake = saved.keepAwake!
     if (PAGE_TURNS.some((p) => p.id === saved.pageTurn)) s.pageTurn = saved.pageTurn!

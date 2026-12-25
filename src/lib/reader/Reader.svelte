@@ -61,6 +61,7 @@
   import { newCharacter, withAlias } from '../characters/characters'
   import { colorValue, type HighlightStyle } from './highlights'
   import { exitFullscreen, fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
+  import { zoneAt, type TapAction } from './tapZones'
   import { settings, toggleTheme, marginValues, PAGE_TURNS, KEEP_AWAKE, pdfAcrossOf, type ReaderSettings } from '../settings/settings.svelte'
   import { coverAlone, cropMode, lookForCover, lookForTrim, pageCrop, pdfFor } from '../settings/pdfSettings.svelte'
   import type { PdfFile } from '../formats/pdfCover'
@@ -582,8 +583,7 @@
   const TAP_MS = 400
 
   function tapMiddle() {
-    const r = stage.getBoundingClientRect()
-    onZoneClick(r.left + r.width / 2)
+    if (!closeOpen()) runTap('controls')
   }
 
   /** A tap on the running head does what a tap in the middle of the page does (phones; a mouse only has to go there). */
@@ -591,42 +591,57 @@
     if (isMobile && performance.now() - headPressedAt <= TAP_MS) tapMiddle()
   }
 
-  /** Left quarter: previous page. Right quarter: next page. Middle: show or hide controls. */
-  function onZoneClick(x: number) {
-    if (closeAloudPanel()) return
+  /** A click on the page just closes what is open over it: a note, a toolbar, a panel. True if there was something. */
+  function closeOpen(): boolean {
+    if (closeAloudPanel()) return true
     // The list of matches closes like the panels; the search line itself stays.
     if (searchCtrl.listOpen) {
       searchCtrl.listOpen = false
-      return
+      return true
     }
-    // A click on the page just closes an open note, toolbar or the settings panel.
     if (noteOpen || settingsOpen || hlCtrl.toolbar || drawer || tocOpen) {
       tocOpen = false
       notePopup?.close()
       closeSettings()
       hlCtrl.closeToolbar()
       drawer = null
-      return
+      return true
     }
-    const r = stage.getBoundingClientRect()
-    const f = (x - r.left) / r.width
-    if (f < 0.25) view?.goLeft()
-    else if (f > 0.75) view?.goRight()
-    else if (controlsVisible) hideControls()
-    else showControls()
+    return false
   }
 
-  // A mouse click on a word in the left or right quarter may be the first half of a double-click, which selects it:
-  // the page turn waits to see. A click beside the text turns at once.
+  /** What a tap at a place on the page does (settings, "Taps on the page"). */
+  function tapActionAt(x: number, y: number): TapAction {
+    const r = stage.getBoundingClientRect()
+    return settings.tapZones[zoneAt((x - r.left) / r.width, (y - r.top) / r.height, view?.book?.dir === 'rtl')] ?? 'controls'
+  }
+
+  function runTap(action: TapAction) {
+    if (action === 'previous') void view?.prev()
+    else if (action === 'next') void view?.next()
+    else if (action === 'controls') controlsVisible ? hideControls() : showControls()
+    else if (action === 'contents') tocOpen = true
+    else if (action === 'search') searchCtrl.openSearch()
+    else if (action === 'notes') toggleDrawer('notes')
+    else if (action === 'bookmark') void bookmarkCtrl.toggle()
+    else if (action === 'aloud') void setAloud(!aloud)
+    else if (action === 'theme') toggleTheme()
+    else if (action === 'fullscreen') void toggleFullscreen()
+  }
+
+  function onZoneClick(x: number, y: number) {
+    if (!closeOpen()) runTap(tapActionAt(x, y))
+  }
+
+  // A mouse click on a word may be the first half of a double-click, which selects it: turning the page, or what else the
+  // click is for, waits to see. A click beside the text does it at once, and so do the controls, which hide no words.
   const DOUBLE_CLICK_MS = 300
   let pendingClick: ReturnType<typeof setTimeout> | undefined
 
-  function onPageClick(x: number, onWord: boolean) {
-    const r = stage.getBoundingClientRect()
-    const side = Math.abs((x - r.left) / r.width - 0.5) > 0.25
-    if (!isMobile && onWord && side && !(searchCtrl.listOpen || noteOpen || settingsOpen || hlCtrl.toolbar || drawer || tocOpen))
-      pendingClick = setTimeout(() => onZoneClick(x), DOUBLE_CLICK_MS)
-    else onZoneClick(x)
+  function onPageClick(x: number, y: number, onWord: boolean) {
+    if (!isMobile && onWord && tapActionAt(x, y) !== 'controls' && !(searchCtrl.listOpen || noteOpen || settingsOpen || hlCtrl.toolbar || drawer || tocOpen))
+      pendingClick = setTimeout(() => onZoneClick(x, y), DOUBLE_CLICK_MS)
+    else onZoneClick(x, y)
   }
 
   /** Where the progress line sits: first page at the left end, last page at the right end. */
@@ -1085,7 +1100,7 @@
         // Foliate reports a click on a highlight in its own listener, which runs
         // just after this one: wait for it, and leave highlight clicks to the toolbar.
         setTimeout(() => {
-          if (Date.now() - hlCtrl.lastHitAt > 100) onPageClick(at.x, onWord)
+          if (Date.now() - hlCtrl.lastHitAt > 100) onPageClick(at.x, at.y, onWord)
         }, 0)
       })
     })
@@ -1427,7 +1442,7 @@
     style:transform={pullMark.pull ? `translateY(${pullMark.pull}px)` : undefined}
     role="presentation"
     onclick={(e) => {
-      if (e.target === e.currentTarget || (e.target as Element).tagName === 'FOLIATE-VIEW') onZoneClick(e.clientX)
+      if (e.target === e.currentTarget || (e.target as Element).tagName === 'FOLIATE-VIEW') onZoneClick(e.clientX, e.clientY)
     }}
   >
     <div
