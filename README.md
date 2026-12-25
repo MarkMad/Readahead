@@ -83,6 +83,7 @@ Get the [latest release](https://github.com/TimurCravtov/Readahead/releases/late
   each for x64 and arm64.
 - **Android:** the `.apk` (64-bit phones). Open it, and allow your browser to install apps if asked.
 - **iPhone and iPad:** see below.
+- **Web:** nothing to install, open [online.readaheadnow.com](https://online.readaheadnow.com).
 
 The app tells you when there is a newer version.
 
