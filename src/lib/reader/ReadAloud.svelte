@@ -529,21 +529,21 @@
         {/if}
 
         <div class="row">
-          <span class="name">{t('aloud.speed')}</span>
+          <button class="name" title={t('set.resetLabel', { label: t('aloud.speed') })} onclick={() => setRate(1)}>{t('aloud.speed')}</button>
           <input type="range" min={SPEECH_RATE.min} max={SPEECH_RATE.max} step={SPEECH_RATE.step} value={settings.speechRate}
             oninput={(e) => (rateDraft = +(e.target as HTMLInputElement).value)}
             onchange={(e) => setRate(+(e.target as HTMLInputElement).value)}
             ondblclick={() => setRate(1)} aria-label={t('aloud.speed')} />
-          <span class="value">{formatRate(rateShown)}</span>
+          <button class="value" title={t('set.resetLabel', { label: t('aloud.speed') })} onclick={() => setRate(1)}>{formatRate(rateShown)}</button>
         </div>
 
         <div class="row">
-          <span class="name">{t('aloud.pitch')}</span>
+          <button class="name" title={t('set.resetLabel', { label: t('aloud.pitch') })} onclick={() => setPitch(1)}>{t('aloud.pitch')}</button>
           <input type="range" min={SPEECH_PITCH.min} max={SPEECH_PITCH.max} step={SPEECH_PITCH.step} value={settings.speechPitch}
             oninput={(e) => (pitchDraft = +(e.target as HTMLInputElement).value)}
             onchange={(e) => setPitch(+(e.target as HTMLInputElement).value)}
             ondblclick={() => setPitch(1)} aria-label={t('aloud.pitch')} />
-          <span class="value">{fmtPitch(pitchShown)}</span>
+          <button class="value" title={t('set.resetLabel', { label: t('aloud.pitch') })} onclick={() => setPitch(1)}>{fmtPitch(pitchShown)}</button>
         </div>
 
         <div class="row">
@@ -612,6 +612,10 @@
   .row { display: flex; align-items: center; gap: 0.5rem; }
   .name { width: 3rem; flex-shrink: 0; color: var(--muted); }
   .value { min-width: 3.2rem; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  /* Pressed, the speed or the pitch is the voice's own again. Easier to hit than its words are high, in a row no higher. */
+  .row button.name, .row button.value { min-height: 0; margin: -0.5rem 0; padding: 0.5rem 0; border: none; font: inherit; }
+  .row button.name { text-align: left; }
+  .row button.value { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
   .row input[type='range'] { flex: 1; min-width: 0; accent-color: var(--accent); }
   .hint { margin: 0; color: var(--muted); font-size: 0.8rem; }
 </style>
