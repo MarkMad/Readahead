@@ -10,16 +10,22 @@
   let host: HTMLDivElement
   let view: EditorView | null = null
   let cm: typeof import('./codemirror') | null = null
+  /** While a change from outside is put in: it is not one typed here. */
+  let taking = false
 
   onMount(async () => {
     cm = await import('./codemirror')
-    view = cm.createEditor(host, untrack(() => text), lang, (t) => onChange(t))
+    view = cm.createEditor(host, untrack(() => text), lang, (t) => taking || onChange(t))
   })
   onDestroy(() => view?.destroy())
 
   $effect(() => {
-    const next = text
-    if (view && next !== view.state.doc.toString()) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next } })
+    // The editor has one kind of line break: a file with Windows ones is not a change by itself.
+    const next = text.replace(/\r\n?/g, '\n')
+    if (!view || next === view.state.doc.toString()) return
+    taking = true
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next } })
+    taking = false
   })
 
   export const undo = () => view && cm?.undo(view)

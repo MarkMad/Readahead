@@ -43,6 +43,7 @@ const SVG = 'http://www.w3.org/2000/svg'
 const XLINK = 'http://www.w3.org/1999/xlink'
 const EPUB = 'http://www.idpf.org/2007/ops'
 const XML_NS = 'http://www.w3.org/XML/1998/namespace'
+const XMLNS = 'http://www.w3.org/2000/xmlns/'
 
 const BLOCK_TAGS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'li', 'div', 'section', 'article', 'aside', 'header', 'footer', 'figure', 'figcaption', 'table', 'ul', 'ol', 'hr', 'dt', 'dd'])
 const CONTAINER_BLOCKS = new Set(['blockquote', 'div', 'section', 'article', 'aside', 'header', 'footer', 'figure', 'ul', 'ol', 'dl', 'table', 'thead', 'tbody', 'tfoot', 'tr'])
@@ -80,6 +81,48 @@ export function restoreRange(doc: Document, range: Range | null): boolean {
   sel.removeAllRanges()
   sel.addRange(range)
   return true
+}
+
+/**
+ * Call before an edit; what it returns, after. When the browser joins blocks it writes how the words looked into their
+ * `style`, so that they look the same in their new place: they are to look as the book's styles say there.
+ */
+export function keepStyles(doc: Document): () => void {
+  if (!doc.body) return () => {}
+  const before = new Map<Element | string, string>()
+  for (const el of Array.from(doc.body.querySelectorAll('[style]'))) {
+    const style = el.getAttribute('style') ?? ''
+    before.set(el, style)
+    // Joining may copy an element: the copy has its place too.
+    const place = el.getAttribute('data-p')
+    if (place) before.set(place, style)
+  }
+  return () => {
+    const sel = doc.getSelection()
+    const was = sel?.rangeCount ? sel.getRangeAt(0) : null
+    const at = was && { start: was.startContainer, so: was.startOffset, end: was.endContainer, eo: was.endOffset }
+    let moved = false
+    for (const el of Array.from(doc.body.querySelectorAll('[style]'))) {
+      const style = before.get(el) ?? before.get(el.getAttribute('data-p') ?? '')
+      if (style != null) {
+        if (el.getAttribute('style') !== style) el.setAttribute('style', style)
+      } else if (el.localName === 'span' && !el.hasAttribute('data-p')) {
+        unwrapElement(el)
+        moved = true
+      } else el.removeAttribute('style')
+    }
+    if (moved && sel && at?.start.isConnected && at.end.isConnected) sel.setBaseAndExtent(at.start, at.so, at.end, at.eo)
+  }
+}
+
+/** A paragraph parted in two leaves its id with the first half: a link has one place to go. */
+export function dropCopiedIds(doc: Document) {
+  const seen = new Set<string>()
+  for (const el of Array.from(doc.body.querySelectorAll('[id][data-p]'))) {
+    const key = `${el.getAttribute('data-p')} ${el.id}`
+    if (seen.has(key)) el.removeAttribute('id')
+    else seen.add(key)
+  }
 }
 
 function closestElement(node: Node | null, stop: Node): Element | null {
@@ -187,33 +230,22 @@ export function applyBlock(doc: Document, tag: BlockTag) {
   const anchor = sel?.rangeCount ? sel.getRangeAt(0).startContainer : null
   const currentQuote = anchor ? ancestorMatching(anchor, doc.body, (el) => el.localName.toLowerCase() === 'blockquote') : null
 
-  if (tag === 'blockquote') {
-    if (currentQuote) {
-      // Unwrap existing blockquote back into its children.
-      const parent = currentQuote.parentNode
-      if (parent) {
-        while (currentQuote.firstChild) parent.insertBefore(currentQuote.firstChild, currentQuote)
-        currentQuote.remove()
-      }
-      return
-    }
-    doc.execCommand('formatBlock', false, '<blockquote>')
-    return
-  }
-
-  // If leaving a blockquote for p/h1-h4/pre, lift out of the blockquote first so we don't nest <h2> inside <blockquote> unintentionally.
-  if (currentQuote && tag === 'p') {
-    const parent = currentQuote.parentNode
-    if (parent) {
-      const p = doc.createElement('p')
-      while (currentQuote.firstChild) p.appendChild(currentQuote.firstChild)
-      parent.replaceChild(p, currentQuote)
-      placeCaretEnd(doc, p)
-      return
-    }
-  }
-
+  if (currentQuote && (tag === 'blockquote' || tag === 'p')) return unquote(doc, currentQuote)
   doc.execCommand('formatBlock', false, `<${tag}>`)
+}
+
+/** Take the quote away from around its paragraphs; words straight inside it become a paragraph. */
+function unquote(doc: Document, quote: Element) {
+  const sel = doc.getSelection()
+  const was = sel?.rangeCount ? sel.getRangeAt(0) : null
+  const at = was && { start: was.startContainer, so: was.startOffset, end: was.endContainer, eo: was.endOffset }
+  if (hasBlockChild(quote)) quote.replaceWith(...Array.from(quote.childNodes))
+  else {
+    const p = doc.createElement('p')
+    p.append(...Array.from(quote.childNodes))
+    quote.replaceWith(p)
+  }
+  if (sel && at?.start.isConnected && at.end.isConnected) sel.setBaseAndExtent(at.start, at.so, at.end, at.eo)
 }
 
 /** Set or toggle XHTML-safe CSS `text-align` on every selected block element. */
@@ -387,13 +419,20 @@ export function sanitizePaste(doc: Document, html: string, plain: string): Docum
   const out = doc.createDocumentFragment()
   if (!html.trim()) {
     const lines = plain.replace(/\r\n?/g, '\n').split('\n')
-    if (lines.length === 1) {
-      out.append(doc.createTextNode(lines[0]!))
-    } else {
-      lines.forEach((line, i) => {
-        if (i > 0) out.append(doc.createElement('br'))
-        out.append(doc.createTextNode(line))
+    const put = (to: Node, from: string[]) =>
+      from.forEach((line, i) => {
+        if (i > 0) to.appendChild(doc.createElement('br'))
+        to.appendChild(doc.createTextNode(line))
       })
+    // Blank lines part paragraphs; a line break inside one stays a line break.
+    const parts = plain.replace(/\r\n?/g, '\n').trim().split(/\n[ \t]*\n\s*/)
+    if (parts.length < 2) put(out, lines)
+    else {
+      for (const part of parts) {
+        const p = doc.createElement('p')
+        put(p, part.split('\n'))
+        out.append(p)
+      }
     }
     return out
   }
@@ -439,8 +478,7 @@ export function putBodyBack(originalXhtml: string, editedBody: Element): string 
   if (!body) return null
   const ns = body.namespaceURI || XHTML
 
-  const nodes = cleanNodes(doc, ns, editedBody, false, true)
-  replaceBodyFormatted(doc, body, nodes)
+  replaceBody(doc, body, cleanNodes(doc, ns, editedBody, true))
   return serializeWithProlog(doc, originalXhtml)
 }
 
@@ -682,33 +720,33 @@ export function countWords(text: string): number {
 // ---- Internal DOM & XHTML normalization helpers -------------------------------------------------------------------
 
 function serializeWithProlog(doc: Document, original: string): string {
-  const prolog = /^\s*(<\?xml[^>]*\?>\s*)?(<!DOCTYPE[^>]*>\s*)?/i.exec(original)?.[0] ?? ''
+  // Line breaks as the parser gives them for the rest of the file, so a file does not end up with both kinds.
+  const prolog = (/^\s*(<\?xml[^>]*\?>\s*)?(<!DOCTYPE(?:[^>[]|\[[\s\S]*?\]\s*(?=>))*>\s*)?/i.exec(original)?.[0] ?? '').replace(/\r\n?/g, '\n')
   const raw = new XMLSerializer()
     .serializeToString(doc)
     .replace(/^\s*<\?xml[^>]*\?>\s*/i, '')
-    .replace(/^\s*<!DOCTYPE[^>]*>\s*/i, '')
+    .replace(/^\s*<!DOCTYPE(?:[^>[]|\[[\s\S]*?\]\s*(?=>))*>\s*/i, '')
   return prolog + raw
 }
 
-function replaceBodyFormatted(doc: Document, body: Element, nodes: Node[]) {
+/** Put `nodes` in the body. The chapter's own spacing is among them; only blocks an edit made get a line of their own,
+ *  indented as the chapter's are, when it is written that way. */
+function replaceBody(doc: Document, body: Element, nodes: Node[]) {
+  const lead = body.firstChild?.nodeType === Node.TEXT_NODE ? /\n[ \t]*$/.exec(body.firstChild.nodeValue ?? '')?.[0] : undefined
+  const tail = body.lastChild?.nodeType === Node.TEXT_NODE ? /\n[ \t]*$/.exec(body.lastChild.nodeValue ?? '')?.[0] : undefined
   body.replaceChildren()
-  if (!nodes.length) {
-    body.append(doc.createTextNode('\n  '), doc.createElementNS(body.namespaceURI || XHTML, 'p'), doc.createTextNode('\n'))
-    return
-  }
-  const hasBlocks = nodes.some((n) => n.nodeType === Node.ELEMENT_NODE && BLOCK_TAGS.has((n as Element).localName.toLowerCase()))
-  if (!hasBlocks) {
-    body.append(...nodes)
-    return
-  }
-  body.append(doc.createTextNode('\n'))
+  if (!nodes.some((n) => n.nodeType !== Node.TEXT_NODE || n.nodeValue?.trim())) nodes = [doc.createElementNS(body.namespaceURI || XHTML, 'p')]
+  const isBlock = (n: Node | null | undefined) => n?.nodeType === Node.ELEMENT_NODE && BLOCK_TAGS.has((n as Element).localName.toLowerCase())
   for (const n of nodes) {
-    if (n.nodeType === Node.TEXT_NODE && !n.textContent?.trim()) continue
-    body.append(doc.createTextNode('  '), n, doc.createTextNode('\n'))
+    if (lead && isBlock(n) && (!body.lastChild || isBlock(body.lastChild))) body.append(doc.createTextNode(lead))
+    body.append(n)
   }
+  if (tail && isBlock(body.lastChild)) body.append(doc.createTextNode(tail))
 }
 
-function cleanNodes(targetDoc: Document, ns: string, parent: Element, inSvg: boolean, topLevel: boolean): Node[] {
+/** The preview's nodes as the chapter's code. What came from the chapter (it has a `data-p`) stays as the chapter has
+ *  it; what an edit made is tidied into clean XHTML. */
+function cleanNodes(targetDoc: Document, ns: string, parent: Element, topLevel: boolean): Node[] {
   const out: Node[] = []
   const rawChildren = Array.from(parent.childNodes)
 
@@ -717,9 +755,10 @@ function cleanNodes(targetDoc: Document, ns: string, parent: Element, inSvg: boo
     if (child.nodeType === Node.TEXT_NODE) {
       const value = child.nodeValue ?? ''
       if (!value) continue
-      // Drop pure indentation whitespace at top-level body (we re-indent cleanly on output).
-      if (topLevel && !value.trim()) continue
-      out.push(targetDoc.createTextNode(value))
+      // Where a block was taken out, the spacing before and after it would add up.
+      const prev = out[out.length - 1]
+      if (topLevel && !value.trim() && prev?.nodeType === Node.TEXT_NODE && !prev.nodeValue?.trim()) continue
+      out.push(targetDoc.createTextNode(parent.localName.toLowerCase() === 'style' ? originalCss(value) : value))
       continue
     }
     if (child.nodeType === Node.COMMENT_NODE) {
@@ -731,25 +770,36 @@ function cleanNodes(targetDoc: Document, ns: string, parent: Element, inSvg: boo
     const el = child as Element
     const rawTag = el.localName.toLowerCase()
     if (rawTag === 'script') continue
+    const held = rawTag === 'template' ? el.getAttribute('data-ra-code') : null
+    if (held) {
+      const code = new DOMParser().parseFromString(held, 'application/xml')
+      if (code.getElementsByTagName('parsererror')[0]) continue
+      // (The namespace is the chapter's, written at its top.)
+      if (code.documentElement.namespaceURI === ns) code.documentElement.removeAttribute('xmlns')
+      out.push(targetDoc.importNode(code.documentElement, true))
+      continue
+    }
 
-    const isSvg = inSvg || rawTag === 'svg'
-    const childNs = isSvg ? SVG : ns
+    // SVG and MathML keep their own namespace, and the case of their names.
+    const foreign = !!el.namespaceURI && el.namespaceURI !== XHTML
+    const own = el.hasAttribute('data-p')
 
     // Browser contenteditable inserts a trailing sentinel <br> inside an otherwise non-empty block; drop it unless followed by content.
-    if (!isSvg && rawTag === 'br') {
+    if (!foreign && !own && rawTag === 'br') {
       const hasSiblingText = rawChildren.some((n) => n !== el && ((n.nodeType === Node.TEXT_NODE && (n.nodeValue ?? '').length > 0) || n.nodeType === Node.ELEMENT_NODE))
       const isLast = i === rawChildren.length - 1
       if (isLast && hasSiblingText && parent.localName.toLowerCase() !== 'pre') continue
     }
 
-    // Normalize obsolete/noisy tags into clean EPUB XHTML.
-    let tag = isSvg ? el.localName : rawTag
-    if (!isSvg) {
+    // Normalize obsolete/noisy tags made by an edit into clean EPUB XHTML.
+    let tag = foreign ? el.localName : rawTag
+    if (!foreign && !own) {
       if (tag === 'b') tag = 'strong'
       else if (tag === 'i') tag = 'em'
       else if (tag === 'strike') tag = 's'
-      else if (tag === 'font') {
-        out.push(...cleanNodes(targetDoc, ns, el, false, topLevel))
+      // (A <tbody> the chapter does not have is the HTML parser's.)
+      else if (tag === 'font' || tag === 'tbody') {
+        out.push(...cleanNodes(targetDoc, ns, el, topLevel))
         continue
       } else if (tag === 'div' && topLevel && el.attributes.length === 0 && !hasBlockChild(el)) {
         // Bare <div> created by contenteditable on Enter -> clean <p>.
@@ -757,15 +807,15 @@ function cleanNodes(targetDoc: Document, ns: string, parent: Element, inSvg: boo
       }
     }
 
-    const attrs = cleanedAttributes(el, isSvg)
+    const attrs = cleanedAttributes(el, foreign)
 
     // Unwrap empty-attribute <span> wrappers injected by browser editors (unless they carry class/id/style/lang/etc.).
-    if (!isSvg && tag === 'span' && attrs.length === 0) {
-      out.push(...cleanNodes(targetDoc, ns, el, false, topLevel))
+    if (!foreign && !own && tag === 'span' && attrs.length === 0) {
+      out.push(...cleanNodes(targetDoc, ns, el, topLevel))
       continue
     }
 
-    const made = targetDoc.createElementNS(childNs, tag)
+    const made = targetDoc.createElementNS(foreign ? el.namespaceURI : ns, tag)
     for (const [name, value, attrNs] of attrs) {
       try {
         if (attrNs) made.setAttributeNS(attrNs, name, value)
@@ -775,12 +825,14 @@ function cleanNodes(targetDoc: Document, ns: string, parent: Element, inSvg: boo
       }
     }
 
-    if (!VOID_TAGS.has(rawTag) || isSvg) {
-      const inner = cleanNodes(targetDoc, ns, el, isSvg, false)
-      // Drop empty <a> wrappers left over by contenteditable splits unless they serve as an anchor target (id/name).
-      if (!isSvg && tag === 'a' && inner.length === 0 && !attrs.some(([n]) => n === 'id' || n === 'name')) continue
-      // Drop empty attribute-less inline formatting stubs created when splitting a styled word.
-      if (!isSvg && inner.length === 0 && attrs.length === 0 && /^(strong|em|u|s|sub|sup)$/.test(tag)) continue
+    if (!VOID_TAGS.has(rawTag) || foreign) {
+      const inner = cleanNodes(targetDoc, ns, el, false)
+      if (!foreign && inner.length === 0 && !el.hasAttribute('data-p-empty')) {
+        // Drop empty <a> wrappers left over by contenteditable splits unless they serve as an anchor target (id/name).
+        if (tag === 'a' && !attrs.some(([n]) => n === 'id' || n === 'name')) continue
+        // Drop empty attribute-less inline formatting stubs created when splitting a styled word.
+        if (attrs.length === 0 && /^(strong|em|b|i|u|s|sub|sup)$/.test(tag)) continue
+      }
       made.append(...inner)
     }
 
@@ -789,7 +841,11 @@ function cleanNodes(targetDoc: Document, ns: string, parent: Element, inSvg: boo
   return out
 }
 
-function cleanedAttributes(el: Element, isSvg: boolean): [name: string, value: string, ns: string | null][] {
+/** A style with the addresses the book has in it, not the preview's (see Resources.rewriteCss). */
+const originalCss = (css: string) =>
+  css.replace(/url\(\s*(["']?)blob:[^"')]*#ra=([^"')]*)\1\s*\)/g, (_whole, _quote, written: string) => `url(${decodeURIComponent(written)})`)
+
+function cleanedAttributes(el: Element, foreign: boolean): [name: string, value: string, ns: string | null][] {
   const out: [string, string, string | null][] = []
   const restored = new Map<string, string>()
 
@@ -806,6 +862,7 @@ function cleanedAttributes(el: Element, isSvg: boolean): [name: string, value: s
     const lower = a.name.toLowerCase()
     if (
       lower === 'data-p' ||
+      lower === 'data-p-empty' ||
       lower.startsWith('data-ra-') ||
       lower === 'contenteditable' ||
       lower === 'spellcheck' ||
@@ -823,13 +880,15 @@ function cleanedAttributes(el: Element, isSvg: boolean): [name: string, value: s
       continue
     }
     if (lower === 'style') {
-      const trimmed = a.value.trim()
-      if (trimmed) out.push(['style', trimmed, null])
+      const value = originalCss(a.value.trim())
+      if (value) out.push(['style', value, null])
       seen.add('style')
       continue
     }
-    const name = isSvg ? a.name : lower
+    const name = foreign ? a.name : lower
     if (!XML_NAME.test(name)) continue
+    // The element's own namespace is written with it already.
+    if (name === 'xmlns') continue
     const attrNs = namespaceForAttr(name, a.namespaceURI)
     if (restored.has(name)) {
       const value = restored.get(name)!
@@ -853,6 +912,7 @@ function namespaceForAttr(name: string, current: string | null): string | null {
   if (name.startsWith('xlink:')) return XLINK
   if (name.startsWith('epub:')) return EPUB
   if (name.startsWith('xml:')) return XML_NS
+  if (name.startsWith('xmlns:')) return XMLNS
   return current || null
 }
 

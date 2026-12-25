@@ -41,10 +41,12 @@
     applyList,
     countInXhtmlText,
     countWords,
+    dropCopiedIds,
     epubHref,
     findInBody,
     insertImage,
     insertRule,
+    keepStyles,
     mergeChapters,
     prepareBookView,
     putBodyBack,
@@ -540,7 +542,14 @@
       const origText = shown.text ?? ''
       bookBaseline = { file: shown, original: origText, normalized: putBodyBack(origText, doc.body) ?? origText }
       chapterWords = countWords(doc.body?.textContent ?? '')
-      doc.addEventListener('input', () => {
+      let tidy: (() => void) | null = null
+      doc.addEventListener('beforeinput', (e) => {
+        tidy = e.inputType.startsWith('delete') || !doc.getSelection()?.isCollapsed ? keepStyles(doc) : null
+      })
+      doc.addEventListener('input', (e) => {
+        tidy?.()
+        tidy = null
+        if ((e as InputEvent).inputType === 'insertParagraph') dropCopiedIds(doc)
         bookDirty = true
         chapterWords = countWords(doc.body?.textContent ?? '')
         scheduleBookSync()
@@ -621,6 +630,7 @@
     pastePlain = false
     const plain = e.clipboardData.getData('text/plain')
     const html = asPlain ? '' : e.clipboardData.getData('text/html')
+    const tidy = keepStyles(doc)
     const frag = sanitizePaste(doc, html, plain)
     const box = doc.createElement('div')
     box.append(frag)
@@ -634,6 +644,7 @@
         range.collapse(false)
       }
     }
+    tidy()
     bookDirty = true
     chapterWords = countWords(doc.body?.textContent ?? '')
     flushBookView()
@@ -709,11 +720,14 @@
 
   // ---- Book View toolbar commands -----------------------------------------------------------------------------------
 
-  function withBookDoc(run: (doc: Document) => void) {
+  /** Do a command on the page. `styles`: it is one that sets styles, so what it writes in them stays. */
+  function withBookDoc(run: (doc: Document) => void, styles = false) {
     const doc = frame?.contentDocument
     if (!doc || preview?.edit !== 'book') return
     restoreRange(doc, savedRange)
+    const tidy = styles ? null : keepStyles(doc)
     run(doc)
+    tidy?.()
     savedRange = saveRange(doc) ?? savedRange
     bookDirty = true
     chapterWords = countWords(doc.body?.textContent ?? '')
@@ -722,8 +736,8 @@
   }
 
   const runBlock = (tag: BlockTag) => withBookDoc((doc) => applyBlock(doc, tag))
-  const runInline = (kind: InlineKind) => withBookDoc((doc) => applyInline(doc, kind))
-  const runAlign = (align: Exclude<AlignKind, ''>) => withBookDoc((doc) => applyAlign(doc, align))
+  const runInline = (kind: InlineKind) => withBookDoc((doc) => applyInline(doc, kind), true)
+  const runAlign = (align: Exclude<AlignKind, ''>) => withBookDoc((doc) => applyAlign(doc, align), true)
   const runList = (kind: 'ul' | 'ol') => withBookDoc((doc) => applyList(doc, kind))
   const runRule = () => withBookDoc((doc) => insertRule(doc))
 

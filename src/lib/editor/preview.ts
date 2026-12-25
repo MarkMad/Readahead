@@ -40,11 +40,12 @@ export class Resources {
     return url
   }
 
-  rewriteCss(css: string, base: string): string {
-    return css.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (whole, _q, href: string) => {
+  /** `keep`: what the book says goes along after a "#ra=" the browser ignores, for `originalCss` to put back. */
+  rewriteCss(css: string, base: string, keep = false): string {
+    return css.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (whole, quote: string, href: string) => {
       if (/^(data|blob|https?):/i.test(href)) return whole
       const url = this.url(resolvePath(base, href))
-      return url ? `url("${url}")` : whole
+      return url ? `url("${url}${keep ? `#ra=${encodeURIComponent(quote + href + quote).replace(/'/g, '%27')}` : ''}")` : whole
     })
   }
 
@@ -91,6 +92,8 @@ function parseXml(text: string): { doc: Document; error: string | null } {
 /** Number every element by its place, so the preview's elements can be found in the code. */
 function mark(el: Element, path: string) {
   el.setAttribute('data-p', path)
+  // Empty in the book itself (an anchor, a spacer), so not a leftover of an edit to tidy away.
+  if (!el.firstChild) el.setAttribute('data-p-empty', '')
   let i = 0
   for (const child of Array.from(el.children)) mark(child, path ? `${path}.${i++}` : String(i++))
 }
@@ -101,11 +104,20 @@ export function elementAt(root: Element, path: string): Element | null {
   return el
 }
 
+/** Take out what would run. What the body had is kept beside it, for the Book View to put back in the code. */
 function clean(doc: Document) {
-  for (const s of Array.from(doc.querySelectorAll('script'))) s.remove()
+  for (const s of Array.from(doc.querySelectorAll('script'))) {
+    if (s.closest('body')) {
+      const held = doc.createElementNS(XHTML, 'template')
+      held.setAttribute('data-ra-code', new XMLSerializer().serializeToString(s))
+      s.replaceWith(held)
+    } else s.remove()
+  }
   for (const el of Array.from(doc.querySelectorAll('*'))) {
     for (const a of Array.from(el.attributes)) {
-      if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) el.removeAttribute(a.name)
+      if (a.name.startsWith('data-ra-') || !(/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value))) continue
+      el.setAttribute(`data-ra-${a.name.replace(':', '-')}`, a.value)
+      el.removeAttribute(a.name)
     }
   }
 }
@@ -133,8 +145,8 @@ function xhtmlPreview(file: BookFile, res: Resources): Preview {
     if (el.hasAttributeNS(XLINK, 'href')) swap(el, 'xlink:href', XLINK)
     else swap(el, 'href')
   }
-  for (const el of Array.from(doc.querySelectorAll('style'))) el.textContent = res.rewriteCss(el.textContent ?? '', file.path)
-  for (const el of Array.from(doc.querySelectorAll('[style]'))) el.setAttribute('style', res.rewriteCss(el.getAttribute('style') ?? '', file.path))
+  for (const el of Array.from(doc.querySelectorAll('style'))) el.textContent = res.rewriteCss(el.textContent ?? '', file.path, true)
+  for (const el of Array.from(doc.querySelectorAll('[style]'))) el.setAttribute('style', res.rewriteCss(el.getAttribute('style') ?? '', file.path, true))
 
   // Render valid EPUB chapters as an HTML5 document built from the parsed XML tree so full-body
   // contenteditable and formatting commands work reliably across WebKitGTK (Linux), WebView2, and WKWebView.
@@ -164,6 +176,10 @@ function xhtmlPreview(file: BookFile, res: Resources): Preview {
         if (!/^data-p$/i.test(a.name)) out.body.setAttribute(a.name, a.value)
       }
       for (const child of Array.from(srcBody.childNodes)) out.body.append(out.importNode(child, true))
+      // The HTML parser drops a line break that comes first in these: one more, for it to drop.
+      for (const pre of Array.from(out.body.querySelectorAll('pre, textarea'))) {
+        if (pre.firstChild?.nodeType === Node.TEXT_NODE && pre.firstChild.nodeValue?.startsWith('\n')) pre.prepend('\n')
+      }
     }
     return { url: res.page(`<!DOCTYPE html>${out.documentElement.outerHTML}`, 'text/html'), error: null, edit: 'book' }
   }
