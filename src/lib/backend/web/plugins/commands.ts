@@ -8,6 +8,7 @@ import { call } from '../store/client'
 type Args = Record<string, unknown>
 
 const MAX_ANSWER = 10 * 1024 * 1024
+const MAX_CACHE_FILE = 64 * 1024 * 1024
 
 async function zipOf(source: Source): Promise<Uint8Array> {
   if (source.kind === 'github') return Uint8Array.from(atob(source.zip), (c) => c.charCodeAt(0))
@@ -58,6 +59,49 @@ async function ask({ id, ask }: Args) {
   return { url: r.url, status: r.status, headers: Object.fromEntries(r.headers), body: btoa(parts.join('')) }
 }
 
+async function cacheFetch({ id, key, url: given, sha256 }: Args) {
+  let url: URL
+  try {
+    url = new URL(String(given))
+  } catch {
+    throw `${JSON.stringify(given)} is not a web address`
+  }
+  if (url.protocol !== 'https:' || url.port || url.username || url.password) throw `${url}: only plain https:// addresses can be used`
+  if (!(await call<boolean>('plugin_may_ask', { id, host: url.hostname }))) throw `${url.hostname} is not allowed: the plugin needs the permission network:${url.hostname}`
+  const expected = sha256 ? String(sha256).trim().toLowerCase() : null
+  if (expected && !/^[0-9a-f]{64}$/.test(expected)) throw 'sha256 must be 64 hex characters'
+  let r: Response
+  try {
+    r = await fetch(url, { method: 'GET', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(300_000) })
+  } catch (e) {
+    throw `${url.hostname} did not answer, or does not let web pages read it (${e instanceof Error ? e.message : e})`
+  }
+  if (!r.ok) throw `The server answered with ${r.status}`
+  const chunks: Uint8Array[] = []
+  let size = 0
+  const reader = r.body?.getReader()
+  for (let next = await reader?.read(); next && !next.done; next = await reader!.read()) {
+    if ((size += next.value.length) > MAX_CACHE_FILE) {
+      await reader!.cancel()
+      throw `The download is over ${MAX_CACHE_FILE / 1024 / 1024} MB`
+    }
+    chunks.push(next.value)
+  }
+  const bytes = new Uint8Array(size)
+  let at = 0
+  for (const c of chunks) {
+    bytes.set(c, at)
+    at += c.length
+  }
+  if (expected) {
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+    const actual = [...digest].map((b) => b.toString(16).padStart(2, '0')).join('')
+    if (actual !== expected) throw 'The downloaded file did not match its expected checksum'
+  }
+  await call('plugin_cache_set', {}, bytes, { 'x-plugin-id': String(id), 'x-cache-key': String(key) })
+  return { key: String(key), size }
+}
+
 const noFolder = () => {
   throw 'The web version cannot use a folder'
 }
@@ -76,6 +120,7 @@ export const commands: Record<string, (args: Args) => unknown> = {
   plugin_set_enabled: told('plugin_set_enabled'),
   plugin_save_settings: told('plugin_save_settings'),
   plugin_fetch: ask,
+  plugin_cache_fetch: cacheFetch,
   plugin_choose_folder: noFolder,
   plugin_folder_list: noFolder,
   plugin_folder_read: noFolder,

@@ -11,6 +11,29 @@ import { DATA, forgetItems, itemsStamp, listItems, MAX_DATA, noteSettings, setIt
 declare const __APP_VERSION__: string
 
 const MAX_BANNER = 500 * 1024
+const MAX_CACHE_KEYS = 200
+const MAX_CACHE_FILE = 64 * 1024 * 1024
+const MAX_CACHE_TOTAL = 512 * 1024 * 1024
+
+const isCacheKey = (key: unknown): key is string =>
+  typeof key === 'string' &&
+  key.length > 0 &&
+  key.length <= 120 &&
+  !key.startsWith('.') &&
+  !key.endsWith('.') &&
+  !key.includes('..') &&
+  /^[A-Za-z0-9._-]+$/.test(key)
+
+const cacheName = (id: string, key: string) => `${id}--${key}`
+
+async function cacheListOf(ctx: Ctx, id: string) {
+  const prefix = `${id}--`
+  const all = await ctx.blobs.list('plugins')
+  return all
+    .filter((e) => e.name.startsWith(prefix))
+    .map((e) => ({ key: e.name.slice(prefix.length), size: e.size }))
+    .sort((a, b) => a.key.localeCompare(b.key))
+}
 
 /** How long a plugin may take before it is written down, and what will write it. */
 const BUSY_MS = 1000
@@ -128,12 +151,13 @@ const commands: Record<string, Handler> = {
     ctx.db.run('UPDATE plugins SET granted = ?2, enabled = 1 WHERE id = ?1', id, agreed(manifest.permissions, permissions))
   },
 
-  plugin_remove(ctx, { id, everywhere }) {
+  async plugin_remove(ctx, { id, everywhere }) {
     ctx.db.tx(() => {
       ctx.db.run('DELETE FROM plugins WHERE id = ?1', id)
       ctx.db.run('DELETE FROM plugin_files WHERE plugin = ?1', id)
       forgetItems(ctx.db, id, !!everywhere)
     })
+    for (const entry of await cacheListOf(ctx, String(id))) await ctx.blobs.remove('plugins', cacheName(String(id), entry.key))
   },
 
   plugin_set_enabled: (ctx, { id, enabled }) => ctx.db.run('UPDATE plugins SET enabled = ?2, stuck = 0 WHERE id = ?1', id, !!enabled),
@@ -171,6 +195,40 @@ const commands: Record<string, Handler> = {
   plugin_may_ask(ctx, { id, host }): boolean {
     const p = describe(ctx, row(ctx, id))
     return p.enabled && allowsHost(p.granted, host)
+  },
+
+  async plugin_cache_list(ctx, { id }) {
+    if (!row(ctx, id).enabled) throw `${id} is off`
+    return cacheListOf(ctx, id)
+  },
+
+  async plugin_cache_get(ctx, { id, key }) {
+    if (!row(ctx, id).enabled) throw `${id} is off`
+    if (!isCacheKey(key)) throw `${JSON.stringify(key)} cannot be used as a cache key`
+    const bytes = await ctx.blobs.read('plugins', cacheName(id, key))
+    if (!bytes) throw 'NOT_FOUND'
+    return bytes
+  },
+
+  async plugin_cache_set(ctx, _args, raw) {
+    const id = raw.headers['x-plugin-id']
+    const key = raw.headers['x-cache-key']
+    if (!id || !row(ctx, id).enabled) throw `${id || 'The plugin'} is off`
+    if (!isCacheKey(key)) throw `${JSON.stringify(key)} cannot be used as a cache key`
+    const bytes = raw.body ?? new Uint8Array()
+    if (bytes.length > MAX_CACHE_FILE) throw `A cached file can be up to ${MAX_CACHE_FILE / 1024 / 1024} MB`
+    const existing = await cacheListOf(ctx, id)
+    const replacing = existing.find((e) => e.key === key)
+    if (!replacing && existing.length >= MAX_CACHE_KEYS) throw `A plugin can cache up to ${MAX_CACHE_KEYS} files`
+    const total = existing.reduce((sum, e) => sum + e.size, 0) - (replacing?.size ?? 0) + bytes.length
+    if (total > MAX_CACHE_TOTAL) throw `A plugin can cache up to ${MAX_CACHE_TOTAL / 1024 / 1024} MB in all`
+    await ctx.blobs.write('plugins', cacheName(id, key), bytes)
+  },
+
+  async plugin_cache_remove(ctx, { id, key }) {
+    if (!row(ctx, id).enabled) throw `${id} is off`
+    if (!isCacheKey(key)) throw `${JSON.stringify(key)} cannot be used as a cache key`
+    await ctx.blobs.remove('plugins', cacheName(id, key))
   },
 }
 export default commands

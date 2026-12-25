@@ -37,7 +37,7 @@ pub struct Answer {
 }
 
 /// Whether a plugin with these permissions may ask `url`: over https, on its usual port, and only the names allowed.
-fn may_ask(granted: &[String], url: &Url) -> Result<(), String> {
+pub(super) fn may_ask(granted: &[String], url: &Url) -> Result<(), String> {
     let host = url.host_str().unwrap_or_default();
     if url.scheme() != "https" || url.port().is_some() {
         return Err(format!("{url}: only plain https:// addresses can be used"));
