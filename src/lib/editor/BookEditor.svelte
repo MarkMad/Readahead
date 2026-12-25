@@ -2143,16 +2143,16 @@
   .rename-note { font-size: 0.8rem; color: var(--muted); }
 
   .code-pane { min-width: 0; min-height: 0; overflow: hidden; }
-  .steps { flex-shrink: 0; display: flex; align-items: center; gap: 0.3rem; padding: 0.3rem 0.6rem; color: #2a2722; background: #f1efe9; border-top: 1px solid #e4e0d6; }
+  .steps { flex-shrink: 0; display: flex; align-items: center; gap: 0.3rem; padding: 0.3rem 0.6rem; color: var(--fg); background: color-mix(in srgb, var(--fg) 4%, var(--bg)); border-top: 1px solid var(--line); }
   .steps button {
     flex: none; display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; border: none; border-radius: 50%;
-    color: #2a2722; background: none;
+    color: var(--fg); background: none;
   }
-  .steps button:hover:not(:disabled) { background: rgb(0 0 0 / 0.06); }
+  .steps button:hover:not(:disabled) { background: var(--fill); }
   .steps button:disabled { opacity: 0.3; }
   .where { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0.15rem 0; }
   .where-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.88rem; font-weight: 600; }
-  .where small { font-size: 0.74rem; color: #6b665e; }
+  .where small { font-size: 0.74rem; color: var(--muted); }
   .phone .steps button { width: 46px; height: 46px; }
   .preview-pane { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); background: #fbfaf6 padding-box; }
   iframe { flex: 1; width: 100%; border: none; background: #fbfaf6; }
