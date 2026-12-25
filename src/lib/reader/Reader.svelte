@@ -426,6 +426,8 @@
   let controlsVisible = $state(false)
   /** 0..1 position under the pointer while dragging the progress line, else null. */
   let scrub = $state<number | null>(null)
+  /** Where the progress line was let go, until the book is there: the line stays at it, not at the old place meanwhile. */
+  let sought = $state<number | null>(null)
   let hovering = false
   let hideTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -618,7 +620,7 @@
   }
 
   /** Where the progress line sits: first page at the left end, last page at the right end. */
-  const position = $derived(page && page.total > 1 ? page.current / (page.total - 1) : 0)
+  const position = $derived(sought ?? (page && page.total > 1 ? page.current / (page.total - 1) : 0))
 
   /** Chapter starts along the progress line. */
   const ticks = $derived(computeTicks(view, page, screens))
@@ -644,13 +646,30 @@
     if (active) readerBar.up = titleUp
   })
 
-  /** The page the line points at while dragging, in the same shape as `page`. */
+  /** The page the line points at while dragging and until the book is there, in the same shape as `page`. */
   const previewPage = $derived.by((): PageInfo | null => {
-    if (scrub === null || !page) return null
-    return { ...page, current: Math.round(scrub * Math.max(0, page.total - 1)) }
+    const at = scrub ?? sought
+    if (at === null || !page) return null
+    return { ...page, current: Math.round(at * Math.max(0, page.total - 1)) }
   })
 
+  let seeks = 0
+  /** How many times the book has said where it is. */
+  let relocates = 0
   async function seek(f: number) {
+    const mine = ++seeks
+    const before = relocates
+    sought = f
+    try {
+      await jumpAlong(f)
+      // The new place can be told a moment after the jump; on the same page, never.
+      for (let i = 0; i < 10 && relocates === before; i++) await sleep(30)
+    } finally {
+      if (mine === seeks) sought = null // else the line has been moved again since
+    }
+  }
+
+  async function jumpAlong(f: number) {
     const v = view
     if (!v || !page) return
     const target = Math.round(f * Math.max(0, page.total - 1))
@@ -920,6 +939,7 @@
       const detail = (e as CustomEvent<FoliateRelocate>).detail
       // Readest also skips late relocates that carry no location.
       if (!detail.location && !v.isFixedLayout) return
+      relocates++
       // A tap on a phone reports the same page again (it snaps into place): only a real move closes things.
       const moved = detail.cfi !== relocatedAt
       if (moved) {
