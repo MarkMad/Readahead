@@ -1107,8 +1107,10 @@ export class Paginator extends HTMLElement {
         try {
             const prev = dir === -1
             const shouldGo = await (prev ? this.#scrollPrev(distance) : this.#scrollNext(distance))
-            if (shouldGo) await this.#goTo({
-                index: this.#adjacentIndex(dir),
+            // Readahead patch: past the last chapter, or before the first, there is nothing to load.
+            const index = shouldGo ? this.#adjacentIndex(dir) : null
+            if (index != null) await this.#goTo({
+                index,
                 anchor: prev ? () => 1 : () => 0,
             })
             if (shouldGo || !this.hasAttribute('animated')) await wait(100)
