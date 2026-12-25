@@ -118,6 +118,8 @@ main .btn { text-decoration: none; }
 /* ---- Screenshots: the phone beside the opening, the desktop under it ---- */
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 4rem; align-items: center; }
 .hero-phone { width: 100%; border-radius: 28px; border: 7px solid #1d1d1f; box-shadow: 0 0 0 1px var(--line), 0 24px 50px -24px rgb(0 0 0 / 0.45); }
+picture { display: contents; }
+source { display: none; }
 .shot { margin: 5rem 0 0; }
 .shot img { width: 100%; border: 1px solid var(--line); border-radius: 12px; }
 @media (max-width: 860px) { .hero { grid-template-columns: 1fr; } .hero-phone { display: none; } }
@@ -190,3 +192,28 @@ article p { margin: 0; color: var(--fg-2); font-size: 0.95rem; line-height: 1.6;
 .legal .versions { margin-top: 1.5rem; }
 .updated { margin-top: 0; font: 14px/1.5 var(--sans); color: var(--muted); }
 .legal .translated { padding: 0.2rem 0 0.2rem 1rem; border-left: 2px solid var(--accent); font-size: 0.95rem; font-style: italic; color: var(--fg-2); }
+
+/* ---- A page about one thing (guides): a column of text, with room for a picture and a table ---- */
+.guide { max-width: calc(46rem + 3rem); padding-top: 3.5rem; }
+.guide h1 { font-size: clamp(2.2rem, 5vw, 3rem); }
+.guide .get-actions { margin: 1.75rem 0 2.75rem; }
+.guide .lead + p { margin-top: 2rem; }
+.guide .shot { margin: 0; }
+.guide .shot img { height: auto; }
+.guide h2 { margin: 2.75rem 0 0.6rem; font-size: 1.5rem; letter-spacing: -0.015em; }
+.guide h3 { margin: 1.6rem 0 0.3rem; font-size: 1.1rem; }
+.guide li { margin-bottom: 0.45rem; }
+.guide .faq { margin-top: 1rem; }
+.guide .wide { margin: 1.25rem 0; overflow-x: auto; }
+.guide table { width: 100%; min-width: 40rem; border-collapse: collapse; font-size: 0.92rem; line-height: 1.5; }
+.guide th, .guide td { padding: 0.7rem 0.9rem 0.7rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.guide thead th { font-size: 1rem; }
+.guide tbody th { width: 8.5rem; font-weight: 600; }
+.guide td { color: var(--fg-2); }
+.more-guides { margin: 0; padding: 0; list-style: none; }
+.more-guides li { margin: 0; border-bottom: 1px solid var(--line); }
+.more-guides li:first-child { border-top: 1px solid var(--line); }
+.more-guides a { display: block; padding: 0.8rem 0; text-decoration: none; }
+.more-guides strong { display: block; font-weight: 600; }
+.more-guides span { color: var(--fg-2); font-size: 0.95rem; }
+.more-guides a:hover strong { text-decoration: underline; text-underline-offset: 3px; }

@@ -1,0 +1,7 @@
+---
+import Redirect from '../components/Redirect.astro'
+import { GUIDES } from '../lib/site'
+
+export const getStaticPaths = () => GUIDES.map(({ id }) => ({ params: { guide: id } }))
+---
+<Redirect page={Astro.params.guide} />

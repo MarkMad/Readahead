@@ -5,7 +5,6 @@
     "ogTitle": "Readahead :: Citește orice, în felul tău",
     "ogDescription": "Un cititor de cărți electronice gratuit pentru Windows, Mac, Linux, Android, iPhone și iPad: EPUB, PDF, MOBI și altele, cu evidențieri, semne de carte și sincronizare.",
     "ogImageAlt": "Readahead pe două telefoane: o bibliotecă de romane clasice și o pagină cu evidențieri",
-    "ogLocale": "ro_RO",
     "ld": [
       {
         "@context": "https://schema.org",
@@ -161,5 +160,55 @@
     "Improved": "Îmbunătățiri",
     "Fixed": "Remedieri",
     "note": "Lista modificărilor este deocamdată doar în engleză."
+  },
+  "guides": {
+    "more": "Mai multe despre Readahead",
+    "pages": {
+      "character-tracker": {
+        "title": "Evidența personajelor din cărți, gratuit · Readahead",
+        "description": "Ai uitat cine este un personaj? Selectează numele și vezi: notița ta, celelalte nume, replicile lui. Cititor gratuit, merge fără internet, fără spoilere.",
+        "heading": "Un cititor care ține minte cine este cine",
+        "lead": "Readahead este un cititor de cărți electronice gratuit care ține evidența personajelor. Selectează un nume și scrie cine este. Când îl întâlnești din nou peste 200 de pagini, selectează-l și îți vezi notița, fără să pleci de la pagină.",
+        "alt": "Un roman deschis în Readahead, cu lista personajelor lângă text",
+        "link": "Evidența personajelor",
+        "about": "Selectează un nume dintr-un roman și vezi cine este."
+      },
+      "tabs-split-view": {
+        "title": "Cititor de cărți cu file și ecran împărțit · Readahead",
+        "description": "Citește două, trei sau patru cărți una lângă alta sau ține-le în file, ca într-un browser. EPUB lângă PDF, text lângă note. Gratuit, pe calculator și telefon.",
+        "heading": "Un cititor de cărți cu file și ecran împărțit",
+        "lead": "Readahead este un cititor de cărți electronice gratuit care ține mai multe cărți deschise. Pune până la patru una lângă alta și treci la celelalte prin file, ca într-un browser.",
+        "alt": "Două cărți una lângă alta în Readahead, fiecare parte a ferestrei cu filele ei",
+        "link": "File și ecran împărțit",
+        "about": "Până la patru cărți pe ecran, iar altele în file."
+      },
+      "pdf-to-epub": {
+        "title": "Din PDF în EPUB cu OCR, gratuit și offline · Readahead",
+        "description": "Transformă un PDF într-un EPUB cu text care se așază pe ecran, chiar și o carte scanată. OCR în 11 limbi, pe dispozitivul tău: fără încărcare, fără limite, gratuit.",
+        "heading": "Transformă un PDF în EPUB, chiar și scanat",
+        "lead": "Readahead este un cititor de cărți electronice gratuit, cu un convertor din PDF în EPUB. Ia textul din PDF așa cum este, citește paginile scanate prin recunoașterea textului și face totul pe dispozitivul tău.",
+        "alt": "O pagină dintr-un PDF în Readahead și, alături, textul care ajunge în EPUB",
+        "link": "Din PDF în EPUB, cu OCR",
+        "about": "Fă dintr-un PDF sau dintr-o scanare o carte cu text care se așază pe ecran."
+      },
+      "read-aloud": {
+        "title": "Cititor care îți citește cărțile cu voce tare · Readahead",
+        "description": "Ascultă cărțile EPUB, PDF, MOBI și FB2 cu voci naturale care merg fără internet. Viteză până la 4x, temporizator de somn, fiecare propoziție marcată. Gratuit.",
+        "heading": "Un cititor care îți citește cărțile cu voce tare",
+        "lead": "Readahead este un cititor de cărți electronice gratuit, cu sinteză vocală. Citește cu voce tare cărți EPUB, PDF și altele și marchează fiecare propoziție pe pagină: poți asculta, poți urmări textul sau amândouă.",
+        "alt": "Readahead citește un roman cu voce tare: propoziția citită este marcată, iar playerul este dedesubt",
+        "link": "Citire cu voce tare",
+        "about": "Ascultă-ți cărțile cu voci naturale care merg fără internet."
+      },
+      "readahead-readest-calibre": {
+        "title": "Readahead, Readest sau Calibre: o comparație cinstită",
+        "description": "Trei programe gratuite și open source pentru cărți: sisteme, prețuri, formate, citire cu voce tare, sincronizare, PDF. La ce e bun fiecare și unde rămânem în urmă.",
+        "heading": "Readahead, Readest sau Calibre?",
+        "lead": "Trei programe gratuite pentru cărți electronice, la ce este cel mai bun fiecare și unde al nostru rămâne în urmă.",
+        "alt": "",
+        "link": "Readahead, Readest sau Calibre?",
+        "about": "La ce este cel mai bun fiecare și unde al nostru rămâne în urmă."
+      }
+    }
   }
 }
