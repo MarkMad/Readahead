@@ -11,6 +11,11 @@ each with a list.
 
 ### New
 
+- More kinds of books open: DjVu, with its contents, search and highlights; comics in CBR and CB7; and RTF documents.
+- Auto-scroll: the book moves by itself, at the words a minute you set. Text glides, and pages turn. Start it from the
+  title bar on a computer, or in Settings → Pages; a tap in the middle of the page pauses it.
+- Choose what a tap on each part of the page does: turn the page, open the contents or the search, add a bookmark, read
+  aloud and more, with a layout for one hand. In Settings → Pages.
 - On Android, a book read aloud is on the lock screen and in the notifications, with its cover, how far into the chapter
   or the book it is, and the play, sentence and stop buttons. Headphone buttons work too. It goes on with the screen off,
   and pauses for a call.
@@ -28,6 +33,10 @@ each with a list.
 
 ### Fixed
 
+- Text files in Russian are divided into their chapters.
+- A comic you add has the name of its file for a title, not a row of letters and numbers. (Those added before keep it until you
+  edit their title.)
+- Comics whose pages are named .JPG, in capitals, open.
 - Reading a PDF aloud no longer runs together the last word of a line and the first of the next.
 - On iPhone and iPad, signing in to Google Drive finishes, instead of waiting on after Google says you are signed in.
 
