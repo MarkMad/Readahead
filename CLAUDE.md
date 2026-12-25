@@ -1,3 +1,8 @@
+## Do not edit without being asked
+
+Change files only when the user asks for a change. Naming a topic ("let's focus on X", "let's look at Y") is not asking:
+read, test, say what you found, then ask what to do and wait for the answer. Finding a bug is not permission to fix it.
+
 ## Git
 
 Do not commit unless asked. When asked, use conventional commits and do not append "Coauthored-by-Claude" line.
