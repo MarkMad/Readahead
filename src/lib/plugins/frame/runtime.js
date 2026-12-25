@@ -562,6 +562,13 @@ function run({ manifest, granted, app, settings, look, code }, port) {
         return () => void itemListeners.delete(handler)
       },
     },
+    cache: {
+      list: () => call('cache.list'),
+      get: (key) => call('cache.get', String(key)),
+      set: (key, bytes) => call('cache.set', String(key), bytes),
+      remove: (key) => call('cache.remove', String(key)),
+      fetch: (key, url, { sha256 } = {}) => call('cache.fetch', String(key), String(url), sha256 ?? null),
+    },
 
     library: {
       books: () => call('library.books'),

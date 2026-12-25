@@ -96,6 +96,13 @@ const section = (v: unknown): number => {
   return v as number
 }
 
+const cacheKey = (v: unknown): string => {
+  const k = filled(v, 'The key', 120)
+  if (!/^[A-Za-z0-9._-]+$/.test(k) || k.startsWith('.') || k.endsWith('.') || k.includes('..'))
+    throw new TypeError('The cache key can use only letters, digits, ., _ and -')
+  return k
+}
+
 async function bookOf(id: unknown): Promise<Book> {
   const book = (await listBooks()).find((b) => b.id === id)
   if (!book) throw new Error(`There is no book ${JSON.stringify(id)}`)
@@ -316,6 +323,37 @@ const calls: Record<string, Call> = {
       await invoke('plugin_set_item', { id: p.id, key: text(key, 'The key', 200), value })
       await emit('plugin-items', { id: p.id, from: here })
     },
+  ],
+  'cache.list': [null, (p) => invoke<{ key: string; size: number }[]>('plugin_cache_list', { id: p.id })],
+  'cache.get': [
+    null,
+    async (p, _, key) => {
+      try {
+        return new Uint8Array(await invoke<ArrayBuffer>('plugin_cache_get', { id: p.id, key: cacheKey(key) }))
+      } catch (e) {
+        if (String(e) === 'NOT_FOUND') return null
+        throw e
+      }
+    },
+  ],
+  'cache.set': [
+    null,
+    async (p, _, key, bytes: unknown) => {
+      if (!(bytes instanceof Uint8Array)) throw new TypeError('The value must be a Uint8Array')
+      const k = cacheKey(key)
+      await invoke('plugin_cache_set', bytes.slice(), { headers: { 'x-plugin-id': p.id, 'x-cache-key': k } })
+    },
+  ],
+  'cache.remove': [null, (p, _, key) => invoke('plugin_cache_remove', { id: p.id, key: cacheKey(key) })],
+  'cache.fetch': [
+    null,
+    (p, _, key, url, sha256) =>
+      invoke<{ key: string; size: number }>('plugin_cache_fetch', {
+        id: p.id,
+        key: cacheKey(key),
+        url: text(url, 'The URL', 4000),
+        sha256: sha256 == null ? null : text(sha256, 'sha256', 128),
+      }),
   ],
 
   // ---- The library
