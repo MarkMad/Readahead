@@ -1,4 +1,4 @@
-export const makeComicBook = ({ entries, loadBlob, getSize }, file) => {
+export const makeComicBook = ({ entries, loadBlob, getSize }) => {
     const cache = new Map()
     const urls = new Map()
     const load = async name => {
@@ -25,7 +25,8 @@ export const makeComicBook = ({ entries, loadBlob, getSize }, file) => {
 
     const book = {}
     book.getCover = () => loadBlob(files[0])
-    book.metadata = { title: file.name }
+    // Readahead: no title. The library's files are named by their id, which became the comic's title.
+    book.metadata = {}
     book.sections = files.map(name => ({
         id: name,
         load: () => load(name),
