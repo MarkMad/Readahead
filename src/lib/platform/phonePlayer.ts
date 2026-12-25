@@ -1,18 +1,23 @@
 import type { Book } from '../library/library'
 import type { VoiceTime } from '../reader/readingLeft.svelte'
+import { settings, updateSettings } from '../settings/settings.svelte'
 
 // What is being read aloud, on an Android phone's lock screen and in its notifications (Player.kt): the book, its cover,
-// how far into the chapter it is, and the player's buttons, which a headset has too. It also keeps the reading going with
+// how far into the chapter or the book it is, and the player's buttons, which a headset has too. It also keeps the reading going with
 // the screen off.
 
 interface AndroidPlayer {
-  /** {title, about, cover as a file path, playing, recorded, at, of in ms}. Shown from the first time it plays. */
+  /** {title, about, cover as a file path, playing, recorded, book, at, of in ms}: `book` if the time is the book's, not the
+   *  chapter's. Shown from the first time it plays. */
   show(json: string): void
   hide(): void
 }
 const bridge = (window as unknown as { ReadaheadPlayer?: AndroidPlayer }).ReadaheadPlayer
 // The page was loaded again while a book was read aloud: that player is gone.
 bridge?.hide()
+
+/** There is such a player here. */
+export const hasPhonePlayer = !!bridge
 
 export type PlayerButton = 'play' | 'pause' | 'previous' | 'next' | 'stop'
 
@@ -35,7 +40,11 @@ const OFF_SHARE = 0.03
 export function phonePlayer(buttons: Record<PlayerButton, () => void>) {
   if (!bridge) return { show(_: InPlayer) {}, close() {} }
   let last: { what: string; playing: boolean; time: VoiceTime | null; sent: number } | null = null
-  const pressed = (e: Event) => buttons[(e as CustomEvent<PlayerButton>).detail]?.()
+  const pressed = (e: Event) => {
+    const button = (e as CustomEvent<PlayerButton | 'time'>).detail
+    if (button === 'time') updateSettings({ aloudTime: settings.aloudTime === 'book' ? 'chapter' : 'book' })
+    else buttons[button]?.()
+  }
   addEventListener('readahead-player', pressed)
 
   /** Whether the time on the phone is about right. */
@@ -49,7 +58,7 @@ export function phonePlayer(buttons: Record<PlayerButton, () => void>) {
   return {
     /** Called for every sentence; the phone hears only of what is new. */
     show({ book, chapter, time, playing, recorded = false }: InPlayer) {
-      const what = { title: book.title, about: chapter || book.author, cover: book.coverPath ?? '', playing, recorded }
+      const what = { title: book.title, about: chapter || book.author, cover: book.coverPath ?? '', playing, recorded, book: settings.aloudTime === 'book' }
       const key = JSON.stringify(what)
       if (last?.what === key && right(time, last) && Date.now() - last.sent < SAY_AGAIN_MS) return
       last = { what: key, playing, time, sent: Date.now() }

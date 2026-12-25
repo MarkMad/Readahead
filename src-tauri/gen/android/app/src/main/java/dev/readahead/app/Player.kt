@@ -35,7 +35,8 @@ import org.json.JSONObject
 
 /**
  * What is being read aloud. `about` is the line under the title; `recorded` is a narrator's recording, not a voice.
- * `at` is how far into the chapter it is and `of` how long the chapter takes, in milliseconds; 0 when not known.
+ * `at` is how far into the chapter it is and `of` how long the chapter takes, in milliseconds; 0 when not known. With
+ * `book` they are of the whole book.
  */
 class Playing(
   val title: String,
@@ -43,6 +44,7 @@ class Playing(
   val cover: String,
   val playing: Boolean,
   val recorded: Boolean,
+  val book: Boolean,
   val at: Long,
   val of: Long,
 )
@@ -58,6 +60,7 @@ class Player(private val activity: MainActivity) {
       data.optString("cover"),
       data.getBoolean("playing"),
       data.optBoolean("recorded"),
+      data.optBoolean("book"),
       data.optLong("at"),
       data.optLong("of"),
     )
@@ -156,6 +159,7 @@ class PlayerService : Service(), AudioManager.OnAudioFocusChangeListener {
           if (playing) 1f else 0f,
         )
         // Android 13 and later draw the player from this, not from the notification's buttons.
+        .addCustomAction(TIME, getString(timeName(now)), timeIcon(now))
         .addCustomAction(STOP, getString(R.string.player_stop), R.drawable.ic_player_stop)
         .build(),
     )
@@ -280,6 +284,11 @@ class PlayerService : Service(), AudioManager.OnAudioFocusChangeListener {
     this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE,
   )
 
+  /** The button that changes the time from the chapter's to the book's, or back: it shows what it changes to. */
+  private fun timeName(now: Playing) = if (now.book) R.string.player_time_chapter else R.string.player_time_book
+
+  private fun timeIcon(now: Playing) = if (now.book) R.drawable.ic_player_chapter else R.drawable.ic_player_book
+
   private fun button(what: String, name: Int, icon: Int): Notification.Action {
     val press = PendingIntent.getService(
       this, 0, Intent(this, PlayerService::class.java).setAction(what), PendingIntent.FLAG_IMMUTABLE,
@@ -315,6 +324,7 @@ class PlayerService : Service(), AudioManager.OnAudioFocusChangeListener {
         else button(PLAY, R.string.player_play, R.drawable.ic_player_play),
       )
       .addAction(button(NEXT, R.string.player_next, R.drawable.ic_player_next))
+      .addAction(button(TIME, timeName(now), timeIcon(now)))
       .addAction(button(STOP, R.string.player_stop, R.drawable.ic_player_stop))
       .setStyle(Notification.MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0, 1, 2))
       .build()
@@ -338,6 +348,7 @@ class PlayerService : Service(), AudioManager.OnAudioFocusChangeListener {
     private const val NEXT = "next"
     private const val PREVIOUS = "previous"
     private const val STOP = "stop"
+    private const val TIME = "time"
     private const val RATE = 22050
     private const val COVER = 512
     private const val AWAKE_MS = 10 * 60_000L

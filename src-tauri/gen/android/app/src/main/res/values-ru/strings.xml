@@ -25,6 +25,8 @@
     <string name="player_play">"Воспроизвести"</string>
     <string name="player_next">"Следующее предложение"</string>
     <string name="player_stop">"Остановить чтение вслух"</string>
+    <string name="player_time_book">"Показать время в книге"</string>
+    <string name="player_time_chapter">"Показать время в главе"</string>
     <string-array name="reminder_lines">
         <item>"С таким настроем до цели по чтению не дойти."</item>
         <item>"Ваша книга покрывается цифровой пылью."</item>

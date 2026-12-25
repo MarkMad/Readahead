@@ -13,7 +13,7 @@
   import { settings, updateSettings, SPEECH_RATE, SPEECH_PITCH } from '../settings/settings.svelte'
   import { isMobile } from '../platform/platform'
   import { userActive } from '../platform/keepAwake'
-  import { phonePlayer } from '../platform/phonePlayer'
+  import { hasPhonePlayer, phonePlayer } from '../platform/phonePlayer'
   import { ALOUD_MARK, ALOUD_STRENGTH, paintAloud } from './aloudMark'
   import { voicePace, type Pace } from './pace.svelte'
   import { letters } from './textIndex'
@@ -39,7 +39,7 @@
     book: Book
     /** The chapter on screen. */
     chapter: string
-    /** How far into it the voice is. */
+    /** How far into it, or into the book, the voice is. */
     time: VoiceTime | null
     startAt?: Range | null
     onClose: () => void
@@ -557,6 +557,20 @@
             onchange={(i) => setSleep(SLEEP[+i]!.id)}
           />
         </div>
+
+        {#if hasPhonePlayer}
+          <div class="row">
+            <span class="name">{t('aloud.time')}</span>
+            <PillSelect
+              value={settings.aloudTime}
+              options={[{ id: 'chapter', label: t('aloud.timeChapter') }, { id: 'book', label: t('aloud.timeBook') }]}
+              label={t('aloud.time')}
+              up
+              wide
+              onchange={(id) => updateSettings({ aloudTime: id === 'book' ? 'book' : 'chapter' })}
+            />
+          </div>
+        {/if}
       </div>
     {/if}
   {/snippet}

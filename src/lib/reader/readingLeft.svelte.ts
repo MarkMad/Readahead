@@ -42,7 +42,7 @@ interface Left {
   /** How far through the chapter the page is, 0..1. */
   chapterShare: number | null
 }
-/** Of a chapter that is read aloud, in seconds. */
+/** Of a chapter or a book that is read aloud, in seconds. */
 export interface VoiceTime { at: number; of: number }
 
 const NOTHING: Left = { chapterPages: null, bookPages: null, chapterLetters: null, bookLetters: null, chapterShare: null }
@@ -58,8 +58,8 @@ export function createReadingLeft(opts: {
   getScreens: () => ScreenPages | null
 }) {
   let left = $state.raw<Left>(NOTHING)
-  /** What the voice has left to say, what it has said of the chapter, and how fast it goes. */
-  let voice = $state.raw<{ chapter: number; book: number; said: number; pace: Pace } | null>(null)
+  /** What the voice has left to say, what comes before that in the chapter and in the book, and how fast it goes. */
+  let voice = $state.raw<{ chapter: number; book: number; chapterSaid: number; bookSaid: number; pace: Pace } | null>(null)
   /** The letters and words of what has been read aloud in this book, for how long its words are. */
   let heard = $state.raw({ letters: 0, words: 0 })
   let heardLast = ''
@@ -321,7 +321,8 @@ export function createReadingLeft(opts: {
       voice = {
         chapter: between(here, next ? { index: next.index, at: next.at ?? 0 } : null),
         book: between(here, null),
-        said: between({ index: current?.index ?? 0, at: current?.at ?? 0 }, here),
+        chapterSaid: between({ index: current?.index ?? 0, at: current?.at ?? 0 }, here),
+        bookSaid: between({ index: 0, at: 0 }, here),
         pace,
       }
     },
@@ -353,11 +354,12 @@ export function createReadingLeft(opts: {
       const perSecond = voice.pace.perSecond * settings.speechRate
       return { chapter: minutes(voice.chapter, perSecond) ?? 0, book: minutes(voice.book, perSecond) ?? 0 }
     },
-    /** How far into the chapter the voice is, and how long the chapter takes it, in seconds. */
+    /** How far into the chapter or the book (`settings.aloudTime`) the voice is, and how long that takes it, in seconds. */
     get voiceTime(): VoiceTime | null {
       if (!voice) return null
       const perSecond = voice.pace.perSecond * settings.speechRate
-      return { at: voice.said / perSecond, of: (voice.said + voice.chapter) / perSecond }
+      const [said, toSay] = settings.aloudTime === 'book' ? [voice.bookSaid, voice.book] : [voice.chapterSaid, voice.chapter]
+      return { at: said / perSecond, of: (said + toSay) / perSecond }
     },
   }
 }

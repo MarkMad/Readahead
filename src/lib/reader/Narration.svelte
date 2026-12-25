@@ -32,7 +32,7 @@
     book: Book
     /** The chapter on screen. */
     chapter: string
-    /** How far into it the voice is. */
+    /** How far into it, or into the book, the voice is. */
     time: VoiceTime | null
     /** Where to start (text picked on the page, or where the synthetic voice was); else the page on screen. */
     startAt?: Range | null

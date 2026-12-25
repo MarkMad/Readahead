@@ -95,6 +95,8 @@ export interface ReaderSettings {
   speechPitch: number
   /** Reading aloud: the voice picked for each language ("ru", "en"), by its id. */
   speechVoices: Record<string, string>
+  /** Android: whether the time on the lock screen, while a book is read aloud, is that of the chapter or of the book. */
+  aloudTime: 'chapter' | 'book'
   /** The colour of the sentence being read aloud or narrated, as #rrggbb. */
   aloudColor: string
   /** Phones: chosen Android TTS engine package name ("" for the system default). */
@@ -366,6 +368,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   speechRate: 1,
   speechPitch: 1,
   speechVoices: {},
+  aloudTime: 'chapter',
   aloudColor: ALOUD_COLOR,
   speechEngine: '',
   brightness: null,
@@ -436,6 +439,7 @@ function load(): ReaderSettings {
     if (saved.turnStyle === 'slide' || saved.turnStyle === 'fade') s.turnStyle = saved.turnStyle
     s.speechRate = clampOrNull(saved.speechRate, SPEECH_RATE) ?? 1
     s.speechPitch = clampOrNull(saved.speechPitch, SPEECH_PITCH) ?? 1
+    if (saved.aloudTime === 'book') s.aloudTime = 'book'
     s.brightness = clampOrNull(saved.brightness, BRIGHTNESS)
     const picked = saved.speechVoices
     if (picked && typeof picked === 'object')

@@ -25,6 +25,8 @@
     <string name="player_play">"Redă"</string>
     <string name="player_next">"Propoziția următoare"</string>
     <string name="player_stop">"Oprește citirea cu voce tare"</string>
+    <string name="player_time_book">"Arată timpul din carte"</string>
+    <string name="player_time_chapter">"Arată timpul din capitol"</string>
     <string-array name="reminder_lines">
         <item>"Cu atitudinea asta nu-ți atingi niciodată obiectivul de lectură."</item>
         <item>"Cartea ta adună praf digital."</item>
