@@ -222,15 +222,16 @@
 {/if}
 
 <style>
+  /* The app's own colours, whatever its theme: only the page below is paper. */
   .bar {
     flex-shrink: 0;
     display: flex;
     align-items: center;
     gap: 2px;
     padding: 0.35rem 0.6rem;
-    background: #f1efe9;
-    border-bottom: 1px solid #e4e0d6;
-    color: #2a2722;
+    background: color-mix(in srgb, var(--fg) 4%, var(--bg));
+    border-bottom: 1px solid var(--line);
+    color: var(--fg);
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -241,16 +242,16 @@
     flex-shrink: 0;
     height: 30px;
     padding: 0 0.55rem;
-    border: 1px solid #d6d1c6;
+    border: 1px solid color-mix(in srgb, var(--fg) 18%, transparent);
     border-radius: 7px;
     font: inherit;
     font-size: 0.82rem;
-    color: #2a2722;
-    background: #fbfaf6;
+    color: var(--fg);
+    background: var(--bg);
     cursor: pointer;
   }
   .block:focus { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 1px; }
-  .sep { flex-shrink: 0; width: 1px; height: 18px; margin: 0 4px; background: #dad5ca; }
+  .sep { flex-shrink: 0; width: 1px; height: 18px; margin: 0 4px; background: color-mix(in srgb, var(--fg) 15%, transparent); }
   .tool {
     flex: none;
     display: grid;
@@ -261,7 +262,7 @@
     padding: 0 6px;
     border: none;
     border-radius: 7px;
-    color: #2a2722;
+    color: var(--fg);
     background: none;
     font-family: Georgia, 'Times New Roman', serif;
     font-size: 0.92rem;
@@ -269,8 +270,8 @@
     cursor: pointer;
   }
   .tool.small { font-size: 0.82rem; }
-  .tool:hover { background: rgb(0 0 0 / 0.07); }
-  .tool.on { color: #fff; background: #2a2722; }
+  .tool:not(.on):hover { background: var(--fill); }
+  .tool.on { color: color-mix(in srgb, var(--accent) 85%, var(--fg)); background: color-mix(in srgb, var(--accent) 16%, transparent); }
   .mobile .tool { min-width: 38px; height: 38px; }
   .mobile .block { height: 36px; font-size: 0.9rem; }
 
@@ -280,9 +281,9 @@
     flex-wrap: wrap;
     gap: 0.35rem 0.6rem;
     padding: 0.45rem 0.65rem;
-    background: #eae6dc;
-    border-bottom: 1px solid #dbd6ca;
-    color: #2a2722;
+    background: color-mix(in srgb, var(--fg) 7%, var(--bg));
+    border-bottom: 1px solid var(--line);
+    color: var(--fg);
   }
   .find-row { display: flex; align-items: center; gap: 0.3rem; flex: 1 1 260px; min-width: 0; }
   .find input {
@@ -290,30 +291,30 @@
     min-width: 0;
     height: 30px;
     padding: 0 0.6rem;
-    border: 1px solid #cfc9bc;
+    border: 1px solid color-mix(in srgb, var(--fg) 18%, transparent);
     border-radius: 7px;
     font: inherit;
     font-size: 0.84rem;
-    color: #1d1b18;
-    background: #fbfaf6;
+    color: var(--fg);
+    background: var(--bg);
   }
   .find input:focus { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 0; }
-  .matches { font-size: 0.78rem; color: #5f5a51; min-width: 2.5em; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .matches { font-size: 0.78rem; color: var(--muted); min-width: 2.5em; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .fbtn, .ftext, .ftoggle {
     flex: none;
     height: 30px;
     min-height: 0;
     border: none;
     border-radius: 7px;
-    color: #2a2722;
-    background: rgb(0 0 0 / 0.06);
+    color: var(--fg);
+    background: var(--fill);
     cursor: pointer;
   }
   .fbtn { width: 30px; display: grid; place-items: center; padding: 0; }
   .ftext { padding: 0 0.65rem; font-size: 0.8rem; font-weight: 500; white-space: nowrap; }
   .ftoggle { min-width: 30px; padding: 0 0.45rem; font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
   .ftoggle.wide { padding: 0 0.6rem; font-weight: 500; }
-  .ftoggle.on { color: #fff; background: #2a2722; }
-  .fbtn:hover:not(:disabled), .ftext:hover:not(:disabled), .ftoggle:not(.on):hover { background: rgb(0 0 0 / 0.12); }
+  .ftoggle.on { color: color-mix(in srgb, var(--accent) 85%, var(--fg)); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  .fbtn:hover:not(:disabled), .ftext:hover:not(:disabled), .ftoggle:not(.on):hover { background: color-mix(in srgb, var(--fg) 12%, transparent); }
   .fbtn:disabled, .ftext:disabled { opacity: 0.38; cursor: default; }
 </style>

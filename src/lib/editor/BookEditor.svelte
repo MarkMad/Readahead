@@ -2106,7 +2106,7 @@
   .where-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.88rem; font-weight: 600; }
   .where small { font-size: 0.74rem; color: #6b665e; }
   .phone .steps button { width: 46px; height: 46px; }
-  .preview-pane { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); background: #fbfaf6; }
+  .preview-pane { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); background: #fbfaf6 padding-box; }
   iframe { flex: 1; width: 100%; border: none; background: #fbfaf6; }
   .hint, .broken, .edit-bar { flex-shrink: 0; margin: 0; padding: 0.45rem 0.9rem; font-size: 0.82rem; }
   .hint { color: #6b665e; background: #f1efe9; }
