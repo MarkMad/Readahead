@@ -91,6 +91,13 @@ html.mobile input[type='range']::-webkit-slider-thumb {
   -webkit-appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%;
   background: var(--accent); border: none; box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
 }
+html.mobile input[type='range']::-moz-range-track {
+  height: 6px; border: none; border-radius: 3px; background: color-mix(in srgb, var(--fg) 22%, transparent);
+}
+html.mobile input[type='range']::-moz-range-thumb {
+  width: 26px; height: 26px; border: none; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+}
 /* Narrow phones: the reader's Library button keeps just its arrow. */
 @media (max-width: 420px) { html.mobile .to-library span { display: none; } }
 

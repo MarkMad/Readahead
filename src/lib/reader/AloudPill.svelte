@@ -63,6 +63,13 @@
   :global(html.mobile) .aloud :global(input[type='range']::-webkit-slider-thumb) {
     width: 4px; height: 24px; margin-top: -6px; border-radius: 2px; box-shadow: 0 0 0 4px var(--surface);
   }
+  :global(html.mobile) .aloud :global(input[type='range']::-moz-range-track) {
+    height: 12px; border: none; border-radius: 6px;
+    background: linear-gradient(to right, var(--accent) var(--fill), color-mix(in srgb, var(--accent) 24%, var(--surface)) var(--fill));
+  }
+  :global(html.mobile) .aloud :global(input[type='range']::-moz-range-thumb) {
+    width: 4px; height: 24px; border: none; border-radius: 2px; background: var(--accent); box-shadow: 0 0 0 4px var(--surface);
+  }
   .pill :global(button.on) { position: relative; color: var(--accent); }
   /* The panel over the player grows out of the button that opened it: a neck fills the gap between them, over the line
      around each, with a quarter of a circle in every corner. */
