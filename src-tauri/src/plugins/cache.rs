@@ -21,7 +21,7 @@ use tauri::{
 use super::{manifest::is_id, net::may_ask, row};
 use crate::library::{body_bytes, chain, err, write_atomic, Library};
 
-const MAX_KEYS: usize = 200;
+const MAX_KEYS: usize = 2000;
 const MAX_FILE: u64 = 64 * 1024 * 1024;
 const MAX_TOTAL: u64 = 512 * 1024 * 1024;
 const MAX_REDIRECTS: usize = 5;
