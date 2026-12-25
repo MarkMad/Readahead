@@ -1259,12 +1259,8 @@ const ro: Messages = {
   "plug.fsFolder": "Citi și scrie fișiere text într-un singur dosar ales de tine",
   "plug.microphone": "Înregistra cu microfonul, doar cât timp este deschis",
   "plug.recording": "Se înregistrează",
-  "plug.camera": "Face fotografii cu camera: doar cele pe care le faci tu",
-  "cam.take": "Fă o fotografie",
-  "cam.light": "Lumină",
-  "cam.other": "Altă cameră",
-  "cam.taken": { one: "{n} fotografie", few: "{n} fotografii", other: "{n} de fotografii" },
-  "cam.preview": "Pagina scanată",
+  "plug.camera": "Folosi camera, doar cât timp este deschis",
+  "plug.camera.on": "Camera este pornită",
   "plug.network": "Comunica cu {site} și trimite acolo orice vede",
 }
 

@@ -99,6 +99,8 @@ function run({ manifest, granted, app, settings, look, code }, port) {
   /** The library, shown this plugin's way. */
   let library = null
   let dialog = null
+  /** The camera, while it is open: what the plugin wants to be told of it. */
+  let eye = null
 
   // ---- The port
 
@@ -250,6 +252,15 @@ function run({ manifest, granted, app, settings, look, code }, port) {
       }
       return out
     },
+    /** Escape, or a phone's back. Gives back whether the plugin had something of its own to close. */
+    pageBack: async () => !!(await shown?.view.back?.()),
+    cameraBack: async () => !!(await eye?.onBack?.()),
+    async cameraEnded() {
+      const was = eye
+      eye = null
+      seeThrough(false)
+      await was?.onClose?.()
+    },
     unload: () => plugin?.onunload?.(),
   }
 
@@ -316,16 +327,23 @@ function run({ manifest, granted, app, settings, look, code }, port) {
 
   // ---- The look
 
+  let isDark = false
   function applyLook(next) {
     const root = document.documentElement
     for (const [name, value] of Object.entries(next.vars)) root.style.setProperty(name, value)
-    root.style.colorScheme = next.dark ? 'dark' : 'light'
+    isDark = next.dark
+    if (!eye) root.style.colorScheme = isDark ? 'dark' : 'light'
     root.dataset.theme = next.theme
     root.lang = next.language
     root.classList.toggle('mobile', next.mobile)
     root.classList.toggle('no-motion', !next.motion)
   }
   applyLook(look)
+  /** What the camera sees is behind this page. A frame lets it through only if both sides are equally light or dark. */
+  function seeThrough(yes) {
+    document.documentElement.classList.toggle('see-through', yes)
+    document.documentElement.style.colorScheme = yes ? 'light' : isDark ? 'dark' : 'light'
+  }
 
   // A link in a panel opens in the browser, if the reader agrees. Followed here, it would replace the plugin.
   addEventListener('click', (e) => {
@@ -512,8 +530,8 @@ function run({ manifest, granted, app, settings, look, code }, port) {
       show: () => call('panel.show', id),
       hide: () => call('panel.hide', id),
     }),
-    addPage: ({ id, name, icon, where, open, close }) => ({
-      ...add('page', pages, id, { open: fn(open, 'open'), close }, { name, icon, where }),
+    addPage: ({ id, name, icon, where, open, close, back }) => ({
+      ...add('page', pages, id, { open: fn(open, 'open'), close, back }, { name, icon, where }),
       show: (given) => call('page.show', id, given ?? null),
       hide: () => call('page.hide', id),
     }),
@@ -630,15 +648,24 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     },
 
     camera: {
-      async take(options, onPhoto) {
-        fn(onPhoto, 'onPhoto')
-        const { refused } = await call('camera.open', options ?? {})
-        if (refused) throw Object.assign(new Error(`There is no camera to take photos with (${refused})`), { reason: refused })
-        let count = 0
-        for (let photo; (photo = await call('camera.next')); count++) await guarded(() => onPhoto(photo))
-        return count
+      async open() {
+        const about = await call('camera.open')
+        if (about.refused) throw Object.assign(new Error(`There is no camera to use (${about.refused})`), { reason: about.refused })
+        const own = { onBack: null, onClose: null }
+        eye = own
+        seeThrough(true)
+        return Object.freeze({
+          ...about,
+          place: ({ left, top, width, height }) => call('camera.place', { left, top, width, height }),
+          glance: (most) => call('camera.glance', most),
+          photo: () => call('camera.photo'),
+          light: (on) => call('camera.light', on),
+          other: () => call('camera.other'),
+          close: () => call('camera.close'),
+          onBack: (f) => (own.onBack = fn(f, 'onBack')),
+          onClose: (f) => (own.onClose = fn(f, 'onClose')),
+        })
       },
-      show: (view) => call('camera.show', view),
     },
 
     async fetch(url, { method, headers, body } = {}) {

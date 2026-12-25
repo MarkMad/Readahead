@@ -1259,12 +1259,8 @@ const fr: Messages = {
   "plug.fsFolder": "Lire et écrire des fichiers texte dans un seul dossier de votre choix",
   "plug.microphone": "Enregistrer avec le micro, seulement pendant qu’elle est ouverte",
   "plug.recording": "Enregistrement",
-  "plug.camera": "Prendre des photos avec l’appareil photo : seulement celles que vous prenez",
-  "cam.take": "Prendre une photo",
-  "cam.light": "Lumière",
-  "cam.other": "Autre caméra",
-  "cam.taken": { one: "{n} photo", other: "{n} photos" },
-  "cam.preview": "La page scannée",
+  "plug.camera": "Utiliser l’appareil photo, seulement pendant qu’elle est ouverte",
+  "plug.camera.on": "L’appareil photo est allumé",
   "plug.network": "Communiquer avec {site} et lui envoyer tout ce qu’elle voit",
 }
 

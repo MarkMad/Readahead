@@ -24,7 +24,7 @@ gets only what the reader agreed to when adding it.
 | `src/lib/backend/web/plugins/` | What Rust does, for the web version |
 | `src/lib/plugins/signs.ts` | What plugins have at words in books |
 | `src/lib/plugins/recorder.svelte.ts` | The microphone, for plugins that may record |
-| `src/lib/plugins/camera.svelte.ts` | The camera, for plugins that may take photos, and `Viewfinder.svelte`, its screen |
+| `src/lib/plugins/camera.svelte.ts` | The camera, for plugins that may use it, and `Viewfinder.svelte`, what it sees |
 | `src/lib/plugins/reading.ts` | What the reader (`Reader.svelte`) lets plugins do with the open book |
 
 ## The wall around a plugin
@@ -98,16 +98,20 @@ at 32 kbit/s, as text (base64) takes a third more than the sound.
 
 ## The camera
 
-It works as the microphone does, but the plugin does not decide when a photo is taken: the app shows what the camera sees
-over the whole window (`Viewfinder.svelte`), and the reader presses the button. The plugin gets each photo as it is taken,
-upright and as a JPEG of at most 3200 pixels, and nothing of what the camera saw in between.
+It is the app's, as the microphone is, and a plugin's frame has none. What it sees is shown behind that frame
+(`Viewfinder.svelte`), which is see-through meanwhile and has the whole window: so a plugin draws its own buttons over a
+picture that does not go through it, and is as smooth as the camera is. For drawing around something it can ask for a small
+picture of what is seen now (`glance`), and for a photo.
 
-With `preview`, the photo is shown over the camera at once, and the plugin puts what it makes of it in its place
-(`api.camera.show`): pictures, with marks on them that are added as it goes on. The app draws them, and makes the preview
-small after a moment, so that the next photo can be taken.
+A frame is see-through only if the pages in it and around it have the same `color-scheme`, so all are light while the
+camera is open (`seeThrough` in `runtime.js`). The app shows a red dot over everything for as long as the camera is on, and
+lets go of it when nothing of the plugin's is on screen. Escape, or back on a phone, goes to the plugin first
+(`cameraBack`, and `pageBack` for a page), which may have something of its own open. It gets 0.7 seconds to answer, and
+twice in a row always closes: a plugin cannot keep the reader there, or the camera on.
 
-A photo of the camera's own (`ImageCapture`) is sharper than a picture out of its film, but Apple's webview has none and
-some phones give none: then it is a picture out of the film.
+A photo is the sharpest of three pictures out of the film, 60 ms apart: that is there at once, and the next can be taken
+before it is. Only where the film has fewer than 2000 pixels is the camera asked for a photo of its own (`ImageCapture`),
+which takes a second or more.
 
 It is asked for by the manifest's `CAMERA` on Android, by `NSCameraUsageDescription` on Apple's, and for Linux in `lib.rs`.
 

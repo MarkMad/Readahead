@@ -14,7 +14,7 @@ import { listElsewhere, listPlugins, framePages, codeOf, foldersHere, fromStore,
 import { STORE } from './github'
 import { onReading, reading, type Kind } from './reading'
 import { openRealm, type Realm } from './realm'
-import { camera, closeCamera, dropPhotos } from './camera.svelte'
+import { camera, closeCamera } from './camera.svelte'
 import { dropRecording, endRecording, recorder } from './recorder.svelte'
 import { keeper } from './kept'
 import { keepSigns, keepSignsOf, keptSigns, type Sign } from './signs'
@@ -262,6 +262,7 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
       if (plugins.dialog?.plugin === p.id) plugins.dialog = null
     },
     isShown: () => isShowing(p.id),
+    cameraEnded: () => tell(p.id, 'cameraEnded'),
     stepAside() {
       if (plugins.dialog?.plugin === p.id) closeDialog()
       if (plugins.page?.plugin === p.id) closePage()
@@ -317,7 +318,7 @@ function stop(id: string) {
   runs.delete(id)
   forget(id)
   dropRecording(id)
-  dropPhotos(id)
+  if (camera.on?.plugin === id) closeCamera()
   delete plugins.status[id]
   void run.realm.stop()
 }
@@ -446,6 +447,9 @@ function tell(id: string, ask: string, ...args: unknown[]) {
   if (plugins.status[id] === 'starting') run?.waiting.push(() => run.realm.tell(ask, ...args))
   else run?.realm.tell(ask, ...args)
 }
+
+/** Ask a plugin that is running for something. */
+export const askPlugin = async (id: string, what: string) => runs.get(id)?.realm.ask(what)
 
 const broken = new Map<string, string>()
 /** Goes up when a plugin's files changed: its version may be the same. */

@@ -6,7 +6,7 @@ import { coverUrl, importBytes, listBooks, readBookBytes, readMetadata, SUPPORTE
 import { deleteBookmark, listBookmarks, saveBookmark } from '../reader/bookmarks'
 import { deleteHighlight, HIGHLIGHT_COLORS, listHighlights, saveHighlight, type HighlightColor } from '../reader/highlights'
 import { toBase64 } from './github'
-import { nextPhoto, openCamera, showPhoto, type Mark } from './camera.svelte'
+import { camera, closeCamera, glanceCamera, lightCamera, openCamera, otherCamera, photoCamera, placeCamera } from './camera.svelte'
 import { fits, savePluginSettings, valuesOf, type Plugin } from './plugins'
 import { openBook, reading, showBook, type Kind } from './reading'
 import { dropRecording, pauseRecording, recordingNow, startRecording, takeRecording } from './recorder.svelte'
@@ -37,6 +37,8 @@ export interface Host {
   closeDialog(): void
   /** Whether its dialog, panel or page is on screen. */
   isShown(): boolean
+  /** Tell it that the camera it had is closed. */
+  cameraEnded(): void
   /** Close its page and dialog, as what is under them is wanted. */
   stepAside(): void
   decorate(id: string, styles: Record<string, unknown>[]): void
@@ -60,9 +62,6 @@ export const EVENTS: Record<string, string> = {
   bookmarks: 'bookmarks:read',
   characters: 'characters:read',
 }
-
-/** The largest picture shown over the camera. */
-const MOST_PREVIEW = 4 * 1024 * 1024
 
 // ---- Checking what is given
 
@@ -545,37 +544,27 @@ const calls: Record<string, Call> = {
   'microphone.stop': ['microphone', (p) => takeRecording(p.id)],
   'microphone.cancel': ['microphone', (p) => dropRecording(p.id)],
 
-  // ---- The camera: the same, and the plugin gets only the photos the reader takes
+  // ---- The camera: the same. The plugin's page is see-through while it is open, and what the camera sees is behind it
   'camera.open': [
     'camera',
-    (p, host, options) => {
-      const o = record(options, 'What to take')
-      if (!host.isShown()) throw new Error('A plugin can take photos only while its dialog, panel or page is open')
-      return openCamera(p.id, { title: text(o.title ?? p.manifest!.name, 'title', 60), hint: optional(o.hint, 'hint', 120), most: Math.round(clamp(o.most ?? 1000, 'most', 1, 1000)), previews: o.preview === true }, host.isShown)
+    (p, host) => {
+      if (!host.isShown()) throw new Error('A plugin can use the camera only while its dialog, panel or page is open')
+      return openCamera(p.id, host.isShown, host.cameraEnded)
     },
   ],
-  'camera.next': ['camera', (p) => nextPhoto(p.id)],
-  'camera.show': [
+  'camera.place': [
     'camera',
-    (p, _, view) => {
-      const { number, at, picture, marks = [], part, note } = record(view, 'What to show')
-      if (picture != null && (!(picture instanceof Uint8Array) || picture.length > MOST_PREVIEW)) throw new TypeError(`picture must be a JPEG in a Uint8Array, of at most ${MOST_PREVIEW / 1024 / 1024} MB`)
-      if (!Array.isArray(marks) || marks.length > 1000) throw new TypeError('marks must be a list of at most 1000')
-      const mark = (m: unknown): Mark => {
-        const { x0, y0, x1, y1, weak } = record(m, 'A mark')
-        const side = (v: unknown) => clamp(v, 'The sides of a mark', 0, 1)
-        return { x0: side(x0), y0: side(y0), x1: side(x1), y1: side(y1), weak: weak === true }
-      }
-      return showPhoto(p.id, {
-        number: clamp(number, 'number', 1, 1000),
-        at: Math.round(clamp(at ?? 0, 'at', 0, 3)),
-        picture: (picture as Uint8Array | null) ?? undefined,
-        marks: marks.map(mark),
-        part: part == null ? undefined : clamp(part, 'part', 0, 1),
-        note: note == null ? undefined : text(note, 'note', 80),
-      })
+    (p, _, at) => {
+      const { left, top, width, height } = record(at, 'The place')
+      const side = (v: unknown, what: string, least = -20_000) => clamp(v, what, least, 20_000)
+      placeCamera(p.id, { left: side(left, 'left'), top: side(top, 'top'), width: side(width, 'width', 0), height: side(height, 'height', 0) })
     },
   ],
+  'camera.glance': ['camera', (p, _, most) => glanceCamera(p.id, clamp(most ?? 800, 'most', 16, 1600))],
+  'camera.photo': ['camera', (p) => photoCamera(p.id)],
+  'camera.light': ['camera', (p, _, on) => lightCamera(p.id, on === true)],
+  'camera.other': ['camera', (p) => otherCamera(p.id)],
+  'camera.close': ['camera', (p) => (camera.on?.plugin === p.id ? closeCamera() : undefined)],
 
   // ---- Outside the app: Rust checks these two again (plugins/net.rs, plugins/folder.rs)
   fetch: [null, (p, _, ask) => invoke('plugin_fetch', { id: p.id, ask })],

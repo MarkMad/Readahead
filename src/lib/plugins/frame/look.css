@@ -9,6 +9,7 @@
 html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation: none !important; transition: none !important; }
 html, body { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--fg); font-size: 0.9rem; line-height: 1.45; overflow: hidden; }
+html.see-through, html.see-through body { background: transparent; }
 a { color: var(--accent); }
 h1, h2, h3 { margin: 0; line-height: 1.3; }
 h1 { font-size: 1.15rem; }
