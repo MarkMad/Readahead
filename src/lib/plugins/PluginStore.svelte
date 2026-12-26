@@ -14,16 +14,18 @@
   import Icon from '../ui/Icon.svelte'
   import { compareVersions } from '../updates/changelog'
   import Developer from './Developer.svelte'
+  import { findPlugins } from './find'
   import { STORE } from './github'
   import PluginHead from './PluginHead.svelte'
   import { plugins } from './plugins.svelte'
 
   // The plugins in the store's repository on GitHub, to install or update.
-  let { onPick }: { onPick: (plugin: Listed) => Promise<void> } = $props()
+  let { query, onPick }: { /** Only those with these words. */ query: string; onPick: (plugin: Listed) => Promise<void> } = $props()
 
   let list = $state.raw(kept?.list ?? null)
-  const elsewhere = $derived((list ?? []).filter((p) => plugins.elsewhere.includes(p.id)))
-  const rest = $derived((list ?? []).filter((p) => !elsewhere.includes(p)))
+  const found = $derived(findPlugins(list ?? [], query, (p) => p))
+  const elsewhere = $derived(found.filter((p) => plugins.elsewhere.includes(p.id)))
+  const rest = $derived(found.filter((p) => !elsewhere.includes(p)))
   let error = $state('')
   /** The one being downloaded. */
   let getting = $state('')
@@ -82,7 +84,7 @@
     <button class="link" onclick={() => openLink(`https://github.com/${STORE}`)}>GitHub<Icon name="external" size={13} /></button>
   </p>
   {#if list}
-    {@render rows(rest)}
+    {#if rest.length || !query.trim()}{@render rows(rest)}{:else}<p class="note" role="status">{t('search.nothing')}</p>{/if}
   {:else if !error}
     <Dots />
   {/if}

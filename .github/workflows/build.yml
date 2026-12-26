@@ -191,6 +191,8 @@ jobs:
           READAHEAD_GOOGLE_CLIENT_ID: ${{ secrets.READAHEAD_GOOGLE_CLIENT_ID }}
           READAHEAD_GOOGLE_CLIENT_SECRET: ${{ secrets.READAHEAD_GOOGLE_CLIENT_SECRET }}
         run: |
+          # Not every runner has the folder.
+          mkdir -p "${CARGO_HOME:-$HOME/.cargo}"
           {
             echo '[env]'
             echo "READAHEAD_GOOGLE_CLIENT_ID = \"$READAHEAD_GOOGLE_CLIENT_ID\""

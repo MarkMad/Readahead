@@ -69,6 +69,20 @@ export function showBook(book: Book) {
   shower(book)
 }
 
+let remover: ((book: Book) => Promise<boolean>) | null = null
+
+/** How the library asks to remove a book (Home.svelte), until the function given back is called. */
+export function setRemover(f: (book: Book) => Promise<boolean>) {
+  remover = f
+  return () => void (remover === f && (remover = null))
+}
+
+/** Ask the reader to remove a book, in the app's own dialog. False if they would rather not. */
+export async function removeBookPrompt(book: Book): Promise<boolean> {
+  if (!remover) throw new Error('Removing a book is only available while the library is on screen')
+  return remover(book)
+}
+
 export function onReading(f: (book: Reading | null, before: Reading | null) => void) {
   listeners.add(f)
   return () => void listeners.delete(f)

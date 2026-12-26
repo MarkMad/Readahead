@@ -1,0 +1,34 @@
+---
+// Links to the three zero-signup interactive web demos on the front page.
+import { file, type Lang } from '../lib/site'
+import { TOY_STRINGS } from '../lib/toys'
+
+interface Props {
+  lang: Lang
+}
+const { lang } = Astro.props
+const t = TOY_STRINGS[lang]
+const items = [
+  { page: 'cozy' as const, heading: t.cozy.heading, body: t.cozy.short },
+  { page: 'speed-test' as const, heading: t.speedTest.heading, body: t.speedTest.short },
+  { page: 'how-long' as const, heading: t.howLong.heading, body: t.howLong.short },
+]
+---
+<section id="demos">
+  <div class="sec-head">
+    <h2>{t.sectionTitle}</h2>
+    <p class="sub">{t.sectionSub}</p>
+  </div>
+  <div class="sec-body">
+    <ul class="more-guides">
+      {items.map((item) => (
+        <li>
+          <a href={file(item.page)}>
+            <strong>{item.heading}</strong>
+            <span>{item.body}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>

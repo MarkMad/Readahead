@@ -6,10 +6,13 @@
   import ConfirmDialog from '../ui/ConfirmDialog.svelte'
   import Dialog from '../ui/Dialog.svelte'
   import { isMobile } from '../platform/platform'
+  import { isLetter } from '../platform/keys'
   import type { Book } from '../library/library'
   import { forgetText } from '../library/bookText'
   import CodeEditor from './CodeEditor.svelte'
   import BookToolbar from './BookToolbar.svelte'
+  import PaneLine from './PaneLine.svelte'
+  import FootnoteDialog from './FootnoteDialog.svelte'
   import {
     DETAILS_FORMATS,
     addFile,
@@ -31,8 +34,11 @@
     type TocEntry,
     renameFile,
   } from './bookFiles'
+  import { mergeInto, relinkSplit } from './chapters'
+  import { addNote, inNote, isJump, labelOf, markerAt, noteAt, noteOf, readNote, removeNote, typedParagraphs, wordsStart, writeNote } from './footnotes'
   import { buildPreview, paragraphAt, putBack, Resources, type Preview } from './preview'
   import {
+    BookHistory,
     EMPTY_FORMAT,
     applyAlign,
     applyBlock,
@@ -41,11 +47,12 @@
     applyList,
     countInXhtmlText,
     countWords,
+    dropCopiedIds,
     epubHref,
     findInBody,
     insertImage,
     insertRule,
-    mergeChapters,
+    keepStyles,
     prepareBookView,
     putBodyBack,
     readFormat,
@@ -57,6 +64,7 @@
     restoreRange,
     sanitizePaste,
     saveRange,
+    serializeWithProlog,
     selectMatch,
     splitBodyAtRange,
     type AlignKind,
@@ -139,6 +147,8 @@
   /** Original & normalized XHTML at the moment Book View loaded, so undoing back to start leaves zero diff. */
   let bookBaseline: { file: BookFile; original: string; normalized: string } | null = null
   let bookDirty = false
+  /** The open chapter's undo and redo. */
+  let bookHistory: BookHistory | null = null
   let syncTimer = 0
   /** The exact text last flushed from Book View, so the preview effect does not reload the iframe over our cursor. */
   let lastSyncedText = ''
@@ -162,11 +172,20 @@
   // Book View Link & Image dialogs
   let linkDialog = $state<{ href: string; text: string; existing: boolean } | null>(null)
   let imageDialog = $state<{ path: string; alt: string } | null>(null)
+  /** The footnote being written or changed; `marker` is its marker in the page, `file` where it is when not in this chapter. */
+  let noteDialog = $state.raw<{ title: string; words: HTMLElement[]; marker?: Element; file?: BookFile; id?: string } | null>(null)
+  let inMarker = $state(false)
+  /** The marker a click went to a note from, to go back to: its chapter, and which of the links there it is. */
+  let cameFrom = $state.raw<{ file: BookFile; link: number } | null>(null)
+  /** Where to go once the chapter being opened is in the page. */
+  let landing: { id: string } | { link: number } | null = null
+  let jumpTimer = 0
 
   onMount(load)
   onDestroy(() => {
     clearTimeout(syncTimer)
     clearTimeout(previewTimer)
+    clearTimeout(jumpTimer)
     res?.dispose()
   })
 
@@ -195,6 +214,32 @@
   })
   const showCodePane = $derived(effectiveView !== 'book')
   const showPreviewPane = $derived(effectiveView !== 'code')
+
+  // ---- the panes' widths (a computer) --------------------------------------------------------------------------------
+
+  /** The list of files in pixels, and the code's part of what is left beside it. */
+  const EVEN = { files: 250, code: 0.5 }
+  let sizes = $state({ ...EVEN, ...storedSizes() })
+  function storedSizes(): Partial<typeof EVEN> {
+    try {
+      const { files, code } = JSON.parse(localStorage.getItem('rh.editorPanes') ?? '{}')
+      return { ...(files >= 170 && files <= 520 && { files }), ...(code > 0 && code < 1 && { code }) }
+    } catch {
+      return {}
+    }
+  }
+  const keepSizes = () => localStorage.setItem('rh.editorPanes', JSON.stringify(sizes))
+  /** In a small window the list takes no more than this, whatever width it was given. */
+  const filesWidth = $derived(`min(${sizes.files}px, 40%)`)
+  const filesIn = (width: number) => Math.min(sizes.files, width * 0.4)
+  function sizeFiles(x: number, width: number) {
+    sizes.files = Math.round(Math.max(170, Math.min(x, 520, width * 0.4)))
+  }
+  function sizeCode(x: number, width: number) {
+    const rest = width - filesIn(width)
+    const least = Math.min(0.5, 260 / rest)
+    sizes.code = Math.max(least, Math.min(1 - least, (x - filesIn(width)) / rest))
+  }
 
   async function refreshVersions() {
     try {
@@ -449,6 +494,8 @@
     }
     savedRange = null
     format = { ...EMPTY_FORMAT }
+    clearTimeout(jumpTimer)
+    if (!landing) cameFrom = null
     current = file
     if (file?.kind === 'text') chapter = file
     if (isMobile && file) tab = file.kind === 'text' || file.kind === 'image' || file.kind === 'font' ? 'preview' : 'text'
@@ -540,7 +587,24 @@
       const origText = shown.text ?? ''
       bookBaseline = { file: shown, original: origText, normalized: putBodyBack(origText, doc.body) ?? origText }
       chapterWords = countWords(doc.body?.textContent ?? '')
-      doc.addEventListener('input', () => {
+      bookHistory = new BookHistory(doc)
+      let tidy: (() => void) | null = null
+      doc.addEventListener('beforeinput', (e) => {
+        // The menu's Undo and Redo, and a phone keyboard's.
+        if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') {
+          e.preventDefault()
+          undoInBook(e.inputType === 'historyRedo')
+          return
+        }
+        const deletes = e.inputType.startsWith('delete')
+        bookHistory?.begin(deletes ? 'delete' : /^insert(Text|CompositionText)$/.test(e.inputType) ? 'type' : '')
+        tidy = deletes || !doc.getSelection()?.isCollapsed ? keepStyles(doc) : null
+      })
+      doc.addEventListener('input', (e) => {
+        tidy?.()
+        tidy = null
+        if ((e as InputEvent).inputType === 'insertParagraph') dropCopiedIds(doc)
+        bookHistory?.done()
         bookDirty = true
         chapterWords = countWords(doc.body?.textContent ?? '')
         scheduleBookSync()
@@ -566,8 +630,28 @@
       doc.defaultView?.addEventListener('blur', () => flushBookView())
       doc.addEventListener('paste', onBookPaste)
       doc.addEventListener('click', onBookClick)
+      doc.addEventListener('mouseover', (e) => {
+        const link = (e.target as Element | null)?.closest?.('a[href]')
+        doc.documentElement.classList.toggle('ra-goes', !!link && isJump(link))
+      })
+      doc.addEventListener('dblclick', (e) => {
+        clearTimeout(jumpTimer)
+        // (Not by what is selected: that is the word before a raised number, with it.)
+        const link = (e.target as Element | null)?.closest?.('a[href]')
+        const marker = link && markerAt(rangeIn(link), doc.body)
+        if (!marker) return
+        e.preventDefault()
+        doc.getSelection()?.collapse(marker, marker.childNodes.length)
+        openFootnote(marker)
+      })
       doc.addEventListener('keydown', keyInBookView)
       refreshFormat()
+      const to = landing
+      landing = null
+      if (to) {
+        const el = 'id' in to ? (noteAt(doc, to.id) ?? doc.getElementById(to.id)) : doc.querySelectorAll('a[href]')[to.link]
+        if (el) land(el, false)
+      }
       if (findOpen && findQuery) {
         const jump = pendingFindJump
         pendingFindJump = null
@@ -611,6 +695,7 @@
     const doc = frame?.contentDocument
     if (!doc || preview?.edit !== 'book') return
     format = readFormat(doc)
+    inMarker = !!markerAt(saveRange(doc), doc.body)
   }
 
   function onBookPaste(e: ClipboardEvent) {
@@ -621,6 +706,8 @@
     pastePlain = false
     const plain = e.clipboardData.getData('text/plain')
     const html = asPlain ? '' : e.clipboardData.getData('text/html')
+    bookHistory?.begin()
+    const tidy = keepStyles(doc)
     const frag = sanitizePaste(doc, html, plain)
     const box = doc.createElement('div')
     box.append(frag)
@@ -634,6 +721,8 @@
         range.collapse(false)
       }
     }
+    tidy()
+    bookHistory?.done()
     bookDirty = true
     chapterWords = countWords(doc.body?.textContent ?? '')
     flushBookView()
@@ -655,6 +744,10 @@
           const to = ebook.files.find((f) => f.path === resolved)
           if (to) open(to)
         }
+      } else if (isJump(link) && !e.shiftKey && !e.altKey && frame?.contentDocument?.getSelection()?.isCollapsed) {
+        // A little later, as the click may be the first of two, which open the note in a dialog.
+        clearTimeout(jumpTimer)
+        if (e.detail < 2) jumpTimer = window.setTimeout(() => follow(link), 260)
       }
       return
     }
@@ -662,34 +755,38 @@
   }
 
   function keyInBookView(e: KeyboardEvent) {
-    const mod = e.ctrlKey || e.metaKey
-    const key = e.key.toLowerCase()
-    if (mod && e.shiftKey && key === 's') {
+    if (footnoteKey(e)) return
+    // (Ctrl and Alt together is AltGr, which types letters.)
+    const mod = (e.ctrlKey || e.metaKey) && !e.altKey
+    if (mod && (isLetter(e, 'z') || (isLetter(e, 'y') && !e.shiftKey))) {
+      e.preventDefault()
+      undoInBook(e.shiftKey || isLetter(e, 'y'))
+    } else if (mod && e.shiftKey && isLetter(e, 's')) {
       e.preventDefault()
       openSaveVersionDialog()
-    } else if (mod && e.shiftKey && key === 'e') {
+    } else if (mod && e.shiftKey && isLetter(e, 'e')) {
       e.preventDefault()
       exportToDisk()
-    } else if (mod && key === 's') {
+    } else if (mod && isLetter(e, 's')) {
       e.preventDefault()
       save()
-    } else if (mod && key === 'f') {
+    } else if (mod && isLetter(e, 'f')) {
       e.preventDefault()
       openBookFind(false)
-    } else if (mod && key === 'h') {
+    } else if (mod && isLetter(e, 'h')) {
       e.preventDefault()
       openBookFind(true)
-    } else if (mod && key === 'k') {
+    } else if (mod && isLetter(e, 'k')) {
       e.preventDefault()
       openLinkDialog()
     } else if (mod && e.key === 'Enter') {
       e.preventDefault()
       splitChapterHere()
-    } else if (mod && e.shiftKey && key === 'v') {
+    } else if (mod && e.shiftKey && isLetter(e, 'v')) {
       pastePlain = true
-    } else if (mod && !e.shiftKey && (key === 'b' || key === 'i' || key === 'u')) {
+    } else if (mod && !e.shiftKey && (isLetter(e, 'b') || isLetter(e, 'i') || isLetter(e, 'u'))) {
       e.preventDefault()
-      runInline(key === 'b' ? 'bold' : key === 'i' ? 'italic' : 'underline')
+      runInline(isLetter(e, 'b') ? 'bold' : isLetter(e, 'i') ? 'italic' : 'underline')
     } else if (e.key === 'F2') {
       e.preventDefault()
       toggleBookCode()
@@ -700,7 +797,7 @@
       } else if (findOpen) {
         e.preventDefault()
         closeBookFind()
-      } else if (!confirm && !deleting && !renaming && !linkDialog && !imageDialog && !versionsOpen && !versionDialog && !copyDialog) {
+      } else if (!confirm && !deleting && !renaming && !linkDialog && !imageDialog && !noteDialog && !versionsOpen && !versionDialog && !copyDialog) {
         e.preventDefault()
         back()
       }
@@ -709,11 +806,16 @@
 
   // ---- Book View toolbar commands -----------------------------------------------------------------------------------
 
-  function withBookDoc(run: (doc: Document) => void) {
+  /** Do a command on the page. `styles`: it is one that sets styles, so what it writes in them stays. */
+  function withBookDoc(run: (doc: Document) => void, styles = false) {
     const doc = frame?.contentDocument
     if (!doc || preview?.edit !== 'book') return
     restoreRange(doc, savedRange)
+    bookHistory?.begin()
+    const tidy = styles ? null : keepStyles(doc)
     run(doc)
+    tidy?.()
+    bookHistory?.done()
     savedRange = saveRange(doc) ?? savedRange
     bookDirty = true
     chapterWords = countWords(doc.body?.textContent ?? '')
@@ -722,8 +824,8 @@
   }
 
   const runBlock = (tag: BlockTag) => withBookDoc((doc) => applyBlock(doc, tag))
-  const runInline = (kind: InlineKind) => withBookDoc((doc) => applyInline(doc, kind))
-  const runAlign = (align: Exclude<AlignKind, ''>) => withBookDoc((doc) => applyAlign(doc, align))
+  const runInline = (kind: InlineKind) => withBookDoc((doc) => applyInline(doc, kind), true)
+  const runAlign = (align: Exclude<AlignKind, ''>) => withBookDoc((doc) => applyAlign(doc, align), true)
   const runList = (kind: 'ul' | 'ol') => withBookDoc((doc) => applyList(doc, kind))
   const runRule = () => withBookDoc((doc) => insertRule(doc))
 
@@ -765,6 +867,165 @@
     withBookDoc((doc) => insertImage(doc, rel, url, dlg.alt))
   }
 
+  /** Ctrl+Alt+F, as in Word; not AltGr+F, which types a letter on some keyboards. */
+  function footnoteKey(e: KeyboardEvent): boolean {
+    if (!(e.ctrlKey || e.metaKey) || !e.altKey || e.shiftKey || e.getModifierState('AltGraph') || !isLetter(e, 'f')) return false
+    e.preventDefault()
+    openFootnote()
+    return true
+  }
+
+  /** Go where a marker leads, or from a note back to its marker. */
+  function follow(link: Element) {
+    const doc = frame?.contentDocument
+    if (!doc?.body.contains(link) || !shown || !ebook) return
+    const href = link.getAttribute('href') ?? ''
+    let id = href.slice(href.indexOf('#') + 1)
+    try {
+      id = decodeURIComponent(id)
+    } catch {
+      /* as it is written */
+    }
+    const path = href.startsWith('#') ? shown.path : resolveChapterHref(shown.path, href)
+    const file = ebook.files.find((f) => f.path === path)
+    if (!file?.text) return
+    const from = markerAt(rangeIn(link), doc.body) ? { file: shown, link: Array.from(doc.querySelectorAll('a[href]')).indexOf(link) } : null
+    if (file === shown) {
+      const el = (from && noteAt(doc, id)) ?? doc.getElementById(id)
+      if (!el) return
+      cameFrom = from
+      land(el)
+      return
+    }
+    landing = { id }
+    open(file)
+    cameFrom = from
+  }
+  function rangeIn(el: Element): Range {
+    const range = el.ownerDocument.createRange()
+    range.selectNodeContents(el)
+    return range
+  }
+
+  function goBack() {
+    const to = cameFrom
+    cameFrom = null
+    if (!to || !ebook?.files.includes(to.file)) return
+    if (to.file === shown) {
+      const el = frame?.contentDocument?.querySelectorAll('a[href]')[to.link]
+      if (el) land(el)
+      return
+    }
+    landing = { link: to.link }
+    open(to.file)
+  }
+
+  /** Bring a note or a marker into sight, lit for a moment, with the cursor at its words, or after it. */
+  function land(el: Element, smooth = true) {
+    const doc = el.ownerDocument
+    el.scrollIntoView({ block: 'center', behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' })
+    // (An animation, not a class: nothing of it gets into the chapter.)
+    el.animate([{ backgroundColor: 'rgb(245 197 66 / 0.55)' }, { backgroundColor: 'rgb(245 197 66 / 0)' }], { duration: 1600, easing: 'ease-in' })
+    const range = doc.createRange()
+    const words = el.closest('a') ? null : wordsStart(el)
+    if (words) range.setStart(...words)
+    else range.setStartAfter(el.closest('a') ?? el)
+    range.collapse(true)
+    if (!isMobile) doc.body.focus({ preventScroll: true })
+    const sel = doc.getSelection()
+    sel?.removeAllRanges()
+    sel?.addRange(range)
+    savedRange = saveRange(doc) ?? savedRange
+    refreshFormat()
+  }
+
+  /** At a marker, its note, wherever in the book it is; elsewhere, a new one. */
+  function openFootnote(at?: Element) {
+    const doc = frame?.contentDocument
+    if (!doc?.body || preview?.edit !== 'book' || !shown || !ebook) return
+    savedRange = saveRange(doc) ?? savedRange
+    const marker = at ?? markerAt(savedRange, doc.body)
+    if (!marker) {
+      if (!savedRange || inNote(savedRange, doc.body)) return say(t('editor.footnoteNotHere'))
+      noteDialog = { title: t('editor.footnoteNew'), words: [] }
+      return
+    }
+    const title = t('editor.footnoteN', { n: labelOf(marker) })
+    const here = noteOf(marker)
+    if (here) {
+      const words = readNote(here, document)
+      if (words) noteDialog = { title, words, marker }
+      else here.scrollIntoView({ block: 'center' })
+      return
+    }
+    // In a file of its own, or in one with the book's other notes.
+    const href = marker.getAttribute('href') ?? ''
+    const path = resolveChapterHref(shown.path, href)
+    const file = path && path !== shown.path ? ebook.files.find((f) => f.path === path) : null
+    if (!file?.text) return
+    let id = href.slice(href.indexOf('#') + 1)
+    try {
+      id = decodeURIComponent(id)
+    } catch {
+      /* as it is written */
+    }
+    const other = new DOMParser().parseFromString(file.text, 'application/xml')
+    const note = other.getElementsByTagName('parsererror')[0] ? null : noteAt(other, id)
+    const words = note && readNote(note, document)
+    if (words) noteDialog = { title, words, file, id }
+    else {
+      pendingTarget = `[id="${CSS.escape(id)}"]`
+      open(file)
+      say(t('editor.footnoteOpened'))
+    }
+  }
+
+  /** Back to the text, with the cursor where it was: else what is typed next goes nowhere. */
+  function closeFootnote() {
+    noteDialog = null
+    const doc = frame?.contentDocument
+    if (!doc?.body || preview?.edit !== 'book') return
+    doc.body.focus({ preventScroll: true })
+    restoreRange(doc, savedRange)
+  }
+
+  function saveFootnote(box: HTMLElement) {
+    const dlg = noteDialog
+    noteDialog = null
+    if (!dlg) return
+    if (dlg.file) {
+      const other = new DOMParser().parseFromString(dlg.file.text ?? '', 'application/xml')
+      const note = noteAt(other, dlg.id ?? '')
+      if (!note || !writeNote(note, typedParagraphs(box, other))) return say(t('editor.notPut'))
+      dlg.file.text = serializeWithProlog(other, dlg.file.text ?? '')
+      rev++
+      closeFootnote()
+      return
+    }
+    withBookDoc((doc) => {
+      if (dlg.marker) {
+        const note = noteOf(dlg.marker)
+        if (note) writeNote(note, typedParagraphs(box, doc))
+        return
+      }
+      const range = saveRange(doc)
+      const opf = ebook?.files.find((f) => f.path === ebook?.opf)?.text ?? ''
+      const marker = range && addNote(doc.body, range, typedParagraphs(box, doc), !/<package\b[^>]*\bversion\s*=\s*["'][12]\b/.test(opf))
+      if (!marker) return say(t('editor.footnoteNotHere'))
+      const sel = doc.getSelection()
+      const after = doc.createRange()
+      after.setStartAfter(marker)
+      sel?.removeAllRanges()
+      sel?.addRange(after)
+    }, true)
+  }
+
+  function deleteFootnote() {
+    const marker = noteDialog?.marker
+    noteDialog = null
+    if (marker) withBookDoc((doc) => void removeNote(doc.body, marker), true)
+  }
+
   function splitChapterHere() {
     const doc = frame?.contentDocument
     if (!doc?.body || !ebook || !bookFile || ebook.format !== 'epub') return
@@ -779,6 +1040,7 @@
     const slug = (split.title || 'chapter').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'chapter'
     const path = freePath(ebook, folderFor(ebook, 'text'), `${slug}.xhtml`)
     const added = addFile(ebook, path, split.second, bookFile.path)
+    relinkSplit(ebook, bookFile, added)
     lastSyncedText = ''
     rev++
     open(added)
@@ -791,11 +1053,9 @@
     if (!ebook || ebook.format !== 'epub' || !shown || at <= 0) return
     const prev = chapters[at - 1]
     if (!prev?.text || !shown.text) return
-    const merged = mergeChapters(prev.text, shown.text)
-    if (!merged) return say(t('editor.notPut'))
-    prev.text = merged
-    removeFile(ebook, shown.path)
-    originals.delete(shown.path)
+    const gone = shown.path
+    if (!mergeInto(ebook, prev, shown)) return say(t('editor.notPut'))
+    originals.delete(gone)
     deletedSome = true
     lastSyncedText = ''
     rev++
@@ -884,7 +1144,9 @@
     const doc = frame?.contentDocument
     const m = findMatches[matchIndex]
     if (!doc || !m) return
+    bookHistory?.begin()
     if (!replaceMatch(doc, m, replaceText)) return
+    bookHistory?.done()
     bookDirty = true
     chapterWords = countWords(doc.body?.textContent ?? '')
     flushBookView()
@@ -894,9 +1156,11 @@
   function replaceAllInBook() {
     const doc = frame?.contentDocument
     if (!doc || !findQuery) return
+    bookHistory?.begin()
     if (!allChapters || chapters.length <= 1) {
       const count = replaceAllInBody(doc, findQuery, replaceText, matchCase)
       if (!count) return
+      bookHistory?.done()
       bookDirty = true
       chapterWords = countWords(doc.body?.textContent ?? '')
       flushBookView()
@@ -909,6 +1173,7 @@
     let filesTouched = 0
     const here = replaceAllInBody(doc, findQuery, replaceText, matchCase)
     if (here > 0) {
+      bookHistory?.done()
       total += here
       filesTouched++
       bookDirty = true
@@ -934,38 +1199,28 @@
 
   const useBookActions = $derived(inBookView && (effectiveView === 'book' || (isMobile && tab === 'preview') || !focusInCode))
 
-  function headerUndo() {
-    if (useBookActions && frame?.contentDocument?.body) {
-      const doc = frame.contentDocument
-      const before = doc.body.innerHTML
-      doc.body.focus({ preventScroll: true })
-      doc.execCommand('undo')
-      if (doc.body.innerHTML !== before) {
-        bookDirty = true
-        chapterWords = countWords(doc.body.textContent ?? '')
-        flushBookView()
-      }
-      refreshFormat()
-    } else {
-      code?.undo()
+  function undoInBook(redo = false) {
+    const doc = frame?.contentDocument
+    if (!doc?.body || !bookHistory) return
+    doc.body.focus({ preventScroll: true })
+    if (redo ? bookHistory.redo() : bookHistory.undo()) {
+      savedRange = saveRange(doc)
+      bookDirty = true
+      chapterWords = countWords(doc.body.textContent ?? '')
+      flushBookView()
+      if (findOpen && findQuery) runBookFind(false)
     }
+    refreshFormat()
+  }
+
+  function headerUndo() {
+    if (useBookActions) undoInBook()
+    else code?.undo()
   }
 
   function headerRedo() {
-    if (useBookActions && frame?.contentDocument?.body) {
-      const doc = frame.contentDocument
-      const before = doc.body.innerHTML
-      doc.body.focus({ preventScroll: true })
-      doc.execCommand('redo')
-      if (doc.body.innerHTML !== before) {
-        bookDirty = true
-        chapterWords = countWords(doc.body.textContent ?? '')
-        flushBookView()
-      }
-      refreshFormat()
-    } else {
-      code?.redo()
-    }
+    if (useBookActions) undoInBook(true)
+    else code?.redo()
   }
 
   function headerSearch() {
@@ -1271,22 +1526,21 @@
   }
 
   function keydown(e: KeyboardEvent) {
-    const modalOpen = !!(confirm || deleting || renaming || paragraph || linkDialog || imageDialog || naming != null || versionsOpen || versionDialog || copyDialog)
-    const mod = e.ctrlKey || e.metaKey
-    const key = e.key.toLowerCase()
-    if (mod && e.shiftKey && key === 's' && !modalOpen) {
+    const modalOpen = !!(confirm || deleting || renaming || paragraph || linkDialog || imageDialog || noteDialog || naming != null || versionsOpen || versionDialog || copyDialog)
+    const mod = (e.ctrlKey || e.metaKey) && !e.altKey
+    if (mod && e.shiftKey && isLetter(e, 's') && !modalOpen) {
       e.preventDefault()
       openSaveVersionDialog()
-    } else if (mod && e.shiftKey && key === 'e' && !modalOpen) {
+    } else if (mod && e.shiftKey && isLetter(e, 'e') && !modalOpen) {
       e.preventDefault()
       exportToDisk()
-    } else if (mod && key === 's' && !modalOpen) {
+    } else if (mod && isLetter(e, 's') && !modalOpen) {
       e.preventDefault()
       save()
-    } else if (mod && key === 'f' && !modalOpen && useBookActions) {
+    } else if (mod && isLetter(e, 'f') && !modalOpen && useBookActions) {
       e.preventDefault()
       openBookFind(false)
-    } else if (mod && key === 'h' && !modalOpen && useBookActions) {
+    } else if (mod && isLetter(e, 'h') && !modalOpen && useBookActions) {
       e.preventDefault()
       openBookFind(true)
     } else if (e.key === 'F2' && !modalOpen) {
@@ -1462,7 +1716,7 @@
   {:else if !ebook}
     <p class="loading">{t('editor.loading')}</p>
   {:else}
-    <div class="panes" class:no-preview={!showPreviewPane} class:book-only={!showCodePane} data-tab={tab}>
+    <div class="panes" class:no-preview={!showPreviewPane} class:book-only={!showCodePane} data-tab={tab} style:--files={filesWidth} style:--code="{sizes.code}fr" style:--book="{1 - sizes.code}fr">
       <nav class="files" aria-label={t('editor.files')}>
         <div class="switch" role="tablist">
           <button role="tab" aria-selected={side === 'files'} class:on={side === 'files'} onclick={() => (side = 'files')}>{t('editor.files')}</button>
@@ -1575,6 +1829,8 @@
               onLink={openLinkDialog}
               onImage={openImageDialog}
               onRule={runRule}
+              onFootnote={() => openFootnote()}
+              {inMarker}
               onSplit={splitChapterHere}
               onMerge={() => (confirm = 'merge')}
               onFindInput={() => runBookFind(true)}
@@ -1593,6 +1849,12 @@
             <p class="hint">{isMobile ? t('editor.tapHint') : t('editor.dblHint')}</p>
           {/if}
           <iframe bind:this={frame} src={preview.url} title={t('editor.bookView')} onload={wire}></iframe>
+          {#if cameFrom}
+            <div class="came">
+              <button onclick={goBack}><Icon name="undo" size={15} /> {t('editor.footnoteBack')}</button>
+              <button class="no" title={t('ui.close')} aria-label={t('ui.close')} onclick={() => (cameFrom = null)}><Icon name="close" size={14} /></button>
+            </div>
+          {/if}
           {#if at >= 0 && !editing}
             <div class="steps">
               {#if chapters.length > 1}
@@ -1613,6 +1875,27 @@
           <p class="empty">{t('editor.noPreview')}</p>
         {/if}
       </section>
+
+      {#if !isMobile}
+        <PaneLine
+          at="var(--files)"
+          value={(sizes.files / window.innerWidth) * 100}
+          onmove={sizeFiles}
+          onstep={(by, width) => sizeFiles(filesIn(width) + by * 20, width)}
+          onreset={() => (sizes.files = EVEN.files)}
+          ondone={keepSizes}
+        />
+        {#if showCodePane && showPreviewPane}
+          <PaneLine
+            at="calc(var(--files) + (100% - var(--files)) * {sizes.code})"
+            value={sizes.code * 100}
+            onmove={sizeCode}
+            onstep={(by, width) => sizeCode(filesIn(width) + (width - filesIn(width)) * (sizes.code + by * 0.03), width)}
+            onreset={() => (sizes.code = EVEN.code)}
+            ondone={keepSizes}
+          />
+        {/if}
+      {/if}
     </div>
 
     {#if isMobile}
@@ -1781,6 +2064,17 @@
       {/if}
     </div>
   </Dialog>
+{/if}
+
+{#if noteDialog}
+  <FootnoteDialog
+    title={noteDialog.title}
+    words={noteDialog.words}
+    elsewhere={noteDialog.file?.path.split('/').pop()}
+    onSave={saveFootnote}
+    onDelete={noteDialog.marker ? deleteFootnote : undefined}
+    onClose={closeFootnote}
+  />
 {/if}
 
 {#if imageDialog && res}
@@ -2002,10 +2296,10 @@
   }
   .save-menu hr { margin: 4px 6px; border: none; border-top: 1px solid var(--line); }
 
-  .panes { flex: 1; min-height: 0; display: grid; grid-template-columns: 250px minmax(0, 1fr) minmax(0, 1fr); }
-  .panes.no-preview { grid-template-columns: 250px minmax(0, 1fr); }
+  .panes { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: var(--files) minmax(0, var(--code)) minmax(0, var(--book)); }
+  .panes.no-preview { grid-template-columns: var(--files) minmax(0, 1fr); }
   .panes.no-preview .preview-pane { display: none; }
-  .panes.book-only { grid-template-columns: 250px minmax(0, 1fr); }
+  .panes.book-only { grid-template-columns: var(--files) minmax(0, 1fr); }
   .panes.book-only .code-pane { display: none; }
   .panes.book-only .preview-pane { border-left: none; }
 
@@ -2067,18 +2361,27 @@
   .rename-note { font-size: 0.8rem; color: var(--muted); }
 
   .code-pane { min-width: 0; min-height: 0; overflow: hidden; }
-  .steps { flex-shrink: 0; display: flex; align-items: center; gap: 0.3rem; padding: 0.3rem 0.6rem; color: #2a2722; background: #f1efe9; border-top: 1px solid #e4e0d6; }
+  .steps { flex-shrink: 0; display: flex; align-items: center; gap: 0.3rem; padding: 0.3rem 0.6rem; color: var(--fg); background: color-mix(in srgb, var(--fg) 4%, var(--bg)); border-top: 1px solid var(--line); }
   .steps button {
     flex: none; display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; border: none; border-radius: 50%;
-    color: #2a2722; background: none;
+    color: var(--fg); background: none;
   }
-  .steps button:hover:not(:disabled) { background: rgb(0 0 0 / 0.06); }
+  .steps button:hover:not(:disabled) { background: var(--fill); }
   .steps button:disabled { opacity: 0.3; }
+  /* Over the page, by its bottom: the way back from a note. */
+  .came {
+    align-self: center; display: flex; align-items: center; height: 36px; margin: -48px 0 12px; z-index: 1; border-radius: 999px; overflow: hidden;
+    color: var(--fg); background: color-mix(in srgb, var(--fg) 6%, var(--bg)); border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.22);
+  }
+  .came button { display: inline-flex; align-items: center; gap: 0.4rem; height: 100%; min-height: 0; padding: 0 0.4rem 0 0.9rem; border: none; border-radius: 0; font-size: 0.85rem; color: inherit; background: none; }
+  .came .no { padding: 0 0.7rem 0 0.5rem; color: var(--muted); }
+  .came button:hover { background: var(--fill); }
   .where { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0.15rem 0; }
   .where-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.88rem; font-weight: 600; }
-  .where small { font-size: 0.74rem; color: #6b665e; }
+  .where small { font-size: 0.74rem; color: var(--muted); }
   .phone .steps button { width: 46px; height: 46px; }
-  .preview-pane { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); background: #fbfaf6; }
+  .preview-pane { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); background: #fbfaf6 padding-box; }
   iframe { flex: 1; width: 100%; border: none; background: #fbfaf6; }
   .hint, .broken, .edit-bar { flex-shrink: 0; margin: 0; padding: 0.45rem 0.9rem; font-size: 0.82rem; }
   .hint { color: #6b665e; background: #f1efe9; }

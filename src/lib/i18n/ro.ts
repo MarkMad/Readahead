@@ -403,6 +403,15 @@ const ro: Messages = {
   "editor.altText": "Descriere (text alternativ)",
   "editor.insert": "Inserează",
   "editor.insertRule": "Inserează separator",
+  "editor.footnote": "Notă de subsol",
+  "editor.footnoteN": "Nota {n}",
+  "editor.footnoteNew": "Notă nouă",
+  "editor.footnoteText": "Textul notei",
+  "editor.footnoteDelete": "Șterge nota",
+  "editor.footnoteElsewhere": "Nota este în {file}, deci modificarea ei nu poate fi anulată cu Ctrl+Z.",
+  "editor.footnoteNotHere": "Pune cursorul în text, nu într-o notă",
+  "editor.footnoteOpened": "Nota conține mai mult decât text, așa că s-a deschis aici pentru editare",
+  "editor.footnoteBack": "Înapoi la text",
   "editor.splitChapter": "Împarte capitolul la cursor",
   "editor.splitDone": "Capitol împărțit în două",
   "editor.cantSplit": "Pune cursorul în capitol pentru a-l împărți",
@@ -1191,6 +1200,7 @@ const ro: Messages = {
   "plug.commands": "Comenzi",
   "plug.inBook": "Funcționează într-o carte deschisă",
   "plug.about": "Programe mici care completează Readahead.",
+  "plug.search": "Caută pluginuri",
   "plug.mine": "Pluginurile tale",
   "plug.none": "Niciun plugin încă.",
   "plug.store": "Magazin de pluginuri",
@@ -1260,6 +1270,8 @@ const ro: Messages = {
   "plug.microphone": "Înregistra cu microfonul, doar cât timp este deschis",
   "plug.recording": "Se înregistrează",
   "plug.network": "Comunica cu {site} și trimite acolo orice vede",
+  "app.openingFreeBook": "Se deschide „{title}”…",
+  "app.freeBookSource": "Ediție gratuită din domeniul public (Project Gutenberg)",
 }
 
 export default ro

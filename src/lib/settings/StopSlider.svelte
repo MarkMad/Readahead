@@ -101,6 +101,11 @@
     appearance: none; -webkit-appearance: none; width: 19px; height: 19px; margin-top: -7px; border-radius: 50%;
     background: var(--accent); box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
   }
+  input::-moz-range-track { height: 5px; border: none; background: transparent; }
+  input::-moz-range-thumb {
+    width: 19px; height: 19px; border: none; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  }
 
   :global(html.mobile) .row { margin-bottom: 1rem; gap: 0.4rem; }
 </style>

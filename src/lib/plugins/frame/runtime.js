@@ -577,6 +577,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
       cover: (id) => call('library.cover', id),
       open: (id, cfi) => call('library.open', id, cfi ?? null),
       show: (id) => call('library.show', id),
+      remove: (id) => call('library.remove', id),
       file: (id) => call('library.file', id),
       add: (name, bytes) => call('library.add', name, bytes),
     },

@@ -1136,4 +1136,9 @@
     appearance: none; -webkit-appearance: none; width: 19px; height: 19px; margin-top: -7px; border-radius: 50%;
     background: var(--accent); box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
   }
+  .panel input[type='range']::-moz-range-track { height: 5px; border: none; border-radius: 3px; background: color-mix(in srgb, var(--fg) 14%, transparent); }
+  .panel input[type='range']::-moz-range-thumb {
+    width: 19px; height: 19px; border: none; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  }
 </style>

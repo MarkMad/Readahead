@@ -403,6 +403,15 @@ const ru: Messages = {
   "editor.altText": "Описание (alt-текст)",
   "editor.insert": "Вставить",
   "editor.insertRule": "Вставить разделитель",
+  "editor.footnote": "Сноска",
+  "editor.footnoteN": "Сноска {n}",
+  "editor.footnoteNew": "Новая сноска",
+  "editor.footnoteText": "Текст сноски",
+  "editor.footnoteDelete": "Удалить сноску",
+  "editor.footnoteElsewhere": "Эта сноска в файле {file}, поэтому её изменение нельзя отменить через Ctrl+Z.",
+  "editor.footnoteNotHere": "Поставьте курсор в текст, а не в сноску",
+  "editor.footnoteOpened": "В этой сноске не только текст, поэтому она открыта здесь для правки",
+  "editor.footnoteBack": "Назад к тексту",
   "editor.splitChapter": "Разделить главу по курсору",
   "editor.splitDone": "Глава разделена на две",
   "editor.cantSplit": "Поставьте курсор внутри главы, чтобы разделить её",
@@ -1191,6 +1200,7 @@ const ru: Messages = {
   "plug.commands": "Команды",
   "plug.inBook": "Работает в открытой книге",
   "plug.about": "Небольшие программы, которые дополняют Readahead.",
+  "plug.search": "Поиск плагинов",
   "plug.mine": "Ваши плагины",
   "plug.none": "Плагинов пока нет.",
   "plug.store": "Магазин плагинов",
@@ -1260,6 +1270,8 @@ const ru: Messages = {
   "plug.microphone": "Записывать с микрофона, только пока он открыт",
   "plug.recording": "Идёт запись",
   "plug.network": "Связываться с {site} и отправлять туда всё, что видит",
+  "app.openingFreeBook": "Открываем «{title}»…",
+  "app.freeBookSource": "Бесплатное издание из общественного достояния (Project Gutenberg)",
 }
 
 export default ru

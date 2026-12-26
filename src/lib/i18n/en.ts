@@ -408,6 +408,15 @@ const en = {
   "editor.altText": "Description (alt text)",
   "editor.insert": "Insert",
   "editor.insertRule": "Insert scene break",
+  "editor.footnote": "Footnote",
+  "editor.footnoteN": "Footnote {n}",
+  "editor.footnoteNew": "New footnote",
+  "editor.footnoteText": "Text of the footnote",
+  "editor.footnoteDelete": "Delete footnote",
+  "editor.footnoteElsewhere": "This footnote is in {file}, so changing it here cannot be undone with Ctrl+Z.",
+  "editor.footnoteNotHere": "Place the cursor in the text, not in a footnote",
+  "editor.footnoteOpened": "This footnote has more than text, so it is open here to edit",
+  "editor.footnoteBack": "Back to the text",
   "editor.splitChapter": "Split chapter at cursor",
   "editor.splitDone": "Split into a new chapter",
   "editor.cantSplit": "Place the cursor inside the chapter to split it",
@@ -1196,6 +1205,7 @@ const en = {
   "plug.commands": "Commands",
   "plug.inBook": "Works in an open book",
   "plug.about": "Small programs that add to Readahead.",
+  "plug.search": "Search plugins",
   "plug.mine": "Your plugins",
   "plug.none": "No plugins yet.",
   "plug.store": "Plugin store",
@@ -1265,6 +1275,8 @@ const en = {
   "plug.microphone": "Record with the microphone, only while you have it open",
   "plug.recording": "Recording",
   "plug.network": "Talk to {site}, and send it anything it can see",
+  "app.openingFreeBook": "Opening {title}…",
+  "app.freeBookSource": "Free public-domain edition from Project Gutenberg",
 } as const satisfies Record<string, string | Plural>
 
 export default en

@@ -8,9 +8,11 @@
   import ConfirmDialog from '../ui/ConfirmDialog.svelte'
   import Dots from '../ui/Dots.svelte'
   import Icon from '../ui/Icon.svelte'
+  import SearchBox from '../ui/SearchBox.svelte'
   import PluginCard from './PluginCard.svelte'
   import PluginDialog from './PluginDialog.svelte'
   import PluginStore from './PluginStore.svelte'
+  import { findPlugins } from './find'
   import { download, placeOf, STORE, type Place } from './github'
   import { agreeToPlugin, foldersHere, fromStore, inspectPlugin, installPlugin, removePlugin, type Offer, type Plugin, type Source } from './plugins'
   import { plugins } from './plugins.svelte'
@@ -23,6 +25,9 @@
   /** Why the last one could not be added. */
   let error = $state('')
   let link = $state('')
+  /** What is searched for, in the plugins here and in the store. */
+  let query = $state('')
+  const found = $derived(findPlugins(plugins.list, query, (p) => ({ name: p.manifest?.name ?? p.id, author: p.manifest?.author ?? '', readme: p.readme })))
   let getting = $state(false)
 
   async function look(source: Source) {
@@ -89,12 +94,16 @@
   })
 </script>
 
+<div class="find"><SearchBox bind:query label={t('plug.search')} /></div>
+
+<!-- Without a match here only the store is left, but never without what went wrong. -->
+{#if found.length || !query.trim() || (error && !offer && !agreeing)}
 <section>
   <h3>{t('plug.mine')}</h3>
   {#if plugins.list.length}
     {#if !settings.pluginDeveloper && plugins.list.some((p) => !fromStore(p))}<p class="note">{t('plug.paused')}</p>{/if}
     <ul>
-      {#each plugins.list as p (p.id)}
+      {#each found as p (p.id)}
         <li><PluginCard plugin={p} onAgree={() => ((error = ''), (agreeing = p))} onRemove={() => (removing = p)} /></li>
       {/each}
     </ul>
@@ -105,8 +114,9 @@
   {/if}
   {#if error && !offer && !agreeing}<p class="error" role="alert"><strong>{t('plug.couldNotAdd')}.</strong> {error}</p>{/if}
 </section>
+{/if}
 
-<PluginStore onPick={fromGithub} />
+<PluginStore {query} onPick={fromGithub} />
 
 <section>
   <label class="switch">
@@ -150,6 +160,7 @@
 {/if}
 
 <style>
+  .find { display: flex; margin-bottom: 0.4rem; }
   .note { margin: 0 0 0.8rem; color: var(--muted); font-size: 0.82rem; line-height: 1.5; }
   section > .note:last-child { margin-bottom: 0; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.7rem; }

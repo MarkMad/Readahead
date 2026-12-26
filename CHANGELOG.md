@@ -11,6 +11,12 @@ each with a list.
 
 ### New
 
+- A search in Settings → Plugins, for the plugins you have and the ones in the store.
+
+## 0.18.0 — 2026-12-25
+
+### New
+
 - More kinds of books open: DjVu, with its contents, search and highlights; comics in CBR and CB7; and RTF documents.
 - Auto-scroll: the book moves by itself, at the words a minute you set. Text glides, and pages turn. Start it from the
   title bar on a computer, or in Settings → Pages; a tap in the middle of the page pauses it.
@@ -30,9 +36,17 @@ each with a list.
 - The library's search finds your notes and bookmarks too, and looks in the text of the books you pick: some of them,
   whole folders, or all. What it finds is listed by book, and opens at its place. Pick where to look as you type, or
   write it: `in:notes`, `for:dune`.
+- Footnotes in the book editor: add one where the cursor is, and the others are numbered again. Click a marker to go
+  to its note and back, or double-click it to change or delete the note.
 
 ### Fixed
 
+- Changing a chapter in the book editor no longer alters the rest of it, such as formulas and formatting.
+- Undo and redo in the book editor work after every change, also alignment, scene breaks and replacing text.
+- Merging or splitting chapters in the book editor keeps the contents and the links pointing to the right place.
+- The book editor's shortcuts work with Russian and other keyboard layouts.
+- Closing a PDF or a comic frees the memory it used.
+- A search result on a PDF page that is still loading opens at its words.
 - Text files in Russian are divided into their chapters.
 - A comic you add has the name of its file for a title, not a row of letters and numbers. (Those added before keep it until you
   edit their title.)

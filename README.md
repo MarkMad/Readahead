@@ -10,7 +10,7 @@
 [![try it live](https://img.shields.io/badge/try%20it%20live-online.readaheadnow.com-a4202a?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjkiLz48cGF0aCBkPSJNMyAxMmgxOE0xMiAzYzIuNSAyLjcgMy44IDUuNyAzLjggOXMtMS4zIDYuMy0zLjggOWMtMi41LTIuNy0zLjgtNS43LTMuOC05UzkuNSA1LjcgMTIgM3oiLz48L3N2Zz4%3D)](https://online.readaheadnow.com)
 [![website](https://img.shields.io/badge/website-readaheadnow.com-2d2d2d?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjkiLz48cGF0aCBkPSJNMyAxMmgxOE0xMiAzYzIuNSAyLjcgMy44IDUuNyAzLjggOXMtMS4zIDYuMy0zLjggOWMtMi41LTIuNy0zLjgtNS43LTMuOC05UzkuNSA1LjcgMTIgM3oiLz48L3N2Zz4%3D)](https://readaheadnow.com/)
 [![release](https://img.shields.io/github/v/release/TimurCravtov/Readahead?style=flat-square&color=a4202a&logo=github&logoColor=white)](https://github.com/TimurCravtov/Readahead/releases/latest)
-[![platforms](https://img.shields.io/badge/platforms-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Android%20%C2%B7%20iOS-2d2d2d?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxyZWN0IHg9IjIiIHk9IjQiIHdpZHRoPSIxNCIgaGVpZ2h0PSIxMCIgcng9IjEuNSIvPjxwYXRoIGQ9Ik02IDE4aDZNOSAxNHY0Ii8%2BPHJlY3QgeD0iMTciIHk9IjkiIHdpZHRoPSI1LjUiIGhlaWdodD0iMTEiIHJ4PSIxLjIiLz48L3N2Zz4%3D)](#download)
+[![platforms](https://img.shields.io/badge/platforms-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Android%20%C2%B7%20iOS%20%C2%B7%20Web-2d2d2d?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxyZWN0IHg9IjIiIHk9IjQiIHdpZHRoPSIxNCIgaGVpZ2h0PSIxMCIgcng9IjEuNSIvPjxwYXRoIGQ9Ik02IDE4aDZNOSAxNHY0Ii8%2BPHJlY3QgeD0iMTciIHk9IjkiIHdpZHRoPSI1LjUiIGhlaWdodD0iMTEiIHJ4PSIxLjIiLz48L3N2Zz4%3D)](#download)
 [![formats](https://img.shields.io/badge/formats-EPUB%20%C2%B7%20PDF%20%C2%B7%20MOBI%20%C2%B7%20FB2%20%C2%B7%20DjVu%20%C2%B7%20CBZ%20%C2%B7%20CBR-a4202a?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yIDUuNWMzLTEuMyA2LTEuMyAxMCAxIDQtMi4zIDctMi4zIDEwLTFWMTljLTMtMS4zLTYtMS4zLTEwIDEtNC0yLjMtNy0yLjMtMTAtMXoiLz48cGF0aCBkPSJNMTIgNi41VjIwIi8%2BPC9zdmc%2B)](#about)
 [![built with](https://img.shields.io/badge/built%20with-Rust%20%C2%B7%20Tauri%20%C2%B7%20Svelte-2d2d2d?style=flat-square&logo=rust&logoColor=white)](#built-with)
 [![license](https://img.shields.io/badge/license-GPL--3.0-2d2d2d?style=flat-square&logo=gnu&logoColor=white)](LICENSE)
@@ -24,21 +24,15 @@ Opens the books you have · keeps your place and notes · syncs through Google D
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/desktop-library.webp" alt="The library on Windows: classic novels with their covers and reading progress" width="100%" />
+  <img src="docs/readme/devices.webp" alt="Readahead on a laptop with the library, on a tablet with the characters of Pride and Prejudice, and on a phone with its themes. It runs on Windows, macOS, Linux, Android, iPhone and iPad, and the web." width="100%" />
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/desktop-reading.webp" alt="Pride and Prejudice in two columns on Windows, with highlights and an underline" width="100%" />
+  <img src="docs/readme/features.webp" alt="Themes, characters beside the text, reading aloud, plugins, and books side by side in tabs" width="100%" />
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/desktop-characters.webp" alt="The characters of Pride and Prejudice beside the text: Mr. Darcy opened, with his other names, who he is and a quote" width="100%" />
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/phone-library.webp" alt="The library on an Android phone, in the dark theme" width="31%" />
-  <img src="docs/screenshots/phone-reading.webp" alt="Reading with highlights on a phone" width="31%" />
-  <img src="docs/screenshots/phone-themes.webp" alt="Choosing a theme on a phone" width="31%" />
+  More about <a href="https://readaheadnow.com/en/character-tracker.html">characters</a> · <a href="https://readaheadnow.com/en/read-aloud.html">reading aloud</a> · <a href="#plugins">plugins</a> · <a href="https://readaheadnow.com/en/pdf-to-epub.html">PDF to EPUB</a> · <a href="https://readaheadnow.com/en/tabs-split-view.html">tabs and split view</a>
 </p>
 
 <p align="center">
@@ -89,6 +83,7 @@ Get the [latest release](https://github.com/TimurCravtov/Readahead/releases/late
   each for x64 and arm64.
 - **Android:** the `.apk` (64-bit phones). Open it, and allow your browser to install apps if asked.
 - **iPhone and iPad:** see below.
+- **Web:** nothing to install, open [online.readaheadnow.com](https://online.readaheadnow.com).
 
 The app tells you when there is a newer version.
 

@@ -403,6 +403,15 @@ const fr: Messages = {
   "editor.altText": "Description (texte alternatif)",
   "editor.insert": "Insérer",
   "editor.insertRule": "Insérer un séparateur",
+  "editor.footnote": "Note de bas de page",
+  "editor.footnoteN": "Note {n}",
+  "editor.footnoteNew": "Nouvelle note",
+  "editor.footnoteText": "Texte de la note",
+  "editor.footnoteDelete": "Supprimer la note",
+  "editor.footnoteElsewhere": "Cette note est dans {file} : Ctrl+Z n’annule pas sa modification.",
+  "editor.footnoteNotHere": "Placez le curseur dans le texte, pas dans une note",
+  "editor.footnoteOpened": "Cette note contient plus que du texte : elle est ouverte ici pour la modifier",
+  "editor.footnoteBack": "Retour au texte",
   "editor.splitChapter": "Couper le chapitre au curseur",
   "editor.splitDone": "Chapitre coupé en deux",
   "editor.cantSplit": "Placez le curseur dans le chapitre pour le couper",
@@ -1191,6 +1200,7 @@ const fr: Messages = {
   "plug.commands": "Commandes",
   "plug.inBook": "Fonctionne dans un livre ouvert",
   "plug.about": "De petits programmes qui complètent Readahead.",
+  "plug.search": "Rechercher une extension",
   "plug.mine": "Vos extensions",
   "plug.none": "Aucune extension pour l’instant.",
   "plug.store": "Magasin d’extensions",
@@ -1260,6 +1270,8 @@ const fr: Messages = {
   "plug.microphone": "Enregistrer avec le micro, seulement pendant qu’elle est ouverte",
   "plug.recording": "Enregistrement",
   "plug.network": "Communiquer avec {site} et lui envoyer tout ce qu’elle voit",
+  "app.openingFreeBook": "Ouverture de « {title} »…",
+  "app.freeBookSource": "Édition gratuite du domaine public (Project Gutenberg)",
 }
 
 export default fr
