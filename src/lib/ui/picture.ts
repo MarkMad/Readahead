@@ -59,6 +59,11 @@ export async function savePicture(src: string, name: string): Promise<string | n
   return savePictureBlob(blob, name)
 }
 
+/** Share a picture from a URL. */
+export async function sharePicture(src: string, name: string): Promise<void> {
+  return sharePictureBlob(await (await fetch(src)).blob(), name)
+}
+
 /** Share a picture blob through Android's native share sheet. */
 export async function sharePictureBlob(blob: Blob, name: string, text = ''): Promise<void> {
   const { file } = fileName(name, blob.type)

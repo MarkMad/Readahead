@@ -22,6 +22,7 @@ each with a list.
   read it offline, highlight it or listen to it. A link to a PDF or another book works too.
 - Your own fonts: Settings → Text → Add font takes TTF, OTF, WOFF and WOFF2 files. They stay on the device you add them on.
 - Share your statistics as a picture or a short animated video, in the same styles and sizes as quote cards.
+- On a phone, hold a picture from a book, a cover or a card you are making to save or share it.
 - Plugin pages can open in tabs, like books, so you can keep one beside the book you are reading.
 - The library's tags take one line, which you can scroll. Press the tag icon in front of them to have them on several lines,
   or collapsed behind one button.

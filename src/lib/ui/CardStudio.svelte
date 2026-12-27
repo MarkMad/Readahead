@@ -4,12 +4,15 @@
   import Dialog from './Dialog.svelte'
   import Icon from './Icon.svelte'
   import { isMobile } from '../platform/platform'
+  import { onHold } from './hold'
+  import { openMenuAtPointer } from './menuState.svelte'
+  import PictureMenu, { PICTURE_MENU } from './PictureMenu.svelte'
   import { animDuration } from './motion'
   import { canSharePicture, savePictureBlob, sharePictureBlob } from './picture'
   import { QUOTE_RATIOS, canvasToPng, type QuoteCardOptions, type QuoteRatioId, type QuoteTheme } from './quoteCard'
 
   // The dialog a picture card is made in (a quote, the reading statistics): the card, its colours and its size, and
-  // saving, copying or sharing it.
+  // saving, copying or sharing it. On a phone, holding the card asks which.
   let {
     title,
     name,
@@ -146,12 +149,13 @@
   <div class="studio">
     <div class="preview">
       <div class="stage">
-        <canvas bind:this={canvas} aria-label={t('quote.preview')}></canvas>
+        <canvas bind:this={canvas} {@attach isMobile && onHold((e) => busy || openMenuAtPointer(PICTURE_MENU, e))} aria-label={t('quote.preview')}></canvas>
       </div>
       {#if note || recording}
         <p class="toast" role="status" transition:fade={{ duration: time(140) }}>{recording ? t('quote.recording') : note}</p>
       {/if}
     </div>
+    <PictureMenu onSave={saveCard} onShare={canSharePicture ? shareCard : undefined} />
 
     <div class="controls">
       {#if kinds.length > 1}
@@ -228,6 +232,7 @@
   canvas {
     display: block; max-width: 100%; max-height: 100%; width: auto; height: auto;
     border-radius: 10px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.24);
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   }
 
   .toast {
