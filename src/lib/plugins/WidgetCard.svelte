@@ -78,7 +78,7 @@
 
 <style>
   /* As the app's own (library/ContinueChip.svelte). */
-  .chip { display: flex; align-items: center; width: 100%; min-width: 0; min-height: 80px; border-radius: 14px; background: color-mix(in srgb, var(--fg) 6%, transparent); }
+  .chip { container-type: inline-size; display: flex; align-items: center; width: 100%; min-width: 0; min-height: 80px; border-radius: 14px; background: color-mix(in srgb, var(--fg) 6%, transparent); }
   .chip:has(button.open):hover { background: color-mix(in srgb, var(--fg) 9%, transparent); }
   button { min-height: 0; border: none; background: transparent; color: inherit; }
   .open { flex: 1; align-self: stretch; min-width: 0; display: flex; align-items: center; gap: 0.85rem; padding: 0.6rem 0 0.6rem 0.6rem; border-radius: 14px; text-align: left; }
@@ -109,6 +109,8 @@
   .weeks [data-level='2'] { background: color-mix(in oklab, var(--hue) 55%, var(--bg)); }
   .weeks [data-level='3'] { background: color-mix(in oklab, var(--hue) 78%, var(--bg)); }
   .weeks [data-level='4'] { background: var(--hue); }
+  /* Fewer weeks, so that the numbers beside them have room. */
+  @container (max-width: 420px) { .weeks > span:nth-child(-n + 10) { display: none; } }
   .stat { flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 0.1rem; min-width: 2.6rem; }
   .stat strong { font-size: 1.15rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
   .stat span { font-size: 0.68rem; color: var(--muted); }

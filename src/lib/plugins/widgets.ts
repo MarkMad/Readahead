@@ -53,8 +53,13 @@ export function moveWidget(keys: string[], key: string, by: -1 | 1) {
   const to = from + by
   if (from < 0 || to < 0 || to >= next.length) return
   next.splice(to, 0, ...next.splice(from, 1))
+  orderWidgets(next)
+}
+
+/** Put `keys` first, in this order. */
+export function orderWidgets(keys: string[]) {
   // Widgets of plugins that are off now keep their place in the list.
-  updateSettings({ widgetOrder: [...next, ...settings.widgetOrder.filter((k) => !next.includes(k))] })
+  updateSettings({ widgetOrder: [...keys, ...settings.widgetOrder.filter((k) => !keys.includes(k))] })
 }
 
 // ---- What was on them last, so the page does not jump at every start while the plugins get ready

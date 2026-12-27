@@ -141,9 +141,12 @@
     if (from === 'stats') statsFrom = 'library' // back from there goes on to the library, not round in a circle
     page = 'book'
   }
+  /** The widgets are being put in order, added and taken away. */
+  let arranging = $state(false)
   // Also when another widget is turned on: it reads which ones are.
   $effect(() => {
     if (page === 'library') void loadWidgets()
+    else arranging = false
   })
   function openStats() {
     statsFrom = 'library'
@@ -854,8 +857,8 @@
         <!-- A phone has the logo and name in the title bar, and the search here in their place. -->
         {#snippet find()}<LibrarySearch {books} {folders} {onOpen} onView={view} />{/snippet}
         {#if isMobile}<div class="find">{@render find()}<PluginMenu /></div>{:else}<PageHeader />{/if}
-        {#if homeWidgets(books).length && !narrowed}
-          <div transition:fold><HomeWidgets {books} go={{ open: onOpen, stats: openStats }} onHide={hideWidget} /></div>
+        {#if (arranging || homeWidgets(books).length) && !narrowed}
+          <div transition:fold><HomeWidgets {books} go={{ open: onOpen, stats: openStats }} onHide={hideWidget} bind:arranging /></div>
         {/if}
         <LibraryControls
           search={isMobile ? undefined : find}
@@ -863,6 +866,8 @@
           bind:layout
           bind:folderTiles
           hasFolders={!narrowed && childFolders(folders, libraryNav.folder).length > 0}
+          {arranging}
+          onArrange={narrowed ? undefined : () => (arranging = !arranging)}
           selecting={selecting}
           onSelect={selecting ? clearSelection : shown.length ? startSelecting : undefined}
           onNewFolder={!narrowed && folderPath(folders, libraryNav.folder).length < MAX_DEPTH

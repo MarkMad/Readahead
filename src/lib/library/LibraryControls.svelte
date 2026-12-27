@@ -20,6 +20,8 @@
     onNewFolder,
     onSelect,
     selecting = false,
+    onArrange,
+    arranging = false,
   }: {
     /** The search. A phone has it above these (Home). */
     search?: Snippet
@@ -35,6 +37,9 @@
     onSelect?: () => void
     /** Books are being picked: the Select button shows it is on, and a press stops it. */
     selecting?: boolean
+    /** Arrange the widgets above, or stop. Left out while they are not on show. */
+    onArrange?: () => void
+    arranging?: boolean
   } = $props()
 
   // Grid to list and back: each cover on screen grows or shrinks from its old place to its new one (a cover has the
@@ -72,6 +77,7 @@
         <Icon name="eye" size={20} /><Icon name="chevronDown" size={13} />
       </button>
     {:else}
+      {#if onArrange}<IconButton icon="widgets" size={19} label={arranging ? t('arrange.stop') : t('arrange.title')} pressed={arranging} onclick={onArrange} />{/if}
       {#if hasFolders}
         <IconButton icon="folderTiles" size={19} label={t('lib.folderTiles')} pressed={folderTiles} onclick={() => (folderTiles = !folderTiles)} />
       {/if}
@@ -105,6 +111,10 @@
       <button role="menuitemcheckbox" aria-checked={folderTiles} onclick={menuAction(() => (folderTiles = !folderTiles))}>
         <Icon name="folderTiles" /> <span>{t('lib.folderCovers')}</span> {#if folderTiles}<Icon name="check" />{/if}
       </button>
+    {/if}
+    {#if onArrange}
+      <hr />
+      <button role="menuitem" onclick={menuAction(onArrange)}><Icon name="widgets" /> <span>{arranging ? t('arrange.stop') : t('arrange.title')}</span></button>
     {/if}
   </Menu>
 {/if}

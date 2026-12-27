@@ -69,8 +69,12 @@ one of the app's. A plugin has one frame, so it shows one of them at a time, wit
 
 A plugin says what is on its widget at the top of the library, and the app draws it (`WidgetCard.svelte`). A frame there
 would take a moment to appear and move the books down at every start. This way what was on it last is kept
-(`widgets.ts`) and is there at once. The reader puts widgets in order and hides them in the settings, the app's own
-Continue reading with them.
+(`widgets.ts`) and is there at once.
+
+The app's own widgets (`library/appWidgets.svelte.ts`) are in the same list and drawn by the same card: Continue reading,
+today, streak, the last 12 months, a highlight, and a book not started. The last four wait to be added; a plugin's is there
+until it is hidden. The reader drags them into order, adds and hides them on the library's page (`HomeWidgets.svelte`,
+from the button beside the search, or a widget's own menu) or in the settings (`WidgetList.svelte`).
 
 ## Signs
 
