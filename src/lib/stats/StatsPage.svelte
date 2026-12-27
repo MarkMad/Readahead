@@ -21,7 +21,11 @@
   import PillSelect from '../ui/PillSelect.svelte'
   import Calendar from './Calendar.svelte'
   import Clock from './Clock.svelte'
+  import Count from './Count.svelte'
   import PaceLine from './PaceLine.svelte'
+  import StatsCardDialog from './StatsCardDialog.svelte'
+  import type { CardKind } from './statsCard'
+  import { fold } from '../ui/motion'
   import { booksOf, daysOf, lengthsOf, LENGTHS, levels, local, overMidnight, paceOver, plusDays, recordsOf, sessionsOn, startDay, streaks, totalsOf, today, weekHours, type Step } from './compute'
   import { toCsv, toJson } from './exportStats'
   import { amount, briefDay, compact, duration, fullDay, hourName, number, percent, timeOfDay } from './format'
@@ -105,6 +109,21 @@
     records: 'stats.records', log: 'stats.log',
   }
 
+  /** The picture being made of the statistics. */
+  let sharing = $state<CardKind | null>(null)
+  const isKind = (id: Card): id is CardKind => id === 'calendar' || id === 'clock' || id === 'books'
+
+  /** A card moves when it is first seen, not while it is still below the screen (stats.css). */
+  function appear(el: HTMLElement) {
+    const eye = new IntersectionObserver(([e]) => {
+      if (!e!.isIntersecting) return
+      el.dataset.seen = ''
+      eye.disconnect()
+    }, { threshold: 0.05 })
+    eye.observe(el)
+    return () => eye.disconnect()
+  }
+
   let picked = $state<string | null>(null)
   const pickedSessions = $derived(picked ? sessionsOn(ofBook, picked) : [])
   const FEW = 8
@@ -160,16 +179,21 @@
 </script>
 
 {#snippet card(id: Card, body: import('svelte').Snippet, note = '')}
-  <section class="rh-stats-card" data-card={id}>
-    <h2 class="rh-stats-heading">{t(NAMES[id])}</h2>
+  <section class="rh-stats-card" data-card={id} {@attach appear}>
+    <div class="rh-stats-card-head">
+      <h2 class="rh-stats-heading">{t(NAMES[id])}</h2>
+      {#if isKind(id) && inRange.size}
+        <button class="rh-stats-icon" data-act="share" aria-label="{t('quote.shareAction')}: {t(NAMES[id])}" title={t('quote.shareAction')} onclick={() => (sharing = id)}><Icon name="image" size={17} /></button>
+      {/if}
+    </div>
     {#if note}<p class="rh-stats-note">{note}</p>{/if}
     {@render body()}
   </section>
 {/snippet}
 
-{#snippet tile(name: string, value: string, label: string, sub = '')}
+{#snippet tile(name: string, value: number | null, show: (n: number) => string, label: string, sub = '')}
   <div class="rh-stats-tile" data-stat={name}>
-    <dd class="rh-stats-value">{value}</dd>
+    <dd class="rh-stats-value">{#if value === null}–{:else}<Count {value} {show} />{/if}</dd>
     <dt class="rh-stats-label">{label}</dt>
     {#if sub}<dd class="rh-stats-sub">{sub}</dd>{/if}
   </div>
@@ -177,13 +201,13 @@
 
 {#snippet totalsBody()}
   <dl class="rh-stats-tiles">
-    {@render tile('time', duration(totals.seconds), t('stats.time'), totals.listened >= 60 ? t('stats.listened', { time: duration(totals.listened) }) : '')}
-    {@render tile('streak', number(streak.now), t('stats.streak', { n: streak.now }), t('stats.longest', { n: streak.longest }))}
-    {@render tile('words', compact(totals.words), t('stats.words'))}
-    {@render tile('pages', compact(totals.pages), t('stats.pages'))}
-    {@render tile('pace', totals.wpm ? number(totals.wpm) : '–', t('stats.wpm'))}
-    {@render tile('days', number(totals.days), t('stats.days', { n: totals.days }), totals.days ? t('stats.aDay', { time: duration(totals.seconds / totals.days) }) : '')}
-    {@render tile('books', number(totals.books), t('stats.nBooks', { n: totals.books }))}
+    {@render tile('time', totals.seconds, duration, t('stats.time'), totals.listened >= 60 ? t('stats.listened', { time: duration(totals.listened) }) : '')}
+    {@render tile('streak', streak.now, number, t('stats.streak', { n: streak.now }), t('stats.longest', { n: streak.longest }))}
+    {@render tile('words', totals.words, compact, t('stats.words'))}
+    {@render tile('pages', totals.pages, compact, t('stats.pages'))}
+    {@render tile('pace', totals.wpm || null, number, t('stats.wpm'))}
+    {@render tile('days', totals.days, number, t('stats.days', { n: totals.days }), totals.days ? t('stats.aDay', { time: duration(totals.seconds / totals.days) }) : '')}
+    {@render tile('books', totals.books, number, t('stats.nBooks', { n: totals.books }))}
   </dl>
 {/snippet}
 
@@ -226,7 +250,7 @@
   {@render scale()}
   {#if picked}
     {@const d = days.get(picked)}
-    <div class="rh-stats-day">
+    <div class="rh-stats-day" transition:fold>
       <div class="rh-stats-day-head">
         <h3 class="rh-stats-heading">{fullDay(picked)}</h3>
         {#if d}<span class="rh-stats-label">{duration(d.seconds)} · {amount(d, 'words')} · {amount(d, 'pages')}</span>{/if}
@@ -295,7 +319,7 @@
   {@const most = Math.max(1, ...lengths)}
   <div class="rh-stats-bars" role="img" aria-label="{t('stats.lengths')}: {lengths.map((n, i) => `${lengthName(i)}: ${n}`).join(', ')}">
     {#each lengths as n, i (i)}
-      <div class="rh-stats-bar-slot" data-tip="{t('stats.nSessions', { n })}&#10;{t('stats.minutes', { n: lengthName(i) })}">
+      <div class="rh-stats-bar-slot" style:--rh-stats-i={i} data-tip="{t('stats.nSessions', { n })}&#10;{t('stats.minutes', { n: lengthName(i) })}">
         <div class="rh-stats-bar-room">
           <span class="rh-stats-label">{n || ''}</span>
           <div class="rh-stats-bar" data-empty={n ? undefined : ''} style:--rh-stats-share={(n / most).toFixed(3)}></div>
@@ -342,6 +366,7 @@
     {/if}
     <span class="rh-stats-space"></span>
     {#if visible.length}
+      {#if inRange.size}<button class="ghost nav" aria-label={t('quote.shareAction')} title={t('quote.shareAction')} onclick={() => (sharing = 'calendar')}><Icon name="image" /></button>{/if}
       <button class="ghost nav" aria-haspopup="menu" aria-label={t('page.export')} title={t('page.export')} onclick={(e) => toggleMenuAtButton('stats-export', e)}><Icon name="download" /></button>
     {/if}
     <button class="ghost nav" class:on={options} aria-expanded={options} aria-label={t('stats.options')} title={t('stats.options')} onclick={() => (options = !options)}><Icon name="sliders" /></button>
@@ -398,6 +423,10 @@
     <button role="menuitem" onclick={menuAction(() => save('json'))}><Icon name="code" size={14} /> {t('stats.asJson')}</button>
     <button role="menuitem" onclick={menuAction(() => save('csv'))}><Icon name="grid" size={14} /> {t('stats.asCsv')}</button>
   </Menu>
+{/if}
+
+{#if sharing}
+  <StatsCardDialog sessions={ofBook} {from} {to} {calendar} {measure} about={bookId ? (list[0]?.title ?? '') : ''} kind={sharing} onClose={() => (sharing = null)} />
 {/if}
 
 {#if asking}

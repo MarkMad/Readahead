@@ -16,6 +16,7 @@
     {#each row as sum, hour (hour)}
       <div
         class="rh-stats-cell"
+        style:--rh-stats-i={day + hour}
         data-weekday={day}
         data-hour={hour}
         data-level={level(sum[measure])}

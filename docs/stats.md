@@ -11,6 +11,7 @@ and for plugins to build on.
 | `src/lib/stats/compute.ts` | Everything shown is worked out here, from the sessions |
 | `src/lib/stats/exportStats.ts` | The JSON and CSV files |
 | `src/lib/stats/StatsPage.svelte`, `stats.css` | The page, and all of its look |
+| `src/lib/stats/StatsCardDialog.svelte`, `statsCard.ts` | The picture or video to share, drawn on a canvas with the backgrounds and the mark of a quote card (`ui/quoteCard.ts`, `ui/CardStudio.svelte`) |
 
 Tests: `scripts/stats.test.mjs` and the two Rust modules.
 
@@ -61,6 +62,15 @@ reader's clock was ahead of UTC, and `from` and `to` are places in the book, 0 t
 
 **CSV**: a row for each session, with the times as the reader's clock showed them (`2026-12-27T21:40:00+02:00`).
 
+## Movement
+
+A part of the page plays its animation when it is first on screen: `data-seen` sets it going. `--rh-stats-i` on a week, a
+square of the clock or a bar says how many come before it. To stop only these: `.rh-stats * { animation: none; }`.
+"Animations" in Settings stops them all.
+
+The picture to share plays too, and is saved whole. It can be saved as a video (MP4, or WebM where the web view makes no
+MP4) wherever the web view can record a canvas; elsewhere there is no button for it.
+
 ## Plugins
 
 With the permission `stats:read`: `api.stats.sessions({ bookId, since, until })`, `api.stats.days(…)` with the same
@@ -92,8 +102,8 @@ of it). On `.rh-stats`, for the whole page: `--rh-stats-gap`,
 | --- | --- | --- |
 | `rh-stats` | The page | `data-measure` (`seconds`, `words`, `pages`), `data-range` (`month`, `year`, `all`, or a year) |
 | `rh-stats-top` | The line of choices | |
-| `rh-stats-cards`, `rh-stats-card` | The parts | `data-card`: `totals`, `calendar`, `clock`, `pace`, `books`, `lengths`, `records`, `log`, `options` |
-| `rh-stats-heading`, `rh-stats-note`, `rh-stats-label` | Headings, the lines under them, small gray words | |
+| `rh-stats-cards`, `rh-stats-card` | The parts | `data-card`: `totals`, `calendar`, `clock`, `pace`, `books`, `lengths`, `records`, `log`, `options`; `data-seen` once it has been on screen |
+| `rh-stats-card-head`, `rh-stats-heading`, `rh-stats-note`, `rh-stats-label` | Headings, the lines under them, small gray words | |
 | `rh-stats-tiles`, `rh-stats-tile`, `rh-stats-value`, `rh-stats-sub` | The numbers at the top | `data-stat`: `time`, `streak`, `words`, `pages`, `pace`, `days`, `books` |
 | `rh-stats-cell` | A square of any heatmap | `data-level` (0 to 4), `--rh-stats-heat` (0 to 1); `data-day`, or `data-weekday` (0 is Monday) and `data-hour`; `data-outside` |
 | `rh-stats-calendar`, `-months`, `-weekdays`, `-squares`, `-week`, `-scale` | The year | `--rh-stats-weeks` |
@@ -104,6 +114,6 @@ of it). On `.rh-stats`, for the whole page: `--rh-stats-gap`,
 | `rh-stats-bars`, `-bar-slot`, `-bar-room`, `rh-stats-bar` | The lengths | `--rh-stats-share` (0 to 1), `data-empty` |
 | `rh-stats-records`, `rh-stats-record` | Records | `data-record`: `longest`, `best`, `streak`, `median`, `hour`, `latest`, `earliest`, `tolstoy` |
 | `rh-stats-table`, `-when`, `-title`, `-num`, `-listened` | Sessions | `data-mode` on a row, `data-col` on a cell |
-| `rh-stats-button`, `rh-stats-icon` | Buttons | `data-act`: `delete`, `hide` |
+| `rh-stats-button`, `rh-stats-icon` | Buttons | `data-act`: `delete`, `hide`, `share` |
 | `rh-stats-tip` | The numbers under the pointer | `data-under` |
 | `rh-stats-empty` | When there is nothing | |

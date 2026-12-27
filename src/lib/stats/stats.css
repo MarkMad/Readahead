@@ -35,6 +35,8 @@
 .rh-stats-card[data-card='options'] { margin-bottom: 0.9rem; }
 /* As tall as the card beside it. */
 .rh-stats-card[data-card='lengths'] { display: flex; flex-direction: column; }
+.rh-stats-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.6rem; }
+.rh-stats-card-head .rh-stats-icon { margin: -0.25rem -0.4rem 0 0; }
 .rh-stats-heading { margin: 0 0 0.8rem; font-size: 0.98rem; font-weight: 600; }
 .rh-stats-note { margin: -0.45rem 0 0.9rem; color: var(--rh-stats-quiet); font-size: 0.82rem; line-height: 1.45; }
 .rh-stats-label { color: var(--rh-stats-quiet); font-size: 0.75rem; }
@@ -177,3 +179,22 @@
 /* A finger needs more room than a pointer (style.css gives every button 44px of height). */
 html.mobile .rh-stats-book-title { min-height: 0; }
 html.mobile .rh-stats-icon { width: 40px; min-height: 40px; }
+html.mobile .rh-stats-card-head .rh-stats-icon { margin: -0.7rem -0.6rem -0.2rem 0; }
+
+/* ---- Movement. A card plays once it is on screen (`data-seen`), each part a little after the one before (`--rh-stats-i`).
+   What changes afterwards, by a filter, goes over smoothly. "Animations" off in the settings stops all of it (style.css). */
+@keyframes rh-stats-rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes rh-stats-pop { from { opacity: 0; transform: scale(0.4); } }
+@keyframes rh-stats-sweep { from { clip-path: inset(-12px 100% -12px -12px); } to { clip-path: inset(-12px -12px -12px -12px); } }
+@keyframes rh-stats-grow { from { transform: scaleY(0); } }
+.rh-stats-card { animation: rh-stats-rise 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
+.rh-stats-week { animation: rh-stats-pop 0.4s calc(0.1s + var(--rh-stats-i, 0) * 16ms) cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards; }
+.rh-stats-clock .rh-stats-cell { animation: rh-stats-pop 0.35s calc(0.1s + var(--rh-stats-i, 0) * 22ms) cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards; }
+.rh-stats-plot-area svg { animation: rh-stats-sweep 1.1s 0.15s cubic-bezier(0.4, 0, 0.2, 1) backwards; }
+.rh-stats-strands { animation: rh-stats-sweep 0.8s 0.15s cubic-bezier(0.3, 0, 0.2, 1) backwards; }
+.rh-stats-bar { transform-origin: bottom; animation: rh-stats-grow 0.55s calc(0.1s + var(--rh-stats-i, 0) * 45ms) cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
+.rh-stats-card:where(:not([data-seen])), .rh-stats-card:where(:not([data-seen])) :where(.rh-stats-week, .rh-stats-cell, .rh-stats-plot-area svg, .rh-stats-strands, .rh-stats-bar) { animation-play-state: paused; }
+.rh-stats-cell { transition: background-color 0.25s; }
+.rh-stats-bar { transition: height 0.35s cubic-bezier(0.2, 0.8, 0.3, 1); }
+/* What a screen reader says in place of a number that is still counting. */
+.rh-stats-spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

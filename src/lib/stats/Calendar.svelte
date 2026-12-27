@@ -59,7 +59,7 @@
     <!-- svelte-ignore a11y_interactive_supports_focus (its cells take the focus) -->
     <div class="rh-stats-squares" role="grid" aria-label={t('stats.calendar')} bind:this={grid} onkeydown={keydown}>
       {#each weeks as week, i (i)}
-        <div class="rh-stats-week" role="row">
+        <div class="rh-stats-week" role="row" style:--rh-stats-i={i}>
           {#each week as day, j (j)}
             {#if day}
               {@const d = days.get(day)}

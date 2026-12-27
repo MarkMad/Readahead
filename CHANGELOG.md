@@ -15,6 +15,7 @@ each with a list.
   Komga. Add its address and your username under Add → Online catalogs. The password stays on your device.
 - Reading statistics: a heatmap of your year and of the hours you read, streaks, your pace, and where in each book the time
   went. The button is in the library. They sync, save as JSON or CSV, and can be hidden, deleted or turned off.
+- Share your statistics as a picture or a short animated video, in the same styles and sizes as quote cards.
 
 ## 0.19.0 — 2026-12-26
 

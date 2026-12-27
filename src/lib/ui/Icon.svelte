@@ -18,6 +18,7 @@
     list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="0.6"/><circle cx="4.5" cy="12" r="0.6"/><circle cx="4.5" cy="18" r="0.6"/>',
     more: '<circle cx="6" cy="12" r="0.8"/><circle cx="12" cy="12" r="0.8"/><circle cx="18" cy="12" r="0.8"/>',
     image: '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M20 16l-4.5-4.5L7 19"/>',
+    video: '<rect x="3.5" y="6" width="12" height="12" rx="2.5"/><path d="M15.5 11l5-3v8l-5-3"/>',
     swap: '<path d="M7 5L4 8l3 3"/><path d="M4 8h13"/><path d="M17 13l3 3-3 3"/><path d="M20 16H7"/>',
     trash: '<path d="M5 7h14M10 4h4M7 7l.8 11.2A2 2 0 0 0 9.8 20h4.4a2 2 0 0 0 2-1.8L17 7"/><path d="M10 11v5M14 11v5"/>',
     font: '<path d="M3.5 19L8.5 6l5 13M5.2 14.5h6.6"/><circle cx="17.5" cy="15.5" r="2.5"/><path d="M20 13v6"/>',
