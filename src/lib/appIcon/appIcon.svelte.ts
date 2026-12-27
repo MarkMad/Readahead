@@ -6,7 +6,7 @@ import logo from '../../../public/favicon.svg?raw'
 import minimal from '../../../icon-notification.svg?raw'
 import { isIos, isMobile, isWeb } from '../platform/platform'
 import { settings, updateSettings } from '../settings/settings.svelte'
-import { APP_ICONS, art, tileSvg, type AppIconName } from './art'
+import { APP_ICONS, art, outlined, tileSvg, type AppIconName } from './art'
 
 /** Android's side (AppIcon.kt). */
 const android = (window as unknown as { ReadaheadIcon?: { set(name: string): void } }).ReadaheadIcon
@@ -28,6 +28,9 @@ export function iconUrl(name: AppIconName): string | null {
   if (name === 'custom') return own.picture
   return `data:image/svg+xml,${encodeURIComponent(tileSvg(art(name, logo, minimal)))}`
 }
+
+/** The mark in the app's headers: the black and white icon's drawing, without its tile but with an outline. */
+export const headerMark = `data:image/svg+xml,${encodeURIComponent(outlined(logo))}`
 
 async function load(url: string) {
   const img = new Image()

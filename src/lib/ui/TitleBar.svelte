@@ -3,7 +3,7 @@
   import type { Snippet } from 'svelte'
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import Icon from './Icon.svelte'
-  import logo from '../../assets/logo.png'
+  import { headerMark } from '../appIcon/appIcon.svelte'
   import { fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
   import { isMobile, isWeb } from '../platform/platform'
   import { bar } from './barHeight.svelte'
@@ -72,7 +72,7 @@
   <div class={custom ? 'titlebar' : 'toolbar'} class:maximized={custom && maximized} class:divider data-tauri-drag-region={custom ? '' : undefined}>
     {#if leading}<div class="leading">{@render leading()}</div>{/if}
     {#if custom && brand}
-      <img class="logo" src={logo} alt="" data-tauri-drag-region />
+      <img class="logo" src={headerMark} alt="" data-tauri-drag-region />
       <!-- The app name shows only where there is no book title to show instead. -->
       {#if !title}<span class="app" data-tauri-drag-region>Readahead</span>{/if}
     {/if}

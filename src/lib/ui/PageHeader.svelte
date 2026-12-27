@@ -1,12 +1,12 @@
 <script lang="ts">
-  import logo from '../../assets/logo.png'
+  import { headerMark } from '../appIcon/appIcon.svelte'
 
   let { bar = false }: { bar?: boolean } = $props()
 </script>
 
 <!-- The app's mark and name: at the top of the library page, or (a phone) in the title bar. -->
 <header class="brand" class:bar>
-  <img src={logo} alt="" />
+  <img src={headerMark} alt="" />
   <span>Readahead</span>
 </header>
 
