@@ -734,6 +734,8 @@
         {@render toggle(t('set.ownWindow'), settings.bookWindows, (bookWindows) => updateSettings(bookWindows ? { bookWindows, tabs: false } : { bookWindows }))}
         <p class="note">{t('set.ownWindowNote')}</p>
       {/if}
+      {@render toggle(t('set.tagArticles'), settings.tagArticles, (tagArticles) => updateSettings({ tagArticles }))}
+      <p class="note">{t('set.tagArticlesNote')}</p>
       <p class="choice-label">{t('set.detailsToFile')}</p>
       {@render choices(DETAILS_CHOICES, settings.detailsToFile, (detailsToFile) => updateSettings({ detailsToFile }), '', t('set.detailsToFile'))}
       <p class="note">{t('set.detailsToFileNote')}</p>

@@ -14,6 +14,7 @@
   import { listBookmarks, type Bookmark } from '../reader/bookmarks'
   import { colorValue, listHighlights, type Highlight } from '../reader/highlights'
   import { ago, sync } from '../sync/sync.svelte'
+  import { openLink } from '../platform/links'
   import CharacterList from '../characters/CharacterList.svelte'
   import Signs from '../plugins/Signs.svelte'
   import CharacterDialog from '../characters/CharacterDialog.svelte'
@@ -289,7 +290,7 @@
     <div class="desc">
       <h3>{t('page.description')}</h3>
       {#if description}
-        <p class="summary" class:long={overflows} class:cut={!uncut} style:--lines={lines} bind:this={summaryEl}>{description}</p>
+        <p class="summary" class:long={overflows} class:cut={!uncut} style:--lines={lines} bind:this={summaryEl}>{#each description.split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)])/) as part, i (i)}{#if i % 2}<a href={part} onclick={(e) => (e.preventDefault(), openLink(part))}>{part}</a>{:else}{part}{/if}{/each}</p>
         {#if overflows}<button class="link" onclick={toggleSummary}>{wholeSummary ? t('page.showLess') : t('page.showMore')}</button>{/if}
       {:else}
         <p class="none">{details ? t('page.noDescription') : unreadable ? t('page.unreadable') : t('page.readingFile')}</p>

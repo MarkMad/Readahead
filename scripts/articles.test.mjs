@@ -7,7 +7,7 @@ import test from 'node:test'
 import { strFromU8, unzipSync } from 'fflate'
 
 registerHooks({ resolve: (name, context, next) => next(/^\.{1,2}\//.test(name) && !/\.\w+$/.test(name) ? `${name}.ts` : name, context) })
-const { addressIn, decodePage, fileName, kindOf } = await import('../src/lib/articles/link.ts')
+const { addressIn, decodePage, fileName, kindOf, siteInTitle, titleWithSite } = await import('../src/lib/articles/link.ts')
 const { makeEpub } = await import('../src/lib/articles/epub.ts')
 
 const bytes = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0))
@@ -49,7 +49,7 @@ test('a page is read in its own encoding', () => {
 })
 
 const article = (more = {}) => ({
-  title: 'Cats & <Dogs>', author: 'A. Writer', site: 'The "Site"', published: '2026-01-31', about: 'About', url: 'https://www.example.com/a?b=1&c=2', lang: 'en', rtl: false,
+  title: 'Cats & <Dogs>', heading: 'Cats', author: 'A. Writer', site: 'The "Site"', published: '2026-01-31', about: 'Site: A & B\n\nAbout', url: 'https://www.example.com/a?b=1&c=2', lang: 'en', rtl: false,
   body: '<p>Text\u0000</p>', headings: [], pictures: [], cover: null, ...more,
 })
 const open = (a) => Object.fromEntries(Object.entries(unzipSync(makeEpub(a))).map(([name, b]) => [name, /\.(jpg|png)$/.test(name) ? b : strFromU8(b)]))
@@ -64,12 +64,23 @@ test('the book of an article', () => {
     headings: [{ id: 'a', text: 'One', level: 2 }, { id: 'b', text: 'Within', level: 3 }, { id: 'c', text: 'Two & more', level: 2 }],
   }))
   assert.match(files['book.opf'], /<dc:title>Cats &amp; &lt;Dogs&gt;<\/dc:title>/)
+  assert.match(files['book.opf'], /<dc:description>&lt;p&gt;Site: A &amp;amp; B&lt;\/p&gt;&lt;p&gt;About&lt;\/p&gt;<\/dc:description>/)
   assert.match(files['book.opf'], /<dc:creator>A\. Writer<\/dc:creator>/)
   assert.match(files['book.opf'], /href="p2\.png" media-type="image\/png" properties="cover-image"/)
   assert.deepEqual([files['p1.jpg'][0], files['p2.png'][0]], [1, 2])
   assert.match(files['nav.xhtml'], /#a">One<\/a><ol><li><a href="article\.xhtml#b">Within<\/a><\/li><\/ol><\/li><li><a href="article\.xhtml#c">Two &amp; more/)
   assert.match(files['article.xhtml'], /<a href="https:\/\/www\.example\.com\/a\?b=1&amp;c=2">example\.com<\/a>/)
   assert.ok(!files['article.xhtml'].includes('\u0000'))
+})
+
+test('the website comes first in the title, once', () => {
+  assert.equal(titleWithSite('Korean food', 'BBC News'), 'BBC News: Korean food')
+  assert.equal(titleWithSite('Alice | Project Gutenberg', 'Project Gutenberg'), 'Project Gutenberg: Alice')
+  assert.equal(titleWithSite('Wired is 30', 'Wired'), 'Wired is 30')
+  assert.equal(titleWithSite('A (b) [c]', 'C++ (site)'), 'C++ (site): A (b) [c]')
+  assert.equal(siteInTitle('Heat map - Wikipedia', 'Heat map'), 'Wikipedia')
+  assert.equal(siteInTitle('A story | World | The Paper', 'A story'), 'The Paper')
+  assert.equal(siteInTitle('A story', 'A story'), '')
 })
 
 test('the same article is the same book', () => {

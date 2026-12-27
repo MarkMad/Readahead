@@ -64,6 +64,8 @@ export interface ReaderSettings {
   footerLine: FooterLine
   /** Show the "Continue reading" card at the top of the library. */
   showContinue: boolean
+  /** Articles from a link get the tag "article" (articles/). */
+  tagArticles: boolean
   /** Keep reading statistics (stats/). */
   stats: boolean
   /** The statistics have a button in the library. */
@@ -372,6 +374,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   showContinue: true,
   stats: true,
   statsShown: true,
+  tagArticles: true,
   statsCardsHidden: [],
   statsHiddenBooks: [],
   widgetOrder: [],
@@ -458,7 +461,7 @@ function load(): ReaderSettings {
     for (const place of ['footerLeft', 'footerMiddle', 'footerRight'] as const) if (FOOTER_ITEMS.includes(saved[place]!)) s[place] = saved[place]!
     if (FOOTER_LINES.includes(saved.footerLine!)) s.footerLine = saved.footerLine!
     if (typeof saved.showContinue === 'boolean') s.showContinue = saved.showContinue
-    for (const on of ['stats', 'statsShown'] as const) if (typeof saved[on] === 'boolean') s[on] = saved[on]!
+    for (const on of ['stats', 'statsShown', 'tagArticles'] as const) if (typeof saved[on] === 'boolean') s[on] = saved[on]!
     for (const list of ['widgetOrder', 'widgetsHidden', 'widgetsAdded', 'statsCardsHidden', 'statsHiddenBooks'] as const) if (Array.isArray(saved[list])) s[list] = saved[list].filter((k) => typeof k === 'string')
     if (saved.widgetSizes && typeof saved.widgetSizes === 'object')
       s.widgetSizes = Object.fromEntries(Object.entries(saved.widgetSizes).filter(([, x]) => Array.isArray(x) && x.length === 2 && x.every((n) => Number.isInteger(n) && n > 0 && n < 100)))

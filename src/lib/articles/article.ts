@@ -3,9 +3,14 @@ import { emit } from '@tauri-apps/api/event'
 import { Readability } from '@mozilla/readability'
 import DOMPurify from 'dompurify'
 import { t } from '../i18n'
-import { importBytes, readMetadata, SUPPORTED_EXTENSIONS, type Book } from '../library/library'
+import { setBookTags } from '../library/folders'
+import { importBytes, listBooks, readMetadata, SUPPORTED_EXTENSIONS, type Book } from '../library/library'
+import { settings } from '../settings/settings.svelte'
+import { keeper } from '../plugins/kept'
+import { briefDay } from '../stats/format'
+import { drawable, drawCover, logosOf } from './cover'
 import { makeEpub, type Article, type Picture } from './epub'
-import { decodePage, fileName, kindOf } from './link'
+import { decodePage, fileName, kindOf, siteInTitle, titleWithSite } from './link'
 
 // A page of the web, kept as a book: fetched (src-tauri/src/articles.rs), the article found in it as Firefox's reader
 // view does (Readability), cleaned, and made into an EPUB with its pictures. From there it is a book like any other.
@@ -21,10 +26,21 @@ async function get(url: string, page?: string): Promise<Fetched> {
   return { url: end, contentType, bytes: Uint8Array.from(atob(body), (c) => c.charCodeAt(0)) }
 }
 
+/** What every article is tagged with, in any language: tags go along to the other devices. */
+const TAG = 'article'
 const MOST_PICTURES = 150
 const MOST_BYTES = 80 * 1024 * 1024
 /** Less text than this is a "please turn on JavaScript", not an article. */
 const LEAST = 200
+
+/** The book each address became, on this device: a page is a little different every time it is fetched (its adverts, "2 hours
+ *  ago"), so its file alone does not tell that it is here already. */
+const known = keeper<string>('rh.articles')
+const keyOf = (url: string) => url.split('#')[0]!
+async function bookFrom(url: string): Promise<Book | undefined> {
+  const id = known.read()[keyOf(url)]
+  return id ? (await listBooks()).find((b) => b.id === id) : undefined
+}
 
 export interface Progress {
   done: number
@@ -33,8 +49,13 @@ export interface Progress {
 
 /** Add what is at an address to the library: the article on the page, or the book, if that is what is there. */
 export async function addFromLink(address: string, onPictures: (p: Progress) => void, stopped: () => boolean): Promise<{ book: Book; isNew: boolean } | null> {
+  const here = await bookFrom(address)
+  if (here) return { book: here, isNew: false }
   const got = await get(address)
   if (stopped()) return null
+  // Another address of the same page, such as a short link.
+  const there = await bookFrom(got.url)
+  if (there) return { book: there, isNew: false }
   const kind = kindOf(got.bytes, got.contentType, got.url, SUPPORTED_EXTENSIONS)
   if (!kind) throw new Error(t('article.notPage'))
   let [name, bytes] = [fileName(got.url, kind), got.bytes]
@@ -46,7 +67,11 @@ export async function addFromLink(address: string, onPictures: (p: Progress) => 
   }
   if (stopped()) return null
   const added = await importBytes(name, bytes)
-  if (added.isNew) await readMetadata(added.book).catch(console.error)
+  known.change((all) => (all[keyOf(address)] = all[keyOf(got.url)] = added.book.id))
+  if (added.isNew) {
+    if (kind === 'page' && settings.tagArticles) await setBookTags(added.book.id, [TAG])
+    await readMetadata(added.book).catch(console.error)
+  }
   await emit('library-changed')
   return added
 }
@@ -72,31 +97,46 @@ async function readArticle(html: string, url: string, onPictures: (p: Progress) 
   for (const img of doc.querySelectorAll('img')) fullPicture(img)
   bareHeadings(doc)
   const [lang, rtl] = [doc.documentElement.lang || meta(doc, 'og:locale').replace('_', '-'), (doc.documentElement.dir || doc.body.dir).toLowerCase() === 'rtl']
+  // Readability takes the page apart, so what is said in its head is read first.
+  const publishedAt = meta(doc, 'article:published_time', 'date')
   const coverAt = absolute(meta(doc, 'og:image:secure_url', 'og:image', 'twitter:image'), url)
+  const logos = logosOf(doc, url)
+  const [named, whole] = [meta(doc, 'og:site_name', 'application-name', 'apple-mobile-web-app-title'), doc.title]
   const found = new Readability<Node>(doc, { serializer: (n) => n, charThreshold: 300 }).parse()
   if (!found?.content || (found.textContent ?? '').trim().length < LEAST) throw new Error(t('article.none'))
 
   const clean = tidy(found.content, url)
-  const title = (found.title || new URL(url).hostname).replace(/\s+/g, ' ').trim()
+  const host = new URL(url).hostname.replace(/^www\./, '')
+  const heading = (found.title || host).replace(/\s+/g, ' ').trim()
+  const site = (named || siteInTitle(whole, heading) || found.siteName || host).replace(/\s+/g, ' ').trim().slice(0, 60)
   // The title is written above it already.
   const first = clean.querySelector('h1, h2')
-  if (first && first.textContent!.replace(/\s+/g, ' ').trim() === title) first.remove()
+  if (first && first.textContent!.replace(/\s+/g, ' ').trim() === heading) first.remove()
   const headings = [...clean.querySelectorAll('h1, h2, h3')].flatMap((h, i) => {
     const text = h.textContent!.replace(/\s+/g, ' ').trim()
     h.id ||= `part-${i + 1}`
     return text ? [{ id: h.id, text, level: Number(h.tagName[1]) }] : []
   })
 
-  const { pictures, cover } = await takePictures(clean, coverAt, url, onPictures, stopped)
+  const { pictures, shown } = await takePictures(clean, coverAt, url, onPictures, stopped)
+  const cover = await makeCover(shown, logos, url, heading, site)
   if (stopped()) return null
-  const published = found.publishedTime || meta(doc, 'article:published_time', 'date')
+  const published = /^\d{4}-\d\d-\d\d/.exec(found.publishedTime || publishedAt)?.[0] ?? ''
+  const author = (found.byline ?? '').replace(/\s+/g, ' ').replace(/^(by|от|par)\s+/i, '').trim().slice(0, 120)
+  const facts = [
+    `${t('article.site')}: ${site}`,
+    author && `${t('details.author')}: ${author}`,
+    published && `${t('details.published')}: ${briefDay(published)}`,
+    `${t('article.original')}: ${url}`,
+  ]
   const xml = new XMLSerializer()
   return {
-    title,
-    author: (found.byline ?? '').replace(/\s+/g, ' ').replace(/^(by|от|par)\s+/i, '').trim().slice(0, 120),
-    site: (found.siteName ?? '').trim(),
-    published: /^\d{4}-\d\d-\d\d/.exec(published)?.[0] ?? '',
-    about: (found.excerpt ?? '').trim().slice(0, 1000),
+    title: titleWithSite(heading, site),
+    heading,
+    author,
+    site,
+    published,
+    about: [facts.filter(Boolean).join('\n'), (found.excerpt ?? '').trim().slice(0, 1000)].filter(Boolean).join('\n\n'),
     url,
     lang: lang || found.lang || '',
     rtl: rtl || found.dir === 'rtl',
@@ -225,7 +265,17 @@ async function takePictures(clean: HTMLElement, coverAt: string, url: string, on
       else img.remove()
     }
   }
-  const cover = got.get(coverAt) ?? null
-  // In the order they are in the article, whichever came first. One that is also the cover is in the book once.
-  return { pictures: [...images.keys()].flatMap((at) => (got.has(at) && got.get(at) !== cover ? [got.get(at)!] : [])), cover }
+  // In the order they are in the article, whichever came first. `shown` is the one the page shows for itself.
+  return { pictures: [...images.keys()].flatMap((at) => got.get(at) ?? []), shown: got.get(coverAt) ?? null }
+}
+
+async function makeCover(shown: Picture | null, logos: string[], url: string, heading: string, site: string): Promise<Picture | null> {
+  let logo: HTMLImageElement | null = null
+  for (const at of logos) {
+    const it = await get(at, url).catch(() => null)
+    logo = it && (await drawable(it.bytes, pictureKind(it.bytes, it.contentType)?.[1] ?? 'image/x-icon'))
+    if (logo) break
+  }
+  const bytes = await drawCover(shown && (await drawable(shown.bytes, shown.mime)), logo, heading, site).catch(() => null)
+  return bytes ? { file: 'cover.jpg', mime: 'image/jpeg', bytes } : shown && { ...shown, file: `cover-${shown.file}` }
 }

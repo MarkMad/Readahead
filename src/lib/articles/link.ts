@@ -60,3 +60,17 @@ export function decodePage(bytes: Uint8Array, contentType: string): string {
   // Right UTF-8 is hardly ever anything else, whatever the page says.
   return read('utf-8', true) ?? (said && !/^utf-?8$/i.test(said) ? read(said, false) : null) ?? read(said ? 'utf-8' : 'windows-1252', false)!
 }
+
+/** The name of a website from the end of its page's title: "Heat map - Wikipedia". */
+export function siteInTitle(whole: string, title: string): string {
+  const rest = whole.trim().startsWith(title.trim()) ? whole.trim().slice(title.trim().length) : ''
+  const name = /^\s*(?:[|–—·•»/-]|::)\s*(?:.*\s(?:[|–—·•»/]|-|::)\s)?(.{2,40})$/.exec(rest)?.[1]?.trim() ?? ''
+  return name
+}
+
+/** An article's title with its website before it, once: "BBC News: Korean food is having a moment". */
+export function titleWithSite(title: string, site: string): string {
+  if (!site) return title
+  const bare = title.replace(new RegExp(`\\s*(?:[|–—·•»/-]|::)\\s*${site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i'), '').trim() || title
+  return bare.toLowerCase().startsWith(site.toLowerCase()) ? bare : `${site}: ${bare}`
+}

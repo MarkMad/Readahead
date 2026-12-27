@@ -10,11 +10,15 @@ export interface Picture {
 }
 
 export interface Article {
+  /** What the book is called: with the website's name. */
   title: string
+  /** What is written over the article. */
+  heading: string
   author: string
   site: string
   /** The day it was published, "2026-01-31", or ''. */
   published: string
+  /** What the book's page says of it, a line for each fact. In the file they are paragraphs, or they would run together. */
   about: string
   url: string
   lang: string
@@ -45,7 +49,7 @@ export function makeEpub(a: Article): Uint8Array {
 
   // Headings under a bigger one before them go inside it, one level deep: enough to find a place in an article.
   const top = Math.min(...a.headings.map((h) => h.level))
-  let list = '<li><a href="article.xhtml">' + esc(a.title) + '</a></li>'
+  let list = '<li><a href="article.xhtml">' + esc(a.heading) + '</a></li>'
   for (let i = 0; i < a.headings.length; ) {
     const link = (h: Article['headings'][number]) => `<a href="article.xhtml#${esc(h.id)}">${esc(h.text)}</a>`
     const own = a.headings[i++]!
@@ -58,7 +62,7 @@ export function makeEpub(a: Article): Uint8Array {
   const opf = `<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id" xml:lang="${lang}"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
 <dc:identifier id="id">${esc(a.url)}</dc:identifier><dc:title>${esc(a.title)}</dc:title><dc:language>${lang}</dc:language>
-<dc:creator>${esc(a.author || a.site || host)}</dc:creator>${a.site ? `<dc:publisher>${esc(a.site)}</dc:publisher>` : ''}${a.published ? `<dc:date>${esc(a.published)}</dc:date>` : ''}${a.about ? `<dc:description>${esc(a.about)}</dc:description>` : ''}
+<dc:creator>${esc(a.author || a.site || host)}</dc:creator>${a.site ? `<dc:publisher>${esc(a.site)}</dc:publisher>` : ''}${a.published ? `<dc:date>${esc(a.published)}</dc:date>` : ''}${a.about ? `<dc:description>${esc(a.about.split('\n').filter(Boolean).map((l) => `<p>${esc(l)}</p>`).join(''))}</dc:description>` : ''}
 <dc:source>${esc(a.url)}</dc:source><meta property="dcterms:modified">${a.published || '2000-01-01'}T00:00:00Z</meta></metadata><manifest>
 <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="article" href="article.xhtml" media-type="application/xhtml+xml"/><item id="css" href="article.css" media-type="text/css"/>
 ${pictures.map((p, i) => `<item id="p${i}" href="${p.file}" media-type="${p.mime}"${p === a.cover ? ' properties="cover-image"' : ''}/>`).join('\n')}
@@ -71,7 +75,7 @@ ${pictures.map((p, i) => `<item id="p${i}" href="${p.file}" media-type="${p.mime
     'book.opf': strToU8(opf),
     'nav.xhtml': strToU8(html('', `<nav epub:type="toc"><ol>${list}</ol></nav>`, ' xmlns:epub="http://www.idpf.org/2007/ops"')),
     'article.css': strToU8(CSS),
-    'article.xhtml': strToU8(html('<link rel="stylesheet" href="article.css"/>', `<h1>${esc(a.title)}</h1><p class="from">${from.join(' · ')}</p>${xmlText(a.body)}`)),
+    'article.xhtml': strToU8(html('<link rel="stylesheet" href="article.css"/>', `<h1>${esc(a.heading)}</h1><p class="from">${from.join(' · ')}</p>${xmlText(a.body)}`)),
   }
   for (const p of pictures) files[p.file] = [p.bytes, { level: 0 }]
   // The same moment in every file: the zip writes it down, in local time.
