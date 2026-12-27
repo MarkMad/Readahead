@@ -77,6 +77,13 @@ export function spotsFor(columns: number): Record<string, [number, number]> {
 export const placeWidgets = (columns: number, at: Record<string, [number, number]>) =>
   updateSettings({ widgetSpots: { ...settings.widgetSpots, [columns]: { ...spotsFor(columns), ...at } } })
 
+/** All there is to widgets as it is now: what is called later puts it back. */
+export function rememberWidgets(): () => void {
+  const { showContinue, widgetOrder, widgetsHidden, widgetsAdded, widgetSizes, widgetSpots } = settings
+  const was = JSON.stringify({ showContinue, widgetOrder, widgetsHidden, widgetsAdded, widgetSizes, widgetSpots })
+  return () => updateSettings(JSON.parse(was))
+}
+
 // ---- Their size, in columns and rows of the grid they are in
 
 export type Size = [columns: number, rows: number]

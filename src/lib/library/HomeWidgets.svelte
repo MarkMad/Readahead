@@ -1,22 +1,24 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte'
+  import { onMount, tick, untrack } from 'svelte'
+  import { fade } from 'svelte/transition'
   import { t } from '../i18n'
   import { plugins, redrawWidgets, runWidget } from '../plugins/plugins.svelte'
   import WidgetCard from '../plugins/WidgetCard.svelte'
-  import { isShown, LEAST_COLUMNS, MOST_ROWS, orderWidgets, placeWidgets, resizeWidget, showWidget, SIZES, sizeOf, spotsFor, type Size } from '../plugins/widgets'
+  import { isShown, LEAST_COLUMNS, MOST_ROWS, orderWidgets, placeWidgets, rememberWidgets, resizeWidget, showWidget, SIZES, sizeOf, spotsFor, type Size } from '../plugins/widgets'
   import Icon from '../ui/Icon.svelte'
   import Menu from '../ui/Menu.svelte'
   import { bookMenu, menuAction, openMenuAtPointer } from '../ui/menuState.svelte'
-  import { animDuration } from '../ui/motion'
+  import { animDuration, fold } from '../ui/motion'
   import { isMobile } from '../platform/platform'
   import { allWidgets, homeWidgets, viewOf, type Ways } from './appWidgets.svelte'
+  import { bookDrag } from './bookDrag'
   import type { Book } from './library'
   import { closeRows, layOut, moveTo, readingOrder, type Sizes, type Spot, type Spots } from './widgetPlaces'
 
   // The top of the library: the book that was last open, the app's other widgets, and what plugins put beside them.
   // They are dragged to any place in the grid (widgetPlaces.ts), and made larger or smaller by their corner; with a finger,
   // which scrolls the page, after `arranging` is turned on. Then the ones that are not here can be added too. On a phone
-  // they are in one row, and only have an order.
+  // they are in one row, also while they are arranged, and only have an order.
   let { books, go, onHide, arranging = $bindable() }: { books: Book[]; go: Ways; onHide: (key: string, name: string) => void; arranging: boolean } = $props()
   /** On a phone, the order while one is dragged; it is saved when it is let go. */
   let order = $state<string[] | null>(null)
@@ -35,7 +37,16 @@
     void rearrange(() => {
       showWidget(key, true)
       orderWidgets(last)
-    })
+    }).then(() => grid?.scrollTo({ left: grid.scrollWidth, behavior: 'smooth' })) // on a phone, at the end of the row
+  }
+  /** Puts them back as they were when arranging began. */
+  let undo = () => {}
+  $effect.pre(() => {
+    if (arranging) undo = untrack(rememberWidgets)
+  })
+  function cancel() {
+    void rearrange(undo)
+    arranging = false
   }
   const hide = (key: string) => rearrange(() => showWidget(key, false))
 
@@ -83,6 +94,40 @@
   /** Four columns, or a multiple of it, so that widgets of the usual size fill the row. */
   const columns = $derived(Math.max(1, Math.floor((width + GAP) / (COLUMN + GAP) / 4)) * 4)
 
+  // On a phone: how much of the row a widget is wide, and a slim one. Less while arranging, to have the next ones in view.
+  const [WIDE, SLIM] = [0.7, 0.56]
+  const wide = (share: number) => (width - 2 * SIDE) * share
+  const SIDE = 32
+  /** Which of the dots below the row is lit. */
+  let at = $state(0)
+  /** The row stays at the widget it was at, as they get narrower to be arranged, or wide again. */
+  let first = ''
+  /** Arranging has just begun or ended: the cards glide to the look they have then. */
+  let turning = $state(false)
+  const TURN = 260
+  $effect.pre(() => {
+    void arranging
+    if (!grid) return
+    turning = true
+    if (!isMobile) return
+    const near = untrack(() => slots().find((s) => s.offsetLeft + s.offsetWidth / 2 > grid!.scrollLeft))
+    first = near?.dataset.widget ?? ''
+  })
+  $effect(() => {
+    void arranging
+    if (!untrack(() => turning)) return
+    const end = performance.now() + animDuration(TURN) + 40
+    let frame = 0
+    const stay = () => {
+      const slot = first && slotOf(first)
+      if (slot) grid!.scrollLeft = slot.offsetLeft - SIDE
+      if (performance.now() < end) frame = requestAnimationFrame(stay)
+      else turning = false
+    }
+    untrack(stay)
+    return () => cancelAnimationFrame(frame)
+  })
+
   /** The places while one is moved or resized; they are saved when it is let go. */
   let trying = $state<Spots | null>(null)
   const sizesNow = (): Sizes => Object.fromEntries(keys.map((k) => [k, shownSize(k)]))
@@ -104,9 +149,10 @@
   let dropped = false
   const slots = () => [...grid!.querySelectorAll<HTMLElement>('.slot')]
   const slotOf = (key: string) => slots()[keys.indexOf(key)]
-  const inGrid = (e: PointerEvent) => {
+  type Point = Pick<PointerEvent, 'clientX' | 'clientY'>
+  const inGrid = (e: Point) => {
     const { left, top } = grid!.getBoundingClientRect()
-    return { x: e.clientX - left, y: e.clientY - top }
+    return { x: e.clientX - left + grid!.scrollLeft, y: e.clientY - top }
   }
   /** `key` in place of the one at `to`. */
   function moved(key: string, to: number) {
@@ -119,8 +165,10 @@
     if (corner) e.preventDefault()
     // The whole of a card is to scroll with, or to press, until it is arranged.
     else if (!arranging && e.pointerType !== 'mouse') return
+    bookDrag.held = true // the finger is not pulling the library down to sync
     const slot = slotOf(key)!
     from = inGrid(e)
+    took = e.clientX
     over = ''
     before = { ...spots }
     drag = {
@@ -128,13 +176,27 @@
       x: from.x - slot.offsetLeft - (corner ? slot.offsetWidth : 0), y: from.y - slot.offsetTop - (corner ? slot.offsetHeight : 0),
     }
   }
+  /** On a phone, held at the end of the screen it was moved towards: the row goes along. */
+  let last: Point = { clientX: 0, clientY: 0 }
+  let took = 0
+  function scrollRow() {
+    if (!drag?.on || drag.size) return
+    const x = last.clientX
+    const step = x < 44 && x < took - 10 ? x - 44 : x > innerWidth - 64 && x > took + 10 ? x - innerWidth + 64 : 0
+    const was = grid!.scrollLeft
+    grid!.scrollLeft += Math.sign(step) * Math.min(9, Math.ceil(Math.abs(step) / 4))
+    if (grid!.scrollLeft !== was) void follow(last)
+    requestAnimationFrame(scrollRow)
+  }
   // Followed by the window: a card that takes another place in the page would lose hold of the pointer.
-  async function follow(e: PointerEvent) {
+  async function follow(e: Point) {
     if (!drag) return
+    last = e
     const at = inGrid(e)
     if (!drag.on) {
       if (Math.hypot(at.x - from.x, at.y - from.y) < 6) return
       drag.on = true
+      if (isMobile) requestAnimationFrame(scrollRow)
     }
     if (drag.size) {
       const slot = slotOf(drag.key)!
@@ -142,9 +204,12 @@
       const fit = (length: number, one: number, least: number, most: number) => Math.min(most, Math.max(least, Math.round((length + GAP) / one)))
       const [w, h] = [at.x - drag.x - slot.offsetLeft, at.y - drag.y - slot.offsetTop]
       const most = columns - (isMobile ? 0 : (spots[drag.key]?.[0] ?? 0))
-      drag.w = stretch(w, LEAST_COLUMNS * unit - GAP, most * unit - GAP)
+      drag.w = isMobile ? stretch(w, wide(SLIM), wide(WIDE)) : stretch(w, LEAST_COLUMNS * unit - GAP, most * unit - GAP)
       drag.h = stretch(h, ROW, MOST_ROWS * (ROW + GAP) - GAP)
-      const size: Size = [fit(w, unit, LEAST_COLUMNS, most), fit(h, ROW + GAP, 1, MOST_ROWS)]
+      // A phone has two widths; of the wide ones it keeps the one it had, for a computer.
+      const own = sizeOf(drag.key)[0]
+      const across = !isMobile ? fit(w, unit, LEAST_COLUMNS, most) : w < wide((SLIM + WIDE) / 2) ? LEAST_COLUMNS : own > LEAST_COLUMNS ? Math.min(own, most) : most
+      const size: Size = [across, fit(h, ROW + GAP, 1, MOST_ROWS)]
       if (size[0] === drag.size[0] && size[1] === drag.size[1]) return
       const { key } = drag
       return rearrange(() => {
@@ -160,7 +225,7 @@
       return carry(at)
     }
     // Their places in the page, not where they are on their way there.
-    const to = slots().findIndex((s) => at.x >= s.offsetLeft && at.x < s.offsetLeft + s.offsetWidth && at.y >= s.offsetTop && at.y < s.offsetTop + s.offsetHeight)
+    const to = slots().findIndex((s) => at.x >= s.offsetLeft && at.x < s.offsetLeft + s.offsetWidth)
     const under = keys[to] ?? ''
     if (under && under !== drag.key && under !== over) {
       const next = moved(drag.key, to)
@@ -172,12 +237,14 @@
   /** Keep the card under the pointer, wherever its place is now. */
   function carry(at: { x: number; y: number }) {
     const slot = drag && slotOf(drag.key)
-    if (drag && slot) drag.by = { x: at.x - drag.x - slot.offsetLeft, y: at.y - drag.y - slot.offsetTop }
+    // Along the row, on a phone: above and below it there is nothing to see it in.
+    if (drag && slot) drag.by = { x: at.x - drag.x - slot.offsetLeft, y: isMobile ? 0 : at.y - drag.y - slot.offsetTop }
   }
   /** Past the least and the most it gives way a little, as a spring would. */
   const stretch = (n: number, least: number, most: number) => (n < least ? least - (least - n) ** 0.7 : n > most ? most + (n - most) ** 0.7 : n)
   function letGo(keep: boolean) {
     if (!drag) return
+    bookDrag.held = false
     const { key, on, size, by } = drag
     if (on) {
       dropped = true
@@ -243,17 +310,23 @@
 
 <svelte:window onpointermove={follow} onpointerup={() => letGo(true)} onpointercancel={() => letGo(false)} onkeydown={onEscape} />
 
+<div class="holder">
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events (it only stops the click at the end of a drag) -->
 <div
   class="widgets"
   class:several={cards.length > 1}
   class:arranging
+  class:turning
+  style:--turn="{animDuration(TURN)}ms"
   class:dragging={drag?.on && !drag.size}
   class:sizing={drag?.size}
   style:--columns={columns}
+  style:--wide="{WIDE * 100}%"
+  style:--slim="{SLIM * 100}%"
   bind:this={grid}
   bind:clientWidth={width}
   {onclickcapture}
+  onscroll={() => (at = Math.round((grid!.scrollLeft / Math.max(1, grid!.scrollWidth - grid!.clientWidth)) * (cards.length - 1)))}
 >
   {#each cards as { key, name, icon, view, app, added } (key)}
     {@const [w, h] = shownSize(key)}
@@ -289,8 +362,8 @@
         {/if}
       </div>
       {#if arranging}
-        <button class="handle" aria-label="{t('arrange.move')}: {name}" title={t('arrange.move')} onpointerdown={(e) => hold(e, key)} onkeydown={(e) => onkey(e, key)}><Icon name="grip" size={18} /></button>
-        <button class="remove" aria-label="{t('lib.hide')}: {name}" title={t('lib.hide')} onclick={() => hide(key)}><Icon name="minus" size={16} /></button>
+        <button class="handle" transition:fade={{ duration: animDuration(200) }} aria-label="{t('arrange.move')}: {name}" title={t('arrange.move')} onpointerdown={(e) => hold(e, key)} onkeydown={(e) => onkey(e, key)}><Icon name="grip" size={18} /></button>
+        <button class="remove" transition:fade={{ duration: animDuration(200) }} aria-label="{t('lib.hide')}: {name}" title={t('lib.hide')} onclick={() => hide(key)}><Icon name="minus" size={16} /></button>
       {/if}
       <!-- For the pointer; the sizes are in the menu too. -->
       <span class="corner" title={t('arrange.resize')} aria-hidden="true" onpointerdown={(e) => hold(e, key, true)}></span>
@@ -309,17 +382,27 @@
   {/each}
 </div>
 
+<!-- Below the cards, whose grips and corners take the finger, there is room to swipe the row along: the row's own, under this. -->
+{#if isMobile && arranging && cards.length > 1}
+  <div class="rail" aria-hidden="true" transition:fold>{#each cards as { key }, i (key)}<i class:on={i === at}></i>{/each}</div>
+{/if}
+</div>
+
 {#if arranging}
-  <div class="tray">
+  <div class="tray" transition:fold>
     {#if others.length}<span class="hint">{t('arrange.add')}</span>{/if}
     {#each others as w (w.key)}
       <button class="add" title={w.note} aria-label="{t('arrange.add')}: {w.name}" onclick={() => add(w.key)}><Icon name={w.icon} size={16} /> {w.name} <Icon name="plus" size={14} /></button>
     {/each}
-    <button class="done" onclick={() => (arranging = false)}>{t('edit.done')}</button>
+    <span class="end">
+      <button class="cancel" aria-label={t('ui.cancel')} title={t('ui.cancel')} onclick={cancel}><Icon name="close" size={18} /></button>
+      <button class="done" onclick={() => (arranging = false)}>{t('edit.done')}</button>
+    </span>
   </div>
 {/if}
 
 <style>
+  .holder { position: relative; display: flow-root; }
   .widgets {
     position: relative; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-auto-rows: 80px;
     gap: 13px; margin-bottom: 1.1rem;
@@ -356,6 +439,10 @@
   :global(html.mobile) .several > .slim { flex-basis: 60%; }
   :global(html.mobile) .widgets:not(.arranging) .corner { display: none; }
 
+  /* As arranging begins and ends. Not at other times: moving and growing measure where things are (see `rearrange`). */
+  .turning, .turning > .slot { transition: padding var(--turn) ease, margin var(--turn) ease, flex-basis var(--turn) ease; }
+  .turning .card { transition: padding var(--turn) ease, background-color var(--turn) ease, outline-color var(--turn) ease; }
+
   /* Arranging: the whole card is held, on a phone just its left end, so that the page can still be scrolled. */
   .arranging { min-height: 80px; }
   .arranging .card { padding: 0 26px; background: color-mix(in srgb, var(--fg) 6%, transparent); outline: 1.5px dashed color-mix(in srgb, var(--fg) 18%, transparent); outline-offset: -1px; }
@@ -367,13 +454,26 @@
   .remove { top: 50%; right: 6px; width: 26px; height: 26px; border-radius: 50%; translate: 0 -50%; color: var(--fg); background: color-mix(in srgb, var(--fg) 14%, var(--bg)); }
   .remove:hover { background: color-mix(in srgb, var(--fg) 24%, var(--bg)); }
   :is(.dragging, .sizing) .remove { visibility: hidden; }
-  :global(html.mobile) .arranging { flex-direction: column; overflow: visible; }
-  :global(html.mobile) .arranging > .slot { flex: none; width: 100%; }
-  :global(html.mobile) .arranging > .slim { width: 60%; }
+  :global(html.mobile) .arranging { overflow-x: auto; scrollbar-width: none; scroll-snap-type: none; }
+  :global(html.mobile) .arranging > .slot { flex: 0 0 var(--wide); }
+  :global(html.mobile) .arranging > .slim { flex-basis: var(--slim); }
+  :global(html.mobile) .arranging { padding-bottom: 48px; margin-bottom: 0.7rem; }
+  /* Room below the row for a card that is being made higher, and for the shadow. */
+  :global(html.mobile) :is(.sizing, .dragging) { padding-bottom: 108px; margin-bottom: calc(0.7rem - 60px); }
+  .rail {
+    position: absolute; inset: auto 0 0.7rem; display: flex; align-items: center; justify-content: center; gap: 7px; height: 38px; border-radius: 12px;
+    background: color-mix(in srgb, var(--fg) 5%, transparent); pointer-events: none;
+  }
+  .rail i { width: 6px; height: 6px; border-radius: 50%; background: color-mix(in srgb, var(--fg) 28%, transparent); transition: background 140ms ease; }
+  .rail .on { background: var(--fg); }
   :global(html.mobile) .corner { width: 34px; height: 34px; }
   :global(html.mobile) .handle { right: auto; width: 44px; }
-  :global(html.mobile) .remove { width: 34px; height: 34px; right: 4px; }
+  /* In the corner, off the words. */
+  :global(html.mobile) .remove { width: 30px; height: 30px; top: 5px; right: 5px; translate: none; }
+  :global(html.mobile) .arranging .card { padding-right: 6px; }
+  :global(html.mobile) .none { gap: 0.6rem; padding: 0 1.6rem 0 0.7rem; }
   .none { display: flex; align-items: center; gap: 0.85rem; min-width: 0; padding: 0 2.6rem 0 1.2rem; color: var(--muted); font-size: 0.95rem; }
+  .none span, .none small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .none small { display: block; margin-top: 0.15rem; font-size: 0.8rem; }
 
   .tray { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 1.3rem; }
@@ -381,5 +481,9 @@
   .add { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.35rem 0.8rem; border: none; border-radius: 999px; color: var(--fg); font-size: 0.85rem; background: color-mix(in srgb, var(--fg) 7%, transparent); }
   .add:hover { background: color-mix(in srgb, var(--fg) 13%, transparent); }
   .add > :global(svg) { color: var(--muted); }
-  .done { margin-left: auto; padding: 0.35rem 1.1rem; border: none; border-radius: 999px; font-size: 0.85rem; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  .end { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
+  .cancel { display: grid; place-items: center; width: 34px; height: 34px; min-height: 0; padding: 0; border: none; border-radius: 50%; color: var(--muted); background: color-mix(in srgb, var(--fg) 7%, transparent); }
+  .cancel:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 13%, transparent); }
+  :global(html.mobile) .cancel { width: 40px; height: 40px; }
+  .done { padding: 0.35rem 1.1rem; border: none; border-radius: 999px; font-size: 0.85rem; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 </style>
