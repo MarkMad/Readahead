@@ -1,6 +1,7 @@
 import type { FoliateRelocate, FoliateView } from '../formats/foliate'
 import { settings } from '../settings/settings.svelte'
 import { pageSeconds, scrollSpeed } from './autoPace'
+import { scrolls } from './pageinfo'
 import { wordCount } from './textIndex'
 
 /**
@@ -45,8 +46,6 @@ export function createAutoScroll(opts: {
     counted.set(doc, n)
     return n
   }
-
-  const scrolls = (v: FoliateView) => (v.isFixedLayout ? v.renderer.hasAttribute('scroll') : !!v.renderer.scrolled)
 
   /** The scrolling text: where it is, where its end is, and how to move it. Null if the book has pages. */
   function scroller(v: FoliateView) {

@@ -29,6 +29,7 @@ each with a list.
 - Look around the book while it is read aloud: the page no longer jumps back at every sentence, and "Back to the narration"
   in the player takes you to the line being read, also from another chapter.
 - Reading aloud on a phone could go on to the next page without turning to it.
+- Scrolling back in a PDF on a phone or tablet no longer adds or removes a bookmark.
 
 ## 0.19.0 — 2026-12-26
 

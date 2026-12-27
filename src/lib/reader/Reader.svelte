@@ -7,7 +7,7 @@
   import '../../../vendor/foliate-js/view.js'
   import { Overlayer } from '../../../vendor/foliate-js/overlayer.js'
   import type { FoliateView, FoliateRelocate, PageInfo, TocItem } from '../formats/foliate'
-  import { ScreenPages, pageInfoFrom } from './pageinfo'
+  import { ScreenPages, pageInfoFrom, scrolls } from './pageinfo'
   import { createReadingLeft } from './readingLeft.svelte'
   import PageFooter from './PageFooter.svelte'
   import { onText, sleep, toWindowPoint } from './domGeom'
@@ -182,8 +182,8 @@
   // Pull the page down with one finger to bookmark it, or to remove its bookmark (phones).
   const pullMark = createPullBookmark({
     canPull(doc: Document): boolean {
-      const r = view?.renderer
-      if (!r || r.scrolled || selCtrl.handles || drawer || tocOpen || zoomCtrl.isZoomed) return false
+      // Where the book scrolls, pulling down is scrolling back.
+      if (!view || scrolls(view) || selCtrl.handles || drawer || tocOpen || zoomCtrl.isZoomed) return false
       if (doc.getSelection()?.isCollapsed === false || (globalThis.visualViewport?.scale ?? 1) > 1) return false
       // In vertical writing, pages turn with a vertical swipe.
       return !doc.body || !getComputedStyle(doc.body).writingMode.startsWith('vertical')

@@ -1,4 +1,4 @@
-import type { FoliateRelocate, PageInfo } from '../formats/foliate'
+import type { FoliateRelocate, FoliateView, PageInfo } from '../formats/foliate'
 
 /**
  * Screen-counted pages, the approach Readest uses with "stable page numbers"
@@ -177,6 +177,11 @@ export function pageInfoFrom(
   const chapterScreens = renderer.pages - 2
   screens.record(spine, chapterScreens)
   return screens.pageAt(spine, renderer.page - 1, renderer.atEnd ?? false)
+}
+
+/** The book is one long page to scroll, not pages to turn. Fixed pages (PDFs, comics) have no `scrolled`, only an attribute. */
+export function scrolls(v: FoliateView): boolean {
+  return v.isFixedLayout ? v.renderer.hasAttribute('scroll') : !!v.renderer.scrolled
 }
 
 /** "12 / 340" style label; `current` is zero-based. */
