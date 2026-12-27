@@ -62,6 +62,22 @@ export function orderWidgets(keys: string[]) {
   updateSettings({ widgetOrder: [...keys, ...settings.widgetOrder.filter((k) => !keys.includes(k))] })
 }
 
+// ---- Their size, in columns and rows of the grid they are in
+
+export type Size = [columns: number, rows: number]
+export const LEAST_COLUMNS = 2
+export const MOST_ROWS = 3
+const USUAL: Size = [4, 1]
+export const sizeOf = (key: string): Size => settings.widgetSizes[key] ?? USUAL
+export const resizeWidget = (key: string, size: Size) => updateSettings({ widgetSizes: { ...settings.widgetSizes, [key]: size } })
+/** The ones to choose by name; any other comes from dragging the corner. */
+export const SIZES = [
+  { name: 'arrange.small', size: [2, 1] },
+  { name: 'arrange.medium', size: USUAL },
+  { name: 'arrange.large', size: [4, 2] },
+  { name: 'arrange.wide', size: [8, 2] },
+] as const
+
 // ---- What was on them last, so the page does not jump at every start while the plugins get ready
 
 const kept = keeper<{ name: string; icon: string; view: WidgetView }>('plugin-widgets')

@@ -17,7 +17,7 @@ each with a list.
   went. The button is in the library. They sync, save as JSON or CSV, and can be hidden, deleted or turned off.
 - A book's page shows its own statistics, with about how long is left to read.
 - Widgets at the top of the library: today's reading, your streak, a heatmap, a passage you highlighted, a book you haven't
-  started. Add, drag and hide them there, together with the ones plugins add.
+  started. Drag them into order, resize them by the corner, add and hide them there, together with the ones plugins add.
 - Share your statistics as a picture or a short animated video, in the same styles and sizes as quote cards.
 
 ## 0.19.0 — 2026-12-26

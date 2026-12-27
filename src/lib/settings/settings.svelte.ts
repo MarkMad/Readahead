@@ -77,6 +77,8 @@ export interface ReaderSettings {
   widgetOrder: string[]
   widgetsHidden: string[]
   widgetsAdded: string[]
+  /** How many columns and rows each takes, once it was changed (widgets.ts, sizeOf). */
+  widgetSizes: Record<string, [number, number]>
   /** A computer: a book opens in a window of its own, and the library stays in its window. */
   bookWindows: boolean
   /** Books open in tabs, and can be side by side (lib/tabs). */
@@ -375,6 +377,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   widgetOrder: [],
   widgetsHidden: [],
   widgetsAdded: [],
+  widgetSizes: {},
   bookWindows: false,
   tabs: false,
   pageTurn: 'normal',
@@ -457,6 +460,8 @@ function load(): ReaderSettings {
     if (typeof saved.showContinue === 'boolean') s.showContinue = saved.showContinue
     for (const on of ['stats', 'statsShown'] as const) if (typeof saved[on] === 'boolean') s[on] = saved[on]!
     for (const list of ['widgetOrder', 'widgetsHidden', 'widgetsAdded', 'statsCardsHidden', 'statsHiddenBooks'] as const) if (Array.isArray(saved[list])) s[list] = saved[list].filter((k) => typeof k === 'string')
+    if (saved.widgetSizes && typeof saved.widgetSizes === 'object')
+      s.widgetSizes = Object.fromEntries(Object.entries(saved.widgetSizes).filter(([, x]) => Array.isArray(x) && x.length === 2 && x.every((n) => Number.isInteger(n) && n > 0 && n < 100)))
     if (typeof saved.bookWindows === 'boolean') s.bookWindows = saved.bookWindows
     if (typeof saved.tabs === 'boolean') s.tabs = saved.tabs
     if (typeof saved.animations === 'boolean') s.animations = saved.animations

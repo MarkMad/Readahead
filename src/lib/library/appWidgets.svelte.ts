@@ -23,7 +23,8 @@ export interface Ways {
 export interface AppView extends Omit<WidgetView, 'bars'> {
   /** `tip`: what is said under the pointer, in place of the label and the value. */
   bars: { value: number; label: string; tip?: string }[]
-  /** Weeks of days, each 0 to 4 for how much was read on it, or null for a day still to come. */
+  /** A year of weeks of days, of which the last ones are shown that fit. Each day is 0 to 4 for how much was read on
+   *  it, or null if it is still to come. */
   weeks?: (number | null)[][]
 }
 interface AppWidget {
@@ -84,6 +85,14 @@ const unread = (books: Book[]) => books.filter((b) => !b.lastReadAt && !isFinish
 
 const APP_WIDGETS: AppWidget[] = [
   {
+    key: CONTINUE, name: 'lib.continueReading', about: 'chip.continueAbout', icon: 'play',
+    view: (books) => {
+      const book = currentBook(books)
+      return book ? { ...EMPTY, book: book.id, title: book.title, progress: book.progress, buttons: [{ name: t('page.continue'), icon: 'play', run: 0 }] } : null
+    },
+    run: (_, books, go) => go.open(currentBook(books)!),
+  },
+  {
     key: 'today', name: 'chip.today', about: 'chip.todayAbout', icon: 'stats', hue: '#338ced', stats: true,
     view: () => {
       if (!sessions.length) return null
@@ -124,7 +133,7 @@ const APP_WIDGETS: AppWidget[] = [
         ...EMPTY,
         title: duration(days.reduce((sum, d) => sum + d.seconds, 0)),
         text: `${number(days.length)} ${t('stats.days', { n: days.length })}`,
-        weeks: weeksOf(plusDays(thisDay, -7 * 20), thisDay).slice(-20).map((week) => week.map((d) => (d ? level(read(d)) : null))),
+        weeks: weeksOf(from, thisDay).map((week) => week.map((d) => (d ? level(read(d)) : null))),
         open: 0,
       }
     },
@@ -170,16 +179,15 @@ export interface HomeWidget {
 export const allWidgets = (): HomeWidget[] =>
   inOrder(
     [
-      { key: CONTINUE, name: t('lib.continueReading'), note: t('chip.continueAbout'), icon: 'play' as IconName },
       ...APP_WIDGETS.filter((w) => !w.stats || settings.statsShown).map((app) => ({ key: app.key, name: t(app.name), note: t(app.about), icon: app.icon, app })),
       ...plugins.widgets.map((added) => ({ key: widgetKey(added), name: added.name, note: added.from, icon: iconOf(added), added })),
     ],
     (w: HomeWidget) => w.key,
   )
 
-/** What is on one now, or null if it has nothing to show. Continue reading draws itself: it has just its book. */
+/** What is on one now, or null if it has nothing to show. */
 export const viewOf = (w: HomeWidget, books: Book[]): AppView | null =>
-  w.added ? (plugins.views[w.key] ?? null) : w.app ? w.app.view(books) : currentBook(books) ? EMPTY : null
+  w.added ? (plugins.views[w.key] ?? null) : w.app!.view(books)
 
 /** The ones to show now. */
 export const homeWidgets = (books: Book[]) =>

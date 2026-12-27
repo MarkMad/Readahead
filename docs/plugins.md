@@ -73,8 +73,10 @@ would take a moment to appear and move the books down at every start. This way w
 
 The app's own widgets (`library/appWidgets.svelte.ts`) are in the same list and drawn by the same card: Continue reading,
 today, streak, the last 12 months, a highlight, and a book not started. The last four wait to be added; a plugin's is there
-until it is hidden. The reader drags them into order, adds and hides them on the library's page (`HomeWidgets.svelte`,
-from the button beside the search, or a widget's own menu) or in the settings (`WidgetList.svelte`).
+until it is hidden. On the library's page (`HomeWidgets.svelte`) the reader drags them into order, resizes them by the corner
+or from the menu of each (right click, or hold), hides them, and adds others from the button beside the search. The settings have a list too
+(`WidgetList.svelte`). A widget has columns and rows (`sizeOf`): with more than one row its chart, text and cover are larger,
+and a narrow one leaves out its chart and buttons. A plugin does not choose or know the size.
 
 ## Signs
 
