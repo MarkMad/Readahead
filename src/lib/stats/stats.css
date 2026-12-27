@@ -3,13 +3,6 @@
    change anything here. docs/stats.md lists the classes, variables and data attributes; keep the names. */
 
 .rh-stats {
-  /* The shades of the heatmaps, from nothing to the most, and the one colour they are made of. */
-  --rh-stats-hue: var(--accent);
-  --rh-stats-level-0: color-mix(in oklab, var(--fg) 12%, var(--bg));
-  --rh-stats-level-1: color-mix(in oklab, var(--rh-stats-hue) 36%, var(--bg));
-  --rh-stats-level-2: color-mix(in oklab, var(--rh-stats-hue) 55%, var(--bg));
-  --rh-stats-level-3: color-mix(in oklab, var(--rh-stats-hue) 78%, var(--bg));
-  --rh-stats-level-4: var(--rh-stats-hue);
   --rh-stats-gap: 3px;
   --rh-stats-cell-radius: 3px;
   --rh-stats-card-bg: color-mix(in srgb, var(--fg) 4.5%, transparent);
@@ -23,6 +16,20 @@
 .rh-stats-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; margin-bottom: 0.9rem; }
 .rh-stats-space { flex: 1; }
 .rh-stats-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
+/* A color for each chart, which reads on light and on dark pages; the theme's accent is for what can be pressed. The
+   shades of a heatmap, from nothing to the most, are made of it. */
+.rh-stats-card {
+  --rh-stats-hue: #338ced;
+  --rh-stats-level-0: color-mix(in oklab, var(--fg) 12%, var(--bg));
+  --rh-stats-level-1: color-mix(in oklab, var(--rh-stats-hue) 36%, var(--bg));
+  --rh-stats-level-2: color-mix(in oklab, var(--rh-stats-hue) 55%, var(--bg));
+  --rh-stats-level-3: color-mix(in oklab, var(--rh-stats-hue) 78%, var(--bg));
+  --rh-stats-level-4: var(--rh-stats-hue);
+}
+.rh-stats-card:where([data-card='calendar']) { --rh-stats-hue: #0aac23; }
+.rh-stats-card:where([data-card='clock']) { --rh-stats-hue: #9887ef; }
+.rh-stats-card:where([data-card='books']) { --rh-stats-hue: #00a888; }
+.rh-stats-card:where([data-card='lengths']) { --rh-stats-hue: #e76624; }
 .rh-stats-card { min-width: 0; padding: 1.1rem 1.2rem 1.2rem; border-radius: var(--rh-stats-card-radius); background: var(--rh-stats-card-bg); }
 .rh-stats-card:is([data-card='totals'], [data-card='calendar'], [data-card='books'], [data-card='log']) { grid-column: 1 / -1; }
 .rh-stats-card[data-card='options'] { margin-bottom: 0.9rem; }

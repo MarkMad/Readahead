@@ -74,15 +74,17 @@ Each rule in `stats.css` is as weak as it can be, so the same selector in Settin
 these names: do not rename them.**
 
 ```css
-/* Green heatmaps of round dots, and no records */
-.rh-stats { --rh-stats-hue: #2ea043; --rh-stats-cell-radius: 50%; }
+/* Every chart in the theme's accent, a pink year of round dots, and no records */
+.rh-stats-card { --rh-stats-hue: var(--accent); }
+.rh-stats-card[data-card='calendar'] { --rh-stats-hue: hotpink; --rh-stats-cell-radius: 50%; }
 .rh-stats-card[data-card='records'] { display: none; }
 
 /* Every shade your own, instead of five steps: --rh-stats-heat goes from 0 to 1 */
 .rh-stats-cell[data-tip] { background: hsl(calc(240 - 240 * var(--rh-stats-heat)) 80% 50%); }
 ```
 
-Variables, on `.rh-stats`: `--rh-stats-hue` (the colour of every chart), `--rh-stats-level-0` to `-4`, `--rh-stats-gap`,
+Variables on `.rh-stats-card`: `--rh-stats-hue` (the colour of its chart) and `--rh-stats-level-0` to `-4` (the shades made
+of it). On `.rh-stats`, for the whole page: `--rh-stats-gap`,
 `--rh-stats-cell-radius`, `--rh-stats-card-bg`, `--rh-stats-card-radius`, `--rh-stats-rule`, `--rh-stats-ink`,
 `--rh-stats-quiet`.
 
