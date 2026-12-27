@@ -269,6 +269,9 @@
   // A phone's search is in the title bar.
   /** The open books stay in reach here, as in the reader; a group can bring some back. */
   const barBrand = $derived(isMobile && page === 'library' && (books.length > 0 || folders.length > 0))
+  /** A phone has the statistics and the plugins beside the library's search. In the bar they would leave no room for the
+   *  app's name, or another page's title, so they are there only when there is no search. */
+  const allInBar = $derived(!isMobile || !!pluginView || (page === 'library' && !barBrand))
   const shown = $derived(
     visibleBooks(
       narrowed ? tagged : books.filter((b) => b.folderId === libraryNav.folder),
@@ -766,8 +769,7 @@
     >
       <Icon name="notes" />
     </button>
-    <!-- On a phone it is beside the search, as the plugins are: here it would leave no room for the app's name. -->
-    {#if settings.statsShown && (!barBrand || pluginView)}
+    {#if settings.statsShown && allInBar}
       <button
         class="ghost nav"
         class:on={page === 'stats'}
@@ -782,8 +784,8 @@
     <button class="add-outline" aria-haspopup="menu" onclick={addBooks} title={t('add.title')} aria-label={t('add.title')}>
       <Icon name="plus" size={18} />
     </button>
-    <!-- A phone has them beside the search where there is one; a computer has a button for each, unless there are many. -->
-    {#if isMobile ? !barBrand || pluginView : pagesHere().length > IN_BAR}<PluginMenu bar />{:else if !isMobile}<PluginButton pages />{/if}
+    <!-- A computer has a button for each, unless there are many. -->
+    {#if isMobile ? allInBar : pagesHere().length > IN_BAR}<PluginMenu bar />{:else if !isMobile}<PluginButton pages />{/if}
     <SyncStatus />
     <button
       class="ghost nav"
