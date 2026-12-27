@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { NO_TABS, another, bookIn, close, copy, copyNumber, fill, fit, isGroup, join, mend, move, only, openGroup, openIn, show, showAlone, showBeside, split, step, tabOf, tabsOf } from '../src/lib/tabs/tabList.ts'
+import { NO_TABS, another, bookIn, close, copy, copyNumber, fill, fit, isGroup, join, mend, move, only, openGroup, openIn, pickBeside, show, showAlone, showBeside, split, step, tabOf, tabsOf } from '../src/lib/tabs/tabList.ts'
 
 /** of('aBc|D', 'D'): two panes, a capital for the tab that shows in each, and the active one. */
 const of = (panes, active) => ({
@@ -103,6 +103,14 @@ test('a copy comes right after its tab, or beside it', () => {
   assert.deepEqual(copy(of('Abc|D', 'd'), 'b', 'b~2'), { panes: [{ open: ['a', 'b', 'b~2', 'c'], shown: 'b~2' }, { open: ['d'], shown: 'd' }], active: 'b~2' })
   assert.deepEqual(split(of('A', 'a'), 'a~2', 0), { panes: [{ open: ['a'], shown: 'a' }, { open: ['a~2'], shown: 'a~2' }], active: 'a~2' })
   assert.deepEqual(mend({ panes: [{ open: ['a', 'a~2', 'a~2'], shown: 'a~2' }], active: 'a~2' }), { panes: [{ open: ['a', 'a~2'], shown: 'a~2' }], active: 'a~2' })
+})
+
+test('picked with Alt, a tab comes beside the one in use, unless it is on screen already', () => {
+  assert.deepEqual(pickBeside(of('Abc', 'a'), 'c'), of('Ab|C', 'c'))
+  assert.deepEqual(pickBeside(of('Abc|D', 'a'), 'b'), of('Ac|B|D', 'b'))
+  assert.deepEqual(pickBeside(of('Abc', 'a'), 'a'), of('Abc', 'a'))
+  assert.deepEqual(pickBeside(of('Abc|dE', 'a'), 'e'), of('Abc|dE', 'e'))
+  assert.deepEqual(pickBeside(of('A|B|C|Def', 'd'), 'f'), of('A|B|C|deF', 'f')) // no room for a fifth
 })
 
 test('only one is left of all that are open', () => {

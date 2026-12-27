@@ -23,6 +23,7 @@ each with a list.
 - Your own fonts: Settings → Text → Add font takes TTF, OTF, WOFF and WOFF2 files. They stay on the device you add them on.
 - Share your statistics as a picture or a short animated video, in the same styles and sizes as quote cards.
 - Plugin pages can open in tabs, like books, so you can keep one beside the book you are reading.
+- Alt+click a tab to open it in split view, beside the book you are reading.
 
 ### Fixed
 

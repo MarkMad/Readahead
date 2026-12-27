@@ -206,7 +206,8 @@ function inBar(f: (t: Tabs) => Tabs) {
   // Another book takes over the bar.
   barUp = tabs.now.active !== was
 }
-export const pickTab = (id: string) => inBar((t) => list.show(t, id))
+/** `beside`: in split view with the one in use (Alt+click). */
+export const pickTab = (id: string, beside = false) => inBar((t) => (beside ? list.pickBeside(t, id) : list.show(t, id)))
 /** This one of those on screen is the one in use. `keepBar`: it was picked by its tabs, which stay up. */
 export function activate(id: string, keepBar = false) {
   if (!tabbed() || tabs.now.active === id || !shownIn(tabs.now).includes(id)) return

@@ -143,9 +143,9 @@
 {#snippet name(id: string)}<span>{titleOf(id)}</span>{#if kindOf(id)}<small>{kindOf(id)}</small>{/if}{/snippet}
 
 <!-- A book in a menu: what picking it does, and (`off`) what the cross at its end does. -->
-{#snippet book(id: string, go: () => void, off?: { label: string; run: () => void })}
+{#snippet book(id: string, go: (e: MouseEvent) => void, off?: { label: string; run: () => void })}
   <div class="line">
-    <button role="menuitem" class="go" class:now={id === now.active} title={nameOf(id)} onclick={act(go)}>
+    <button role="menuitem" class="go" class:now={id === now.active} title={nameOf(id)} onclick={(e) => act(() => go(e))()}>
       {@render cover(id)}{@render name(id)}
     </button>
     {#if off}
@@ -187,7 +187,7 @@
         onauxclick={(e) => e.button === 1 && (e.preventDefault(), closeTab(id))}
         onmousedown={(e) => e.button === 1 && e.preventDefault() /* no scrolling with the wheel button */}
       >
-        <button class="name" role="tab" aria-selected={active} title={nameOf(id)} onclick={() => pickTab(id)}>{#if isPage(id)}{@render picture(id, 15)}{/if}{@render name(id)}</button>
+        <button class="name" role="tab" aria-selected={active} title={nameOf(id)} onclick={(e) => pickTab(id, e.altKey)}>{#if isPage(id)}{@render picture(id, 15)}{/if}{@render name(id)}</button>
         <button class="shut" tabindex="-1" aria-label="{t('tab.close')}: {nameOf(id)}" title={t('tab.close')} onclick={() => closeTab(id)}>
           <Icon name="close" size={14} />
         </button>
@@ -221,7 +221,7 @@
       <hr />
     {/if}
     <TabOrder ids={own.open} {pane} {nameOf}>
-      {#snippet line(id)}{@render book(id, () => pickTab(id), { label: t('tab.close'), run: () => closeTab(id) })}{/snippet}
+      {#snippet line(id)}{@render book(id, (e) => pickTab(id, e.altKey), { label: t('tab.close'), run: () => closeTab(id) })}{/snippet}
     </TabOrder>
     <hr />
     {#if groups.length}
