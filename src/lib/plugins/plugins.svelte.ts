@@ -12,6 +12,7 @@ import { addDecoration, decorationCss, refreshDecoration, removeDecoration } fro
 import { hasIcon, type IconName } from '../ui/Icon.svelte'
 import { listElsewhere, listPlugins, framePages, codeOf, foldersHere, fromStore, itemsStamp, missing, pluginsHere, pluginStamp, savePluginSettings, setBusy, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
 import { STORE } from './github'
+import { CHANGED } from '../stats/stats.svelte'
 import { onReading, reading, type Kind } from './reading'
 import { openRealm, type Realm } from './realm'
 import { dropRecording, endRecording, recorder } from './recorder.svelte'
@@ -648,6 +649,9 @@ export function runPlugins(into: HTMLElement): () => void {
     else tellPlugins(payload.kind, { bookId: payload.bookId })
   }))
 
+  // What was read was added to the statistics, or some of them were deleted.
+  keep(listen(CHANGED, () => tellPlugins('stats', null)))
+
   // The same plugin in another window kept something: what this one holds is old.
   keep(listen<{ id: string; from: string }>('plugin-data', ({ payload }) => {
     if (payload.from !== here) runs.get(payload.id)?.realm.tell('data')
@@ -663,6 +667,7 @@ export function runPlugins(into: HTMLElement): () => void {
   keep(listen('plugins-synced', () => {
     void load().catch(console.error)
     for (const run of runs.values()) run.realm.tell('items')
+    tellPlugins('stats', null)
   }))
 
   offs.push(

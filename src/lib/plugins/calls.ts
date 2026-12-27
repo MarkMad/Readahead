@@ -9,6 +9,9 @@ import { toBase64 } from './github'
 import { fits, savePluginSettings, valuesOf, type Plugin } from './plugins'
 import { openBook, reading, removeBookPrompt, showBook, type Kind } from './reading'
 import { dropRecording, pauseRecording, recordingNow, startRecording, takeRecording } from './recorder.svelte'
+import { daysOf } from '../stats/compute'
+import type { Session } from '../stats/session'
+import { listSessions, shownSessions } from '../stats/stats.svelte'
 import type { Sign } from './signs'
 import type { WidgetView } from './widgets'
 
@@ -58,6 +61,7 @@ export const EVENTS: Record<string, string> = {
   highlights: 'highlights:read',
   bookmarks: 'bookmarks:read',
   characters: 'characters:read',
+  stats: 'stats:read',
 }
 
 // ---- Checking what is given
@@ -242,6 +246,15 @@ export function pageCss(css: string): string {
   if (/\\|url\s*\(|src\s*\(|image\s*\(|image-set|@import|@font-face|@namespace/i.test(rules))
     throw new Error('A plugin cannot use url(), @import, @font-face or backslashes in the CSS of a book')
   return rules
+}
+
+/** Sessions of the reader's, of one book or all, that began from `since` on and before `until`. Books they hide are left out. */
+async function sessionsFor(given: unknown): Promise<Session[]> {
+  const { bookId, since, until } = given == null ? {} : record(given, 'What to look for')
+  const time = (v: unknown, what: string, usual: number) => (v == null ? usual : clamp(v, what, -8.64e15, 8.64e15))
+  const [from, to] = [time(since, 'since', -Infinity), time(until, 'until', Infinity)]
+  const book = bookId == null ? null : filled(bookId, 'bookId')
+  return shownSessions(await listSessions()).filter((s) => (book === null || s.bookId === book) && s.startedAt >= from && s.startedAt < to)
 }
 
 const calls: Record<string, Call> = {
@@ -457,6 +470,12 @@ const calls: Record<string, Call> = {
       await deleteBookmark(bookId, place(cfi))
       await wrote('bookmarks', bookId)
     },
+  ],
+
+  'stats.sessions': ['stats:read', (_p, _h, given) => sessionsFor(given)],
+  'stats.days': [
+    'stats:read',
+    async (_p, _h, given) => [...daysOf(await sessionsFor(given)).values()].map(({ day, ...sums }) => ({ date: day, ...sums })),
   ],
 
   'characters.list': ['characters:read', async (_p, _h, id) => (await listCharacters((await bookOf(id)).id)).map(characterFor)],

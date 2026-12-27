@@ -355,6 +355,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     highlights: 'highlights:read',
     bookmarks: 'bookmarks:read',
     characters: 'characters:read',
+    stats: 'stats:read',
   }
 
   /** Keep `value` to be called back, tell the app about it, and give back a way to take it off again. */
@@ -595,6 +596,10 @@ function run({ manifest, granted, app, settings, look, code }, port) {
       list: (bookId) => call('characters.list', bookId),
       save: (bookId, character) => call('characters.save', bookId, character),
       remove: (bookId, id) => call('characters.remove', bookId, id),
+    },
+    stats: {
+      sessions: (which) => call('stats.sessions', which ?? null),
+      days: (which) => call('stats.days', which ?? null),
     },
 
     reader: {

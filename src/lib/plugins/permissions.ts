@@ -15,6 +15,7 @@ const WORDS: Record<string, [IconName, Key]> = {
   'bookmarks:write': ['bookmark', 'plug.bookmarksWrite'],
   'characters:read': ['person', 'plug.charactersRead'],
   'characters:write': ['person', 'plug.charactersWrite'],
+  'stats:read': ['stats', 'plug.statsRead'],
   'fs:folder': ['folder', 'plug.fsFolder'],
   microphone: ['mic', 'plug.microphone'],
 }
