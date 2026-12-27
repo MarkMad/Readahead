@@ -5,5 +5,8 @@
 	<!-- Said by the system when a plugin that records, such as voice notes, first does. -->
 	<key>NSMicrophoneUsageDescription</key>
 	<string>To record voice notes, when you press record.</string>
+	<!-- Said by the system when the app first reaches a server at home: an online catalog, or WebDAV. -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>To open catalogs and sync with servers on your own network.</string>
 </dict>
 </plist>

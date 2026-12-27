@@ -95,10 +95,11 @@ export async function saveCatalog(name: string, address: string, signIn: SignIn,
   if ([...BUILTIN, ...catalogs.custom].some((c) => c.url === url.href && c.url !== editing?.url)) {
     throw new Error(t('cat.listed'))
   }
-  await invoke('add_catalog', { url: url.href, name: name.trim() || url.host })
   // One typed in the address counts when the fields are empty.
   const { user, password } = !signIn.user && split.user ? split : signIn
+  // Before the catalog itself: if a computer has nowhere to keep a password, nothing is half added.
   await invoke('set_catalog_sign_in', { url: url.href, user, password, from: editing?.url ?? null })
+  await invoke('add_catalog', { url: url.href, name: name.trim() || url.host })
   // The address is what tells catalogs apart: under a new one, the old entry goes.
   if (editing && editing.url !== url.href) await invoke('remove_catalog', { url: editing.url })
   await loadCatalogs()

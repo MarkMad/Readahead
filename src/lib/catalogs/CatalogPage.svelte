@@ -275,7 +275,10 @@
   {/if}
 </section>
 
-{#if editing}<CatalogDialog editing={editing === true ? undefined : editing} {signingIn} onDone={done} />{/if}
+{#if editing}
+  <!-- A new one each time: opened again while it closes, it would still have what was typed before. -->
+  {#key editing}<CatalogDialog editing={editing === true ? undefined : editing} {signingIn} onDone={done} />{/key}
+{/if}
 
 <style>
   .catalogs { max-width: 760px; margin: 0 auto; }
@@ -306,6 +309,7 @@
     display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; padding: 0.75rem; border: none;
     border-radius: 12px; font-weight: 600; color: var(--fg); background: color-mix(in srgb, var(--fg) 9%, transparent);
   }
+  .own + .own { margin-top: 0.5rem; }
   .own:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 14%, transparent); }
   .own :global(svg) { color: var(--accent); }
   .note { color: var(--muted); text-align: center; overflow-wrap: anywhere; }

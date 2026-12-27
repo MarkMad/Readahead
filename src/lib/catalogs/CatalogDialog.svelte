@@ -37,11 +37,11 @@
 </script>
 
 <Dialog
-  title={editing ? t('cat.editTitle') : t('cat.addTitle')}
+  title={signingIn ? t('cat.signIn') : editing ? t('cat.editTitle') : t('cat.addTitle')}
   compact
   width={400}
   onClose={() => onDone()}
-  action={{ label: editing ? t('ui.save') : t('cat.add'), run: add }}
+  action={{ label: signingIn ? t('cat.signIn') : editing ? t('ui.save') : t('cat.add'), run: add }}
 >
   <form class="fields" onsubmit={(e) => (e.preventDefault(), add())}>
     <!-- svelte-ignore a11y_autofocus -->
