@@ -194,6 +194,15 @@
         "link": "Onglets et vue partagée",
         "about": "Jusqu'à quatre livres à l'écran, et d'autres dans des onglets."
       },
+      "infinite-canvas": {
+        "title": "Liseuse d'ebooks avec toile infinie pour vos notes · Readahead",
+        "description": "Étalez un livre sur une toile sans bords, juste à côté : citations, surlignages, personnages, notes, flèches, dessins et formules. Open source, EPUB et PDF, hors ligne.",
+        "heading": "Une liseuse avec une toile infinie",
+        "lead": "Readahead est une liseuse d'ebooks open source avec une toile sans bords pour chaque livre. Posez-y citations, notes, personnages et dessins, reliez-les par des flèches, et voyez tout le livre d'un coup d'œil.",
+        "alt": "Orgueil et Préjugés ouvert dans Readahead, et à côté une toile avec une citation, une note, une liste et quatre personnages reliés par des lignes",
+        "link": "Toile infinie",
+        "about": "Citations, notes, flèches et dessins sur une page sans bords, à côté du livre."
+      },
       "pdf-to-epub": {
         "title": "Convertir un PDF en EPUB avec OCR, hors ligne · Readahead",
         "description": "Transformez un PDF en EPUB dont le texte s'adapte à l'écran, même un livre scanné. OCR en 11 langues sur votre appareil : aucun envoi, aucune limite, open source.",

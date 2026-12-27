@@ -194,6 +194,15 @@
         "link": "File și ecran împărțit",
         "about": "Până la patru cărți pe ecran, iar altele în file."
       },
+      "infinite-canvas": {
+        "title": "Cititor de cărți cu planșă infinită pentru notițe · Readahead",
+        "description": "Așază o carte pe o planșă fără margini, chiar lângă ea: citate, evidențieri, personaje, notițe, săgeți, desene și formule. Open source, EPUB și PDF, fără internet.",
+        "heading": "Un cititor de cărți cu planșă infinită",
+        "lead": "Readahead este un cititor de cărți electronice open source cu o planșă fără margini pentru fiecare carte. Așază citate, notițe, personaje și desene, leagă-le cu săgeți și vezi toată cartea dintr-o privire.",
+        "alt": "Mândrie și prejudecată deschisă în Readahead, iar lângă ea o planșă cu un citat, o notiță, o listă și patru personaje legate prin linii",
+        "link": "Planșă infinită",
+        "about": "Citate, notițe, săgeți și desene pe o pagină fără margini, lângă carte."
+      },
       "pdf-to-epub": {
         "title": "Din PDF în EPUB cu OCR, open source și offline · Readahead",
         "description": "Transformă un PDF într-un EPUB cu text care se așază pe ecran, chiar și o carte scanată. OCR în 11 limbi, pe dispozitivul tău: fără încărcare, fără limite, open source.",

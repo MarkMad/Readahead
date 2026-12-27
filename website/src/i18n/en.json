@@ -192,6 +192,15 @@
         "link": "Tabs and split view",
         "about": "Up to four books on the screen, and more in tabs."
       },
+      "infinite-canvas": {
+        "title": "Ebook reader with an infinite canvas for notes · Readahead",
+        "description": "Map out a book on an endless canvas beside it: quotes, highlights, characters, sticky notes, arrows, drawings and math. Open source, for EPUB and PDF, offline.",
+        "heading": "An ebook reader with an infinite canvas",
+        "lead": "Readahead is an open source ebook reader with an endless canvas for every book. Lay out quotes, notes, characters and drawings, join them with arrows, and see the whole book at a glance.",
+        "alt": "Pride and Prejudice open in Readahead, and beside it a canvas with a quote, a sticky note, a checklist and four characters joined by lines",
+        "link": "Infinite canvas",
+        "about": "Quotes, notes, arrows and drawings on an endless page beside the book."
+      },
       "pdf-to-epub": {
         "title": "PDF to EPUB converter with OCR, open source and offline · Readahead",
         "description": "Turn a PDF into an EPUB with text that flows, scanned books too. Text recognition in 11 languages, on your own device: no upload, no page limit, open source.",
