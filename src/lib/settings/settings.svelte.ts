@@ -17,6 +17,8 @@ export interface CustomColors { bg: string; fg: string; accent: string }
 export type FontName =
   | 'book' | 'serif' | 'sans' | 'mono'
   | 'literata' | 'source-serif' | 'lora' | 'atkinson' | 'opendyslexic'
+  /** One the reader added, by its family (ownFonts.svelte.ts). */
+  | `own:${string}`
 export type LayoutName = 'scroll' | 'single' | 'double'
 export type AlignName = 'book' | 'left' | 'justify'
 export type HighlightStyleName = 'highlight' | 'underline' | 'squiggly'
@@ -450,7 +452,7 @@ function load(): ReaderSettings {
     if (typeof saved.bookCss === 'string') s.bookCss = saved.bookCss.slice(0, MAX_CSS)
     if (typeof saved.appCss === 'string') s.appCss = saved.appCss.slice(0, MAX_CSS)
     if (APP_ICONS.includes(saved.appIcon!)) s.appIcon = saved.appIcon!
-    if (FONTS.some((f) => f.id === saved.font)) s.font = saved.font!
+    if (FONTS.some((f) => f.id === saved.font) || (typeof saved.font === 'string' && /^own:.{1,60}$/u.test(saved.font))) s.font = saved.font!
     if (LAYOUTS.some((l) => l.id === saved.layout)) s.layout = saved.layout!
     if (typeof saved.fontSize === 'number') s.fontSize = clampSize(saved.fontSize)
     // Margins saved before the reader ever chose one are just the old default: a phone starts from the minimum.

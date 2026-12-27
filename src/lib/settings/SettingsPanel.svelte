@@ -35,6 +35,7 @@
     type ThemeName,
     DETAILS_TO_FILE,
   } from './settings.svelte'
+  import { addFonts, fontOf, ownFonts, removeFont } from './ownFonts.svelte'
   import Icon, { type IconName } from '../ui/Icon.svelte'
   import StopSlider from './StopSlider.svelte'
   import PillSelect from '../ui/PillSelect.svelte'
@@ -124,6 +125,15 @@
   // svelte-ignore state_referenced_locally (a panel never changes its placement)
   let tab = $state<Tab>(lastTab[placement])
   let aboutOpen = $state(false)
+
+  let fontPicker = $state<HTMLInputElement>()!
+  let badFonts = $state<string[]>([])
+  const ownFont = $derived(ownFonts().find((f) => f.id === settings.font))
+  async function fontsPicked() {
+    const picked = [...(fontPicker.files ?? [])]
+    fontPicker.value = ''
+    if (picked.length) badFonts = await addFonts(picked)
+  }
   const current = $derived(tabs.find((t) => t.id === tab) ?? tabs[0]!)
   const active = $derived(current.id)
   $effect(() => {
@@ -614,7 +624,7 @@
     <section>
       <h3>{t('set.font')}</h3>
       <div class="fonts">
-        {#each FONTS as f}
+        {#each [...FONTS, ...ownFonts()] as f (f.id)}
           <button
             class="font"
             class:active={settings.font === f.id}
@@ -625,7 +635,17 @@
             {f.label}
           </button>
         {/each}
+        <button class="font add" title={t('font.addAbout')} onclick={() => fontPicker.click()}><Icon name="plus" size={14} />{t('font.add')}</button>
       </div>
+      <!-- A phone's file list hides files whose kind it does not know, so there it shows them all. -->
+      <input bind:this={fontPicker} type="file" multiple accept={isMobile ? undefined : '.ttf,.otf,.woff,.woff2'} onchange={fontsPicked} hidden />
+      {#each badFonts as bad}<p class="note bad" role="alert">{bad}</p>{/each}
+      {#if ownFont}
+        <p class="note own">
+          {#if !ownFont.whole}{t('font.imitated')}{/if}
+          <button onclick={() => removeFont(ownFont.id)}>{t('font.remove', { name: ownFont.label })}</button>
+        </p>
+      {/if}
 
       <div class="size">
         <button
@@ -967,6 +987,10 @@
   }
   .font:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
   .font.active { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+  .panel .font.add { gap: 0.35rem; color: var(--muted); background: transparent; border: 1px dashed color-mix(in srgb, var(--muted) 45%, transparent); }
+  .note.own, .note.bad { margin: 0 0 0.7rem; }
+  .note.bad { color: var(--danger); }
+  .note.own button { padding: 0; border: none; background: none; font-size: inherit; color: var(--accent); }
 
   .size { display: flex; align-items: center; gap: 0.5rem; }
   .size button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 8px; flex-shrink: 0; }

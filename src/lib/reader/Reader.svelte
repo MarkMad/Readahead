@@ -36,6 +36,7 @@
   import { pictureAt } from './pictures'
   import type { Picture } from '../ui/picture'
   import { baseLanguage, searchEngines, searchWith, translate } from '../lookup/lookup'
+  import { fontOf } from '../settings/ownFonts.svelte'
   import { remindAbout } from '../settings/reminder'
   import { keepScreenOn, userActive } from '../platform/keepAwake'
   import { createTracker } from '../stats/tracker'
@@ -890,6 +891,8 @@
   // Re-apply whenever a setting changes (the settings panel, or the saved
   // preferences on first load). The book's page counts are stale after that.
   $effect(() => {
+    // A font the reader added comes a moment after the settings, or gets another file.
+    void fontOf(settings.font)?.css
     const s = {
       theme: settings.theme,
       font: settings.font,

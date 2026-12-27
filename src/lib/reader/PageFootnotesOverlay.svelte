@@ -1,7 +1,8 @@
 <script lang="ts">
   import { t } from '../i18n'
   import Icon from '../ui/Icon.svelte'
-  import { FONTS, settings, type marginValues } from '../settings/settings.svelte'
+  import { fontOf } from '../settings/ownFonts.svelte'
+  import { settings, type marginValues } from '../settings/settings.svelte'
   import type { PageFootnote } from './pageFootnotes'
 
   let {
@@ -34,7 +35,7 @@
   style:--fn-max={settings.layout === 'double'
     ? `calc(${margins.maxInlineSize} * 2 - ${margins.gap})`
     : `calc(${margins.maxInlineSize} - ${margins.gap})`}
-  style:font-family={FONTS.find((f) => f.id === settings.font)?.stack ?? 'Georgia, serif'}
+  style:font-family={fontOf(settings.font)?.stack ?? 'Georgia, serif'}
   style:font-size="{notesFont}px"
   aria-label={t('reader.footnote')}
 >

@@ -20,6 +20,7 @@ each with a list.
   started. Drag them where you like, resize them by the corner, add and hide them there, together with the ones plugins add.
 - Read articles from the web: Add → Article from a link keeps a page in your library as a book, with its pictures, so you can
   read it offline, highlight it or listen to it. A link to a PDF or another book works too.
+- Your own fonts: Settings → Text → Add font takes TTF, OTF, WOFF and WOFF2 files. They stay on the device you add them on.
 - Share your statistics as a picture or a short animated video, in the same styles and sizes as quote cards.
 
 ### Fixed

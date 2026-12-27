@@ -1,5 +1,6 @@
-import { FONTS, isDark, type ReaderSettings } from '../settings/settings.svelte'
+import { isDark, type ReaderSettings } from '../settings/settings.svelte'
 import { fontFaceCSS } from '../settings/fonts'
+import { fontOf } from '../settings/ownFonts.svelte'
 
 type TextSettings = Partial<Pick<ReaderSettings, 'lineHeight' | 'paragraphSpacing' | 'indent' | 'align' | 'bookCss'>>
 
@@ -23,10 +24,10 @@ export function bookCSS(
   const accent = root.getPropertyValue('--accent').trim()
   // The Book theme's paper grain (src/style.css), laid over the page colour (foliate copies the body's background to its own page layer, so the body needs it too); empty for every other theme.
   const grain = root.getPropertyValue('--paper-grain').trim()
-  const font = FONTS.find((f) => f.id === s.font)
+  const font = fontOf(s.font)
   const stack = font?.stack
-  // A bundled font is defined inside the page itself, since a book's pages are documents of their own.
-  const faces = font?.bundled ? fontFaceCSS([font.bundled]) : ''
+  // A bundled font, or one the reader added, is defined inside the page itself, since a book's pages are documents of their own.
+  const faces = font?.bundled ? fontFaceCSS([font.bundled]) : (font?.css ?? '')
 
   // EPUBs keep footnote text in <aside> elements that the reader is expected
   // to hide from the page; the footnote panel shows them instead. (@namespace
