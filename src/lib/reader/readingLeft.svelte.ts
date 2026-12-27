@@ -20,6 +20,8 @@ const BYTES_PER_MINUTE = 1600
 /** Letters a byte makes, and how many bytes that guess is worth, until a chapter has been counted. */
 const USUAL_LETTERS = 0.7
 const USUAL_BYTES = 2000
+/** Words a letter makes, until some have been counted. */
+const USUAL_WORDS = 0.175
 
 /** A place in the book: a section, and the letters before it there. */
 interface Place { index: number; at: number }
@@ -69,6 +71,8 @@ export function createReadingLeft(opts: {
   let last: FoliateRelocate | null = null
   /** Letters in the sections that have been open. */
   const counted = new Map<number, number>()
+  /** The words in them, and the letters those are, for the sections counted for the statistics. */
+  const worded = new Map<number, [words: number, letters: number]>()
   /** Sections whose entries have been found in them. */
   const searched = new Set<number>()
   const peeked = new Set<number>()
@@ -300,6 +304,20 @@ export function createReadingLeft(opts: {
         if (read / seconds >= READING.min && read / seconds <= READING.max) readingPace.learn(read, seconds)
       }
       mark = { bytes, time }
+    },
+    /** Where the page begins, and what the text here is made of, for the statistics (stats/tracker.ts). */
+    spot(detail: FoliateRelocate) {
+      for (const { doc, index } of contents()) {
+        if (worded.has(index!)) continue
+        const n = lettersIn(doc)
+        if (n) worded.set(index!, [wordCount((doc.querySelector('.textLayer') ?? doc.body ?? doc.documentElement).textContent ?? ''), n])
+      }
+      let [words, all] = [USUAL_WORDS * USUAL_BYTES, USUAL_BYTES]
+      for (const [n, of] of worded.values()) {
+        words += n
+        all += of
+      }
+      return { bytes: -(detail.time?.total ?? 0) * BYTES_PER_MINUTE, lettersPerByte: lettersPerByte(), wordsPerLetter: words / all }
     },
     /** The time from here on is not spent reading: a voice reads, or the app is out of sight. */
     interrupt: () => void (mark = null),

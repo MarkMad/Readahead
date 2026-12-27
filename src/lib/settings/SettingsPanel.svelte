@@ -41,6 +41,7 @@
   import SyncSection from '../sync/SyncSection.svelte'
   import UpdateSection from '../updates/UpdateSection.svelte'
   import ReminderSection from './ReminderSection.svelte'
+  import StatsSection from '../stats/StatsSection.svelte'
   import AppIconSection from '../appIcon/AppIconSection.svelte'
   import { appIconsHere } from '../appIcon/appIcon.svelte'
   import FooterSection from './FooterSection.svelte'
@@ -82,7 +83,7 @@
   type Section =
     | 'pdf' | 'theme' | 'highlights' | 'css' | 'font' | 'spacing' | 'layout' | 'buttons' | 'margins'
     | 'library' | 'reminder' | 'lookup' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'icon' | 'update' | 'about'
-    | 'language' | 'voices' | 'footer' | 'plugins' | 'tabs' | 'taps' | 'auto'
+    | 'language' | 'voices' | 'footer' | 'plugins' | 'tabs' | 'taps' | 'auto' | 'stats'
   interface TabInfo { id: Tab; label: string; icon: IconName; about?: string; sections: Section[] }
   /** Colours offered for the sentence being read aloud; the picker next to them takes any. */
   const ALOUD_COLORS = ['#ffc400', '#4fb866', '#4a95ee', '#ec5f95', '#ff8a3d', '#9a78e8']
@@ -99,7 +100,7 @@
     { id: 'text', label: t('set.tabText'), icon: 'font', about: t('set.aboutText'), sections: ['font', 'spacing'] },
     { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', about: t('set.aboutPages'), sections: ['layout', 'margins', 'footer', 'auto', 'taps', 'buttons', 'pdf'] },
     { id: 'lookup', label: t('set.tabSelection'), icon: 'search', about: t('set.aboutSelection'), sections: ['lookup'] },
-    { id: 'library', label: t('set.tabLibrary'), icon: 'book', about: t('set.aboutLibrary'), sections: ['library', 'reminder'] },
+    { id: 'library', label: t('set.tabLibrary'), icon: 'book', about: t('set.aboutLibrary'), sections: ['library', 'stats', 'reminder'] },
     ...(voicesHere || hasAndroidEngines
       ? [{ id: 'voices', label: t('set.tabVoices'), icon: 'listen', about: t('set.aboutVoices'), sections: ['voices'] } satisfies TabInfo]
       : []),
@@ -742,6 +743,7 @@
       <p class="note">{t('set.detailsToFileNote')}</p>
     </section>
   {/if}
+  {#if show('stats')}<StatsSection />{/if}
   {#if show('reminder') && reminders}<ReminderSection />{/if}
   {#if show('voices')}<VoicesSection />{/if}
   {#if show('sync')}<SyncSection />{/if}

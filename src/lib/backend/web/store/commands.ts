@@ -6,6 +6,7 @@ import characters from './characters'
 import library from './library'
 import organize from './organize'
 import plugins from './plugins'
+import stats from './stats'
 import sync from './sync/commands'
 
 export interface StorageInfo {
@@ -17,7 +18,7 @@ export interface StorageInfo {
 }
 
 export function handlers(info: StorageInfo): Record<string, Handler> {
-  return { ...library, ...organize, ...catalogs, ...characters, ...plugins, ...sync, storage_info: () => info }
+  return { ...library, ...organize, ...catalogs, ...characters, ...plugins, ...stats, ...sync, storage_info: () => info }
 }
 
 export type { Ctx }

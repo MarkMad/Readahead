@@ -49,6 +49,8 @@
   import { closeExport, exporting } from './exportNotes.svelte'
   import SyncStatus from '../sync/SyncStatus.svelte'
   import NotesPage from './NotesPage.svelte'
+  import StatsPage from '../stats/StatsPage.svelte'
+  import { settings } from '../settings/settings.svelte'
   import { currentBook, isFinished, tileBooks, visibleBooks, type Sort, type Layout } from './libraryView'
   import { remindAbout } from '../settings/reminder'
   import { learn } from '../tabs/tabs.svelte'
@@ -94,7 +96,7 @@
   let {
     onOpen,
     page = $bindable('library'),
-  }: { onOpen: (b: Book, at?: string) => void; page?: 'library' | 'notes' | 'settings' | 'book' | 'catalogs' } = $props()
+  }: { onOpen: (b: Book, at?: string) => void; page?: 'library' | 'notes' | 'settings' | 'book' | 'catalogs' | 'stats' } = $props()
 
   let books = $state<Book[]>([])
   let folders = $state<Folder[]>([])
@@ -130,8 +132,8 @@
   /** The book whose page is open. */
   const viewed = $derived(books.find((b) => b.id === libraryNav.book))
   /** The page a book's page was opened from, where Back goes. */
-  let bookFrom: 'library' | 'notes' = 'library'
-  function view(book: Book, from: 'library' | 'notes' = 'library') {
+  let bookFrom: 'library' | 'notes' | 'stats' = 'library'
+  function view(book: Book, from: typeof bookFrom = 'library') {
     libraryNav.book = book.id
     bookFrom = from
     page = 'book'
@@ -714,6 +716,8 @@
       {t('home.book')}
     {:else if page === 'catalogs'}
       {catalogs.trail.at(-1)?.title ?? t('add.catalogs')}
+    {:else if page === 'stats'}
+      {t('stats.title')}
     {:else}
       {t('home.settings')}
     {/if}
@@ -737,6 +741,18 @@
     >
       <Icon name="notes" />
     </button>
+    {#if settings.statsShown}
+      <button
+        class="ghost nav"
+        class:on={page === 'stats'}
+        aria-pressed={page === 'stats'}
+        aria-label={t('stats.title')}
+        title={t('stats.title')}
+        onclick={() => (page = page === 'stats' ? 'library' : 'stats')}
+      >
+        <Icon name="stats" />
+      </button>
+    {/if}
     <button class="add-outline" aria-haspopup="menu" onclick={addBooks} title={t('add.title')} aria-label={t('add.title')}>
       <Icon name="plus" size={18} />
     </button>
@@ -784,6 +800,8 @@
         />
       {:else if page === 'settings'}
         <SettingsPage />
+      {:else if page === 'stats'}
+        <StatsPage {books} onView={(b) => view(b, 'stats')} {say} />
       {:else if page === 'book'}
         {#if viewed}
           {#key viewed.id}

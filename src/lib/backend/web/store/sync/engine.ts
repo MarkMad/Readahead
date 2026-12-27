@@ -23,6 +23,7 @@ import {
   parseVersion,
 } from './layout'
 import { syncPlugins } from './plugins'
+import { syncStats } from './stats'
 import {
   type BookState, type SyncState, emptyBook as emptyBookState, emptyState, hasLeft, isGone, isRemoved, merge, parseState, same, sameBook, serialize,
 } from './state'
@@ -553,6 +554,10 @@ export async function run(c: Ctx, provider: Provider): Promise<SyncReport> {
 
   // 7. Plugins: a document of their own, which holds up nothing else.
   await syncPlugins(db, provider).catch((e) => problems.push(text(e)))
+
+  // 8. Reading statistics: the same.
+  const left = (id: string) => !!merged.books[id] && hasLeft(merged.books[id])
+  await syncStats(db, provider, left).catch((e) => problems.push(text(e)))
 
   if (problems.length) {
     const more = problems.length > 1 ? ` (and ${problems.length - 1} more problems)` : ''

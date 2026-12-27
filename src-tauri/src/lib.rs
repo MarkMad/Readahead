@@ -18,6 +18,7 @@ mod plugins;
 mod portable;
 #[cfg(desktop)]
 mod ru_g2p;
+mod stats;
 mod sync;
 mod updater;
 #[cfg(desktop)]
@@ -173,6 +174,12 @@ pub fn run() {
             characters::list_characters,
             characters::save_character,
             characters::delete_character,
+            stats::list_sessions,
+            stats::save_session,
+            stats::delete_sessions,
+            stats::clear_sessions,
+            stats::stats_syncs,
+            stats::set_stats_sync,
             organize::list_folders,
             organize::create_folder,
             organize::rename_folder,

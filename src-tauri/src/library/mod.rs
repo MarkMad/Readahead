@@ -319,6 +319,12 @@ impl Library {
             db.execute("DELETE FROM book_tags WHERE book_id = ?1", [id]).map_err(err)?;
             // That it was taken out of sync is still to be told, or its copy would stay stored.
             db.execute("DELETE FROM tombstones WHERE book_id = ?1 AND kind != 'left'", [id]).map_err(err)?;
+            // What was read stays in the statistics, and stays on this device if the book did.
+            db.execute(
+                "UPDATE reading_sessions SET private = 1 WHERE book_id = ?1 AND ?1 IN (SELECT id FROM books WHERE sync_enabled = 0)",
+                [id],
+            )
+            .map_err(err)?;
             db.execute("DELETE FROM books WHERE id = ?1", [id]).map_err(err)?;
             match why {
                 Removal::Everywhere => db.execute(

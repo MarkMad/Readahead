@@ -19,6 +19,7 @@ pub mod layout;
 mod places;
 mod plugins;
 pub mod state;
+mod stats;
 mod store;
 mod webdav;
 
@@ -248,7 +249,7 @@ pub async fn sync_now(lib: State<'_, Library>) -> Result<SyncReport, String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::{engine::run, *};
     use super::layout::{book_file_name, STATE_FILE};
     use crate::library::{now, Removal};
@@ -324,7 +325,7 @@ mod tests {
         }
     }
 
-    pub(super) fn device(name: &str) -> Library {
+    pub(crate) fn device(name: &str) -> Library {
         let root = std::env::temp_dir().join(format!("readahead-sync-test-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         Library::open(root).unwrap()

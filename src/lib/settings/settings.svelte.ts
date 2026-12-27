@@ -64,6 +64,14 @@ export interface ReaderSettings {
   footerLine: FooterLine
   /** Show the "Continue reading" card at the top of the library. */
   showContinue: boolean
+  /** Keep reading statistics (stats/). */
+  stats: boolean
+  /** The statistics have a button in the library. */
+  statsShown: boolean
+  /** The parts of the statistics page that are not shown (stats/stats.svelte.ts, CARDS). */
+  statsCardsHidden: string[]
+  /** Books that are left out of the statistics, by id. */
+  statsHiddenBooks: string[]
   /** The library's widgets (src/lib/plugins/widgets.ts): the order they were put in, and the ones hidden. */
   widgetOrder: string[]
   widgetsHidden: string[]
@@ -358,6 +366,10 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   footerRight: 'pagePercent',
   footerLine: 'off',
   showContinue: true,
+  stats: true,
+  statsShown: true,
+  statsCardsHidden: [],
+  statsHiddenBooks: [],
   widgetOrder: [],
   widgetsHidden: [],
   bookWindows: false,
@@ -440,7 +452,8 @@ function load(): ReaderSettings {
     for (const place of ['footerLeft', 'footerMiddle', 'footerRight'] as const) if (FOOTER_ITEMS.includes(saved[place]!)) s[place] = saved[place]!
     if (FOOTER_LINES.includes(saved.footerLine!)) s.footerLine = saved.footerLine!
     if (typeof saved.showContinue === 'boolean') s.showContinue = saved.showContinue
-    for (const list of ['widgetOrder', 'widgetsHidden'] as const) if (Array.isArray(saved[list])) s[list] = saved[list].filter((k) => typeof k === 'string')
+    for (const on of ['stats', 'statsShown'] as const) if (typeof saved[on] === 'boolean') s[on] = saved[on]!
+    for (const list of ['widgetOrder', 'widgetsHidden', 'statsCardsHidden', 'statsHiddenBooks'] as const) if (Array.isArray(saved[list])) s[list] = saved[list].filter((k) => typeof k === 'string')
     if (typeof saved.bookWindows === 'boolean') s.bookWindows = saved.bookWindows
     if (typeof saved.tabs === 'boolean') s.tabs = saved.tabs
     if (typeof saved.animations === 'boolean') s.animations = saved.animations

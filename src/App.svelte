@@ -49,7 +49,7 @@
   })
 
   // The library's page survives reading a book, so Back from a note lands on the notes again.
-  let libraryPage = $state<'library' | 'notes' | 'settings' | 'book' | 'catalogs'>(reopenSettings() ? 'settings' : 'library')
+  let libraryPage = $state<'library' | 'notes' | 'settings' | 'book' | 'catalogs' | 'stats'>(reopenSettings() ? 'settings' : 'library')
   // What changed, shown once after an update.
   let whatsNew = $state<{ version: string; releases: ReleaseNotes[] } | null>(null)
   // A free public-domain classic being fetched from a `?book=<slug>` link in the web app.

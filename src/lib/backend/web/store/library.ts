@@ -157,6 +157,8 @@ export async function removeBook(c: Ctx, id: string, why: Removal) {
     for (const table of ['highlights', 'bookmarks', 'characters', 'book_tags']) c.db.run(`DELETE FROM ${table} WHERE book_id = ?1`, id)
     // That it was taken out of sync is still to be told, or its copy would stay stored.
     c.db.run("DELETE FROM tombstones WHERE book_id = ?1 AND kind != 'left'", id)
+    // What was read stays in the statistics, and stays on this device if the book did.
+    c.db.run('UPDATE reading_sessions SET private = 1 WHERE book_id = ?1 AND ?1 IN (SELECT id FROM books WHERE sync_enabled = 0)', id)
     c.db.run('DELETE FROM books WHERE id = ?1', id)
     if (why === 'everywhere') c.db.run("INSERT INTO tombstones (book_id, kind, cfi, deleted_at) VALUES (?1, 'book', '', ?2)", id, now())
     if (why === 'this-device') c.db.run('INSERT OR IGNORE INTO excluded (book_id) VALUES (?1)', id)

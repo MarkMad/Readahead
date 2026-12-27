@@ -38,6 +38,8 @@
   import { baseLanguage, searchEngines, searchWith, translate } from '../lookup/lookup'
   import { remindAbout } from '../settings/reminder'
   import { keepScreenOn, userActive } from '../platform/keepAwake'
+  import { createTracker } from '../stats/tracker'
+  import { saveSession } from '../stats/stats.svelte'
   import { screenBrightness } from '../platform/brightness'
   import { bookShown } from './openBook'
   import { bar } from '../ui/barHeight.svelte'
@@ -232,6 +234,29 @@
     if (aloud) left.interrupt()
     else left.stopListening()
   })
+  // The reading statistics: the book is read while it is on show and the one in use, or is read aloud.
+  const tracker = untrack(() => createTracker({ book, save: saveSession }))
+  /** The place the tracker knows of: `settle` may still find a better number for its page. */
+  let tracked: FoliateRelocate | null = null
+  /** The book is up. */
+  let up = $state(false)
+  let hidden = $state(document.hidden)
+  $effect(() => {
+    const how = !up || !settings.stats ? null : aloud ? 'listen' : active && shown && !hidden ? 'read' : null
+    untrack(() => (how ? tracker.resume(how) : tracker.pause()))
+  })
+  onMount(() => {
+    const beat = setInterval(tracker.beat, 30_000)
+    return () => {
+      clearInterval(beat)
+      tracker.pause()
+    }
+  })
+  /** The voice is about to say something. */
+  const onPlace: typeof left.listen = (...said) => {
+    left.listen(...said)
+    tracker.here()
+  }
   /** A narrated book (EPUB 3 media overlays): read it with the synthetic voice instead of its recording. */
   let synthetic = $state(false)
   /** Where the player starts when it opens from selected text; else at the page. */
@@ -754,6 +779,7 @@
     const v = view
     if (!v) return
     page = pageInfoFrom(detail, v.isFixedLayout, v.renderer, screens)
+    if (tracked === detail) tracker.renumbered(page?.current ?? null)
     chapter = detail.tocItem?.label ?? ''
     tocHref = detail.tocItem?.href ?? ''
     here = { cfi: detail.cfi }
@@ -1006,6 +1032,8 @@
       settle(detail)
       if (moved && isReading()) tellPlugins('page', whereNow())
       if (!aloud) left.turned(detail)
+      if (moved) tracker.moved({ ...left.spot(detail), page: page?.current ?? null, flows: !v.isFixedLayout, progress: detail.fraction ?? 0 })
+      tracked = detail
       fnLayout.arrangePage()
       if (selCtrl.handles) selCtrl.placeHandles()
     })
@@ -1051,7 +1079,7 @@
         decoratePage(doc)
         tellPlugins('section', { section: index })
       }
-      doc.addEventListener('pointerdown', () => onActivate?.(), true)
+      doc.addEventListener('pointerdown', () => (onActivate?.(), tracker.here()), true)
       for (const type of ['pointerdown', 'touchstart']) doc.addEventListener(type, auto.grab, { passive: true })
       for (const type of ['pointerup', 'touchend', 'touchcancel', 'wheel']) doc.addEventListener(type, auto.release, { passive: true })
       darkenPage(doc, pdfNow.pdfInvert)
@@ -1158,6 +1186,7 @@
     await v.init({ lastLocation: where, showTextStart: !where })
     bookShown() // the cover that grew over the screen can go
     onShown?.()
+    up = true
     hlCtrl.backfillProgress(v)
     if (v.isConnected) letPluginsIn(v) // unless it was closed while opening
   }
@@ -1292,7 +1321,7 @@
   }
 </script>
 
-<svelte:document onvisibilitychange={() => left.interrupt()} />
+<svelte:document onvisibilitychange={() => (left.interrupt(), (hidden = document.hidden))} />
 <!-- Mouse side buttons (3 = back, 4 = forward) navigate like Alt+Left / Alt+Right. -->
 <svelte:window
   onkeydown={onKey}
@@ -1558,7 +1587,7 @@
           startAt={aloudFrom}
           onClose={() => ((aloud = false), (aloudFrom = null))}
           onSwitch={(from) => ((aloudFrom = from), (synthetic = true))}
-          onPlace={left.listen} wordsAt={left.wordsAt}
+          {onPlace} wordsAt={left.wordsAt}
         />
       {:else}
         <ReadAloud
@@ -1570,7 +1599,7 @@
           startAt={aloudFrom}
           onClose={() => ((aloud = false), (aloudFrom = null))}
           onSwitch={view.mediaOverlay ? (from) => ((aloudFrom = from), (synthetic = false)) : undefined}
-          onPlace={left.listen} wordsAt={left.wordsAt}
+          {onPlace} wordsAt={left.wordsAt}
         />
       {/if}
     </div>

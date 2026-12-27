@@ -64,6 +64,8 @@
     sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     eye: '<path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+    eyeOff: '<path d="M9.9 6a9.3 9.3 0 0 1 2.1-.2c6 0 9.5 6.2 9.5 6.2a17 17 0 0 1-2.6 3.3M6.2 7.5A16.5 16.5 0 0 0 2.5 12S6 18.2 12 18.2a9.6 9.6 0 0 0 4.3-1M4 4l16 16"/>',
+    stats: '<path d="M5 19.5v-5M9.7 19.5V9M14.3 19.5v-7M19 19.5v-15"/>',
     star: '<path d="M12 3.8l2.5 5.100 5.600.8-4.1 4 1 5.600-5-2.700-5 2.700 1-5.600-4.1-4 5.600-.8z"/>',
     cloud: CLOUD,
     // Where a book stands with sync (sync/states.ts): a tick for synced, a dashed cloud while it waits, and a cloud

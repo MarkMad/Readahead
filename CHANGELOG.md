@@ -13,6 +13,8 @@ each with a list.
 
 - Online catalogs with a password: read from your own server, such as Jellyfin (with its OPDS plugin), Calibre-Web or
   Komga. Add its address and your username under Add → Online catalogs. The password stays on your device.
+- Reading statistics: a heatmap of your year and of the hours you read, streaks, your pace, and where in each book the time
+  went. The button is in the library. They sync, save as JSON or CSV, and can be hidden, deleted or turned off.
 
 ## 0.19.0 — 2026-12-26
 
