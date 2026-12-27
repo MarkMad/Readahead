@@ -166,7 +166,8 @@
 
 .rh-stats-tip {
   position: fixed; z-index: 70; width: max-content; max-width: 260px; padding: 0.4rem 0.65rem; border-radius: 9px; pointer-events: none; white-space: pre-line; text-align: center;
-  font-size: 0.8rem; line-height: 1.4; color: var(--bg); background: var(--fg); transform: translate(-50%, calc(-100% - 8px));
+  font-size: 0.8rem; line-height: 1.4; color: var(--fg); background: color-mix(in srgb, var(--fg) 9%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--fg) 16%, transparent); box-shadow: 0 6px 20px rgb(0 0 0 / 0.28); transform: translate(-50%, calc(-100% - 8px));
 }
 .rh-stats-tip::first-line { font-weight: 650; }
 .rh-stats-tip[data-under] { transform: translate(-50%, 8px); }
