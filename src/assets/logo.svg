@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="248 7 1040 1040" width="512" height="512">
+  <defs>
+    <!-- The left half; the right one mirrors it. -->
+    <path id="back" d="M338 236.5Q330 234.5 329 243L279 718Q278.5 724.5 284 726Q526 797 768 892V303L400 254Z"/>
+    <path id="page" d="M404 163.5Q397 161 396 169L334.5 643Q332.5 663 351 671.5Q556 750 768 857V306Q581 220 404 163.5Z"/>
+    <g id="eye">
+      <path d="M427 484C438 430 512 316 622 316C695 316 742 355 769 422V542C742 605 690 640 618 640C520 640 438 545 427 484Z" fill="#fbf8ed"/>
+      <path d="M610 359C632 359 642 430 642 481C642 530 628 600 610 600C592 600 575.5 530 575.5 481C575.5 430 590 359 610 359Z" fill="#0f0f0f"/>
+    </g>
+    <g id="half">
+      <use href="#back" fill="#494948"/>
+      <use href="#page" fill="#0f0f0f"/>
+    </g>
+    <g id="edge"><use href="#back"/><use href="#page"/></g>
+  </defs>
+  <g fill="#fbf8ed" stroke="#fbf8ed" stroke-width="37" stroke-linejoin="round">
+    <use href="#edge"/>
+    <use href="#edge" transform="translate(1536 0) scale(-1 1)"/>
+  </g>
+  <use href="#half"/>
+  <use href="#half" transform="translate(1536 0) scale(-1 1)"/>
+  <path d="M758 302.5L768 306.5L778 302.5V860H758Z" fill="#494948"/>
+  <use href="#eye"/>
+  <use href="#eye" transform="translate(1536 0) scale(-1 1)"/>
+</svg>

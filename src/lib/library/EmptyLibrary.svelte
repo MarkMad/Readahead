@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '../i18n'
   import Icon from '../ui/Icon.svelte'
-  import logo from '../../assets/logo.png'
+  import logo from '../../assets/logo.svg'
 
   let { onAdd }: { onAdd: (e: MouseEvent) => void } = $props()
 </script>

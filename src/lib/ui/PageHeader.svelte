@@ -1,5 +1,5 @@
 <script lang="ts">
-  import logo from '../../assets/logo.png'
+  import logo from '../../assets/logo.svg'
 
   let { bar = false }: { bar?: boolean } = $props()
 </script>

@@ -3,7 +3,7 @@
   import type { Snippet } from 'svelte'
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import Icon from './Icon.svelte'
-  import logo from '../../assets/logo.png'
+  import logo from '../../assets/logo.svg'
   import { fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
   import { isMobile, isWeb } from '../platform/platform'
   import { bar } from './barHeight.svelte'

@@ -3,7 +3,7 @@
   import { onMount } from 'svelte'
   import { openLink } from '../platform/links'
   import { noSponsoring } from '../platform/platform'
-  import logo from '../../assets/logo.png'
+  import logo from '../../assets/logo.svg'
   import Dialog from '../ui/Dialog.svelte'
   import Icon from '../ui/Icon.svelte'
   import { updater, loadCurrentVersion } from './updater.svelte'

@@ -84,7 +84,7 @@ try {
   }
 
   const local = (html) => books.reduce((h, b, i) => h.replaceAll(b.coverPath, `covers/${i}.webp`), html)
-    .replaceAll('/src/assets/logo.png', '../logo.svg').replaceAll('/favicon.svg', '../logo.svg')
+    .replaceAll('/src/assets/logo.svg', '../logo.svg').replaceAll('/favicon.svg', '../logo.svg')
   // The book fonts are left out; Literata, which a theme may ask for, is the website's own copy.
   const css = (library.css.length > settings.css.length ? library.css : settings.css)
     .replace(/\/\*[\s\S]*?\*\//g, '').replace(/@font-face\s*\{[^}]*\}/g, '').replace(/\n\s+/g, '\n').replace(/\n{2,}/g, '\n')
