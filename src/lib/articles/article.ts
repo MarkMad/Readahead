@@ -8,9 +8,9 @@ import { importBytes, listBooks, readMetadata, SUPPORTED_EXTENSIONS, type Book }
 import { settings } from '../settings/settings.svelte'
 import { keeper } from '../plugins/kept'
 import { briefDay } from '../stats/format'
-import { drawable, drawCover, logosOf } from './cover'
+import { drawable, drawCover, isBlank, logosOf } from './cover'
 import { makeEpub, type Article, type Picture } from './epub'
-import { decodePage, fileName, kindOf, siteInTitle, titleWithSite } from './link'
+import { decodePage, fileName, kindOf, siteAtEnd, siteInTitle, titleWithSite, withoutSite } from './link'
 
 // A page of the web, kept as a book: fetched (src-tauri/src/articles.rs), the article found in it as Firefox's reader
 // view does (Readability), cleaned, and made into an EPUB with its pictures. From there it is a book like any other.
@@ -108,8 +108,9 @@ async function readArticle(html: string, url: string, onPictures: (p: Progress) 
 
   const clean = tidy(found.content, url)
   const host = hostOf(url)
-  const heading = (found.title || host).replace(/\s+/g, ' ').trim()
-  const site = (named || siteInTitle(whole, heading) || found.siteName || host).replace(/\s+/g, ' ').trim().slice(0, 60)
+  const titled = (found.title || host).replace(/\s+/g, ' ').trim()
+  const site = (named || siteInTitle(whole, titled) || siteAtEnd(titled, host) || found.siteName || host).replace(/\s+/g, ' ').trim().slice(0, 60)
+  const heading = withoutSite(titled, site)
   // The title is written above it already.
   const first = clean.querySelector('h1, h2')
   if (first && first.textContent!.replace(/\s+/g, ' ').trim() === heading) first.remove()
@@ -275,7 +276,8 @@ async function makeCover(shown: Picture | null, logos: string[], url: string, he
   for (const at of logos) {
     const it = await get(at, url).catch(() => null)
     logo = it && (await drawable(it.bytes, pictureKind(it.bytes, it.contentType)?.[1] ?? 'image/x-icon'))
-    if (logo) break
+    if (logo && !isBlank(logo)) break
+    logo = null
   }
   const bytes = await drawCover(shown && (await drawable(shown.bytes, shown.mime)), logo, heading, site).catch(() => null)
   return bytes ? { file: 'cover.jpg', mime: 'image/jpeg', bytes } : shown && { ...shown, file: `cover-${shown.file}` }

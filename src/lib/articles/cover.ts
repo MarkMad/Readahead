@@ -54,6 +54,25 @@ function linesOf(g: CanvasRenderingContext2D, text: string, width: number, most:
   return lines.length > most ? [...lines.slice(0, most - 1), `${lines[most - 1]}…`] : lines
 }
 
+/** Whether nothing of an icon would show on white: it is empty, or white itself. */
+export function isBlank(img: HTMLImageElement): boolean {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 32, height: 32 })
+  const g = canvas.getContext('2d', { willReadFrequently: true })
+  if (!g) return false
+  g.fillStyle = '#fff'
+  g.fillRect(0, 0, 32, 32)
+  g.drawImage(img, 0, 0, 32, 32)
+  let seen = 0
+  try {
+    const { data } = g.getImageData(0, 0, 32, 32)
+    for (let i = 0; i < data.length; i += 4) if (Math.min(data[i]!, data[i + 1]!, data[i + 2]!) < 215) seen++
+  } catch {
+    // The browser does not let it be read back.
+    return false
+  }
+  return seen < 10
+}
+
 /** Whether an icon is painted up to its corners. */
 function isSolid(img: HTMLImageElement): boolean {
   const canvas = Object.assign(document.createElement('canvas'), { width: 32, height: 32 })

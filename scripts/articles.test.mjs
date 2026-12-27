@@ -7,7 +7,7 @@ import test from 'node:test'
 import { strFromU8, unzipSync } from 'fflate'
 
 registerHooks({ resolve: (name, context, next) => next(/^\.{1,2}\//.test(name) && !/\.\w+$/.test(name) ? `${name}.ts` : name, context) })
-const { addressIn, decodePage, fileName, kindOf, siteInTitle, titleWithSite } = await import('../src/lib/articles/link.ts')
+const { addressIn, decodePage, fileName, kindOf, siteAtEnd, siteInTitle, titleWithSite, withoutSite } = await import('../src/lib/articles/link.ts')
 const { makeEpub } = await import('../src/lib/articles/epub.ts')
 
 const bytes = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0))
@@ -81,6 +81,17 @@ test('the website comes first in the title, once', () => {
   assert.equal(siteInTitle('Heat map - Wikipedia', 'Heat map'), 'Wikipedia')
   assert.equal(siteInTitle('A story | World | The Paper', 'A story'), 'The Paper')
   assert.equal(siteInTitle('A story', 'A story'), '')
+})
+
+test('a heading does not end with the website', () => {
+  assert.equal(withoutSite('“Houston, We’ve Had a Problem” - NASA', 'NASA'), '“Houston, We’ve Had a Problem”')
+  assert.equal(withoutSite('A story | The Paper', 'the paper'), 'A story')
+  assert.equal(withoutSite('The anti-NASA', 'NASA'), 'The anti-NASA')
+  assert.equal(withoutSite('NASA', 'NASA'), 'NASA')
+  assert.equal(withoutSite('A story', ''), 'A story')
+  assert.equal(siteAtEnd('Heat map - Wikipedia', 'en.wikipedia.org'), 'Wikipedia')
+  assert.equal(siteAtEnd('A story | World | The Guardian', 'theguardian.com'), 'The Guardian')
+  assert.equal(siteAtEnd('Apollo - Part two', 'nasa.gov'), '')
 })
 
 test('the same article is the same book', () => {

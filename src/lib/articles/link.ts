@@ -68,9 +68,23 @@ export function siteInTitle(whole: string, title: string): string {
   return name
 }
 
+/** The same when only the page's title is known, if its last part is in the website's address: "Heat map - Wikipedia". */
+export function siteAtEnd(whole: string, host: string): string {
+  const name = /\s(?:[|–—·•»/-]|::)\s+([^|–—·•»]{2,40})$/.exec(whole.trim())?.[1]?.trim() ?? ''
+  const plain = name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+  return plain && host.toLowerCase().split('.').some((part) => part.replace(/-/g, '') === plain) ? name : ''
+}
+
+/** A title without its website at the end: "Heat map" of "Heat map - Wikipedia". */
+export function withoutSite(title: string, site: string): string {
+  if (!site) return title
+  // A hyphen or a slash with no space before it is part of a word.
+  return title.replace(new RegExp(`(?:\\s*(?:[|–—·•»]|::)|\\s[-/])\\s*${site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i'), '').trim() || title
+}
+
 /** An article's title with its website before it, once: "BBC News: Korean food is having a moment". */
 export function titleWithSite(title: string, site: string): string {
   if (!site) return title
-  const bare = title.replace(new RegExp(`\\s*(?:[|–—·•»/-]|::)\\s*${site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i'), '').trim() || title
+  const bare = withoutSite(title, site)
   return bare.toLowerCase().startsWith(site.toLowerCase()) ? bare : `${site}: ${bare}`
 }
