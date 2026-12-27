@@ -27,6 +27,7 @@
   import BookPage from './BookPage.svelte'
   import { bookMenu, menuAction, toggleMenuAtButton } from '../ui/menuState.svelte'
   import AddSheet from './AddSheet.svelte'
+  import LinkDialog from '../articles/LinkDialog.svelte'
   import Menu from '../ui/Menu.svelte'
   import CatalogPage from '../catalogs/CatalogPage.svelte'
   import { catalogBack, catalogs } from '../catalogs/catalogs.svelte'
@@ -105,6 +106,7 @@
   let pickedTags = $state<string[]>([])
   let dialog = $state<
     | { kind: 'add' }
+    | { kind: 'link' }
     | { kind: 'renameTag'; tag: string }
     | { kind: 'mergeTag'; tag: string }
     | { kind: 'new'; parent: string | null }
@@ -510,6 +512,16 @@
     if (existing) parts.push(t('home.already', { n: existing }))
     if (failed.length) parts.push(t('home.failed', { list: failed.join(', ') }))
     say(parts.join(' · '))
+  }
+
+  /** What was at an address: into the folder being looked at, and opened if it is to be read now. */
+  async function linkAdded(book: Book, isNew: boolean, read: boolean) {
+    dialog = null
+    if (isNew && libraryNav.folder) await setBookFolder(book.id, libraryNav.folder)
+    await refresh()
+    const it = books.find((b) => b.id === book.id) ?? book
+    if (read) return onOpen(it)
+    say(t(isNew ? 'article.added' : 'article.already', { title: it.title }), isNew)
   }
 
   async function addFiles() {
@@ -955,6 +967,7 @@
 {#if bookMenu.id === 'add'}
   <Menu>
     <button role="menuitem" onclick={menuAction(addFiles)}><Icon name="upload" size={14} /> {t('home.importFiles')}</button>
+    <button role="menuitem" onclick={menuAction(() => (dialog = { kind: 'link' }))}><Icon name="link" size={14} /> {t('add.link')}…</button>
     <button role="menuitem" onclick={menuAction(openCatalogs)}><Icon name="globe" size={14} /> {t('add.catalogs')}</button>
   </Menu>
 {/if}
@@ -969,9 +982,12 @@
       dialog = null
       addFiles()
     }}
+    onLink={() => (dialog = { kind: 'link' })}
     onCatalogs={openCatalogs}
     onClose={() => (dialog = null)}
   />
+{:else if dialog?.kind === 'link'}
+  <LinkDialog onAdded={linkAdded} onClose={() => (dialog = null)} />
 {:else if dialog?.kind === 'group'}
   {@const into = dialog}
   <FolderNameDialog

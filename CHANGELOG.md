@@ -18,6 +18,8 @@ each with a list.
 - A book's page shows its own statistics, with about how long is left to read.
 - Widgets at the top of the library: today's reading, your streak, a heatmap, a passage you highlighted, a book you haven't
   started. Drag them into order, resize them by the corner, add and hide them there, together with the ones plugins add.
+- Read articles from the web: Add → Article from a link keeps a page in your library as a book, with its pictures, so you can
+  read it offline, highlight it or listen to it. A link to a PDF or another book works too.
 - Share your statistics as a picture or a short animated video, in the same styles and sizes as quote cards.
 
 ## 0.19.0 — 2026-12-26

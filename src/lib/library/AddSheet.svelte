@@ -4,7 +4,7 @@
   import Sheet from '../ui/Sheet.svelte'
 
   // Phones: the ways to add books, in a sheet that comes up from the bottom (ui/Sheet.svelte).
-  let { onFiles, onCatalogs, onClose }: { onFiles: () => void; onCatalogs: () => void; onClose: () => void } = $props()
+  let { onFiles, onLink, onCatalogs, onClose }: { onFiles: () => void; onLink: () => void; onCatalogs: () => void; onClose: () => void } = $props()
 </script>
 
 <Sheet label={t('add.title')} {onClose}>
@@ -15,6 +15,13 @@
       <span class="words">
         <span>{t('add.import')}</span>
         <small>{t('add.importAbout')}</small>
+      </span>
+    </button>
+    <button onclick={onLink}>
+      <span class="round"><Icon name="link" size={22} /></span>
+      <span class="words">
+        <span>{t('add.link')}</span>
+        <small>{t('add.linkAbout')}</small>
       </span>
     </button>
     <button onclick={onCatalogs}>

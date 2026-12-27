@@ -1,5 +1,6 @@
 #[cfg(desktop)]
 mod app_icon;
+mod articles;
 mod awake;
 #[cfg(desktop)]
 mod book_window;
@@ -133,6 +134,7 @@ pub fn run() {
             opened::take_opened_files,
             opened::take_asks,
             jumplist::set_recent_books,
+            articles::article_fetch,
             opds::list_catalogs,
             opds::add_catalog,
             opds::remove_catalog,
