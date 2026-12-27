@@ -67,10 +67,18 @@
   let lines: Line[] = []
   /** Which of `lines` is being said. */
   let at = 0
+  /** Paused, it went to another paragraph, which is not in `lines`. */
+  let stepped = false
   let round = 0
   let marked: Window | null = null
   /** The sentence being said, for the recording to carry on from if the reader switches to it. */
   let saying: Range | null = null
+  /** The same as a link, to find it again when its chapter was closed and opened since. */
+  let spot = ''
+  /** The reader went somewhere else: the voice reads on, and the page stays where they put it. */
+  let away = $state(false)
+  /** The player itself is going to another chapter. */
+  let going = false
 
   const bookLang = () => {
     const l = (view.book.metadata as { language?: string | string[] } | undefined)?.language
@@ -96,6 +104,11 @@
   /** Mark the sentence being said, and bring it into view when the voice has gone past the page. */
   function highlight(said: Range) {
     saying = said
+    try {
+      spot = view.getCFI(section, said)
+    } catch {
+      spot = ''
+    }
     onPlace?.(said, pace(), lines.map((l) => l.text).join(' '))
     // A PDF page cropped to two areas is open twice: the mark goes where the words are to be seen.
     const range = view.renderer.inSight?.(said) ?? said
@@ -109,7 +122,8 @@
       pulseStop()
       win.CSS.highlights.set(MARK, new win.Highlight(range))
     }
-    follow(range, win)
+    if (away && inView(range, true)) away = false
+    if (!away) follow(range, win)
   }
 
   // The voice is getting ready (a natural voice takes a moment to make its first sentence): the sentence it is about to
@@ -152,21 +166,87 @@
     else win.CSS.highlights.set(MARK, new win.Highlight(range))
   }
 
-  function follow(range: Range, win: Window) {
-    const frame = win.frameElement as HTMLElement | null
+  /** As much of a line has to be on screen for it to count: the next page's begins in the last pixels of this one. */
+  const ENOUGH = 24
+  /** Whether words are on screen: `whole`, from their first line to their last, or else any of them. */
+  function inView(range: Range, whole: boolean) {
+    const frame = range.startContainer.ownerDocument?.defaultView?.frameElement as HTMLElement | null | undefined
+    if (!frame) return false // its chapter is closed
     const box = view.getBoundingClientRect()
-    const r = range.getBoundingClientRect()
-    if (frame && r.height) {
-      const f = frame.getBoundingClientRect()
-      const sx = f.width / (frame.clientWidth || f.width)
-      const sy = f.height / (frame.clientHeight || f.height)
+    const f = frame.getBoundingClientRect()
+    const sx = f.width / (frame.clientWidth || f.width)
+    const sy = f.height / (frame.clientHeight || f.height)
+    if (whole) {
+      const r = range.getBoundingClientRect()
       const top = f.top + r.top * sy
       const left = f.left + r.left * sx
-      if (top >= box.top - 2 && f.top + r.bottom * sy <= box.bottom + 2 && left >= box.left - 2 && left < box.right) return
+      return r.height > 0 && top >= box.top - 2 && f.top + r.bottom * sy <= box.bottom + 2 && left >= box.left - 2 && left + Math.min(ENOUGH, r.width * sx) <= box.right + 2
     }
+    return [...range.getClientRects()].some(
+      (r) =>
+        r.height > 0 &&
+        f.top + r.bottom * sy > box.top + 2 && f.top + r.top * sy < box.bottom - 2 &&
+        Math.min(f.left + r.right * sx, box.right) - Math.max(f.left + r.left * sx, box.left) >= Math.min(ENOUGH, r.width * sx) - 2,
+    )
+  }
+
+  function follow(range: Range, win: Window) {
+    if (win.frameElement && inView(range, true)) return
     if (view.renderer.scrollToAnchor) void view.renderer.scrollToAnchor(range)
     else if (view.renderer.showWords) void view.renderer.showWords(range)
     else void view.renderer.goTo({ index: section })
+  }
+
+  /**
+   * The chapter being read was closed and is open again, as another document: go on in that one, from the same sentence.
+   * What the voice is saying is not interrupted. The marks are numbered the same in both.
+   */
+  function reopen() {
+    const open = view.renderer.getContents?.().filter((c) => c.index === section) ?? []
+    if (!tts || !spot || !open.length || open.some((c) => c.doc === doc)) return
+    if (!wordsReady(section)) {
+      // A PDF page's words come a moment after the page.
+      open[0]!.doc.addEventListener('readahead:text', reopen, { once: true })
+      return
+    }
+    try {
+      const target = view.resolveNavigation(spot) as { anchor?: (doc: Document) => unknown } | null
+      const range = target?.anchor?.(open[0]!.doc) as Range | null
+      if (!range?.startContainer || !setUp(section, open[0]!.doc)) return
+      tts.from(range)
+      const mark = stepped ? null : lines[at]?.mark
+      if (mark) tts.setMark(mark)
+      else highlight(range)
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  // The page moved. Where the sentence being said is no longer on it, the reader went elsewhere; where it is again, they
+  // have come back. A page laid out anew ('anchor') moved by itself.
+  function onRelocate(e: Event) {
+    if (going || !saying) return
+    reopen()
+    const seen = inView(view.renderer.inSight?.(saying) ?? saying, false)
+    if (seen) away = false
+    else if ((e as CustomEvent<{ reason?: string }>).detail?.reason !== 'anchor') away = true
+  }
+
+  /** Back to the sentence being said, in whichever chapter it is. */
+  async function back() {
+    if (!spot) return
+    going = true
+    try {
+      await view.goTo(spot)
+      await wordsOf(section)
+    } finally {
+      going = false
+    }
+    away = false
+    reopen()
+    const range = saying && (view.renderer.inSight?.(saying) ?? saying)
+    const win = range?.startContainer.ownerDocument?.defaultView
+    if (range && win) follow(range, win)
   }
 
   function unmark() {
@@ -248,6 +328,7 @@
     if (parsed.lang) lang = parsed.lang
     if (!lines.length) return say(tts?.next())
     at = 0
+    stepped = false
     voice.speak(lines, options())
     waiting = true
     if (lines[0]?.mark) tts?.setMark(lines[0].mark)
@@ -258,6 +339,17 @@
     return !!page && (!view.book.words || page.dataset.words === 'ready')
   }
 
+  /** Wait for the words of a PDF page: they come a moment after it, a few at a time. */
+  async function wordsOf(i: number) {
+    // (With the screen off the timers are slow, so the page tells too.)
+    for (let tries = 0; tries < 50 && !wordsReady(i); tries++) {
+      await new Promise((r) => {
+        view.renderer.getContents?.().find((c) => c.index === i)?.doc?.addEventListener('readahead:text', r, { once: true })
+        setTimeout(r, 100)
+      })
+    }
+  }
+
   async function nextChapter() {
     const sections = view.book.sections
     let i = section + 1
@@ -266,14 +358,19 @@
       if (sleep === 'chapter') setSleep(null)
       return stop()
     }
-    await view.renderer.goTo({ index: i })
-    // A PDF page's words come a moment after the page, a few at a time: reading only those there would skip the rest.
-    // (With the screen off the timers are slow, so the page tells too.)
-    for (let tries = 0; tries < 50 && !wordsReady(i); tries++) {
-      await new Promise((r) => {
-        view.renderer.getContents?.().find((c) => c.index === i)?.doc?.addEventListener('readahead:text', r, { once: true })
-        setTimeout(r, 100)
-      })
+    going = true
+    try {
+      // Only an open chapter can be read. A reader who is elsewhere is left there if it is that one; if not, they are
+      // taken along, and the way back is kept.
+      if (!away) await view.renderer.goTo({ index: i })
+      else if (!view.renderer.getContents?.().some((c) => c.index === i)) {
+        away = false
+        await view.goTo(i)
+      }
+      // Reading only the words that are there already would skip the rest.
+      await wordsOf(i)
+    } finally {
+      going = false
     }
     if (!setUp(i)) return stop()
     say(tts?.start())
@@ -298,6 +395,7 @@
     if (!voice) return
     failed = ''
     playing = true
+    away = false
     // The chapter was left (the contents, a link): read from where the book is now.
     const stillHere = view.renderer.getContents?.().some((c) => c.doc === doc)
     say(tts && stillHere ? tts.resume() : fromPage() ?? undefined)
@@ -322,7 +420,10 @@
     round++
     voice?.stop()
     if (playing) say(by < 0 ? tts.prev() : tts.next())
-    else by < 0 ? tts.prev(true) : tts.next(true)
+    else {
+      stepped = true
+      by < 0 ? tts.prev(true) : tts.next(true)
+    }
   }
 
   /** The sentence before or after the one being said; past the paragraph's ends, the paragraph before or after. */
@@ -331,6 +432,7 @@
     const line = lines[k]
     if (!line || !voice) return step(by)
     at = k
+    stepped = false
     if (line.mark) tts?.setMark(line.mark)
     if (playing) voice.speak(lines.slice(k), options())
   }
@@ -362,6 +464,7 @@
     voice.stop()
     failed = ''
     playing = true
+    away = false
     let ssml: string | undefined
     try {
       ssml = tts!.from(range)
@@ -488,6 +591,7 @@
     let alive = true
     lang = bookLang()
     addEventListener('readahead-speech-voices', refreshVoices)
+    view.addEventListener('relocate', onRelocate)
     void voice.voices().then((v) => {
       if (!alive) return
       voices = v
@@ -497,6 +601,7 @@
     return () => {
       alive = false
       removeEventListener('readahead-speech-voices', refreshVoices)
+      view.removeEventListener('relocate', onRelocate)
     }
   })
   onDestroy(() => {
@@ -582,12 +687,18 @@
   {#if !voice}
     <span class="note">{t('aloud.noVoices')}</span>
   {:else}
-    <button onclick={() => sentence(-1)} title={t('aloud.prev')} aria-label={t('aloud.prev')}><Icon name="back" size={18} /></button>
+    {#if !away}
+      <button onclick={() => sentence(-1)} title={t('aloud.prev')} aria-label={t('aloud.prev')}><Icon name="back" size={18} /></button>
+    {/if}
     <button class="main" onclick={() => (playing ? pause() : play())} title={playing ? t('aloud.pause') : t('aloud.read')} aria-label={playing ? t('aloud.pause') : t('aloud.play')}>
       <Icon name={playing ? 'pause' : 'play'} size={18} />
     </button>
-    <button onclick={() => sentence(1)} title={t('aloud.next')} aria-label={t('aloud.next')}><Icon name="chevron" size={18} /></button>
-    <button class="rate" class:on={panel === 'speed'} onclick={() => (panel = panel === 'speed' ? null : 'speed')} title={t('aloud.speed')} aria-expanded={panel === 'speed'}>{formatRate(settings.speechRate)}</button>
+    {#if away}
+      <button class="return" onclick={back}>{t('narration.back')}</button>
+    {:else}
+      <button onclick={() => sentence(1)} title={t('aloud.next')} aria-label={t('aloud.next')}><Icon name="chevron" size={18} /></button>
+      <button class="rate" class:on={panel === 'speed'} onclick={() => (panel = panel === 'speed' ? null : 'speed')} title={t('aloud.speed')} aria-expanded={panel === 'speed'}>{formatRate(settings.speechRate)}</button>
+    {/if}
     {#if sleep !== null}<span class="sleep" title={t('aloud.stopsThen')}>{sleep === 'chapter' ? t('aloud.endChapter') : left}</span>{/if}
     <button class:on={panel === 'all'} onclick={() => (panel = panel === 'all' ? null : 'all')} title={t('aloud.panelTitle')} aria-label={t('aloud.settings')} aria-expanded={panel === 'all'}>
       <Icon name="sliders" size={16} />
@@ -610,6 +721,12 @@
   }
   @keyframes rise { from { opacity: 0; translate: 0 12px; } }
   :global(html.no-motion) .panel { animation: none; }
+  /* The reader is elsewhere: the way back, in place of what is of no use there. */
+  :global(.aloud .pill) button.return {
+    min-width: 0; margin: 0 0.2rem; padding: 0 1rem; font-weight: 600; white-space: nowrap;
+    background: color-mix(in srgb, var(--fg) 10%, transparent);
+  }
+  :global(.aloud .pill) button.return:hover { background: color-mix(in srgb, var(--fg) 16%, transparent); }
   .sleep { padding: 0 0.3rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .note { padding: 0 0.6rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 

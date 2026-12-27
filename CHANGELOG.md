@@ -22,6 +22,12 @@ each with a list.
   read it offline, highlight it or listen to it. A link to a PDF or another book works too.
 - Share your statistics as a picture or a short animated video, in the same styles and sizes as quote cards.
 
+### Fixed
+
+- Look around the book while it is read aloud: the page no longer jumps back at every sentence, and "Back to the narration"
+  in the player takes you to the line being read, also from another chapter.
+- Reading aloud on a phone could go on to the next page without turning to it.
+
 ## 0.19.0 — 2026-12-26
 
 ### New
