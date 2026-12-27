@@ -1,7 +1,8 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte'
+  import { sineInOut } from 'svelte/easing'
   import { bookMenu, closeBookMenu } from './menuState.svelte'
-  import { pop } from './motion'
+  import { animDuration, pop } from './motion'
 
   let { children }: { children: Snippet } = $props()
 
@@ -31,7 +32,10 @@
   // It grows from the corner nearest to what opened it (a "more" button is at its right end).
   const origin = $derived(`${spot.fromButton || left < spot.x ? 'right' : 'left'} ${top < spot.y ? 'bottom' : 'top'}`)
 
-  const popIn = pop(0.85, 150)
+  const quick = pop(0.85, 150)
+  const gentle = { duration: animDuration(280), easing: sineInOut, css: (t: number) => `opacity: ${t}; transform: scale(${0.92 + 0.08 * t})` }
+  /** It comes and goes quickly, but slowly fades away from a book that is picked up. */
+  const popIn = (node: Element) => ({ direction }: { direction: 'in' | 'out' } = { direction: 'in' }) => (direction === 'out' && bookMenu.gently ? gentle : quick(node))
 
   const outside = (e: Event) => !menuEl?.contains(e.target as Node)
 

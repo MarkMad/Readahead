@@ -3,7 +3,7 @@
   import { onMount } from 'svelte'
   import Icon from '../ui/Icon.svelte'
   import { bookDrag } from './bookDrag'
-  import { closeBookMenu } from '../ui/menuState.svelte'
+  import { letMenuGo } from '../ui/menuState.svelte'
   import { settings } from '../settings/settings.svelte'
 
   // Dragging a book in the library: onto a folder, onto another book, into the bin's corner, bottom right, or into the
@@ -91,7 +91,7 @@
       while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
       read = !isFolder && isRead(card!.dataset.book!)
       dragging = true
-      closeBookMenu()
+      letMenuGo()
       move()
       frame = requestAnimationFrame(scroll)
     }
