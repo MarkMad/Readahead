@@ -81,6 +81,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
   const commands = new Map()
   const actions = new Map()
   const bookActions = new Map()
+  const sources = new Map()
   const panels = new Map()
   const pages = new Map()
   const libraryViews = new Map()
@@ -160,6 +161,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     command: (id) => commands.get(id)?.(),
     action: (id, selection) => actions.get(id)?.(selection),
     bookAction: (id, book) => bookActions.get(id)?.(book),
+    source: (id) => sources.get(id)?.(),
     event: (name, detail) => Promise.all([...(listeners.get(name) ?? [])].map((f) => guarded(() => f(detail)))),
     look: applyLook,
     settings(next) {
@@ -508,6 +510,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     addCommand: ({ id, name, icon, hotkey, where, run }) => add('command', commands, id, fn(run, 'run'), { name, icon, hotkey, where }),
     addSelectionAction: ({ id, name, icon, run }) => add('action', actions, id, fn(run, 'run'), { name, icon }),
     addBookAction: ({ id, name, icon, formats, run }) => add('bookAction', bookActions, id, fn(run, 'run'), { name, icon, formats }),
+    addSource: ({ id, name, about, icon, run }) => add('source', sources, id, fn(run, 'run'), { name, about, icon }),
     addPanel: ({ id, name, icon, open, close }) => ({
       ...add('panel', panels, id, { open: fn(open, 'open'), close }, { name, icon }),
       show: () => call('panel.show', id),

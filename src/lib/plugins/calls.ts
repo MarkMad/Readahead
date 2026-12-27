@@ -21,14 +21,14 @@ import type { WidgetView } from './widgets'
  */
 
 /** What a plugin can add: a command, a button over selected words, a line in a book's menu, a panel, a page, a way to show the library, a widget, signs at words. */
-export type AddedKind = 'command' | 'action' | 'bookAction' | 'panel' | 'page' | 'libraryView' | 'widget' | 'sign'
+export type AddedKind = 'command' | 'action' | 'bookAction' | 'source' | 'panel' | 'page' | 'libraryView' | 'widget' | 'sign'
 
 /** Where something can be used: anywhere, only while a book is open, or only in the library. */
 export type Where = '' | 'book' | 'library'
 
 /** What the store (plugins.svelte.ts) does for a plugin. */
 export interface Host {
-  add(kind: AddedKind, about: { id: string; name: string; icon: string; hotkey: string; where: Where; formats?: string[] }): void
+  add(kind: AddedKind, about: { id: string; name: string; icon: string; hotkey: string; where: Where; formats?: string[]; about?: string }): void
   remove(kind: AddedKind, id: string): void
   showPanel(id: string, on: boolean): void
   showPage(id: string, on: boolean, given?: unknown): void
@@ -278,6 +278,8 @@ const calls: Record<string, Call> = {
   'action.remove': ['reader:selection', (_, host, id: string) => host.remove('action', id)],
   'bookAction.add': ['library:read', (_, host, about) => host.add('bookAction', { ...thing(about), ...formats(about) })],
   'bookAction.remove': ['library:read', (_, host, id: string) => host.remove('bookAction', id)],
+  'source.add': [null, (_, host, about) => host.add('source', { ...thing(about), about: optional(record(about, 'What is added').about, 'about', 120).trim() })],
+  'source.remove': [null, (_, host, id: string) => host.remove('source', id)],
   'sign.add': ['highlights:write', (_, host, about) => host.add('sign', thing(about))],
   'sign.remove': ['highlights:write', (_, host, id: string) => host.remove('sign', id)],
   'sign.place': ['highlights:write', (_, host, id: string, all) => host.placeSigns(id, signs(all))],

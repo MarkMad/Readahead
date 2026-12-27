@@ -78,6 +78,16 @@ or from the menu of each (right click, or hold), hides them, and adds others fro
 (`WidgetList.svelte`). A widget has columns and rows (`sizeOf`): with more than one row its chart, text and cover are larger,
 and a narrow one leaves out its chart and buttons. A plugin does not choose or know the size.
 
+## The + menu
+
+`addSource` puts a line in the menu of the library's + button (`AddSheet.svelte` on a phone, a menu in `Home.svelte` on a
+computer), after the app's own. All it does is call the plugin: the plugin asks what is wanted in a dialog or page of its
+own, gets it with `api.fetch` from the websites it was allowed, and adds the book with `api.library.add`. So the line needs
+no permission, and adding a book needs the usual one.
+
+"Article from a link" is the app's own (`src/lib/articles`), and a plugin cannot use it for an address it chose: the app may
+go to any website, so an address made by a plugin could carry off what the plugin knows.
+
 ## Signs
 
 A plugin that has something at words in a book, such as a recording, says where (`api.addSigns`). The app draws the sign:

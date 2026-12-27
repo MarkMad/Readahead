@@ -2,6 +2,7 @@
   import { t } from '../i18n'
   import Icon from '../ui/Icon.svelte'
   import Sheet from '../ui/Sheet.svelte'
+  import { iconOf, plugins, runSource } from '../plugins/plugins.svelte'
 
   // Phones: the ways to add books, in a sheet that comes up from the bottom (ui/Sheet.svelte).
   let { onFiles, onLink, onCatalogs, onClose }: { onFiles: () => void; onLink: () => void; onCatalogs: () => void; onClose: () => void } = $props()
@@ -31,6 +32,15 @@
         <small>{t('add.catalogsAbout')}</small>
       </span>
     </button>
+    {#each plugins.sources as s (`${s.plugin}/${s.id}`)}
+      <button onclick={() => (onClose(), runSource(s))}>
+        <span class="round"><Icon name={iconOf(s)} size={22} /></span>
+        <span class="words">
+          <span>{s.name}</span>
+          <small>{s.about || s.from}</small>
+        </span>
+      </button>
+    {/each}
   </div>
 </Sheet>
 

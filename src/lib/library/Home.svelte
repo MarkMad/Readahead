@@ -20,7 +20,7 @@
   import BarBack from '../ui/BarBack.svelte'
   import PluginButton, { IN_BAR } from '../plugins/PluginButton.svelte'
   import PluginMenu from '../plugins/PluginMenu.svelte'
-  import { chooseLibraryView, libraryView, libraryViewNow, pagesHere, showLibraryView, tellPlugins } from '../plugins/plugins.svelte'
+  import { chooseLibraryView, libraryView, libraryViewNow, pagesHere, showLibraryView, tellPlugins, iconOf, plugins, runSource } from '../plugins/plugins.svelte'
   import { setRemover, setShower } from '../plugins/reading'
   import { CONTINUE, showWidget } from '../plugins/widgets'
   import BookDrag from './BookDrag.svelte'
@@ -969,6 +969,12 @@
     <button role="menuitem" onclick={menuAction(addFiles)}><Icon name="upload" size={14} /> {t('home.importFiles')}</button>
     <button role="menuitem" onclick={menuAction(() => (dialog = { kind: 'link' }))}><Icon name="link" size={14} /> {t('add.link')}…</button>
     <button role="menuitem" onclick={menuAction(openCatalogs)}><Icon name="globe" size={14} /> {t('add.catalogs')}</button>
+    {#if plugins.sources.length}
+      <hr />
+      {#each plugins.sources as s (`${s.plugin}/${s.id}`)}
+        <button role="menuitem" title={s.about || s.from} onclick={menuAction(() => runSource(s))}><Icon name={iconOf(s)} size={14} /> {s.name}</button>
+      {/each}
+    {/if}
   </Menu>
 {/if}
 

@@ -32,6 +32,8 @@ export interface Added {
   where: Where
   /** For a line in a book's menu: only for books of these. */
   formats?: string[]
+  /** What it is for, in a few words: under its name in the + menu. */
+  about?: string
   /** From the last start: the plugin has not added it yet this time. */
   old?: boolean
 }
@@ -59,6 +61,8 @@ export const plugins = $state({
   commands: [] as Added[],
   actions: [] as Added[],
   bookActions: [] as Added[],
+  /** Lines in the menu of the + button. */
+  sources: [] as Added[],
   panels: [] as Added[],
   pages: [] as Added[],
   /** Other ways to show the library than the app's own shelf (libraryView). */
@@ -83,7 +87,7 @@ export const plugins = $state({
   css: {} as Record<string, string>,
 })
 
-const KINDS = { command: 'commands', action: 'actions', bookAction: 'bookActions', panel: 'panels', page: 'pages', libraryView: 'libraryViews', widget: 'widgets', sign: 'signs' } as const satisfies Record<AddedKind, string>
+const KINDS = { command: 'commands', action: 'actions', bookAction: 'bookActions', source: 'sources', panel: 'panels', page: 'pages', libraryView: 'libraryViews', widget: 'widgets', sign: 'signs' } as const satisfies Record<AddedKind, string>
 
 // ---- The library, shown a plugin's way
 
@@ -542,6 +546,10 @@ export function openSign({ by, bookId, cfi }: SignAt) {
 export const bookActionsFor = (book: Book) => plugins.bookActions.filter((a) => !a.formats || a.formats.includes(book.format))
 export function runBookAction(a: Added, book: Book) {
   tell(a.plugin, 'bookAction', a.id, bookFor(book))
+}
+
+export function runSource(s: Added) {
+  tell(s.plugin, 'source', s.id)
 }
 
 export function runWidget(w: Added, at: number) {
