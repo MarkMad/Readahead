@@ -743,7 +743,7 @@ const en = {
   "set.ownWindow": "Open books in their own window",
   "set.ownWindowNote": "The library stays open beside them. Any book can also open in a new window from its menu.",
   "set.tagArticles": "Tag articles",
-  "set.tagArticlesNote": "Articles you add from a link get the tag “article”.",
+  "set.tagArticlesNote": "Articles you add from a link get the tags “article” and the website’s address, such as “bbc.com”.",
   "set.detailsToFile": "Edited details into the book's file",
   "set.detailsToFile.ask": "Ask",
   "set.detailsToFile.always": "Always",

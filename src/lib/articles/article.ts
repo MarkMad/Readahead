@@ -3,7 +3,7 @@ import { emit } from '@tauri-apps/api/event'
 import { Readability } from '@mozilla/readability'
 import DOMPurify from 'dompurify'
 import { t } from '../i18n'
-import { setBookTags } from '../library/folders'
+import { MAX_TAG_NAME, setBookTags } from '../library/folders'
 import { importBytes, listBooks, readMetadata, SUPPORTED_EXTENSIONS, type Book } from '../library/library'
 import { settings } from '../settings/settings.svelte'
 import { keeper } from '../plugins/kept'
@@ -26,7 +26,7 @@ async function get(url: string, page?: string): Promise<Fetched> {
   return { url: end, contentType, bytes: Uint8Array.from(atob(body), (c) => c.charCodeAt(0)) }
 }
 
-/** What every article is tagged with, in any language: tags go along to the other devices. */
+/** What every article is tagged with, beside its website's address, in any language: tags go along to the other devices. */
 const TAG = 'article'
 const MOST_PICTURES = 150
 const MOST_BYTES = 80 * 1024 * 1024
@@ -36,6 +36,7 @@ const LEAST = 200
 /** The book each address became, on this device: a page is a little different every time it is fetched (its adverts, "2 hours
  *  ago"), so its file alone does not tell that it is here already. */
 const known = keeper<string>('rh.articles')
+const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, '')
 const keyOf = (url: string) => url.split('#')[0]!
 async function bookFrom(url: string): Promise<Book | undefined> {
   const id = known.read()[keyOf(url)]
@@ -69,7 +70,7 @@ export async function addFromLink(address: string, onPictures: (p: Progress) => 
   const added = await importBytes(name, bytes)
   known.change((all) => (all[keyOf(address)] = all[keyOf(got.url)] = added.book.id))
   if (added.isNew) {
-    if (kind === 'page' && settings.tagArticles) await setBookTags(added.book.id, [TAG])
+    if (kind === 'page' && settings.tagArticles) await setBookTags(added.book.id, [TAG, hostOf(got.url).slice(0, MAX_TAG_NAME)])
     await readMetadata(added.book).catch(console.error)
   }
   await emit('library-changed')
@@ -106,7 +107,7 @@ async function readArticle(html: string, url: string, onPictures: (p: Progress) 
   if (!found?.content || (found.textContent ?? '').trim().length < LEAST) throw new Error(t('article.none'))
 
   const clean = tidy(found.content, url)
-  const host = new URL(url).hostname.replace(/^www\./, '')
+  const host = hostOf(url)
   const heading = (found.title || host).replace(/\s+/g, ' ').trim()
   const site = (named || siteInTitle(whole, heading) || found.siteName || host).replace(/\s+/g, ' ').trim().slice(0, 60)
   // The title is written above it already.

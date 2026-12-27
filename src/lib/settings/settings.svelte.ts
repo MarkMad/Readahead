@@ -64,7 +64,7 @@ export interface ReaderSettings {
   footerLine: FooterLine
   /** Show the "Continue reading" card at the top of the library. */
   showContinue: boolean
-  /** Articles from a link get the tag "article" (articles/). */
+  /** Articles from a link get the tag "article" and one of their website (articles/). */
   tagArticles: boolean
   /** Keep reading statistics (stats/). */
   stats: boolean

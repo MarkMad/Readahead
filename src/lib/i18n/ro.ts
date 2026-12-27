@@ -738,7 +738,7 @@ const ro: Messages = {
   "set.ownWindow": "Deschide cărțile în fereastra lor",
   "set.ownWindowNote": "Biblioteca rămâne deschisă alături. Orice carte se poate deschide și într-o fereastră nouă din meniul ei.",
   "set.tagArticles": "Etichetează articolele",
-  "set.tagArticlesNote": "Articolele adăugate dintr-un link primesc eticheta „article”.",
+  "set.tagArticlesNote": "Articolele adăugate dintr-un link primesc etichetele „article” și adresa site-ului, de exemplu „bbc.com”.",
   "set.detailsToFile": "Detaliile modificate în fișierul cărții",
   "set.detailsToFile.ask": "Întreabă",
   "set.detailsToFile.always": "Mereu",

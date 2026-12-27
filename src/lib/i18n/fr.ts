@@ -738,7 +738,7 @@ const fr: Messages = {
   "set.ownWindow": "Ouvrir les livres dans leur propre fenêtre",
   "set.ownWindowNote": "La bibliothèque reste ouverte à côté. Tout livre peut aussi s’ouvrir dans une nouvelle fenêtre depuis son menu.",
   "set.tagArticles": "Étiqueter les articles",
-  "set.tagArticlesNote": "Les articles ajoutés depuis un lien reçoivent l’étiquette « article ».",
+  "set.tagArticlesNote": "Les articles ajoutés depuis un lien reçoivent les étiquettes « article » et l’adresse du site, par exemple « bbc.com ».",
   "set.detailsToFile": "Informations modifiées dans le fichier du livre",
   "set.detailsToFile.ask": "Demander",
   "set.detailsToFile.always": "Toujours",

@@ -738,7 +738,7 @@ const ru: Messages = {
   "set.ownWindow": "Открывать книги в отдельном окне",
   "set.ownWindowNote": "Библиотека остаётся открытой рядом. Любую книгу можно открыть в новом окне и из её меню.",
   "set.tagArticles": "Отмечать статьи тегом",
-  "set.tagArticlesNote": "Статьи, добавленные по ссылке, получают тег «article».",
+  "set.tagArticlesNote": "Статьи, добавленные по ссылке, получают теги «article» и адрес сайта, например «bbc.com».",
   "set.detailsToFile": "Изменённые сведения в файл книги",
   "set.detailsToFile.ask": "Спрашивать",
   "set.detailsToFile.always": "Всегда",
