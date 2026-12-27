@@ -1,5 +1,6 @@
 // The Android launcher icon: the logo whole, with a margin, on a white rounded tile.
-//   node scripts/android-icon.mjs [logo.svg]      (npm run icon runs it after `tauri icon`)
+//   node scripts/android-icon.mjs [logo.svg] [--dev]     (npm run icon runs it after `tauri icon`)
+// With --dev it makes only the launcher icon, for the debug build (Readahead Dev).
 // Without an argument it uses the logo the app has now (public/favicon.svg, which npm run icon sets).
 // `tauri icon` scales the logo to the full adaptive-icon canvas, so the launcher's mask cuts its edges off, and leaves
 // the older icons transparent. This draws the three icons as SVGs and has `tauri icon` render them at each density:
@@ -17,7 +18,7 @@ import { art } from '../src/lib/appIcon/art.ts'
 const source = readFileSync(process.argv[2] ?? 'public/favicon.svg', 'utf8')
 // The logo's own drawing, without its <svg> element and title, to place inside another canvas.
 const inner = source.slice(source.indexOf('>', source.indexOf('<svg')) + 1, source.lastIndexOf('</svg>')).replace(/<title>.*?<\/title>/s, '')
-/** How wide the logo is on its 512 canvas (the open pages, ink wobble included). */
+/** How wide the logo is on its 512 canvas (the open pages and their light edge). */
 const LOGO_WIDTH = 458 / 512
 
 /** An icon `size` units square: `tile` (an SVG shape, or nothing) and the logo `width` units wide, centred. */
@@ -38,7 +39,8 @@ const icons = {
 }
 // The others to choose from in Settings → App icon. 'rounded' is left out: the usual icon is that on Android.
 const minimal = readFileSync('icon-notification.svg', 'utf8')
-const others = ['mono', 'minimal', 'red'].map((name) => {
+const dev = process.argv.includes('--dev')
+const others = (dev ? [] : ['mono', 'minimal', 'red']).map((name) => {
   const { background, drawing, viewBox, canvas } = art(name, source, minimal)
   // As wide as the logo is in the usual icon, and for Android 7 the same part of a 44 dp tile.
   const on = (size, tile, shape) => {
@@ -54,7 +56,7 @@ ${shape}<svg x="${at}" y="${at}" width="${width}" height="${width}" viewBox="${v
   return { name, background }
 })
 const densities = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 }
-const targets = ['src-tauri/icons/android', 'src-tauri/gen/android/app/src/main/res']
+const targets = dev ? ['src-tauri/gen/android/app/src/debug/res'] : ['src-tauri/icons/android', 'src-tauri/gen/android/app/src/main/res']
 
 const work = mkdtempSync(join(tmpdir(), 'android-icon-'))
 try {
@@ -72,7 +74,8 @@ try {
       }
     }
   }
-  for (const target of targets) {
+  // The debug build takes these from the main one.
+  for (const target of dev ? [] : targets) {
     mkdirSync(join(target, 'values'), { recursive: true })
     mkdirSync(join(target, 'mipmap-anydpi-v26'), { recursive: true })
     for (const { name, background } of others) {

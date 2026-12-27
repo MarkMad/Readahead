@@ -29,6 +29,7 @@ each with a list.
 - Pinch the library to make the covers larger or smaller. On a computer, pinch on the trackpad, or hold Ctrl and turn the mouse
   wheel.
 - Alt+click a tab to open it in split view, beside the book you are reading.
+- A new app icon: the same book with two eyes, drawn cleaner.
 
 ### Fixed
 

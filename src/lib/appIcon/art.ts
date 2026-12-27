@@ -17,7 +17,7 @@ export interface Art {
   canvas: number
 }
 
-/** How wide the logo is on its 512 canvas (the open pages, ink wobble included). */
+/** How wide the logo is on its 512 canvas (the open pages and their light edge). */
 const LOGO = 458 / 512
 
 /** An SVG file's own drawing, without its <svg> element, title and comments. */
@@ -34,7 +34,7 @@ export function art(name: DrawnIcon, logo: string, minimal: string): Art {
       return { ...whole, background: '#ffffff', drawing: inner(logo) }
     case 'mono':
       // No grey: the pages behind are white, which on the black tile frames the open book.
-      return { ...whole, background: '#121212', drawing: inner(logo).replace(/#5c5c5c/g, '#f5f3ee') }
+      return { ...whole, background: '#121212', drawing: inner(logo).replace(/#494948/g, '#fbf8ed') }
     case 'red':
       return { ...whole, background: '#a4202a', drawing: inner(logo) }
     case 'minimal':

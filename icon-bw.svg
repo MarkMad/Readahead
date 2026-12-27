@@ -1,41 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Readahead">
   <title>Readahead</title>
   <defs>
-    <!-- A slight wobble, so the lines look inked by hand like the original logo. -->
-    <filter id="ink" x="-8%" y="-8%" width="116%" height="116%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" seed="7" result="n"/>
-      <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G" result="d"/>
-      <!-- A thin white rim: the black book shows on dark backgrounds as well as light ones. -->
-      <feMorphology in="d" operator="dilate" radius="4" result="m"/>
-      <feFlood flood-color="#f5f3ee" result="c"/>
-      <feComposite in="c" in2="m" operator="in" result="rim"/>
-      <feMerge><feMergeNode in="rim"/><feMergeNode in="d"/></feMerge>
-    </filter>
-    <!-- One eye, drawn for the left page; the right page mirrors it. -->
+    <!-- The left half; the right one mirrors it. -->
+    <path id="back" d="M338 236.5Q330 234.5 329 243L279 718Q278.5 724.5 284 726Q526 797 768 892V303L400 254Z"/>
+    <path id="page" d="M404 163.5Q397 161 396 169L334.5 643Q332.5 663 351 671.5Q556 750 768 857V306Q581 220 404 163.5Z"/>
     <g id="eye">
-      <path d="M148 252C160 222 184 200 206 200C233 200 253 224 254 252C253 281 233 301 206 301C182 301 160 282 148 252Z" fill="#f5f3ee"/>
-      <path d="M205 211C213 218 216 234 215 252C215 270 212 285 205 292C197 285 194 270 194 252C194 234 197 218 205 211Z" fill="#121212"/>
+      <path d="M427 484C438 430 512 316 622 316C695 316 742 355 769 422V542C742 605 690 640 618 640C520 640 438 545 427 484Z" fill="#fbf8ed"/>
+      <path d="M610 359C632 359 642 430 642 481C642 530 628 600 610 600C592 600 575.5 530 575.5 481C575.5 430 590 359 610 359Z" fill="#0f0f0f"/>
     </g>
+    <g id="half">
+      <use href="#back" fill="#494948"/>
+      <use href="#page" fill="#0f0f0f"/>
+    </g>
+    <g id="edge"><use href="#back"/><use href="#page"/></g>
   </defs>
 
-  <!-- Scaled up to fill the canvas: there is no tile around the mark. -->
-  <g transform="translate(256 256) scale(1.4) translate(-256 -264)">
-    <g filter="url(#ink)" stroke-linecap="round" stroke-linejoin="round">
-      <!-- The stack of pages behind: solid, a step lower and wider on each side. -->
-      <path d="M256 384L102 332L114 172L254 214Z" fill="#5c5c5c" stroke="#5c5c5c" stroke-width="8"/>
-      <path d="M256 384L410 332L398 172L258 214Z" fill="#5c5c5c" stroke="#5c5c5c" stroke-width="8"/>
-
-      <!-- The open pages, solid. -->
-      <path d="M256 366L118 308L134 148L254 194Z" fill="#121212" stroke="#121212" stroke-width="11"/>
-      <path d="M256 366L394 308L378 148L258 194Z" fill="#121212" stroke="#121212" stroke-width="11"/>
-      <!-- Spine seam. -->
-      <path d="M256 196V366" fill="none" stroke="#5c5c5c" stroke-width="8"/>
+  <!-- 458 wide and centred. The light edge shows the black book on dark backgrounds as well as light ones. -->
+  <g transform="translate(256 256) scale(0.4517) translate(-768 -528)">
+    <g fill="#fbf8ed" stroke="#fbf8ed" stroke-width="37" stroke-linejoin="round">
+      <use href="#edge"/>
+      <use href="#edge" transform="translate(1536 0) scale(-1 1)"/>
     </g>
-
-    <!-- Eyes, one on each page. -->
-    <g filter="url(#ink)">
-      <use href="#eye"/>
-      <use href="#eye" transform="translate(512 0) scale(-1 1)"/>
-    </g>
+    <use href="#half"/>
+    <use href="#half" transform="translate(1536 0) scale(-1 1)"/>
+    <path d="M758 302.5L768 306.5L778 302.5V860H758Z" fill="#494948"/>
+    <use href="#eye"/>
+    <use href="#eye" transform="translate(1536 0) scale(-1 1)"/>
   </g>
 </svg>

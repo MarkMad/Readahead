@@ -1,4 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="248 7 1040 1040" width="512" height="512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="21 21 470 470" width="512" height="512" role="img" aria-label="Readahead">
+  <title>Readahead</title>
   <defs>
     <!-- The left half; the right one mirrors it. -->
     <path id="back" d="M338 236.5Q330 234.5 329 243L279 718Q278.5 724.5 284 726Q526 797 768 892V303L400 254Z"/>
@@ -13,13 +14,17 @@
     </g>
     <g id="edge"><use href="#back"/><use href="#page"/></g>
   </defs>
-  <g fill="#fbf8ed" stroke="#fbf8ed" stroke-width="37" stroke-linejoin="round">
-    <use href="#edge"/>
-    <use href="#edge" transform="translate(1536 0) scale(-1 1)"/>
+
+  <!-- 458 wide and centred. The light edge shows the black book on dark backgrounds as well as light ones. -->
+  <g transform="translate(256 256) scale(0.4517) translate(-768 -528)">
+    <g fill="#fbf8ed" stroke="#fbf8ed" stroke-width="37" stroke-linejoin="round">
+      <use href="#edge"/>
+      <use href="#edge" transform="translate(1536 0) scale(-1 1)"/>
+    </g>
+    <use href="#half"/>
+    <use href="#half" transform="translate(1536 0) scale(-1 1)"/>
+    <path d="M758 302.5L768 306.5L778 302.5V860H758Z" fill="#494948"/>
+    <use href="#eye"/>
+    <use href="#eye" transform="translate(1536 0) scale(-1 1)"/>
   </g>
-  <use href="#half"/>
-  <use href="#half" transform="translate(1536 0) scale(-1 1)"/>
-  <path d="M758 302.5L768 306.5L778 302.5V860H758Z" fill="#494948"/>
-  <use href="#eye"/>
-  <use href="#eye" transform="translate(1536 0) scale(-1 1)"/>
 </svg>
