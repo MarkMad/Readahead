@@ -4,7 +4,8 @@
   import { flip } from 'svelte/animate'
   import { cubicOut } from 'svelte/easing'
   import BookCard from './BookCard.svelte'
-  import { settings } from '../settings/settings.svelte'
+  import { settings, updateSettings } from '../settings/settings.svelte'
+  import { pinchGrid } from './pinchGrid'
   import Icon from '../ui/Icon.svelte'
   import type { Book } from './library'
   import type { Layout } from './libraryView'
@@ -64,6 +65,7 @@
   const time = (ms: number) => (calm ? 0 : ms)
   const move = (node: Element, fromTo: { from: DOMRect; to: DOMRect }) =>
     flip(node, fromTo, { duration: time(280), easing: cubicOut })
+  const resizing = (grid: HTMLElement) => pinchGrid(grid, () => settings.coverWidth, (coverWidth) => updateSettings({ coverWidth }))
   const appear = (_node: Element) => ({
     duration: time(200),
     easing: cubicOut,
@@ -72,7 +74,12 @@
 </script>
 
 {#if books.length || canAdd || lead}
-  <div class="books {layout}">
+  <div
+    class="books {layout}"
+    class:small={layout === 'grid' && settings.coverWidth < 95}
+    style:--cover="{settings.coverWidth}px"
+    {@attach layout === 'grid' && resizing}
+  >
     {@render lead?.()}
     {#each books as book (book.id)}
       <div class="slot" animate:move in:appear out:appear>
@@ -94,7 +101,13 @@
 {/if}
 
 <style>
-  .books.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 1.5rem 1rem; }
+  .books.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cover), 1fr)); gap: 1.5rem 1rem; }
+  /* Small covers: their words are smaller too, and there is no room for the tags. */
+  .books.small { gap: 1.1rem 1rem; }
+  .books.small :global(:is(.title, .name)) { font-size: 0.78rem; }
+  .books.small :global(.author) { font-size: 0.7rem; }
+  .books.small :global(:is(.tags, .format)) { display: none; }
+  .books.small :global(.placeholder) { font-size: 0.72rem; }
   .books.list { display: flex; flex-direction: column; gap: 0.15rem; max-width: 900px; }
   .slot { min-width: 0; }
 

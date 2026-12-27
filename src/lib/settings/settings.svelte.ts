@@ -71,6 +71,8 @@ export interface ReaderSettings {
   /** Show the "Continue reading" card at the top of the library. */
   showContinue: boolean
   tagsView: TagView
+  /** How wide the covers in the library's grid are at least, in pixels: a pinch changes it (library/pinchGrid.ts). */
+  coverWidth: number
   /** Articles from a link get the tag "article" and one of their website (articles/). */
   tagArticles: boolean
   /** Keep reading statistics (stats/). */
@@ -382,6 +384,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   footerLine: 'off',
   showContinue: true,
   tagsView: 'line',
+  coverWidth: 112,
   stats: true,
   statsShown: true,
   tagArticles: true,
@@ -473,6 +476,7 @@ function load(): ReaderSettings {
     if (FOOTER_LINES.includes(saved.footerLine!)) s.footerLine = saved.footerLine!
     if (typeof saved.showContinue === 'boolean') s.showContinue = saved.showContinue
     if (TAG_VIEWS.includes(saved.tagsView!)) s.tagsView = saved.tagsView!
+    if (typeof saved.coverWidth === 'number' && saved.coverWidth >= 64 && saved.coverWidth <= 260) s.coverWidth = saved.coverWidth
     for (const on of ['stats', 'statsShown', 'tagArticles'] as const) if (typeof saved[on] === 'boolean') s[on] = saved[on]!
     for (const list of ['widgetOrder', 'widgetsHidden', 'widgetsAdded', 'statsCardsHidden', 'statsHiddenBooks'] as const) if (Array.isArray(saved[list])) s[list] = saved[list].filter((k) => typeof k === 'string')
     const pairs = (all: Record<string, [number, number]> | null | undefined, least: number) =>

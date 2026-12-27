@@ -26,6 +26,8 @@ each with a list.
 - Plugin pages can open in tabs, like books, so you can keep one beside the book you are reading.
 - The library's tags take one line, which you can scroll. Press the tag icon in front of them to have them on several lines,
   or collapsed behind one button.
+- Pinch the library to make the covers larger or smaller. On a computer, pinch on the trackpad, or hold Ctrl and turn the mouse
+  wheel.
 - Alt+click a tab to open it in split view, beside the book you are reading.
 
 ### Fixed
