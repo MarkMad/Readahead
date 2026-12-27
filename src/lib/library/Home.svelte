@@ -20,7 +20,7 @@
   import BarBack from '../ui/BarBack.svelte'
   import PluginButton, { IN_BAR } from '../plugins/PluginButton.svelte'
   import PluginMenu from '../plugins/PluginMenu.svelte'
-  import { chooseLibraryView, homeWidgets, libraryView, libraryViewNow, pagesHere, showLibraryView, tellPlugins } from '../plugins/plugins.svelte'
+  import { chooseLibraryView, libraryView, libraryViewNow, pagesHere, showLibraryView, tellPlugins } from '../plugins/plugins.svelte'
   import { setRemover, setShower } from '../plugins/reading'
   import { CONTINUE, showWidget } from '../plugins/widgets'
   import BookDrag from './BookDrag.svelte'
@@ -33,6 +33,8 @@
   import Icon from '../ui/Icon.svelte'
   import PageHeader from '../ui/PageHeader.svelte'
   import HomeWidgets from './HomeWidgets.svelte'
+  import { homeWidgets, loadWidgets } from './appWidgets.svelte'
+  import { CHANGED } from '../stats/stats.svelte'
   import { fold } from '../ui/motion'
   import { showRecentBooks } from '../platform/jumpList'
   import LibraryControls from './LibraryControls.svelte'
@@ -138,6 +140,14 @@
     bookFrom = from
     if (from === 'stats') statsFrom = 'library' // back from there goes on to the library, not round in a circle
     page = 'book'
+  }
+  // Also when another widget is turned on: it reads which ones are.
+  $effect(() => {
+    if (page === 'library') void loadWidgets()
+  })
+  function openStats() {
+    statsFrom = 'library'
+    page = 'stats'
   }
   /** The statistics opened from a book's page go back to it. */
   let statsFrom: 'library' | 'book' = 'library'
@@ -332,7 +342,7 @@
   }
 
   async function refresh() {
-    ;[books, folders] = await Promise.all([listBooks(), listFolders()])
+    ;[books, folders] = await Promise.all([listBooks(), listFolders(), loadWidgets()])
     learn(books)
     // The open folder may be gone (deleted here or on another device).
     if (!folders.some((f) => f.id === libraryNav.folder)) libraryNav.folder = null
@@ -701,10 +711,12 @@
     const offClosed = getCurrentWindow().listen('book-window-closed', () => refresh())
     // A plugin added a book.
     const offAdded = getCurrentWindow().listen('library-changed', () => refresh())
+    const offStats = getCurrentWindow().listen(CHANGED, () => loadWidgets())
     return () => {
       unlisten.then((f) => f())
       offClosed.then((f) => f())
       offAdded.then((f) => f())
+      offStats.then((f) => f())
       removeEventListener('readahead-add-books', pick)
     }
   })
@@ -842,8 +854,8 @@
         <!-- A phone has the logo and name in the title bar, and the search here in their place. -->
         {#snippet find()}<LibrarySearch {books} {folders} {onOpen} onView={view} />{/snippet}
         {#if isMobile}<div class="find">{@render find()}<PluginMenu /></div>{:else}<PageHeader />{/if}
-        {#if homeWidgets(!!current).length && !narrowed}
-          <div transition:fold><HomeWidgets {books} {current} {onOpen} onHide={hideWidget} /></div>
+        {#if homeWidgets(books).length && !narrowed}
+          <div transition:fold><HomeWidgets {books} go={{ open: onOpen, stats: openStats }} onHide={hideWidget} /></div>
         {/if}
         <LibraryControls
           search={isMobile ? undefined : find}

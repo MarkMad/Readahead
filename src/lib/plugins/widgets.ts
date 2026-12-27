@@ -19,14 +19,20 @@ export interface WidgetView {
   open: number | null
 }
 
-/** The app's own widget, the book that was last open. */
+/** The app's first widget, the book that was last open. The others are in library/appWidgets.svelte.ts. */
 export const CONTINUE = 'continue'
+/** The app's own that wait in the list until the reader adds them; every other widget is there until hidden. */
+const WAITING = ['streak', 'year', 'quote', 'next']
 export const widgetKey = (w: { plugin: string; id: string }) => `${w.plugin}/${w.id}`
 
-export const isShown = (key: string) => (key === CONTINUE ? settings.showContinue : !settings.widgetsHidden.includes(key))
+export const isShown = (key: string) => (key === CONTINUE ? settings.showContinue : WAITING.includes(key) ? settings.widgetsAdded.includes(key) : !settings.widgetsHidden.includes(key))
 
 export function showWidget(key: string, on: boolean) {
   if (key === CONTINUE) return updateSettings({ showContinue: on })
+  if (WAITING.includes(key)) {
+    const added = settings.widgetsAdded.filter((k) => k !== key)
+    return updateSettings({ widgetsAdded: on ? [...added, key] : added })
+  }
   const others = settings.widgetsHidden.filter((k) => k !== key)
   updateSettings({ widgetsHidden: on ? others : [...others, key] })
 }

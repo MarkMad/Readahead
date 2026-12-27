@@ -727,12 +727,8 @@
   {#if show('library')}
     <section>
       <h3>{t('set.library')}</h3>
-      {#if plugins.widgets.length}
-        <p class="choice-label">{t('set.widgets')}</p>
-        <WidgetList />
-      {:else}
-        {@render toggle(t('set.showContinue'), settings.showContinue, (showContinue) => updateSettings({ showContinue }))}
-      {/if}
+      <p class="choice-label">{t('set.widgets')}</p>
+      <WidgetList />
       {@render inTabs()}
       {#if canOpenWindows}
         {@render toggle(t('set.ownWindow'), settings.bookWindows, (bookWindows) => updateSettings(bookWindows ? { bookWindows, tabs: false } : { bookWindows }))}

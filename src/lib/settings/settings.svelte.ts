@@ -72,9 +72,11 @@ export interface ReaderSettings {
   statsCardsHidden: string[]
   /** Books that are left out of the statistics, by id. */
   statsHiddenBooks: string[]
-  /** The library's widgets (src/lib/plugins/widgets.ts): the order they were put in, and the ones hidden. */
+  /** The library's widgets (src/lib/plugins/widgets.ts): the order they were put in, the ones hidden, and the
+   *  ones added of those that wait to be. */
   widgetOrder: string[]
   widgetsHidden: string[]
+  widgetsAdded: string[]
   /** A computer: a book opens in a window of its own, and the library stays in its window. */
   bookWindows: boolean
   /** Books open in tabs, and can be side by side (lib/tabs). */
@@ -372,6 +374,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   statsHiddenBooks: [],
   widgetOrder: [],
   widgetsHidden: [],
+  widgetsAdded: [],
   bookWindows: false,
   tabs: false,
   pageTurn: 'normal',
@@ -453,7 +456,7 @@ function load(): ReaderSettings {
     if (FOOTER_LINES.includes(saved.footerLine!)) s.footerLine = saved.footerLine!
     if (typeof saved.showContinue === 'boolean') s.showContinue = saved.showContinue
     for (const on of ['stats', 'statsShown'] as const) if (typeof saved[on] === 'boolean') s[on] = saved[on]!
-    for (const list of ['widgetOrder', 'widgetsHidden', 'statsCardsHidden', 'statsHiddenBooks'] as const) if (Array.isArray(saved[list])) s[list] = saved[list].filter((k) => typeof k === 'string')
+    for (const list of ['widgetOrder', 'widgetsHidden', 'widgetsAdded', 'statsCardsHidden', 'statsHiddenBooks'] as const) if (Array.isArray(saved[list])) s[list] = saved[list].filter((k) => typeof k === 'string')
     if (typeof saved.bookWindows === 'boolean') s.bookWindows = saved.bookWindows
     if (typeof saved.tabs === 'boolean') s.tabs = saved.tabs
     if (typeof saved.animations === 'boolean') s.animations = saved.animations

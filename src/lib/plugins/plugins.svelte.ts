@@ -18,7 +18,7 @@ import { openRealm, type Realm } from './realm'
 import { dropRecording, endRecording, recorder } from './recorder.svelte'
 import { keeper } from './kept'
 import { keepSigns, keepSignsOf, keptSigns, type Sign } from './signs'
-import { CONTINUE, inOrder, isShown, keepWidgets, keepWidgetsOf, keptWidgets, widgetKey, type WidgetView } from './widgets'
+import { keepWidgets, keepWidgetsOf, keptWidgets, widgetKey, type WidgetView } from './widgets'
 
 /** Something a plugin added (calls.ts, AddedKind). */
 export interface Added {
@@ -543,13 +543,6 @@ export const bookActionsFor = (book: Book) => plugins.bookActions.filter((a) => 
 export function runBookAction(a: Added, book: Book) {
   tell(a.plugin, 'bookAction', a.id, bookFor(book))
 }
-
-/** Every widget there is for the library's page, in the reader's order; without a `widget`, the app's own. */
-export const allWidgets = (): { key: string; widget?: Added }[] =>
-  inOrder([{ key: CONTINUE }, ...plugins.widgets.map((widget) => ({ key: widgetKey(widget), widget }))], (w) => w.key)
-
-/** The ones to show now. `current`: there is a book to continue. */
-export const homeWidgets = (current: boolean) => allWidgets().filter((w) => isShown(w.key) && (w.widget ? plugins.views[w.key] : current))
 
 export function runWidget(w: Added, at: number) {
   tell(w.plugin, 'widget', w.id, at)
