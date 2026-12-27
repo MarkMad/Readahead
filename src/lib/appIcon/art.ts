@@ -26,16 +26,6 @@ export const inner = (svg: string) =>
     .slice(svg.indexOf('>', svg.indexOf('<svg')) + 1, svg.lastIndexOf('</svg>'))
     .replace(/<title>[\s\S]*?<\/title>|<!--[\s\S]*?-->/g, '')
 
-/** The logo without its grey: the pages behind are white. */
-export const blackAndWhite = (svg: string) => svg.replace(/#5c5c5c/g, '#f5f3ee')
-
-/** The same with a black outline around the white pages, which would be lost on a light page without the tile. */
-export const outlined = (svg: string) =>
-  blackAndWhite(svg).replace(
-    '<feMerge>',
-    '<feMorphology in="d" operator="dilate" radius="15" result="o"/><feFlood flood-color="#121212"/><feComposite in2="o" operator="in" result="edge"/><feMerge><feMergeNode in="edge"/>',
-  )
-
 /** `logo` is the logo's SVG file (icon-bw.svg), `minimal` the notification icon's (icon-notification.svg). */
 export function art(name: DrawnIcon, logo: string, minimal: string): Art {
   const whole = { viewBox: '0 0 512 512', canvas: 0.7 / LOGO }
@@ -43,8 +33,8 @@ export function art(name: DrawnIcon, logo: string, minimal: string): Art {
     case 'rounded':
       return { ...whole, background: '#ffffff', drawing: inner(logo) }
     case 'mono':
-      // On the black tile the white pages frame the open book.
-      return { ...whole, background: '#121212', drawing: blackAndWhite(inner(logo)) }
+      // No grey: the pages behind are white, which on the black tile frames the open book.
+      return { ...whole, background: '#121212', drawing: inner(logo).replace(/#5c5c5c/g, '#f5f3ee') }
     case 'red':
       return { ...whole, background: '#a4202a', drawing: inner(logo) }
     case 'minimal':
