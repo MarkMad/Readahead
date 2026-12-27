@@ -58,6 +58,8 @@ p { text-wrap: pretty; }
 /* The name is a tab too: the owl over the word. Its drawing fills only the middle of its square. */
 .brand { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 8px 5px; border-radius: 10px; font: 700 12.5px/1.2 var(--sans); text-decoration: none; }
 .brand img { width: 32px; height: 32px; margin-block: -6.5px; }
+.brand .word { font-size: 13.5px; margin-block: 2px; }
+.word { display: block; flex: none; width: 4.761em; height: 0.815em; fill: currentColor; overflow: visible; }
 .brand:hover { background: var(--hover); }
 /* Everything in the bar but the name is one kind of tab: an icon over its word. */
 .sections { display: flex; gap: 0.1rem; white-space: nowrap; }

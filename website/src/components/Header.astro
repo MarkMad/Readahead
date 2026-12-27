@@ -1,6 +1,7 @@
 ---
 import { SECTIONS, LANGS, LANG_NAMES, REPO, WEB_APP, file, strings, type Lang, type Page } from '../lib/site'
 import Icon from './Icon.astro'
+import Wordmark from './Wordmark.astro'
 
 interface Props {
   lang: Lang
@@ -20,7 +21,7 @@ const tabs = home ? SECTIONS.map((id) => ({ id, href: `#${id}`, label: t.nav[id]
 <header class="top">
   <div class="top-in">
     <a class="brand" href={home ? '#top' : './'}>
-      <img src={`${base}logo.svg`} alt="" width="26" height="26"> Readahead
+      <img src={`${base}logo.svg`} alt="" width="26" height="26"><Wordmark />
     </a>
     <nav class="sections">
       {tabs.map((tab) => (
