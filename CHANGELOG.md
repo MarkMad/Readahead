@@ -9,6 +9,8 @@ each with a list.
 
 ## Unreleased
 
+## 0.20.0 — 2026-12-27
+
 ### New
 
 - Online catalogs with a password: read from your own server, such as Jellyfin (with its OPDS plugin), Calibre-Web or
