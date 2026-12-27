@@ -5,6 +5,8 @@
 </script>
 
 <script lang="ts">
+  import { tick, untrack } from 'svelte'
+  import { fade } from 'svelte/transition'
   import { t, LANGS, chosenLang, deviceLang, setLang, type Lang } from '../i18n'
   import {
     settings,
@@ -39,6 +41,8 @@
   import Icon, { type IconName } from '../ui/Icon.svelte'
   import StopSlider from './StopSlider.svelte'
   import PillSelect from '../ui/PillSelect.svelte'
+  import { animDuration } from '../ui/motion'
+  import { cutPadding } from './tabRow'
   import SyncSection from '../sync/SyncSection.svelte'
   import UpdateSection from '../updates/UpdateSection.svelte'
   import ReminderSection from './ReminderSection.svelte'
@@ -144,21 +148,33 @@
 
   let heading = $state<HTMLElement | null>(null)
 
-  // On the page, a thin line under the tabs shows where in the row you are, so it reads as one that scrolls sideways.
+  // On a phone's page the tabs are in a row that scrolls sideways, and must look it: most of them are out of sight.
+  const [TAB_PADDING, ARROW] = [16, 44]
   let tabRow = $state<HTMLElement | null>(null)
-  let rail = $state({ at: 0, size: 1 })
+  /** On a phone, whether the row of tabs goes on at either end: there it fades out, with an arrow to go along it. */
+  let more = $state({ left: false, right: false })
+  /** The room at the sides of a tab's name, in pixels (tabRow.ts). */
+  let tabPadding = $state(TAB_PADDING)
   function measureTabs() {
     if (!tabRow) return
     const { scrollLeft, scrollWidth, clientWidth } = tabRow
-    rail = scrollWidth > clientWidth + 1 ? { at: scrollLeft / scrollWidth, size: clientWidth / scrollWidth } : { at: 0, size: 1 }
+    more = { left: scrollLeft > 2, right: scrollLeft < scrollWidth - clientWidth - 2 }
   }
   $effect(() => {
     if (!tabRow || !page) return
-    measureTabs()
-    const watch = new ResizeObserver(measureTabs)
-    watch.observe(tabRow)
+    const row = tabRow
+    const fitTabs = () => {
+      if (isMobile) {
+        const widths = [...row.children].map((b) => (b as HTMLElement).offsetWidth - 2 * (untrack(() => tabPadding) - TAB_PADDING))
+        tabPadding = cutPadding(widths, TAB_PADDING, { start: 16, gap: 6, edge: row.clientWidth - ARROW })
+      }
+      void tick().then(measureTabs)
+    }
+    const watch = new ResizeObserver(fitTabs)
+    watch.observe(row)
     return () => watch.disconnect()
   })
+  const moreTabs = () => tabRow?.scrollBy({ left: tabRow.clientWidth * 0.65, behavior: settings.animations ? 'smooth' : 'auto' })
   /** On the page, a tab chosen far down starts at its top. */
   function choose(t: Tab) {
     tab = t
@@ -336,15 +352,16 @@
 <!-- svelte-ignore a11y_click_events_have_key_events (only marks the button clicked, for its bounce) -->
 <div class="panel" class:page role={page ? 'region' : 'dialog'} aria-label={t('set.title')} onclick={markPicked}>
   <div class="tabbar">
-    <div class="tabs" role="tablist" aria-orientation="horizontal" bind:this={tabRow} onscroll={measureTabs}>
+    <div class="tabs" class:left={page && isMobile && more.left} class:right={page && isMobile && more.right} style:--tab-padding="{tabPadding}px" role="tablist" aria-orientation="horizontal" bind:this={tabRow} onscroll={measureTabs}>
       {#each tabs as tb (tb.id)}
         <button role="tab" data-tab={tb.id} aria-selected={active === tb.id} class:active={active === tb.id} onclick={() => choose(tb.id)}>
           <span class="ic"><Icon name={tb.icon} size={18} /></span><span>{tb.label}</span>
         </button>
       {/each}
     </div>
-    {#if page && rail.size < 1}
-      <div class="rail" aria-hidden="true"><i style:left="{rail.at * 100}%" style:width="{rail.size * 100}%"></i></div>
+    <!-- For a finger only: with a keyboard or a screen reader, the tabs themselves are gone through. -->
+    {#if page && isMobile && more.right}
+      <button class="more-tabs" tabindex="-1" aria-hidden="true" transition:fade={{ duration: animDuration(160) }} onclick={moreTabs}><Icon name="chevron" size={20} /></button>
     {/if}
   </div>
   <div class="body">
@@ -1103,9 +1120,6 @@
   .panel.page .tabs {
     flex-direction: row; gap: 0.35rem; margin: 0; padding: 0.5rem 0 0.4rem; border: none; overflow-x: auto; scrollbar-width: none;
   }
-  /* Where in the row of tabs you are. */
-  .panel.page .rail { position: relative; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--fg) 8%, transparent); }
-  .panel.page .rail i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: color-mix(in srgb, var(--fg) 35%, transparent); }
   .panel.page .tabs::-webkit-scrollbar { display: none; }
   /* Scrolled to on a tab switch: clear of the tabs stuck above it. */
   .panel.page .heading { scroll-margin-top: 4rem; }
@@ -1138,16 +1152,21 @@
 
   /* Narrow windows and phones: the tabs become a row along the top that scrolls sideways. */
   :global(html.mobile) .panel.page { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; margin: 0 -1.25rem; }
-  :global(html.mobile) .panel.page .tabs { gap: 0.4rem; padding: 0.4rem 1rem; }
-  :global(html.mobile) .panel.page .rail { margin: 0 1rem; }
-  :global(html.mobile) .panel.page .tabs button { padding: 0.6rem 1rem; border-radius: 999px; white-space: nowrap; font-size: 0.98rem; }
+  /* Where the row goes on it fades out, the last tab in sight cut by it, and an arrow goes along. A chosen tab stays clear of both. */
+  :global(html.mobile) .panel.page .tabs {
+    --l: 0px; --r: 0px; --under: 0px; gap: 6px; padding: 0.4rem 16px; scroll-padding-inline: 34px 58px;
+    mask-image: linear-gradient(to right, transparent, #000 var(--l), #000 calc(100% - var(--under) - var(--r)), transparent calc(100% - var(--under)));
+  }
+  :global(html.mobile) .panel.page .tabs.left { --l: 34px; }
+  :global(html.mobile) .panel.page .tabs.right { --r: 34px; --under: 30px; }
+  .more-tabs { position: absolute; top: 0; right: 0; bottom: 0.3rem; display: grid; place-items: center; width: 44px; padding: 0 0 0 6px; border: none; border-radius: 0; color: var(--fg); background: none; }
+  :global(html.mobile) .panel.page .tabs button { padding: 0.6rem var(--tab-padding); border-radius: 999px; white-space: nowrap; font-size: 0.98rem; }
   :global(html.mobile) .panel.page .heading { padding: 0 1.25rem; }
   :global(html.mobile) .panel.page .heading h2 { font-size: 1.4rem; }
 
   /* A computer: no row to scroll sideways, which a mouse wheel cannot do. A narrow window wraps the tabs onto more
      lines; a wide one lists them down the left, staying there while the settings beside them scroll. */
   :global(html:not(.mobile)) .panel.page .tabs { flex-wrap: wrap; overflow: visible; }
-  :global(html:not(.mobile)) .panel.page .rail { display: none; }
   @media (min-width: 760px) {
     :global(html:not(.mobile)) .panel.page { grid-template-columns: 190px minmax(0, 1fr); gap: 2rem; }
     :global(html:not(.mobile)) .panel.page .tabbar { top: 0; margin-top: 0; padding: 0; }
