@@ -116,5 +116,5 @@ of it). On `.rh-stats`, for the whole page: `--rh-stats-gap`,
 | `rh-stats-records`, `rh-stats-record` | Records | `data-record`: `longest`, `best`, `streak`, `median`, `hour`, `latest`, `earliest`, `tolstoy` |
 | `rh-stats-table`, `-when`, `-title`, `-num`, `-listened` | Sessions | `data-mode` on a row, `data-col` on a cell |
 | `rh-stats-button`, `rh-stats-icon` | Buttons | `data-act`: `delete`, `hide`, `share`, `more` |
-| `rh-stats-tip` | The numbers under the pointer | `data-under` |
+| `rh-stats-tip` | The numbers under the pointer or finger | `data-under`, `data-finger`; what they are of has `data-at` |
 | `rh-stats-empty` | When there is nothing | |

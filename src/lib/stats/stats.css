@@ -55,7 +55,7 @@
 .rh-stats-cell[data-level='3'] { background: var(--rh-stats-level-3); }
 .rh-stats-cell[data-level='4'] { background: var(--rh-stats-level-4); }
 .rh-stats-cell[data-outside] { visibility: hidden; }
-.rh-stats-cell[data-tip]:hover { outline: 1.5px solid var(--rh-stats-ink); outline-offset: 0; }
+.rh-stats-cell[data-at] { outline: 1.5px solid var(--rh-stats-ink); outline-offset: 0; }
 .rh-stats-scale { display: flex; align-items: center; justify-content: flex-end; gap: var(--rh-stats-gap); margin-top: 0.7rem; }
 .rh-stats-scale .rh-stats-cell { width: 11px; height: 11px; }
 .rh-stats-scale .rh-stats-label { margin: 0 0.3rem; }
@@ -99,7 +99,7 @@
   content: ''; position: absolute; left: var(--rh-stats-x); top: var(--rh-stats-y); width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px;
   border-radius: 50%; background: var(--rh-stats-hue); box-shadow: 0 0 0 2px var(--bg); opacity: 0;
 }
-.rh-stats-reach:hover::before, .rh-stats-reach:hover::after, .rh-stats-reach[data-only]::after { opacity: 1; }
+.rh-stats-reach[data-at]::before, .rh-stats-reach[data-at]::after, .rh-stats-reach[data-only]::after { opacity: 1; }
 .rh-stats-ends { display: flex; justify-content: space-between; margin: 0.5rem 0 0 2.2rem; }
 
 /* ---- Where in each book the time went */
@@ -125,7 +125,7 @@
 .rh-stats-bar-slot .rh-stats-label { padding: 0.2rem 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rh-stats-bar { width: min(100%, 34px); flex: none; height: calc(var(--rh-stats-share) * (100% - 1.6rem)); border-radius: 4px 4px 0 0; background: var(--rh-stats-hue); }
 .rh-stats-bar[data-empty] { height: 1px; background: var(--rh-stats-rule); }
-.rh-stats-bar-slot:hover .rh-stats-bar { filter: brightness(1.12); }
+.rh-stats-bar-slot[data-at] .rh-stats-bar { filter: brightness(1.12); }
 
 /* ---- Records */
 .rh-stats-records { display: grid; margin: 0; }
@@ -165,11 +165,18 @@
 .rh-stats-empty p { max-width: 26rem; margin: 0; line-height: 1.5; }
 
 .rh-stats-tip {
-  position: fixed; z-index: 70; max-width: 260px; padding: 0.4rem 0.65rem; border-radius: 9px; pointer-events: none; white-space: pre-line; text-align: center;
+  position: fixed; z-index: 70; width: max-content; max-width: 260px; padding: 0.4rem 0.65rem; border-radius: 9px; pointer-events: none; white-space: pre-line; text-align: center;
   font-size: 0.8rem; line-height: 1.4; color: var(--bg); background: var(--fg); transform: translate(-50%, calc(-100% - 8px));
 }
 .rh-stats-tip::first-line { font-weight: 650; }
 .rh-stats-tip[data-under] { transform: translate(-50%, 8px); }
+/* Clear of the finger. */
+.rh-stats-tip[data-finger] { transform: translate(-50%, calc(-100% - 30px)); }
+.rh-stats-tip[data-finger][data-under] { transform: translate(-50%, 44px); }
+
+/* A finger sliding sideways reads these charts (Tips.svelte); up and down it scrolls the page. The year scrolls both ways. */
+.rh-stats-clock, .rh-stats-plot-area, .rh-stats-strands, .rh-stats-bars { touch-action: pan-y; }
+.rh-stats-clock, .rh-stats-plot-area, .rh-stats-strands, .rh-stats-bars, .rh-stats-squares { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
 @media (max-width: 820px) {
   .rh-stats-cards { grid-template-columns: minmax(0, 1fr); }
