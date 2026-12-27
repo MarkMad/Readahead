@@ -21,6 +21,7 @@
   } from './sync.svelte'
   import { onMount } from 'svelte'
   import Icon from '../ui/Icon.svelte'
+  import Reveal from '../ui/Reveal.svelte'
   import { SYNC_STATES } from './states'
   import { isMobile, isWeb } from '../platform/platform'
 
@@ -93,7 +94,7 @@
   {#if adding === 'own'}
     <p class="note">{t('sync.ownNote')}</p>
     <input placeholder={t('sync.clientId')} aria-label={t('sync.clientId')} bind:value={clientId} spellcheck="false" autocomplete="off" />
-    <input placeholder={t('sync.clientSecret')} aria-label={t('sync.clientSecret')} type="password" bind:value={clientSecret} autocomplete="off" />
+    <Reveal><input placeholder={t('sync.clientSecret')} aria-label={t('sync.clientSecret')} type="password" bind:value={clientSecret} autocomplete="off" /></Reveal>
     <div class="actions">
       <button class="primary" onclick={() => connectDrive(true)} disabled={sync.busy || !clientId.trim() || !clientSecret.trim()}>
         {signingIn ? t('sync.waiting', { left: timeLeft }) : t('sync.signIn')}
@@ -116,7 +117,7 @@
         placeholder={t('sync.user')} aria-label={t('sync.user')} bind:value={user}
         spellcheck="false" autocapitalize="off" autocomplete="off"
       />
-      <input placeholder={t('sync.password')} aria-label={t('sync.password')} type="password" bind:value={password} autocomplete="off" />
+      <Reveal><input placeholder={t('sync.password')} aria-label={t('sync.password')} type="password" bind:value={password} autocomplete="off" /></Reveal>
       <div class="actions">
         <button class="primary" type="submit" disabled={sync.busy || !address.trim()}>
           {sync.busy ? t('sync.connecting') : t('sync.connect')}
@@ -259,6 +260,7 @@
     width: 100%; box-sizing: border-box; margin-bottom: 0.5rem; padding: 0.65rem 0.85rem; border-radius: 12px;
     border: 1px solid color-mix(in srgb, var(--muted) 35%, transparent); background: transparent; color: var(--fg); font: inherit; font-size: 0.85rem;
   }
+  section :global(.reveal) { margin-bottom: 0.5rem; }
   input:not([type='checkbox']):focus { outline: none; border-color: var(--accent); }
   .wait { margin: 0.6rem 0 0; }
   .error { color: var(--accent); font-size: 0.82rem; line-height: 1.4; overflow-wrap: anywhere; }

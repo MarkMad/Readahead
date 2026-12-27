@@ -4,6 +4,8 @@ const fr: Messages = {
   // Shared: dialogs, the window bar, search
   "ui.cancel": "Annuler",
   "ui.delete": "Supprimer",
+  "ui.reveal": "Afficher",
+  "ui.conceal": "Masquer",
   "ui.save": "Enregistrer",
   "ui.close": "Fermer",
   "ui.back": "Retour",

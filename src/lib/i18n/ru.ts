@@ -4,6 +4,8 @@ const ru: Messages = {
   // Shared: dialogs, the window bar, search
   "ui.cancel": "Отмена",
   "ui.delete": "Удалить",
+  "ui.reveal": "Показать",
+  "ui.conceal": "Скрыть",
   "ui.save": "Сохранить",
   "ui.close": "Закрыть",
   "ui.back": "Назад",

@@ -2,6 +2,7 @@
   import { t } from '../i18n'
   import { untrack } from 'svelte'
   import Dialog from '../ui/Dialog.svelte'
+  import Reveal from '../ui/Reveal.svelte'
   import { saveCatalog, splitAddress, type Catalog } from './catalogs.svelte'
 
   let {
@@ -51,8 +52,10 @@
     <!-- svelte-ignore a11y_autofocus -->
     <input class="filled" type="text" autocapitalize="off" spellcheck="false" autocomplete="off" bind:value={user} oninput={() => (error = '')} onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), add())} placeholder={t('cat.userOptional')} aria-label={t('sync.user')} autofocus={signingIn && !editing?.user} />
     {#if user.trim()}
-      <!-- svelte-ignore a11y_autofocus -->
-      <input class="filled" type="password" autocomplete="off" bind:value={password} oninput={() => (error = '')} onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), add())} placeholder={kept ? t('cat.passwordKept') : t('sync.password')} aria-label={t('sync.password')} autofocus={signingIn && !!editing?.user} />
+      <Reveal>
+        <!-- svelte-ignore a11y_autofocus -->
+        <input class="filled" type="password" autocomplete="off" bind:value={password} oninput={() => (error = '')} onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), add())} placeholder={kept ? t('cat.passwordKept') : t('sync.password')} aria-label={t('sync.password')} autofocus={signingIn && !!editing?.user} />
+      </Reveal>
     {/if}
   </form>
   {#if error}<p role="alert">{error}</p>{/if}

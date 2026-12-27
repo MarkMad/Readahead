@@ -9,6 +9,8 @@ const en = {
   // Shared: dialogs, the window bar, search
   "ui.cancel": "Cancel",
   "ui.delete": "Delete",
+  "ui.reveal": "Show",
+  "ui.conceal": "Hide",
   "ui.save": "Save",
   "ui.close": "Close",
   "ui.back": "Back",

@@ -4,6 +4,8 @@ const ro: Messages = {
   // Shared: dialogs, the window bar, search
   "ui.cancel": "Anulează",
   "ui.delete": "Șterge",
+  "ui.reveal": "Arată",
+  "ui.conceal": "Ascunde",
   "ui.save": "Salvează",
   "ui.close": "Închide",
   "ui.back": "Înapoi",

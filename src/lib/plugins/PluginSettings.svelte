@@ -1,5 +1,6 @@
 <script lang="ts">
   import PillSelect from '../ui/PillSelect.svelte'
+  import Reveal from '../ui/Reveal.svelte'
   import type { Setting, SettingValue, Values } from './plugins'
 
   // The settings a plugin declares in its manifest, drawn as the app draws its own.
@@ -28,8 +29,10 @@
       <PillSelect value={values[s.key] as string} options={s.options.map((o) => ({ id: o.value, label: o.name }))} label={s.name} onchange={(v) => onchange(s.key, v)} />
     {:else if s.type === 'color'}
       <input {id} type="color" value={values[s.key] as string} onchange={(e) => onchange(s.key, e.currentTarget.value)} />
+    {:else if s.secret}
+      <Reveal><input {id} type="password" autocomplete="off" spellcheck="false" value={values[s.key] as string} onchange={(e) => onchange(s.key, e.currentTarget.value)} /></Reveal>
     {:else}
-      <input {id} type={s.secret ? 'password' : 'text'} autocomplete="off" spellcheck="false" value={values[s.key] as string} onchange={(e) => onchange(s.key, e.currentTarget.value)} />
+      <input {id} type="text" autocomplete="off" spellcheck="false" value={values[s.key] as string} onchange={(e) => onchange(s.key, e.currentTarget.value)} />
     {/if}
   </div>
 {/each}
