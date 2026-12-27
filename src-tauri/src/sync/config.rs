@@ -14,14 +14,14 @@ const KEYRING_SERVICE: &str = if cfg!(debug_assertions) {
 pub(super) const REFRESH_TOKEN: &str = "gdrive-refresh-token";
 pub(super) const CLIENT_SECRET: &str = "gdrive-client-secret";
 
-pub(super) fn meta_get(db: &Connection, key: &str) -> Option<String> {
+pub(crate) fn meta_get(db: &Connection, key: &str) -> Option<String> {
     db.query_row("SELECT value FROM meta WHERE key = ?1", [key], |r| r.get(0))
         .optional()
         .ok()
         .flatten()
 }
 
-pub(super) fn meta_set(db: &Connection, key: &str, value: Option<&str>) -> Result<(), String> {
+pub(crate) fn meta_set(db: &Connection, key: &str, value: Option<&str>) -> Result<(), String> {
     match value {
         Some(v) => db.execute(
             "INSERT INTO meta (key, value) VALUES (?1, ?2)
@@ -34,11 +34,11 @@ pub(super) fn meta_set(db: &Connection, key: &str, value: Option<&str>) -> Resul
     .map_err(err)
 }
 
-/// Secrets (the Google refresh token and client secret, WebDAV passwords) go to the OS credential store on a
+/// Secrets (the Google refresh token and client secret, WebDAV and catalog passwords) go to the OS credential store on a
 /// computer. Phones have no such store the app can reach, so there they are kept in the
 /// app's private database (which other apps cannot read). The portable app keeps them in its database too, so that they
 /// move with it and nothing of it stays on the computer: whoever has its folder has them.
-pub(super) fn secret_get(lib: &Library, name: &str) -> Option<String> {
+pub(crate) fn secret_get(lib: &Library, name: &str) -> Option<String> {
     #[cfg(desktop)]
     if !crate::portable::on() {
         return keyring::Entry::new(KEYRING_SERVICE, name).ok()?.get_password().ok();
@@ -47,7 +47,7 @@ pub(super) fn secret_get(lib: &Library, name: &str) -> Option<String> {
     meta_get(&db, &format!("secret.{name}"))
 }
 
-pub(super) fn secret_set(lib: &Library, name: &str, value: &str) -> Result<(), String> {
+pub(crate) fn secret_set(lib: &Library, name: &str, value: &str) -> Result<(), String> {
     #[cfg(desktop)]
     if !crate::portable::on() {
         return keyring::Entry::new(KEYRING_SERVICE, name)
@@ -59,7 +59,7 @@ pub(super) fn secret_set(lib: &Library, name: &str, value: &str) -> Result<(), S
     meta_set(&db, &format!("secret.{name}"), Some(value))
 }
 
-pub(super) fn secret_clear(lib: &Library, name: &str) {
+pub(crate) fn secret_clear(lib: &Library, name: &str) {
     #[cfg(desktop)]
     if !crate::portable::on() {
         if let Ok(entry) = keyring::Entry::new(KEYRING_SERVICE, name) {

@@ -138,6 +138,8 @@ pub fn run() {
             opds::opds_fetch,
             opds::opds_download,
             opds::opds_cover,
+            opds::opds_picture,
+            opds::set_catalog_sign_in,
             library::import_book_uri,
             library::import_book_bytes,
             library::list_books,

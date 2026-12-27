@@ -2,6 +2,7 @@ import { t } from '../i18n'
 // Reading online catalogs (OPDS 1, which is XML, and OPDS 2, which is JSON) into one shape. foliate-js parses OPDS 1
 // into the same layout OPDS 2 has.
 import { invoke } from '@tauri-apps/api/core'
+import { browsing } from './catalogs.svelte'
 import { getFeed, getOpenSearch, getPublication, SYMBOL } from '../../../vendor/foliate-js/opds.js'
 import { plainText, type Book } from '../library/library'
 
@@ -150,7 +151,7 @@ export function parseFeed(body: string, url: string): Feed {
   return toFeed(getFeed(root.ownerDocument), url)
 }
 
-const fetchPage = (url: string) => invoke<{ url: string; body: string }>('opds_fetch', { url })
+const fetchPage = (url: string) => invoke<{ url: string; body: string }>('opds_fetch', { url, catalog: browsing() })
 
 export async function loadFeed(url: string): Promise<Feed> {
   const page = await fetchPage(url)
@@ -222,14 +223,14 @@ export async function prepareSearch(search: NonNullable<Feed['search']>): Promis
   }
 }
 
-/** Save the catalog's picture of a book as its cover. */
-export async function saveCatalogCover(id: string, url: string): Promise<void> {
+/** Save the picture of a book from `catalog` as its cover. */
+export async function saveCatalogCover(id: string, url: string, catalog: string | null = null): Promise<void> {
   if (!url) return
-  if (!url.startsWith('data:')) return invoke('opds_cover', { id, url })
+  if (!url.startsWith('data:')) return invoke('opds_cover', { id, url, catalog })
   // Some catalogs put the picture in the feed itself.
   const picture = await (await fetch(url)).blob()
   await invoke('save_cover', await picture.arrayBuffer(), { headers: { 'x-book-id': id, 'content-type': picture.type } })
 }
 
-export const downloadBook = (file: NonNullable<CatalogBook['file']>, title: string) =>
-  invoke<{ book: Book; isNew: boolean }>('opds_download', { url: file.url, format: file.format, title })
+export const downloadBook = (file: NonNullable<CatalogBook['file']>, title: string, catalog: string | null = null) =>
+  invoke<{ book: Book; isNew: boolean }>('opds_download', { url: file.url, format: file.format, title, catalog })

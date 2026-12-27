@@ -24,7 +24,8 @@ mod webdav;
 
 use crate::library::{err, Library};
 use async_trait::async_trait;
-use config::{builtin_client, secret_clear, secret_set, CLIENT_SECRET, REFRESH_TOKEN, meta_get, meta_set};
+use config::{builtin_client, CLIENT_SECRET, REFRESH_TOKEN};
+pub(crate) use config::{meta_get, meta_set, secret_clear, secret_get, secret_set};
 pub use engine::SyncReport;
 use engine::{run_all, Outcome};
 use gdrive_oauth::random;
