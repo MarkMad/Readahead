@@ -30,6 +30,8 @@ each with a list.
   in the player takes you to the line being read, also from another chapter.
 - Reading aloud on a phone could go on to the next page without turning to it.
 - Scrolling back in a PDF on a phone or tablet no longer adds or removes a bookmark.
+- The mouse's back and forward buttons now work over the page too: after following a link, they take you back to where you
+  were and forward again, like Alt+← and Alt+→.
 
 ## 0.19.0 — 2026-12-26
 

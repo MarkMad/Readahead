@@ -1113,6 +1113,7 @@
         // offer the bar here.
         if (settings.layout === 'scroll' || v.isFixedLayout) setTimeout(() => hlCtrl.offer(doc, index), 0)
       })
+      doc.addEventListener('mouseup', onSideButton)
       // Offer to highlight when a selection is finished with the mouse or the keyboard.
       doc.addEventListener('mouseup', (ev) => {
         selCtrl.endDrag()
@@ -1249,6 +1250,14 @@
     return () => window.removeEventListener('readahead-volume', onVolume)
   })
 
+  /** The mouse's side buttons (3 = back, 4 = forward) go through where you have jumped from, like Alt+Left / Alt+Right. */
+  function onSideButton(e: MouseEvent) {
+    if (!active || (e.button !== 3 && e.button !== 4)) return
+    e.preventDefault() // the browser's own back would leave the book
+    if (e.button === 3) view?.history.back()
+    else view?.history.forward()
+  }
+
   function onKey(e: KeyboardEvent) {
     // A key is for one book, and not for the page under a question about the tabs.
     if (!active || cropping || tabs.asking || tabKey?.(e)) return
@@ -1325,7 +1334,6 @@
 </script>
 
 <svelte:document onvisibilitychange={() => (left.interrupt(), (hidden = document.hidden))} />
-<!-- Mouse side buttons (3 = back, 4 = forward) navigate like Alt+Left / Alt+Right. -->
 <svelte:window
   onkeydown={onKey}
   onfocusin={holdPage}
@@ -1347,11 +1355,7 @@
   onmouseup={(e) => {
     if (e.button === 2) panGesture.end()
     selCtrl.endDrag() // a selection drag that ended outside the book
-    if (active && (e.button === 3 || e.button === 4)) {
-      e.preventDefault()
-      if (e.button === 3) view?.history.back()
-      else view?.history.forward()
-    }
+    onSideButton(e)
   }}
 />
 
