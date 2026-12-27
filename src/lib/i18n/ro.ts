@@ -43,11 +43,9 @@ const ro: Messages = {
   "quote.story": "Story (9:16)",
   "quote.wide": "Lat (16:9)",
   "quote.theme.paper": "Hârtie",
-  "quote.theme.sepia": "Sepia",
   "quote.theme.crimson": "Roșu regal",
   "quote.theme.midnight": "Miezul nopții",
   "quote.theme.forest": "Pădure",
-  "quote.theme.slate": "Ardezie",
   "quote.theme.book": "Pagină de carte",
   "quote.theme.cover": "Coperta cărții",
   // A book's menu, and the bar for picked books

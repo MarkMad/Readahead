@@ -1,6 +1,6 @@
 // Shareable quote cards: draws a book passage with its title, author, optional cover and subtle Readahead mark onto a
 // crisp high-resolution canvas, ready to save, copy or hand to Android's share sheet.
-export type QuoteThemeId = 'paper' | 'sepia' | 'crimson' | 'midnight' | 'forest' | 'slate' | 'book' | 'cover'
+export type QuoteThemeId = 'paper' | 'crimson' | 'midnight' | 'forest' | 'book' | 'cover'
 export type QuoteRatioId = 'square' | 'portrait' | 'story' | 'wide'
 
 export interface QuoteCardData {
@@ -38,15 +38,6 @@ export const QUOTE_THEMES: QuoteTheme[] = [
     dark: false,
   },
   {
-    id: 'sepia',
-    bg: ['#f0e3ca', '#e3cfa9'],
-    fg: '#342518',
-    muted: '#735d47',
-    accent: '#9b4228',
-    border: 'rgba(52, 37, 24, 0.11)',
-    dark: false,
-  },
-  {
     id: 'crimson',
     bg: ['#961c26', '#540d14'],
     fg: '#fbf5ec',
@@ -70,15 +61,6 @@ export const QUOTE_THEMES: QuoteTheme[] = [
     fg: '#ebf2ec',
     muted: '#8da69a',
     accent: '#8bc79f',
-    border: 'rgba(255, 255, 255, 0.09)',
-    dark: true,
-  },
-  {
-    id: 'slate',
-    bg: ['#1d283b', '#0f1726'],
-    fg: '#f1f5f9',
-    muted: '#94a3b8',
-    accent: '#7cc4fa',
     border: 'rgba(255, 255, 255, 0.09)',
     dark: true,
   },
@@ -118,10 +100,14 @@ const DEFAULT_OPTIONS: QuoteCardOptions = {
   ratio: 'story',
 }
 
+/** Styles there were once, and the one like each. */
+const GONE: Record<string, QuoteThemeId> = { sepia: 'book', slate: 'midnight' }
+
 export function loadQuoteOptions(key = PREFS_KEY, usual = DEFAULT_OPTIONS): QuoteCardOptions {
   try {
     const raw = JSON.parse(localStorage.getItem(key) ?? '{}') as Partial<QuoteCardOptions>
-    const theme = QUOTE_THEMES.some((t) => t.id === raw.theme) ? raw.theme! : usual.theme
+    const picked = GONE[raw.theme as string] ?? raw.theme
+    const theme = QUOTE_THEMES.some((t) => t.id === picked) ? picked! : usual.theme
     const ratio = QUOTE_RATIOS.some((r) => r.id === raw.ratio) ? raw.ratio! : usual.ratio
     return { theme, ratio }
   } catch {

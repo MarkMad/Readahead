@@ -43,11 +43,9 @@ const fr: Messages = {
   "quote.story": "Story (9:16)",
   "quote.wide": "Large (16:9)",
   "quote.theme.paper": "Papier",
-  "quote.theme.sepia": "Sépia",
   "quote.theme.crimson": "Carmin",
   "quote.theme.midnight": "Minuit",
   "quote.theme.forest": "Forêt",
-  "quote.theme.slate": "Ardoise",
   "quote.theme.book": "Page de livre",
   "quote.theme.cover": "Couverture du livre",
   // A book's menu, and the bar for picked books

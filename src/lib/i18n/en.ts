@@ -48,11 +48,9 @@ const en = {
   "quote.story": "Story (9:16)",
   "quote.wide": "Wide (16:9)",
   "quote.theme.paper": "Paper",
-  "quote.theme.sepia": "Sepia",
   "quote.theme.crimson": "Crimson",
   "quote.theme.midnight": "Midnight",
   "quote.theme.forest": "Forest",
-  "quote.theme.slate": "Slate",
   "quote.theme.book": "Book page",
   "quote.theme.cover": "Book cover",
   // A book's menu, and the bar for picked books

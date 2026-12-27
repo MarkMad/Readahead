@@ -43,11 +43,9 @@ const ru: Messages = {
   "quote.story": "История (9:16)",
   "quote.wide": "Широкий (16:9)",
   "quote.theme.paper": "Бумага",
-  "quote.theme.sepia": "Сепия",
   "quote.theme.crimson": "Кармин",
   "quote.theme.midnight": "Полночь",
   "quote.theme.forest": "Лес",
-  "quote.theme.slate": "Сланец",
   "quote.theme.book": "Страница книги",
   "quote.theme.cover": "Обложка книги",
   // A book's menu, and the bar for picked books
