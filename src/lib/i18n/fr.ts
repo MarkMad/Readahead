@@ -1286,6 +1286,7 @@ const fr: Messages = {
   "stats.deleteDay": "Supprimer ce jour",
   "stats.deleteBook": "Supprimer les statistiques du livre",
   "stats.deleteMsg": { one: "{n} séance sera supprimée définitivement.", many: "{n} de séances seront supprimées définitivement.", other: "{n} séances seront supprimées définitivement." },
+  "stats.overMidnight": "Une lecture poursuivie après minuit est supprimée des deux jours.",
   "stats.deleteBookMsg": "Toutes les séances avec « {title} » seront supprimées définitivement. Le livre reste.",
   "stats.onEveryDevice": "Elles disparaissent aussi de vos autres appareils qui synchronisent les statistiques.",
   "stats.clear": "Supprimer toutes les statistiques",

@@ -22,7 +22,7 @@
   import Calendar from './Calendar.svelte'
   import Clock from './Clock.svelte'
   import PaceLine from './PaceLine.svelte'
-  import { booksOf, daysOf, lengthsOf, LENGTHS, levels, local, paceOver, plusDays, recordsOf, startDay, streaks, totalsOf, today, weekHours, type Step } from './compute'
+  import { booksOf, daysOf, lengthsOf, LENGTHS, levels, local, overMidnight, paceOver, plusDays, recordsOf, sessionsOn, startDay, streaks, totalsOf, today, weekHours, type Step } from './compute'
   import { toCsv, toJson } from './exportStats'
   import { amount, briefDay, compact, duration, fullDay, hourName, number, percent, timeOfDay } from './format'
   import type { Session } from './session'
@@ -106,7 +106,7 @@
   }
 
   let picked = $state<string | null>(null)
-  const pickedSessions = $derived(picked ? ofBook.filter((s) => startDay(s) === picked) : [])
+  const pickedSessions = $derived(picked ? sessionsOn(ofBook, picked) : [])
   const FEW = 8
   let moreBooks = $state(false)
   let logged = $state(FEW)
@@ -195,7 +195,8 @@
   </div>
 {/snippet}
 
-{#snippet sessionRows(rows: Session[], dated: boolean)}
+<!-- `day`: the rows are of that day, so only what began before it needs a date. -->
+{#snippet sessionRows(rows: Session[], day = '')}
   <table class="rh-stats-table">
     <thead>
       <tr>
@@ -206,7 +207,7 @@
     <tbody>
       {#each rows as s (s.id)}
         <tr data-mode={s.mode}>
-          <td class="rh-stats-when">{#if dated}<span>{briefDay(startDay(s))}</span> {/if}<span class="rh-stats-label">{clockOf(s.startedAt, s)}</span></td>
+          <td class="rh-stats-when">{#if startDay(s) !== day}<span>{briefDay(startDay(s))}</span> {/if}<span class="rh-stats-label">{clockOf(s.startedAt, s)}</span></td>
           <td class="rh-stats-title">{s.title}{#if s.mode === 'listen'}<span class="rh-stats-listened" title={t('stats.aloud')}><Icon name="listen" size={14} /></span>{/if}</td>
           <td class="rh-stats-num">{duration(s.seconds)}</td>
           <td class="rh-stats-num" data-col="words">{s.words ? number(s.words) : '–'}</td>
@@ -230,10 +231,10 @@
         <h3 class="rh-stats-heading">{fullDay(picked)}</h3>
         {#if d}<span class="rh-stats-label">{duration(d.seconds)} · {amount(d, 'words')} · {amount(d, 'pages')}</span>{/if}
         {#if pickedSessions.length}
-          <button class="rh-stats-button" data-act="delete" onclick={() => askDelete(t('stats.deleteDay'), pickedSessions)}><Icon name="trash" size={15} /> {t('stats.deleteDay')}</button>
+          <button class="rh-stats-button" data-act="delete" onclick={() => askDelete(t('stats.deleteDay'), pickedSessions, t('stats.deleteMsg', { n: pickedSessions.length }) + (pickedSessions.some(overMidnight) ? ` ${t('stats.overMidnight')}` : ''))}><Icon name="trash" size={15} /> {t('stats.deleteDay')}</button>
         {/if}
       </div>
-      {#if pickedSessions.length}{@render sessionRows(pickedSessions, false)}{:else}<p class="rh-stats-note">{t('stats.nothingThatDay')}</p>{/if}
+      {#if pickedSessions.length}{@render sessionRows(pickedSessions, picked)}{:else}<p class="rh-stats-note">{t('stats.nothingThatDay')}</p>{/if}
     </div>
   {/if}
 {/snippet}
@@ -327,7 +328,7 @@
 {/snippet}
 
 {#snippet logBody()}
-  {@render sessionRows(log.slice(0, logged), true)}
+  {@render sessionRows(log.slice(0, logged))}
   {#if log.length > logged}<button class="rh-stats-button" onclick={() => (logged += 25)}>{t('stats.showMore')}</button>{/if}
 {/snippet}
 

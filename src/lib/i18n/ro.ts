@@ -1286,6 +1286,7 @@ const ro: Messages = {
   "stats.deleteDay": "Șterge această zi",
   "stats.deleteBook": "Șterge statisticile cărții",
   "stats.deleteMsg": { one: "{n} sesiune va fi ștearsă definitiv.", few: "{n} sesiuni vor fi șterse definitiv.", other: "{n} de sesiuni vor fi șterse definitiv." },
+  "stats.overMidnight": "Cititul care a trecut de miezul nopții se șterge din ambele zile.",
   "stats.deleteBookMsg": "Toate sesiunile cu „{title}” vor fi șterse definitiv. Cartea rămâne.",
   "stats.onEveryDevice": "Dispar și de pe celelalte dispozitive care sincronizează statisticile.",
   "stats.clear": "Șterge toate statisticile",

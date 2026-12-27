@@ -177,6 +177,9 @@ test('a session over midnight is split between the days, on the clock of the rea
   assert.deepEqual(c.hoursOf(s).map((p) => [p.day, p.hour, p.seconds]), [['2026-01-01', 23, 1800], ['2026-01-02', 0, 1800]])
   const days = c.daysOf([s])
   assert.deepEqual([...days.values()].map((d) => [d.day, d.words, d.sessions]), [['2026-01-01', 6000, 1], ['2026-01-02', 6000, 1]])
+  // Both days list it, and no other does.
+  assert.deepEqual(['2025-12-31', '2026-01-01', '2026-01-02', '2026-01-03'].map((day) => c.sessionsOn([s], day).length), [0, 1, 1, 0])
+  assert.deepEqual([c.overMidnight(s), c.overMidnight(session('2026-01-01T10:00:00', 60))], [true, false])
   const grid = c.weekHours([s])
   assert.equal(grid[3][23].seconds, 1800) // 1 January 2026 is a Thursday
   assert.equal(grid[4][0].seconds, 1800)

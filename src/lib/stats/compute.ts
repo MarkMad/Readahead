@@ -45,6 +45,11 @@ export function hoursOf(s: Session): (Sum & { day: string; hour: number })[] {
   return out
 }
 
+/** The sessions with any reading on a day: one may have begun the evening before. */
+export const sessionsOn = (sessions: Session[], day: string) => sessions.filter((s) => hoursOf(s).some((piece) => piece.day === day))
+/** Whether a session went on past midnight. */
+export const overMidnight = (s: Session) => hoursOf(s).at(-1)!.day !== startDay(s)
+
 export interface Day extends Sum {
   day: string
   sessions: number

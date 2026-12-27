@@ -1291,6 +1291,7 @@ const en = {
   "stats.deleteDay": "Delete this day",
   "stats.deleteBook": "Delete this book’s statistics",
   "stats.deleteMsg": { one: "{n} session will be deleted for good.", other: "{n} sessions will be deleted for good." },
+  "stats.overMidnight": "What went past midnight is deleted from both days.",
   "stats.deleteBookMsg": "Every session with “{title}” will be deleted for good. The book itself stays.",
   "stats.onEveryDevice": "They also go from your other devices that sync statistics.",
   "stats.clear": "Delete all statistics",
