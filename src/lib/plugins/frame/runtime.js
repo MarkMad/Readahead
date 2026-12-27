@@ -186,7 +186,8 @@ function run({ manifest, granted, app, settings, look, code }, port) {
       if (changed.length) for (const f of itemListeners) guarded(() => f(changed))
     },
     openPanel: (id) => show(panels.get(id), 'ra-panel'),
-    openPage: (id, given) => show(pages.get(id), 'ra-page', given),
+    /** `tab`: it is in a tab, with this key. */
+    openPage: (id, given, tab) => show(pages.get(id), 'ra-page', given, tab == null ? {} : { tab }),
     async openLibraryView(id) {
       await asked.closeLibraryView()
       const view = libraryViews.get(id)
@@ -259,7 +260,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
   const makeWay = () => library?.el.toggleAttribute('hidden', !!(shown || dialog))
 
   /** Fill the frame with a panel or a page: one at a time. */
-  async function show(view, look, given) {
+  async function show(view, look, given, where) {
     if (!view) return
     await asked.closeView()
     const el = document.createElement('div')
@@ -267,7 +268,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     document.body.append(el)
     shown = { view, el }
     makeWay()
-    await view.open(el, given)
+    await view.open(el, given, where)
     takeFocus()
   }
 
@@ -345,6 +346,8 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     port.postMessage({ key: { key, code, ctrlKey, metaKey, altKey, shiftKey } })
     if (e.key.toLowerCase() === 'p' && e.ctrlKey) e.preventDefault() // not the system's print dialog
   })
+
+  addEventListener('pointerdown', () => port.postMessage({ press: true }), true)
 
   // ---- The API
 
@@ -520,6 +523,9 @@ function run({ manifest, granted, app, settings, look, code }, port) {
       ...add('page', pages, id, { open: fn(open, 'open'), close }, { name, icon, where }),
       show: (given) => call('page.show', id, given ?? null),
       hide: () => call('page.hide', id),
+      openTab: (tab) => call('page.openTab', id, tab),
+      renameTab: (key, title) => call('page.renameTab', id, key, title),
+      closeTab: (key) => call('page.closeTab', id, key),
     }),
     addLibraryView: ({ id, name, icon, open, close }) => add('libraryView', libraryViews, id, { open: fn(open, 'open'), close }, { name, icon }),
     addWidget: ({ id, name, icon, render }) => ({

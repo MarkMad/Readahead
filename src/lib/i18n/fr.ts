@@ -1169,6 +1169,8 @@ const fr: Messages = {
   "tab.layouts": "Dispositions de la vue partagée",
   "tab.alone": "Seulement ce livre",
   "tab.takeOff": "Retirer de l’écran",
+  "tab.pageGone": "« {name} » vient d’un plugin qui n’est pas activé.",
+  "tab.showHere": "Afficher « {name} » ici",
   "tab.groups": "Groupes",
   "tab.newGroup": "Nouveau groupe",
   "tab.saveGroup": "Enregistrer les onglets en groupe…",

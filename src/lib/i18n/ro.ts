@@ -1169,6 +1169,8 @@ const ro: Messages = {
   "tab.layouts": "Aranjări pentru ecranul împărțit",
   "tab.alone": "Doar această carte",
   "tab.takeOff": "Scoate de pe ecran",
+  "tab.pageGone": "„{name}” este dintr-un plugin care nu e pornit.",
+  "tab.showHere": "Arată „{name}” aici",
   "tab.groups": "Grupuri",
   "tab.newGroup": "Grup nou",
   "tab.saveGroup": "Salvează filele ca grup…",

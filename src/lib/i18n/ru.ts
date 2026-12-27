@@ -1169,6 +1169,8 @@ const ru: Messages = {
   "tab.layouts": "Расположение книг на экране",
   "tab.alone": "Только эта книга",
   "tab.takeOff": "Убрать с экрана",
+  "tab.pageGone": "«{name}» — из плагина, который выключен.",
+  "tab.showHere": "Показать «{name}» здесь",
   "tab.groups": "Группы",
   "tab.newGroup": "Новая группа",
   "tab.saveGroup": "Сохранить вкладки как группу…",

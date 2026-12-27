@@ -9,6 +9,8 @@
   import { animDuration } from '../ui/motion'
   import TitleBar from '../ui/TitleBar.svelte'
   import { settings } from '../settings/settings.svelte'
+  import { pageTabs } from '../tabs/pageTabs.svelte'
+  import { tabs } from '../tabs/tabs.svelte'
   import CommandPalette from './CommandPalette.svelte'
   import { closeDialog, closePage, closePanel, frameOf, libraryView, pluginKey, plugins, runPlugins } from './plugins.svelte'
   import { reading } from './reading'
@@ -45,24 +47,30 @@
     const inDialog = dialog && frameOf(dialog.plugin)
     const inLibrary = libraryView.shown && frameOf(libraryView.shown.plugin)
     const at = libraryView.place
+    const inTabs = new Map(Object.entries(pageTabs.held).map(([plugin, id]) => [frameOf(plugin), pageTabs.places[id]]))
     for (const frame of place.querySelectorAll('iframe')) {
       frame.classList.toggle('dialog', frame === inDialog)
       frame.classList.toggle('page', frame === inPage && frame !== inDialog)
       frame.classList.toggle('panel', frame === inPanel && frame !== inDialog)
       const library = frame === inLibrary && ![inDialog, inPage, inPanel].includes(frame)
       frame.classList.toggle('library', library)
+      const tab = [inDialog, inPage, inPanel].includes(frame) ? undefined : inTabs.get(frame)
+      frame.classList.toggle('tab', !!tab)
       frame.style.cssText =
         frame === inDialog && card
           ? `left: ${card.left}px; top: ${card.top + HEAD}px; width: ${card.width}px; height: ${card.height}px`
-          : library && at
-            ? `left: ${at.left}px; top: ${at.top}px; width: ${at.width}px; height: ${at.height}px`
-            : ''
+          : tab
+            ? `left: ${tab.left}px; top: ${tab.top}px; width: ${tab.width}px; height: ${tab.height}px`
+            : library && at
+              ? `left: ${at.left}px; top: ${at.top}px; width: ${at.width}px; height: ${at.height}px`
+              : ''
     }
   })
   // The keyboard goes with what has just opened, once there is something in the frame to take it: one that is focused
   // while it loads loses it.
   $effect(() => {
-    const top = dialog ?? page ?? panel ?? libraryView.shown
+    const inUse = Object.entries(pageTabs.held).find(([, id]) => id === tabs.now.active)?.[0]
+    const top = dialog ?? page ?? panel ?? (inUse ? { plugin: inUse } : libraryView.shown)
     if (!top || plugins.status[top.plugin] !== 'on') return
     const frame = frameOf(top.plugin)
     if (document.activeElement === frame) frame?.blur()
@@ -185,6 +193,8 @@
   .frames > :global(iframe.library) {
     right: auto; z-index: 1; transform: none; visibility: visible; transition: none; animation: library 260ms ease-out;
   }
+  /* In a tab: over its place, under what the app puts over the books. */
+  .frames > :global(iframe.tab) { right: auto; z-index: 2; transform: none; visibility: visible; transition: none; animation: library 160ms ease-out; }
   @keyframes library { from { opacity: 0; } }
   @keyframes page { from { opacity: 0; transform: translateX(48px); } }
   .frames.still > :global(iframe) { transition: none; animation: none; }

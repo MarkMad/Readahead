@@ -65,6 +65,9 @@ A frame that is moved in the page starts again. So the frames all stay in one pl
 over the panel, the page or the dialog, whose edges and title are the app's own: a plugin cannot pass its window off as
 one of the app's. A plugin has one frame, so it shows one of them at a time, with a dialog over the other two.
 
+A page can be in tabs as well, among the books (`openTab`; `tabs/pageTabs.svelte.ts`, `PageTab.svelte`). The frame is laid
+over the tab in use, or over one that is on screen; a second tab of the same plugin beside it waits until it is pressed.
+
 ## Widgets
 
 A plugin says what is on its widget at the top of the library, and the app draws it (`WidgetCard.svelte`). A frame there

@@ -4,6 +4,7 @@ import { ownBook } from '../platform/bookWindows'
 import { settings } from '../settings/settings.svelte'
 import { countOf, LAYOUTS, mendSizes, shapeOf, USUAL, type Sizes } from './tabLayout'
 import * as list from './tabList'
+import { isPage, pageOf, prunePages } from './pageTabs.svelte'
 import { another, bookIn, mend, MOST_PANES, openIn, paneOf, shownIn, tabOf, tabsOf, type TabGroup, type Tabs } from './tabList'
 
 // The books open in tabs, and the groups of them that were saved. Kept on this device, so they are there after a restart.
@@ -76,15 +77,21 @@ function set(now: Tabs) {
   tabs.now = now
   if (!now.panes.length) tabs.library = true
   tabs.empty = now.panes.length ? Math.max(0, Math.min(tabs.empty - Math.max(0, more), MOST_PANES - now.panes.length)) : 0
-  if (!ownBook) localStorage.setItem(TABS, JSON.stringify(now))
+  if (!ownBook) {
+    localStorage.setItem(TABS, JSON.stringify(now))
+    prunePages([now, ...tabs.groups].flatMap(openIn))
+  }
   handOver(before, now)
 }
 const change = (f: (t: Tabs) => Tabs) => set(f($state.snapshot(tabs.now)))
 
+/** Whether what a tab has in it is still there. A plugin's page is, also while the plugin is off. */
+const isThere = (id: string) => (isPage(id) ? !!pageOf(id) : !!bookOf(id))
+
 /** The library as it is now. The tabs of books that are gone from it go too. */
 export function learn(all: Book[]) {
   books = new Map(all.map((b) => [b.id, b]))
-  if (openIn(tabs.now).some((id) => !bookOf(id))) change((t) => list.only(t, (id) => !!bookOf(id)))
+  if (openIn(tabs.now).some((id) => !isThere(id))) change((t) => list.only(t, isThere))
 }
 /** Each book with the place it was left at, also one whose reader has only just gone. */
 export async function learnAgain() {
@@ -175,6 +182,12 @@ export function openTab(book: Book, at: string | null = null, beside: boolean | 
   if (tabbed()) change((t) => (beside ? list.showBeside(t, id, beside === 'place') : list.show(t, id)))
   else set({ panes: [{ open: [id], shown: id }], active: id })
   if (at && !goTo?.(id, at)) startAt.set(id, at)
+  tabs.library = false
+}
+
+/** Show the tab of a plugin's page (pageTabs.svelte.ts), which has just been kept there. */
+export function openPageTab(id: string, beside = false) {
+  change((t) => (beside ? list.showBeside(t, id) : list.show(t, id)))
   tabs.library = false
 }
 
@@ -292,13 +305,15 @@ export const updateGroup = (id: string) => keepGroups(tabs.groups.map((g) => (g.
 export const renameGroup = (id: string, name: string) =>
   keepGroups(tabs.groups.map((g) => (g.id === id ? { ...g, name: name.trim() } : g)))
 export const deleteGroup = (id: string) => keepGroups(tabs.groups.filter((g) => g.id !== id))
+/** Whether anything of it is left to open. */
+export const hasTabs = (g: TabGroup) => openIn(g).some(isThere)
 /** Its books that are still in the library. */
 export const groupBooks = (g: TabGroup) => [...new Set(openIn(g).map(bookIn))].filter((id) => books.has(id))
 
 /** Open a group in place of the tabs. Asks first, if several are open that no group has. */
 export function openGroup(g: TabGroup, sure = false) {
   if (!sure && openIn(tabs.now).length > 1 && !groupNow()) return void (tabs.asking = { kind: 'open', group: g })
-  const now = list.openGroup($state.snapshot(g), (id) => !!bookOf(id))
+  const now = list.openGroup($state.snapshot(g), isThere)
   if (!now.panes.length) return
   tabs.empty = 0
   inBar(() => now)

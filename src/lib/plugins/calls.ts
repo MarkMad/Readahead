@@ -32,6 +32,10 @@ export interface Host {
   remove(kind: AddedKind, id: string): void
   showPanel(id: string, on: boolean): void
   showPage(id: string, on: boolean, given?: unknown): void
+  /** A tab with one of its pages. False if there are no tabs here. */
+  openTab(id: string, tab: { key: string; title: string; given: unknown; beside: boolean }): boolean
+  renameTab(id: string, key: string, title: string): void
+  closeTab(id: string, key: string): void
   drawWidget(id: string, view: WidgetView | null): void
   placeSigns(id: string, signs: Sign[]): Promise<void>
   openDialog(title: string, width: number): void
@@ -154,6 +158,17 @@ const thing = (v: unknown) => {
     where: where(a.where),
   }
 }
+const tabKey = (v: unknown) => {
+  if (typeof v !== 'string' || !/^[\w-]{1,80}$/.test(v)) throw new TypeError('key must be up to 80 letters, digits, - and _')
+  return v
+}
+/** What a plugin says of a tab. What it is to open with is kept, so it is not much. */
+const tab = (v: unknown) => {
+  const a = record(v, 'The tab')
+  const given = a.given ?? null
+  if ((JSON.stringify(given) ?? '').length > 10_000) throw new Error('given can be up to 10 000 characters as JSON: keep the rest with api.items or api.data')
+  return { key: tabKey(a.key), title: filled(a.title, 'title', 200), given, beside: a.beside === true }
+}
 /** The formats of the books a line in their menu is for; any, if it does not say. */
 const formats = (v: unknown) => {
   const { formats: given } = record(v, 'What is added')
@@ -269,6 +284,9 @@ const calls: Record<string, Call> = {
   'page.remove': [null, (_, host, id: string) => host.remove('page', id)],
   'page.show': [null, (_, host, id: string, given) => host.showPage(id, true, given)],
   'page.hide': [null, (_, host, id: string) => host.showPage(id, false)],
+  'page.openTab': [null, (_, host, id: string, given) => host.openTab(id, tab(given))],
+  'page.renameTab': [null, (_, host, id: string, key, title) => host.renameTab(id, tabKey(key), filled(title, 'title', 200))],
+  'page.closeTab': [null, (_, host, id: string, key) => host.closeTab(id, tabKey(key))],
   'libraryView.add': [null, (_, host, about) => host.add('libraryView', thing(about))],
   'libraryView.remove': [null, (_, host, id: string) => host.remove('libraryView', id)],
   'widget.add': [null, (_, host, about) => host.add('widget', thing(about))],

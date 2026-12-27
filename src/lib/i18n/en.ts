@@ -1174,6 +1174,8 @@ const en = {
   "tab.layouts": "Split view layouts",
   "tab.alone": "Only this book",
   "tab.takeOff": "Take off the screen",
+  "tab.pageGone": "“{name}” is from a plugin that is not turned on.",
+  "tab.showHere": "Show “{name}” here",
   "tab.groups": "Groups",
   "tab.newGroup": "New group",
   "tab.saveGroup": "Save tabs as a group…",

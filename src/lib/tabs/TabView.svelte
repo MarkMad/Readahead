@@ -19,12 +19,15 @@
   import TabLines from './TabLines.svelte'
   import TabMenu from './TabMenu.svelte'
   import Icon from '../ui/Icon.svelte'
-  import { bookMenu } from '../ui/menuState.svelte'
+  import { bookMenu, closeBookMenu } from '../ui/menuState.svelte'
+  import { exitFullscreen, fullscreen } from '../platform/fullscreen.svelte'
+  import PageTab from './PageTab.svelte'
+  import { isPage, pageOf } from './pageTabs.svelte'
   import { activate, askForBook, bookOf, closeTab, keepSizes, layoutFor, learnAgain, removePlace, setGoTo, sizesFor, stepTab, tabbed, TABS_BELOW, takePlace, tabs, view } from './tabs.svelte'
 
   // The books on screen: one, or up to four side by side. The readers of tabs gone back to often are kept, out of sight,
   // so that going between two books does not open them again each time. How the books share the screen is the layout picked
-  // for so many of them; it may have places left without one.
+  // for so many of them; it may have places left without one. A tab can have a page of a plugin in it instead (PageTab).
   let { onLibrary }: { onLibrary: () => void } = $props()
 
   /** How many readers there are at most, the ones on screen among them. Each holds a whole book in memory. */
@@ -63,19 +66,20 @@
   let turn = 0
   async function follow() {
     const mine = ++turn
-    const wanted = shownIn(view())
+    const all = shownIn(view())
+    const wanted = all.filter((id) => !isPage(id))
     const active = view().active
     if (wanted.some((id) => !readers.some((r) => r.id === id))) {
       await learnAgain().catch(console.error)
       if (mine !== turn) return
     }
-    lately = [...new Set([...(active ? [active] : []), ...wanted, ...lately])].filter((id) => openIn(view()).includes(id))
+    lately = [...new Set([...(active && !isPage(active) ? [active] : []), ...wanted, ...lately])].filter((id) => openIn(view()).includes(id))
     const keep = lately.slice(0, Math.max(wanted.length, MOST_READERS))
     // The one in use stays until the next has taken over: its buttons are in the bar.
     const stay = readers.filter((r) => keep.includes(r.id) || r.id === lead)
     const come = wanted.filter((id) => !stay.some((r) => r.id === id) && bookOf(id))
     readers = [...stay, ...come.map((id) => ({ id, book: bookOf(id)!, at: takePlace(id), place: WHOLE, up: false }))]
-    panes = wanted
+    panes = all
     empty = tabbed() ? tabs.empty : 0
     // One is let go before the next takes over: the keys, the screen and the plugins belong to one book at a time.
     if (lead !== active) {
@@ -128,9 +132,14 @@
 
   const tabsBelow = new MediaQuery(TABS_BELOW)
   const parts = $derived(readerBar.parts)
+  /** The pointer is at the top of a book, while a page is the one in use. */
+  let atTop = $state(false)
   /** The bar, and in split view the tabs over each book, are up; for as long as a tab is dragged or a layout picked too. */
-  const up = $derived(readerBar.up || !!tabDrag.id || bookMenu.id === 'split')
+  const up = $derived((lead && isPage(lead) ? atTop : readerBar.up) || !!tabDrag.id || bookMenu.id === 'split')
   const strips = $derived(split && tabbed())
+  /** With a page of a plugin on screen the bar stays, and what is on screen starts under it: the page is worked on, and a
+   *  bar that came over it would cover its own buttons. */
+  const pinned = $derived(panes.some(isPage))
   $effect.pre(() => {
     if (!strips) return
     const height = isMobile ? 42 : 40
@@ -143,16 +152,33 @@
     }
   })
   /** Where the books begin: under a phone's status bar, which the top bar's height counts too. */
-  let from = $state(0)
+  let base = $state(0)
+  const lower = $derived(split && pinned ? Math.max(0, bar.height - base) : 0)
+  const from = $derived(base + lower)
   function watchTop(node: HTMLElement) {
-    const look = () => (from = node.getBoundingClientRect().top)
+    const look = () => (base = node.getBoundingClientRect().top - parseFloat(getComputedStyle(node).marginTop))
     look()
     const seen = new ResizeObserver(look)
     seen.observe(node)
     return () => seen.disconnect()
   }
   /** The mouse resting on the bar or the tabs keeps them all up. */
-  const over = (e: PointerEvent, on: boolean) => e.pointerType === 'mouse' && lead && refs[lead]?.pointerAtTop(on)
+  const over = (e: PointerEvent, on: boolean) => e.pointerType === 'mouse' && nearTop(on)
+  function nearTop(near: boolean) {
+    atTop = near
+    if (lead) refs[lead]?.pointerAtTop(near)
+  }
+  /** How far down in its place a page starts. */
+  const under = (cell: Box) => (cell.y === 0 ? Math.max(0, bar.height - from) : 0) + (strips ? bar.strip : 0)
+  /** The keys, while a page is in use: a book's reader has its own. */
+  function pageKey(e: KeyboardEvent) {
+    if (!lead || !isPage(lead) || e.defaultPrevented || document.querySelector('[aria-modal="true"]') || tabKey(e)) return
+    if (e.key !== 'Escape') return
+    if (bookMenu.id) closeBookMenu()
+    else if (fullscreen.on) exitFullscreen()
+    // The phone's back button. On a computer Escape is pressed often in a page, and one too many should not leave it.
+    else if (isMobile) onLibrary()
+  }
   /** Where the dragged tab's book would be. */
   const spot = $derived.by(() => {
     const { drop, next, id } = tabDrag
@@ -169,16 +195,18 @@
 
   /** Between two books at the top edge: the bar is there too. (Over the tabs of a book, see `over`.) */
   function overGap(e: PointerEvent) {
-    if (e.pointerType !== 'touch' && lead && !(e.target as Element).closest('.pane, .pane-tabs')) refs[lead]?.pointerAtTop(e.clientY < 46)
+    if (e.pointerType !== 'touch' && lead && !(e.target as Element).closest('.pane, .pane-tabs')) nearTop(e.clientY < 46)
   }
 </script>
+
+<svelte:window onkeydown={pageKey} />
 
 {#snippet tabLine()}{#if split}<span class="space" data-tauri-drag-region></span>{:else}<TabBar />{/if}<SplitButton />{/snippet}
 {#snippet tabRow()}<TabBar row splitButton />{/snippet}
 {#if parts}
   <TitleBar
     brand={false}
-    reveal={up}
+    reveal={up || pinned}
     overlay
     fullscreenButton={false}
     leading={parts.leading}
@@ -194,6 +222,7 @@
   class="panes"
   class:split
   role="presentation"
+  style:margin-top={lower ? `${lower}px` : undefined}
   {@attach watchTop}
   onpointermove={overGap}
 >
@@ -221,7 +250,7 @@
         clock={at === corner}
         {tabKey}
         onActivate={() => activate(id)}
-        onTop={(near) => lead && refs[lead]?.pointerAtTop(near)}
+        onTop={nearTop}
         onShown={() => (r.up = true)}
         onBack={onLibrary}
       />
@@ -232,13 +261,22 @@
       {/if}
     </section>
   {/each}
+  {#each panes.filter(isPage) as id (id)}
+    {@const cell = cells[panes.indexOf(id)]}
+    {#if cell}
+      <section class="pane" class:lead={split && id === lead} aria-label={pageOf(id)?.title} style={spread(cell)} onpointerdowncapture={() => activate(id)}>
+        <div style:height="{under(cell)}px"></div>
+        <PageTab {id} active={id === lead} at="{spread(cell)} {under(cell)} {from}" onBack={onLibrary} onActivate={() => activate(id)} />
+      </section>
+    {/if}
+  {/each}
   {#each cells as cell, i (i)}
     <!-- Over a book: its own tabs, and where a dragged tab is let go. -->
     <div class="cell" data-cell={i} style={spread(cell)}>
       {#if strips && tabs.now.panes[i]}
         <div
           class="pane-tabs"
-          class:up
+          class:up={up || isPage(panes[i] ?? '')}
           role="presentation"
           style:--from-top="{cell.y === 0 ? Math.max(0, bar.height - from) : 0}px"
           onpointerenter={(e) => over(e, true)}

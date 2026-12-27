@@ -6,7 +6,10 @@ import { selection } from '../library/selection.svelte'
 import { lang, t } from '../i18n'
 import { isIos, isMobile, isWeb } from '../platform/platform'
 import { isDark, settings } from '../settings/settings.svelte'
-import { ownBook } from '../platform/bookWindows'
+import { opensInWindows, ownBook } from '../platform/bookWindows'
+import { keepPage, pageOf, pageTabId, pageTabs } from '../tabs/pageTabs.svelte'
+import { openIn } from '../tabs/tabList'
+import { activate, closeTab, openPageTab, tabbed, tabs } from '../tabs/tabs.svelte'
 import { answer, bookFor, EVENTS, here, pressed, type AddedKind, type Host, type Where } from './calls'
 import { addDecoration, decorationCss, refreshDecoration, removeDecoration } from './decorations'
 import { hasIcon, type IconName } from '../ui/Icon.svelte'
@@ -238,6 +241,26 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
       if (on) openPage(page, given)
       else if (plugins.page?.plugin === p.id && plugins.page.id === id) closePage()
     },
+    openTab(id, { key: name, title, given, beside }) {
+      const page = find('page', id)
+      if (!page) throw new Error(`There is no page called ${id}`)
+      if (!tabbed() || opensInWindows()) return false
+      if (plugins.dialog?.plugin === p.id) closeDialog()
+      closePage()
+      const tab = pageTabId(p.id, id, name)
+      keepPage(tab, { plugin: p.id, page: id, key: name, title, icon: page.icon, given })
+      openPageTab(tab, beside)
+      return true
+    },
+    renameTab(id, name, title) {
+      const tab = pageTabId(p.id, id, name)
+      const was = pageOf(tab)
+      if (was && was.title !== title) keepPage(tab, { ...was, title })
+    },
+    closeTab(id, name) {
+      const tab = pageTabId(p.id, id, name)
+      if (openIn(tabs.now).includes(tab)) closeTab(tab)
+    },
     drawWidget(id, view) {
       const widget = find('widget', id)
       if (!widget) throw new Error(`There is no widget called ${id}`)
@@ -288,8 +311,11 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
   }
 }
 
-/** Whether something of a plugin's is on screen: its dialog, panel or page. */
-const isShowing = (id: string) => [plugins.dialog, plugins.panel, plugins.page].some((x) => x?.plugin === id)
+/** Whether something of a plugin's is on screen: its dialog, panel or page, or a tab. */
+const isShowing = (id: string) => !!pageTabs.held[id] || [plugins.dialog, plugins.panel, plugins.page].some((x) => x?.plugin === id)
+
+/** Whether its frame is over the app now, and not in a tab. */
+const isOver = (id: string) => [plugins.dialog, plugins.panel, plugins.page].some((x) => x?.plugin === id)
 
 function dropView(key: string) {
   delete plugins.views[key]
@@ -379,6 +405,10 @@ function start(p: Plugin, key: string) {
     onKey: (init) => {
       const e = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true })
       window.dispatchEvent(e)
+    },
+    onPress() {
+      const tab = pageTabs.held[id]
+      if (tab && !isOver(id)) activate(tab)
     },
   })
   const host = hostFor(p, () => realm)
@@ -604,6 +634,33 @@ export function closePage() {
   if (was) tell(was.plugin, 'closeView')
 }
 
+/** Lay each plugin's frame over one of its tabs on screen: the one in use, or the one it was over, or the first. While the
+ *  plugin has a panel or a page of its own open, that is what the frame is for. */
+function holdTabs() {
+  const busy = (id: string) => plugins.page?.plugin === id || plugins.panel?.plugin === id
+  const wanted: Record<string, string> = {}
+  const { held } = pageTabs
+  for (const id of Object.keys(pageTabs.places)) {
+    const page = pageOf(id)
+    if (!page || busy(page.plugin) || !plugins.pages.some((x) => x.plugin === page.plugin && x.id === page.page)) continue
+    const other = wanted[page.plugin]
+    if (!other || id === tabs.now.active || (id === untrack(() => held[page.plugin]) && other !== tabs.now.active)) wanted[page.plugin] = id
+  }
+  untrack(() => {
+    for (const [plugin, id] of Object.entries(held)) {
+      if (wanted[plugin] === id) continue
+      delete held[plugin]
+      if (!wanted[plugin] && !busy(plugin)) tell(plugin, 'closeView')
+    }
+    for (const [plugin, id] of Object.entries(wanted)) {
+      if (held[plugin] === id) continue
+      held[plugin] = id
+      const { page, given, key } = pageOf(id)!
+      tell(plugin, 'openPage', page, given ?? null, key)
+    }
+  })
+}
+
 /** The frame a plugin runs in, among all of them. */
 export const frameOf = (plugin: string) => runs.get(plugin)?.realm.frame
 
@@ -697,6 +754,7 @@ export function runPlugins(into: HTMLElement): () => void {
 
   offs.push(
     $effect.root(() => {
+      $effect(holdTabs)
       $effect(() => {
         void settings.pluginDeveloper
         untrack(reconcile)
