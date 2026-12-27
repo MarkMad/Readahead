@@ -881,6 +881,7 @@
           bind:layout
           bind:folderTiles
           hasFolders={!narrowed && childFolders(folders, libraryNav.folder).length > 0}
+          hasTags={tagChoices.length > 0}
           {arranging}
           onArrange={narrowed ? undefined : () => (arranging = !arranging)}
           selecting={selecting}

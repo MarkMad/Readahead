@@ -7,6 +7,7 @@
   import { bookMenu, menuAction, toggleMenuAtButton } from '../ui/menuState.svelte'
   import { settings } from '../settings/settings.svelte'
   import { isMobile } from '../platform/platform'
+  import TagViews from './TagViews.svelte'
   import { viewTransition } from '../ui/viewTransition'
   import { chooseLibraryView, iconOf, plugins } from '../plugins/plugins.svelte'
   import { SORTS, type Sort, type Layout } from './libraryView'
@@ -17,6 +18,7 @@
     layout = $bindable(),
     folderTiles = $bindable(false),
     hasFolders = false,
+    hasTags = false,
     onNewFolder,
     onSelect,
     selecting = false,
@@ -31,6 +33,8 @@
     folderTiles?: boolean
     /** There are folders here to show either way: only then is the choice offered. */
     hasFolders?: boolean
+    /** There are tags here, whose view is then in a phone's menu too. */
+    hasTags?: boolean
     /** Left out where no folder can be made: in the deepest folder, and while searching or filtering. */
     onNewFolder?: () => void
     /** Start picking books to act on together. */
@@ -111,6 +115,10 @@
       <button role="menuitemcheckbox" aria-checked={folderTiles} onclick={menuAction(() => (folderTiles = !folderTiles))}>
         <Icon name="folderTiles" /> <span>{t('lib.folderCovers')}</span> {#if folderTiles}<Icon name="check" />{/if}
       </button>
+    {/if}
+    {#if hasTags}
+      <hr />
+      <TagViews />
     {/if}
     {#if onArrange}
       <hr />

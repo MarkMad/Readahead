@@ -19,6 +19,10 @@ export type FontName =
   | 'literata' | 'source-serif' | 'lora' | 'atkinson' | 'opendyslexic'
   /** One the reader added, by its family (ownFonts.svelte.ts). */
   | `own:${string}`
+/** The tags over the books: on one line that scrolls sideways, on several, or behind a button. */
+export const TAG_VIEWS = ['line', 'wrap', 'collapsed'] as const
+export type TagView = (typeof TAG_VIEWS)[number]
+
 export type LayoutName = 'scroll' | 'single' | 'double'
 export type AlignName = 'book' | 'left' | 'justify'
 export type HighlightStyleName = 'highlight' | 'underline' | 'squiggly'
@@ -66,6 +70,7 @@ export interface ReaderSettings {
   footerLine: FooterLine
   /** Show the "Continue reading" card at the top of the library. */
   showContinue: boolean
+  tagsView: TagView
   /** Articles from a link get the tag "article" and one of their website (articles/). */
   tagArticles: boolean
   /** Keep reading statistics (stats/). */
@@ -376,6 +381,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   footerRight: 'pagePercent',
   footerLine: 'off',
   showContinue: true,
+  tagsView: 'line',
   stats: true,
   statsShown: true,
   tagArticles: true,
@@ -466,6 +472,7 @@ function load(): ReaderSettings {
     for (const place of ['footerLeft', 'footerMiddle', 'footerRight'] as const) if (FOOTER_ITEMS.includes(saved[place]!)) s[place] = saved[place]!
     if (FOOTER_LINES.includes(saved.footerLine!)) s.footerLine = saved.footerLine!
     if (typeof saved.showContinue === 'boolean') s.showContinue = saved.showContinue
+    if (TAG_VIEWS.includes(saved.tagsView!)) s.tagsView = saved.tagsView!
     for (const on of ['stats', 'statsShown', 'tagArticles'] as const) if (typeof saved[on] === 'boolean') s[on] = saved[on]!
     for (const list of ['widgetOrder', 'widgetsHidden', 'widgetsAdded', 'statsCardsHidden', 'statsHiddenBooks'] as const) if (Array.isArray(saved[list])) s[list] = saved[list].filter((k) => typeof k === 'string')
     const pairs = (all: Record<string, [number, number]> | null | undefined, least: number) =>
