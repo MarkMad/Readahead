@@ -196,9 +196,9 @@
   :global(html.mobile) .row .value { height: 42px; padding: 0; font-size: inherit; }
   /* As a phone's menus (Menu.svelte). */
   :global(html.mobile) .list {
-    --pad: 8px; --surface: var(--menu, color-mix(in srgb, var(--fg) 10%, var(--bg)));
-    padding: var(--pad) 0; border: none; border-radius: 20px; background: var(--surface); box-shadow: 0 2px 6px rgb(0 0 0 / 0.2), 0 10px 32px rgb(0 0 0 / 0.3);
+    --pad: 6px; --surface: var(--menu, color-mix(in srgb, var(--fg) 10%, var(--bg)));
+    padding: var(--pad) 0; border: none; border-radius: 18px; background: var(--surface); box-shadow: 0 2px 6px rgb(0 0 0 / 0.2), 0 10px 32px rgb(0 0 0 / 0.3);
   }
-  :global(html.mobile) .list button { min-height: 48px; padding: 0.4rem 1.15rem; border-radius: 0; font-size: 1rem; }
-  :global(html.mobile) .group { padding: 0.55rem 1.15rem 0.3rem; font-size: 0.82rem; }
+  :global(html.mobile) .list button { min-height: 41px; padding: 0.3rem 1rem; border-radius: 0; font-size: 0.95rem; }
+  :global(html.mobile) .group { padding: 0.55rem 1rem 0.3rem; font-size: 0.82rem; }
 </style>
