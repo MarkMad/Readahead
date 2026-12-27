@@ -766,7 +766,8 @@
     >
       <Icon name="notes" />
     </button>
-    {#if settings.statsShown}
+    <!-- On a phone it is beside the search, as the plugins are: here it would leave no room for the app's name. -->
+    {#if settings.statsShown && (!barBrand || pluginView)}
       <button
         class="ghost nav"
         class:on={page === 'stats'}
@@ -856,7 +857,7 @@
       {:else if loaded}
         <!-- A phone has the logo and name in the title bar, and the search here in their place. -->
         {#snippet find()}<LibrarySearch {books} {folders} {onOpen} onView={view} />{/snippet}
-        {#if isMobile}<div class="find">{@render find()}<PluginMenu /></div>{:else}<PageHeader />{/if}
+        {#if isMobile}<div class="find">{@render find()}{#if settings.statsShown}<button class="to-stats" aria-label={t('stats.title')} title={t('stats.title')} onclick={openStats}><Icon name="stats" size={20} /></button>{/if}<PluginMenu /></div>{:else}<PageHeader />{/if}
         {#if (arranging || homeWidgets(books).length) && !narrowed}
           <div transition:fold><HomeWidgets {books} go={{ open: onOpen, stats: openStats }} onHide={hideWidget} bind:arranging /></div>
         {/if}
@@ -1177,6 +1178,13 @@
 
   :global(.ghost.nav.on) { color: var(--accent); }
   .find { position: relative; display: flex; gap: 0.6rem; margin-bottom: 1rem; }
+  /* As tall as the search. It gives way to it, as the word on the plugins' button does, while something is searched for. */
+  .to-stats {
+    display: grid; place-items: center; flex-shrink: 0; width: 46px; height: 46px; min-height: 0; padding: 0; overflow: hidden; border: none; border-radius: 999px;
+    color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent);
+    transition: width 240ms cubic-bezier(0.2, 0.8, 0.2, 1), margin 240ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 160ms ease;
+  }
+  .find:has(:global(input:focus), :global(input:not(:placeholder-shown))) .to-stats { width: 0; margin-left: -0.6rem; opacity: 0; pointer-events: none; }
   /* What the buttons leave for the name: on a small phone with many of them the mark stands alone (PageHeader.svelte). */
   .brand-room { flex: 1; min-width: 0; container-type: inline-size; }
 

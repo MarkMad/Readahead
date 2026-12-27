@@ -56,9 +56,11 @@
   kbd { flex-shrink: 0; color: var(--muted); font: inherit; font-size: 0.75rem; }
   /* Beside the library's search (SearchBox), and as tall. */
   :global(html.mobile) .named { height: 46px; font-size: 0.95rem; }
-  /* While something is searched for, its word folds away and the search has the room. */
+  /* While something is searched for, its word folds away and the search has the room; on a narrow phone it always is, with
+     the button of the statistics beside it. */
   .word { display: grid; grid-template-columns: 1fr; transition: grid-template-columns 240ms cubic-bezier(0.2, 0.8, 0.2, 1), margin 240ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 160ms ease; }
   .word > span { min-width: 0; overflow: hidden; white-space: nowrap; }
   :global(html.mobile .find:has(input:focus, input:not(:placeholder-shown))) .word { grid-template-columns: 0fr; margin-left: -0.45rem; opacity: 0; }
+  @media (max-width: 480px) { :global(html.mobile .find:has(.to-stats)) .word { grid-template-columns: 0fr; margin-left: -0.45rem; opacity: 0; } }
   :global(html.no-motion) .word { transition: none; }
 </style>
