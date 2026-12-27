@@ -108,6 +108,7 @@ Plugins are small programs that add to Readahead. Settings → Plugins lists the
 
 | Plugin | What it does |
 | --- | --- |
+| [Infinite canvas](https://plugins.readaheadnow.com/InfiniteCanvas/) | An endless canvas for each book, for quotes, notes, arrows, drawings and math ([more](https://readaheadnow.com/en/infinite-canvas.html)). |
 | [Dictionary](https://plugins.readaheadnow.com/Dictionary/) | Looks up a word while you read, and keeps the ones worth remembering. |
 | [FixationReader](https://plugins.readaheadnow.com/FixationReader/) | Bolds the first letters of every word, like bionic reading. |
 | [Voice notes](https://plugins.readaheadnow.com/VoiceNotes/) | Records a voice note on a sentence, and plays it back where you left it. |
