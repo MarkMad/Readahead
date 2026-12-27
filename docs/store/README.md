@@ -83,7 +83,8 @@ python scripts/store/check-listing.py    # every field of listing.md against its
 
 - `capture.mjs phone-reading desktop-themes` takes only the scenes named; the list is at the end of the script.
   Each scene opens the demo library afresh, so they don't depend on each other.
-- `compose.mjs phone tablet desktop art readme` makes only those groups. The captions are at the top of the script.
+- `compose.mjs phone tablet desktop art readme share` makes only those groups (`share` is the picture shown with a link
+  to the website and to the online reader). The captions are at the top of the script.
 - To show another book, highlight or character, change the demo at the top of the scenes in `capture.mjs`
   (`PRIDE_NOTES`, `PRIDE_PEOPLE`). Phrases must be the book's exact words: Standard Ebooks writes "good looking",
   and puts a no-break space after "Mr.".
