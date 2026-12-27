@@ -9,6 +9,11 @@ each with a list.
 
 ## Unreleased
 
+### New
+
+- Online catalogs with a password: read from your own server, such as Jellyfin (with its OPDS plugin), Calibre-Web or
+  Komga. Add its address and your username under Add → Online catalogs. The password stays on your device.
+
 ## 0.19.0 — 2026-12-26
 
 ### New

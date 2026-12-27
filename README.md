@@ -158,7 +158,8 @@ tab only; a second tab is told so. `src/lib/backend/web/commands.ts` is where th
 are added as they are made to work.
 
 Online catalogs (OPDS) are read through [ReadaheadServer](https://github.com/TimurCravtov/ReadaheadServer), which only
-goes to the public internet. Syncing is the desktop app's engine in TypeScript (`src/lib/backend/web/store/sync`): the same
+goes to the public internet, so a catalog on a home network opens in the apps only. A catalog's username and password are
+kept in the browser and pass through that server without being stored. Syncing is the desktop app's engine in TypeScript (`src/lib/backend/web/store/sync`): the same
 document, the same merge rules, a "Readahead" folder in the person's own Google Drive. The server holds the Google sign-in
 and hands the page short-lived access tokens; the page calls the Drive API itself. A book and its notes can start on the
 desktop app and go on in the browser, and back.
