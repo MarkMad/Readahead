@@ -2,10 +2,12 @@
   import type { Measure } from './compute'
   /** What was chosen last, until the app is closed. */
   const last = { range: 'year', measure: 'seconds' as Measure }
+  let next = ''
+  /** The page opens next with only this book, of all time. */
+  export const showBook = (id: string) => void (next = id)
 </script>
 
 <script lang="ts">
-  import './stats.css'
   import { onMount, untrack } from 'svelte'
   import { listen } from '@tauri-apps/api/event'
   import { t } from '../i18n'
@@ -19,14 +21,17 @@
   import Menu from '../ui/Menu.svelte'
   import { bookMenu, menuAction, toggleMenuAtButton } from '../ui/menuState.svelte'
   import PillSelect from '../ui/PillSelect.svelte'
+  import { appear } from './appear'
   import Calendar from './Calendar.svelte'
   import Clock from './Clock.svelte'
   import Count from './Count.svelte'
   import PaceLine from './PaceLine.svelte'
+  import Strands from './Strands.svelte'
+  import Tips from './Tips.svelte'
   import StatsCardDialog from './StatsCardDialog.svelte'
   import type { CardKind } from './statsCard'
   import { fold } from '../ui/motion'
-  import { booksOf, daysOf, lengthsOf, LENGTHS, levels, local, overMidnight, paceOver, plusDays, recordsOf, sessionsOn, startDay, streaks, totalsOf, today, weekHours, type Step } from './compute'
+  import { booksOf, daysOf, lengthsOf, LENGTHS, local, overMidnight, paceOver, plusDays, recordsOf, sessionsOn, startDay, streaks, totalsOf, today, weekHours, type Step } from './compute'
   import { toCsv, toJson } from './exportStats'
   import { amount, briefDay, compact, duration, fullDay, hourName, number, percent, timeOfDay } from './format'
   import type { Session } from './session'
@@ -51,10 +56,13 @@
 
   // ---- What is shown
 
-  let range = $state(last.range)
+  const asked = next
+  next = ''
+  let range = $state(asked ? 'all' : last.range)
   let measure = $state<Measure>(last.measure)
-  let bookId = $state('')
-  $effect(() => void Object.assign(last, { range, measure }))
+  let bookId = $state(asked)
+  // Not what the page was opened with for one book.
+  $effect(() => void Object.assign(last, asked && range === 'all' ? { measure } : { range, measure }))
 
   const thisDay = today()
   /** The library's name for a book, which may have been corrected since. */
@@ -113,17 +121,6 @@
   let sharing = $state<CardKind | null>(null)
   const isKind = (id: Card): id is CardKind => id === 'calendar' || id === 'clock' || id === 'books'
 
-  /** A card moves when it is first seen, not while it is still below the screen (stats.css). */
-  function appear(el: HTMLElement) {
-    const eye = new IntersectionObserver(([e]) => {
-      if (!e!.isIntersecting) return
-      el.dataset.seen = ''
-      eye.disconnect()
-    }, { threshold: 0.05 })
-    eye.observe(el)
-    return () => eye.disconnect()
-  }
-
   let picked = $state<string | null>(null)
   const pickedSessions = $derived(picked ? sessionsOn(ofBook, picked) : [])
   const FEW = 8
@@ -135,17 +132,6 @@
   /** Words in War and Peace, in English. */
   const WAR_AND_PEACE = 587_000
   const clockOf = (time: number, s: Session) => timeOfDay(local(time, s.offset))
-
-  // ---- The numbers under the pointer
-
-  let tip = $state<{ text: string; x: number; y: number; under: boolean } | null>(null)
-  function point(e: Event) {
-    const at = (e.target as Element).closest?.<HTMLElement>('[data-tip]')
-    if (!at) return void (tip = null)
-    const r = at.getBoundingClientRect()
-    const across = e instanceof PointerEvent && r.width > 60 ? e.clientX : r.left + r.width / 2
-    tip = { text: at.dataset.tip!, x: Math.min(innerWidth - 90, Math.max(90, across)), y: r.top < 90 ? r.bottom : r.top, under: r.top < 90 }
-  }
 
   // ---- Deleting and saving
 
@@ -275,8 +261,6 @@
 {#snippet booksBody()}
   <ul class="rh-stats-books">
     {#each moreBooks ? list : list.slice(0, FEW) as b (b.id)}
-      {@const level = levels(b.strands)}
-      {@const most = Math.max(1, ...b.strands)}
       {@const there = titles.get(b.id)}
       <li class="rh-stats-book" data-book={b.id}>
         <div class="rh-stats-book-head">
@@ -293,16 +277,7 @@
               onclick={() => askDelete(t('stats.deleteBook'), named.filter((s) => s.bookId === b.id), t('stats.deleteBookMsg', { title: b.title }))}><Icon name="trash" size={16} /></button>
           </span>
         </div>
-        <div class="rh-stats-strands" role="img" aria-label="{b.title}: {percent(b.to)}">
-          {#each b.strands as seconds, i}
-            <i
-              class="rh-stats-cell"
-              data-level={level(seconds)}
-              data-tip="{duration(seconds)}&#10;{percent(i / b.strands.length)}–{percent((i + 1) / b.strands.length)}"
-              style:--rh-stats-heat={(seconds / most).toFixed(3)}
-            ></i>
-          {/each}
-        </div>
+        <Strands book={b} />
         <div class="rh-stats-book-sums rh-stats-label">
           <span>{duration(b.seconds)}</span><span>{t('stats.nSessions', { n: b.sessions })}</span>
           {#if b.words}<span>{amount(b, 'words')}</span>{/if}
@@ -356,8 +331,7 @@
   {#if log.length > logged}<button class="rh-stats-button" onclick={() => (logged += 25)}>{t('stats.showMore')}</button>{/if}
 {/snippet}
 
-<!-- svelte-ignore a11y_no_static_element_interactions (only the numbers under the pointer; they are in the labels too) -->
-<div class="rh-stats" data-measure={measure} data-range={range} onpointerover={point} onpointermove={point} onpointerleave={() => (tip = null)} onfocusin={point} onfocusout={() => (tip = null)}>
+<Tips data-measure={measure} data-range={range}>
   <div class="rh-stats-top">
     {#if visible.length}
       <PillSelect bind:value={range} options={ranges} label={t('stats.range')} />
@@ -414,9 +388,7 @@
       {/if}
     </div>
   {/if}
-
-  {#if tip}<div class="rh-stats-tip" data-under={tip.under ? '' : undefined} style:left="{tip.x}px" style:top="{tip.y}px">{tip.text}</div>{/if}
-</div>
+</Tips>
 
 {#if bookMenu.id === 'stats-export'}
   <Menu>

@@ -217,6 +217,14 @@ test('the time in a book is spread along it', () => {
   assert.ok(Math.abs(b.strands[0] - 60) < 1e-6 && b.strands[30] === 600 && b.strands[31] === 0)
 })
 
+test('the time left in a book goes by how long it has taken', () => {
+  const read = [session('2026-01-01T10:00:00', 60, { from: 0, to: 0.2 }), session('2026-01-02T10:00:00', 30, { from: 0.2, to: 0.3 })]
+  const leafed = session('2026-01-03T10:00:00', 5, { from: 0.3, to: 0.9, words: 0, pages: 0 })
+  assert.equal(Math.round(c.timeLeft([...read, leafed], 0.5)), 9000)
+  assert.equal(c.timeLeft([leafed], 0.5), null)
+  assert.equal(c.timeLeft(read, 1), null)
+})
+
 test('lengths and records', () => {
   const all = [session('2026-01-01T23:30:00', 90), session('2026-01-02T06:00:00', 4), session('2026-01-03T20:00:00', 200)]
   assert.deepEqual(c.lengthsOf(all), [1, 0, 0, 0, 0, 0, 1, 1])

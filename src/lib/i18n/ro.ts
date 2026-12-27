@@ -1260,6 +1260,8 @@ const ro: Messages = {
   "stats.cardCalendar": "Anul meu de citit",
   "stats.cardClock": "Când citesc",
   "stats.cardBooks": "În cărțile mele",
+  "stats.left": "rămase, aproximativ",
+  "stats.allOfBook": "Toate statisticile acestei cărți",
   "stats.less": "Mai puțin",
   "stats.more": "Mai mult",
   "stats.when": "Când",

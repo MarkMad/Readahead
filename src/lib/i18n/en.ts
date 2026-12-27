@@ -1265,6 +1265,8 @@ const en = {
   "stats.cardCalendar": "My year of reading",
   "stats.cardClock": "When I read",
   "stats.cardBooks": "Inside my books",
+  "stats.left": "to go, about",
+  "stats.allOfBook": "All statistics of this book",
   "stats.less": "Less",
   "stats.more": "More",
   "stats.when": "When",

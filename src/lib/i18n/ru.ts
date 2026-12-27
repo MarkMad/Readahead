@@ -1260,6 +1260,8 @@ const ru: Messages = {
   "stats.cardCalendar": "Мой год чтения",
   "stats.cardClock": "Когда я читаю",
   "stats.cardBooks": "Внутри моих книг",
+  "stats.left": "осталось, примерно",
+  "stats.allOfBook": "Вся статистика этой книги",
   "stats.less": "Меньше",
   "stats.more": "Больше",
   "stats.when": "Когда",

@@ -20,6 +20,7 @@
   import { byAppearance, deleteCharacter, listCharacters, newCharacter, saveCharacter, type Character } from '../characters/characters'
   import { settings } from '../settings/settings.svelte'
   import { exportNotes } from './exportNotes.svelte'
+  import BookStats from '../stats/BookStats.svelte'
 
   // A book's own page: Read at the top, then what the file says about it, and the places marked in it.
   let {
@@ -35,6 +36,7 @@
     onMarkRead,
     canMerge,
     onTag,
+    onStats,
   }: {
     book: Book
     /** The folder it is in; '' at the top of the library. */
@@ -52,6 +54,8 @@
     /** There is another tag in the library to merge with. */
     canMerge: boolean
     onTag: (action: TagAction, tag: string) => void
+    /** Open the statistics page with only this book. */
+    onStats: (b: Book) => void
   } = $props()
 
   let details = $state<FileDetails | null>(null)
@@ -292,6 +296,8 @@
       {/if}
     </div>
   </header>
+
+  {#if settings.statsShown}<BookStats {book} onMore={() => onStats(book)} />{/if}
 
   {#if details?.subjects.length}
     <h3>{t('page.genres')}</h3>

@@ -184,6 +184,21 @@ export function booksOf(sessions: Session[]): BookStat[] {
   return [...books.values()].map(({ own, ...b }) => ({ ...b, wpm: pace(own) })).sort((a, b) => b.seconds - a.seconds)
 }
 
+/**
+ * Seconds until the end of the book, by how long it has taken so far, or null when too little of it was read to tell.
+ * `at` is where the reader is, 0..1.
+ */
+export function timeLeft(sessions: Session[], at: number): number | null {
+  let [seconds, way] = [0, 0]
+  for (const s of sessions) {
+    // A sitting that went nowhere, or back, or that only leafed ahead, says nothing about the pace.
+    if (s.to <= s.from || !(s.words || s.pages)) continue
+    seconds += s.seconds
+    way += s.to - s.from
+  }
+  return way >= 0.02 && at < 1 ? (seconds / way) * (1 - at) : null
+}
+
 // ---- Lengths
 
 /** Where one kind of length ends and the next begins, in minutes. */

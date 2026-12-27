@@ -49,7 +49,7 @@
   import { closeExport, exporting } from './exportNotes.svelte'
   import SyncStatus from '../sync/SyncStatus.svelte'
   import NotesPage from './NotesPage.svelte'
-  import StatsPage from '../stats/StatsPage.svelte'
+  import StatsPage, { showBook } from '../stats/StatsPage.svelte'
   import { settings } from '../settings/settings.svelte'
   import { currentBook, isFinished, tileBooks, visibleBooks, type Sort, type Layout } from './libraryView'
   import { remindAbout } from '../settings/reminder'
@@ -136,7 +136,15 @@
   function view(book: Book, from: typeof bookFrom = 'library') {
     libraryNav.book = book.id
     bookFrom = from
+    if (from === 'stats') statsFrom = 'library' // back from there goes on to the library, not round in a circle
     page = 'book'
+  }
+  /** The statistics opened from a book's page go back to it. */
+  let statsFrom: 'library' | 'book' = 'library'
+  function bookStats(book: Book) {
+    showBook(book.id)
+    statsFrom = bookFrom === 'stats' ? 'library' : 'book'
+    page = 'stats'
   }
   // The pages share one scrolling area (.home). Each other page (a book's, notes, settings) opens at its top; the
   // library comes back scrolled to where it was left.
@@ -215,7 +223,9 @@
   /** Up from the page that is open; inside a catalog, one catalog page at a time. */
   function goUp() {
     if (page === 'catalogs' && catalogBack()) return
-    page = page === 'book' ? bookFrom : 'library'
+    const to = page === 'book' ? bookFrom : page === 'stats' ? statsFrom : 'library'
+    statsFrom = 'library'
+    page = to
   }
   /** Phones get a sheet from the bottom; computers a menu under the button. */
   function addBooks(e?: MouseEvent) {
@@ -748,7 +758,7 @@
         aria-pressed={page === 'stats'}
         aria-label={t('stats.title')}
         title={t('stats.title')}
-        onclick={() => (page = page === 'stats' ? 'library' : 'stats')}
+        onclick={() => ((statsFrom = 'library'), (page = page === 'stats' ? 'library' : 'stats'))}
       >
         <Icon name="stats" />
       </button>
@@ -818,6 +828,7 @@
           onMarkRead={markRead}
               canMerge={tagsOf(books).length > 1}
               onTag={tagAction}
+              onStats={bookStats}
             />
           {/key}
         {/if}

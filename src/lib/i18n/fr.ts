@@ -1260,6 +1260,8 @@ const fr: Messages = {
   "stats.cardCalendar": "Mon année de lecture",
   "stats.cardClock": "Quand je lis",
   "stats.cardBooks": "Dans mes livres",
+  "stats.left": "restant, environ",
+  "stats.allOfBook": "Toutes les statistiques de ce livre",
   "stats.less": "Moins",
   "stats.more": "Plus",
   "stats.when": "Quand",

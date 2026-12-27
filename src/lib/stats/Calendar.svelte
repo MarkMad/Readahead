@@ -3,6 +3,7 @@
   import { levels, weeksOf, type Day, type Measure } from './compute'
   import { amount, dayName, fullDay, monthName } from './format'
 
+  // `still`: no day can be picked.
   // A square for each day, a column for each week, as dark as the day was full of reading. One can be picked.
   let {
     days,
@@ -10,7 +11,8 @@
     to,
     measure,
     picked = $bindable(null),
-  }: { days: Map<string, Day>; from: string; to: string; measure: Measure; picked?: string | null } = $props()
+    still = false,
+  }: { days: Map<string, Day>; from: string; to: string; measure: Measure; picked?: string | null; still?: boolean } = $props()
 
   const weeks = $derived(weeksOf(from, to))
   const inside = $derived([...days.values()].filter((d) => d.day >= from && d.day <= to))
@@ -30,7 +32,13 @@
   $effect(() => {
     void weeks
     const box = grid.parentElement!.parentElement!
-    box.scrollLeft = box.scrollWidth
+    let width = 0
+    const watch = new ResizeObserver(() => {
+      if (box.clientWidth !== width) box.scrollLeft = box.scrollWidth
+      width = box.clientWidth
+    })
+    watch.observe(box)
+    return () => watch.disconnect()
   })
 
   /** The one Tab goes to; the arrows go on from there. */
@@ -45,7 +53,7 @@
     else return
     e.preventDefault()
   }
-  const pick = (day: string) => (picked = picked === day ? null : day)
+  const pick = (day: string) => still || (picked = picked === day ? null : day)
 </script>
 
 <div class="rh-stats-scroll">
@@ -57,7 +65,7 @@
       {#each Array(7) as _, i}<span class="rh-stats-label">{i % 2 ? '' : dayName(i)}</span>{/each}
     </div>
     <!-- svelte-ignore a11y_interactive_supports_focus (its cells take the focus) -->
-    <div class="rh-stats-squares" role="grid" aria-label={t('stats.calendar')} bind:this={grid} onkeydown={keydown}>
+    <div class="rh-stats-squares" data-still={still ? '' : undefined} role="grid" aria-label={t('stats.calendar')} bind:this={grid} onkeydown={keydown}>
       {#each weeks as week, i (i)}
         <div class="rh-stats-week" role="row" style:--rh-stats-i={i}>
           {#each week as day, j (j)}
