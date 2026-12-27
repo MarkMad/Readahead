@@ -203,6 +203,15 @@
         "link": "Planșă infinită",
         "about": "Citate, notițe, săgeți și desene pe o pagină fără margini, lângă carte."
       },
+      "save-web-articles": {
+        "title": "Salvează articole web și citește-le offline, ca EPUB · Readahead",
+        "description": "Lipește un link și păstrează articolul în bibliotecă, cu imagini și fără reclame. Citește-l fără internet, evidențiază sau ascultă-l. Open source, fără cont.",
+        "heading": "Salvează articole de pe web și citește-le ca pe cărți",
+        "lead": "Readahead este un cititor de cărți electronice open source care păstrează și articole de pe web. Lipește un link și articolul este în bibliotecă, ca o carte: curat, cu imaginile lui, și la îndemână fără internet.",
+        "alt": "O poveste NASA despre Apollo 13 deschisă în Readahead ca o carte, cu o fotografie a centrului de control",
+        "link": "Articole de pe web",
+        "about": "Lipește un link și citește articolul fără internet, ca pe o carte."
+      },
       "pdf-to-epub": {
         "title": "Din PDF în EPUB cu OCR, open source și offline · Readahead",
         "description": "Transformă un PDF într-un EPUB cu text care se așază pe ecran, chiar și o carte scanată. OCR în 11 limbi, pe dispozitivul tău: fără încărcare, fără limite, open source.",

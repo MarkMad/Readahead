@@ -48,6 +48,7 @@ export const GUIDES = [
   { id: 'character-tracker', shot: [1600, 900] },
   { id: 'tabs-split-view', shot: [1600, 800] },
   { id: 'infinite-canvas', shot: [1600, 900] },
+  { id: 'save-web-articles', shot: [1600, 800] },
   { id: 'pdf-to-epub', shot: [1600, 950] },
   { id: 'read-aloud', shot: [1600, 896] },
   { id: 'readahead-readest-calibre', shot: null },

@@ -203,6 +203,15 @@
         "link": "Toile infinie",
         "about": "Citations, notes, flèches et dessins sur une page sans bords, à côté du livre."
       },
+      "save-web-articles": {
+        "title": "Enregistrer des articles web à lire hors ligne, en EPUB · Readahead",
+        "description": "Collez un lien et gardez l'article dans votre bibliothèque, avec ses images et sans publicité. Lisez-le hors ligne, surlignez-le ou écoutez-le. Open source, sans compte.",
+        "heading": "Gardez des articles du web et lisez-les comme des livres",
+        "lead": "Readahead est une liseuse d'ebooks open source qui garde aussi des articles du web. Collez un lien, et l'article est dans votre bibliothèque comme un livre : propre, avec ses images, et disponible hors ligne.",
+        "alt": "Un récit de la NASA sur Apollo 13 ouvert dans Readahead comme un livre, avec une photo du centre de contrôle",
+        "link": "Articles du web",
+        "about": "Collez un lien et lisez l'article hors ligne, comme un livre."
+      },
       "pdf-to-epub": {
         "title": "Convertir un PDF en EPUB avec OCR, hors ligne · Readahead",
         "description": "Transformez un PDF en EPUB dont le texte s'adapte à l'écran, même un livre scanné. OCR en 11 langues sur votre appareil : aucun envoi, aucune limite, open source.",

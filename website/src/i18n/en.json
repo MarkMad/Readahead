@@ -201,6 +201,15 @@
         "link": "Infinite canvas",
         "about": "Quotes, notes, arrows and drawings on an endless page beside the book."
       },
+      "save-web-articles": {
+        "title": "Save web articles to read offline, as EPUB books · Readahead",
+        "description": "Paste a link and keep the article in your library, with its pictures and without the adverts. Read it offline, highlight it or listen to it. Open source, no account.",
+        "heading": "Save web articles and read them like books",
+        "lead": "Readahead is an open source ebook reader that also keeps articles from the web. Paste a link, and the article is in your library as a book: clean, with its pictures, and there when you are offline.",
+        "alt": "A NASA story about Apollo 13 open in Readahead as a book, with a photo of Mission Control",
+        "link": "Articles from the web",
+        "about": "Paste a link and read the article offline, like a book."
+      },
       "pdf-to-epub": {
         "title": "PDF to EPUB converter with OCR, open source and offline · Readahead",
         "description": "Turn a PDF into an EPUB with text that flows, scanned books too. Text recognition in 11 languages, on your own device: no upload, no page limit, open source.",
