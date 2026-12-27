@@ -48,7 +48,7 @@
   const picking = $derived(isPicking())
 
   // With Ctrl (⌘) or Shift, or while some are picked, a click picks the book instead of opening its page.
-  // A press on the sync icon (on the cover, or its words in a computer's list) says what it means.
+  // A press on the sync icon (on the cover, or in the list's row, with words on a computer) says what it means.
   let explaining = $state(false)
   function click(e: MouseEvent) {
     if (e.ctrlKey || e.metaKey || e.shiftKey || picking) onPick(book, e.shiftKey)
@@ -109,9 +109,8 @@
       {#if layout === 'list' && book.page && book.totalPages}
         <span class="pages">{book.page}/{book.totalPages}</span>
       {/if}
-      <!-- On a phone the icon on the cover says it alone. -->
-      {#if layout === 'list' && syncOn && !isMobile}
-        <button class="syncstate" class:off={!book.syncEnabled} onclick={click}><Icon name={sync.icon} size={12} /> {sync.short}</button>
+      {#if layout === 'list' && syncOn}
+        <button class="syncstate" class:off={!book.syncEnabled} aria-label={sync.short} onclick={click}><Icon name={sync.icon} size={isMobile ? 15 : 12} />{#if !isMobile} {sync.short}{/if}</button>
       {/if}
       <span class="format">{book.format.toUpperCase()}</span>
       <div class="menu">
@@ -266,6 +265,9 @@
   .card.picking .cover:hover { transform: none; }
   .syncstate { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0; border: none; background: none; color: inherit; font: inherit; }
   .syncstate:hover { color: var(--accent); }
+  /* Only an icon: a larger target than it looks. */
+  :global(html.mobile) .syncstate { position: relative; min-height: 0; }
+  :global(html.mobile) .syncstate::after { content: ''; position: absolute; inset: -12px -8px; }
 
   /* Another book held over this one makes a folder of the two (BookDrag.svelte): the cover turns into the folder, a
      tinted box, and its picture shrinks into the left of it, leaving the right for the book about to come in. */
