@@ -5,6 +5,7 @@
   import BarButtons from '../reader/BarButtons.svelte'
   import Icon, { hasIcon } from '../ui/Icon.svelte'
   import { pageOf, pageTabs } from './pageTabs.svelte'
+  import SplitButton from './SplitButton.svelte'
 
   // A page of a plugin in a tab: the room for it, which the plugin's frame is laid over (plugins/PluginHost.svelte), and its
   // buttons in the top bar. `at`: where in the window it is, in CSS; as that changes it is measured again.
@@ -44,7 +45,7 @@
       <span>{t('reader.library')}</span>
     </button>
   {/snippet}
-  {#snippet actions()}{/snippet}
+  {#snippet actions()}<SplitButton bar />{/snippet}
 </BarButtons>
 
 <div class="room" bind:this={room}>

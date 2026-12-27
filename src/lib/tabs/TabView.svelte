@@ -15,7 +15,6 @@
   import { boxes, type Box } from './tabLayout'
   import { openIn, paneOf, shownIn } from './tabList'
   import LayoutPicker from './LayoutPicker.svelte'
-  import SplitButton from './SplitButton.svelte'
   import TabLines from './TabLines.svelte'
   import TabMenu from './TabMenu.svelte'
   import Icon from '../ui/Icon.svelte'
@@ -201,7 +200,7 @@
 
 <svelte:window onkeydown={pageKey} />
 
-{#snippet tabLine()}{#if split}<span class="space" data-tauri-drag-region></span>{:else}<TabBar />{/if}<SplitButton />{/snippet}
+{#snippet tabLine()}{#if split}<span class="space" data-tauri-drag-region></span>{:else}<TabBar />{/if}{/snippet}
 {#snippet tabRow()}<TabBar row splitButton />{/snippet}
 {#if parts}
   <TitleBar

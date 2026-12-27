@@ -45,6 +45,7 @@
   import { bookShown } from './openBook'
   import { bar } from '../ui/barHeight.svelte'
   import { bookMenu, closeBookMenu } from '../ui/menuState.svelte'
+  import SplitButton from '../tabs/SplitButton.svelte'
   import { movedTo, savePlace, tabbed, tabs, takeBarUp } from '../tabs/tabs.svelte'
   import BarButtons from './BarButtons.svelte'
   import { readerBar } from './readerBar.svelte'
@@ -1414,6 +1415,7 @@
       <!-- The tabs beside it do not move as a book without zoom takes over from one with it. -->
       <div class="no-zoom"></div>
     {/if}
+    <SplitButton bar />
     {#if searchCtrl.open}
       {@render searchLine()}
     {:else}
