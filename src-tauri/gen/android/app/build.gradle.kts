@@ -23,8 +23,13 @@ val keystoreProperties = Properties().apply {
     }
 }
 
+// The bundle for Google Play (.github/workflows/play.yml).
+val forPlay = System.getenv("VITE_READAHEAD_STORE") == "play"
+
 android {
     compileSdk = 37
+    // The NDK that play.yml installs, whose tools move the symbols out of the library (below).
+    if (forPlay) ndkVersion = "27.3.13750724"
     namespace = "dev.readahead.app"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
@@ -53,7 +58,8 @@ android {
             isDebuggable = true
             isJniDebuggable = true
             isMinifyEnabled = false
-            packaging {
+            // Though written here, this holds for the release build too, where it would keep the symbols in the library.
+            if (!forPlay) packaging {
                 jniLibs.keepDebugSymbols.add("*/arm64-v8a/*.so")
                 jniLibs.keepDebugSymbols.add("*/armeabi-v7a/*.so")
                 jniLibs.keepDebugSymbols.add("*/x86/*.so")
@@ -64,6 +70,8 @@ android {
             if (keystoreProperties.isNotEmpty()) {
                 signingConfig = signingConfigs.getByName("release")
             }
+            // Function names for the crashes Play reports. They go beside the library in the bundle, not into the app.
+            if (forPlay) ndk { debugSymbolLevel = "SYMBOL_TABLE" }
             optimization {
                enable = true
             }

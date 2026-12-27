@@ -18,6 +18,9 @@ jobs:
     env:
       # No updates from outside the store, in the page and in Rust.
       VITE_READAHEAD_STORE: play
+      # Cargo leaves the function names in the library; Gradle then moves them into the bundle's symbol file, which Play
+      # reads crashes with (app/build.gradle.kts).
+      CARGO_PROFILE_RELEASE_STRIP: 'false'
     steps:
       - uses: actions/checkout@v4
 
@@ -94,6 +97,9 @@ jobs:
           AAB_IN=$(find src-tauri/gen/android/app/build/outputs/bundle -name "*release*.aab" | head -n 1)
           echo "Found bundle: $AAB_IN"
           jarsigner -verify "$AAB_IN" | grep -q "jar verified"
+          unzip -l "$AAB_IN" > "$RUNNER_TEMP/files.txt"
+          grep -E '\.so' "$RUNNER_TEMP/files.txt"
+          grep -q 'debugsymbols/arm64-v8a/libreadahead_lib\.so\.sym' "$RUNNER_TEMP/files.txt" || { echo "The bundle has no native debug symbols."; exit 1; }
           VERSION=$(node -p "require('./package.json').version")
           cp "$AAB_IN" "Readahead-v${VERSION}-play.aab"
           rm -f "$RUNNER_TEMP/release.jks" src-tauri/gen/android/keystore.properties
