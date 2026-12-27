@@ -54,6 +54,10 @@ export function moveWidget(keys: string[], key: string, by: -1 | 1) {
   if (from < 0 || to < 0 || to >= next.length) return
   next.splice(to, 0, ...next.splice(from, 1))
   orderWidgets(next)
+  // Where they have places in the grid, the two change them.
+  const other = keys[to]!
+  const swapped = Object.entries(settings.widgetSpots).map(([columns, at]) => [columns, at[key] && at[other] ? { ...at, [key]: at[other], [other]: at[key] } : at])
+  updateSettings({ widgetSpots: Object.fromEntries(swapped) })
 }
 
 /** Put `keys` first, in this order. */
@@ -61,6 +65,17 @@ export function orderWidgets(keys: string[]) {
   // Widgets of plugins that are off now keep their place in the list.
   updateSettings({ widgetOrder: [...keys, ...settings.widgetOrder.filter((k) => !keys.includes(k))] })
 }
+
+// ---- Their places in the grid (library/widgetPlaces.ts), for each number of columns they were put in order for
+
+/** The ones for a grid of so many columns, or the next narrower one there are any for. */
+export function spotsFor(columns: number): Record<string, [number, number]> {
+  const fitting = Object.keys(settings.widgetSpots).map(Number).filter((n) => n <= columns)
+  return fitting.length ? settings.widgetSpots[Math.max(...fitting)]! : {}
+}
+/** Those of widgets that are not on show now are kept. */
+export const placeWidgets = (columns: number, at: Record<string, [number, number]>) =>
+  updateSettings({ widgetSpots: { ...settings.widgetSpots, [columns]: { ...spotsFor(columns), ...at } } })
 
 // ---- Their size, in columns and rows of the grid they are in
 

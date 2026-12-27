@@ -3,7 +3,7 @@
   import { t } from '../i18n'
   import { plugins, redrawWidgets, runWidget } from '../plugins/plugins.svelte'
   import WidgetCard from '../plugins/WidgetCard.svelte'
-  import { isShown, LEAST_COLUMNS, MOST_ROWS, orderWidgets, resizeWidget, showWidget, SIZES, sizeOf, type Size } from '../plugins/widgets'
+  import { isShown, LEAST_COLUMNS, MOST_ROWS, orderWidgets, placeWidgets, resizeWidget, showWidget, SIZES, sizeOf, spotsFor, type Size } from '../plugins/widgets'
   import Icon from '../ui/Icon.svelte'
   import Menu from '../ui/Menu.svelte'
   import { bookMenu, menuAction, openMenuAtPointer } from '../ui/menuState.svelte'
@@ -11,12 +11,14 @@
   import { isMobile } from '../platform/platform'
   import { allWidgets, homeWidgets, viewOf, type Ways } from './appWidgets.svelte'
   import type { Book } from './library'
+  import { closeRows, layOut, moveTo, readingOrder, type Sizes, type Spot, type Spots } from './widgetPlaces'
 
   // The top of the library: the book that was last open, the app's other widgets, and what plugins put beside them.
-  // They are dragged into another order, and made larger or smaller by their corner; with a finger, which scrolls the page,
-  // after `arranging` is turned on. Then the ones that are not here can be added too.
+  // They are dragged to any place in the grid (widgetPlaces.ts), and made larger or smaller by their corner; with a finger,
+  // which scrolls the page, after `arranging` is turned on. Then the ones that are not here can be added too. On a phone
+  // they are in one row, and only have an order.
   let { books, go, onHide, arranging = $bindable() }: { books: Book[]; go: Ways; onHide: (key: string, name: string) => void; arranging: boolean } = $props()
-  /** The order while one is dragged; it is saved when it is let go. */
+  /** On a phone, the order while one is dragged; it is saved when it is let go. */
   let order = $state<string[] | null>(null)
   const every = $derived(allWidgets())
   /** While arranging, also the ones with nothing to show. */
@@ -81,10 +83,21 @@
   /** Four columns, or a multiple of it, so that widgets of the usual size fill the row. */
   const columns = $derived(Math.max(1, Math.floor((width + GAP) / (COLUMN + GAP) / 4)) * 4)
 
+  /** The places while one is moved or resized; they are saved when it is let go. */
+  let trying = $state<Spots | null>(null)
+  const sizesNow = (): Sizes => Object.fromEntries(keys.map((k) => [k, shownSize(k)]))
+  const spots = $derived(isMobile ? {} : (trying ?? layOut(keys, sizesNow(), columns, spotsFor(columns))))
+  /** Where they were when one was taken hold of: each time it moves on, the others get their places back first. */
+  let before: Spots = {}
+  function keepPlaces(at: Spots) {
+    placeWidgets(columns, at)
+    orderWidgets(readingOrder(at))
+  }
+
   /** What is held, by its middle to move it or by its corner to resize it: `size` is the one it will have, `w` and `h` what it
    *  is now, as the pointer has it. `on` once it is no longer a click. */
   let drag = $state<{ key: string; on: boolean; x: number; y: number; by: { x: number; y: number }; size?: Size; w: number; h: number } | null>(null)
-  /** The widget it was last put in the place of, until the pointer leaves that one: of two sizes, they would go on swapping. */
+  /** On a phone, the widget it was last put in the place of, until the pointer leaves that one: of two sizes, they would go on swapping. */
   let over = ''
   let from = { x: 0, y: 0 }
   /** What was under the pointer when it was let go is not pressed. */
@@ -109,6 +122,7 @@
     const slot = slotOf(key)!
     from = inGrid(e)
     over = ''
+    before = { ...spots }
     drag = {
       key, on: corner, by: { x: 0, y: 0 }, size: corner ? shownSize(key) : undefined, w: slot.offsetWidth, h: slot.offsetHeight,
       x: from.x - slot.offsetLeft - (corner ? slot.offsetWidth : 0), y: from.y - slot.offsetTop - (corner ? slot.offsetHeight : 0),
@@ -127,11 +141,23 @@
       const unit = (width + GAP) / columns
       const fit = (length: number, one: number, least: number, most: number) => Math.min(most, Math.max(least, Math.round((length + GAP) / one)))
       const [w, h] = [at.x - drag.x - slot.offsetLeft, at.y - drag.y - slot.offsetTop]
-      drag.w = stretch(w, LEAST_COLUMNS * unit - GAP, width)
+      const most = columns - (isMobile ? 0 : (spots[drag.key]?.[0] ?? 0))
+      drag.w = stretch(w, LEAST_COLUMNS * unit - GAP, most * unit - GAP)
       drag.h = stretch(h, ROW, MOST_ROWS * (ROW + GAP) - GAP)
-      const size: Size = [fit(w, unit, LEAST_COLUMNS, columns), fit(h, ROW + GAP, 1, MOST_ROWS)]
-      if (size[0] !== drag.size[0] || size[1] !== drag.size[1]) void rearrange(() => (drag!.size = size))
-      return
+      const size: Size = [fit(w, unit, LEAST_COLUMNS, most), fit(h, ROW + GAP, 1, MOST_ROWS)]
+      if (size[0] === drag.size[0] && size[1] === drag.size[1]) return
+      const { key } = drag
+      return rearrange(() => {
+        drag!.size = size
+        if (!isMobile) trying = moveTo(key, before[key]!, before, { ...sizesNow(), [key]: size }, columns)
+      })
+    }
+    if (!isMobile) {
+      const to: Spot = [Math.round((at.x - drag.x) / ((width + GAP) / columns)), Math.round((at.y - drag.y) / (ROW + GAP))]
+      const next = moveTo(drag.key, to, before, sizesNow(), columns)
+      const [now, then] = [spots[drag.key]!, next[drag.key]!]
+      if (now[0] !== then[0] || now[1] !== then[1]) await rearrange(() => (trying = next))
+      return carry(at)
     }
     // Their places in the page, not where they are on their way there.
     const to = slots().findIndex((s) => at.x >= s.offsetLeft && at.x < s.offsetLeft + s.offsetWidth && at.y >= s.offsetTop && at.y < s.offsetTop + s.offsetHeight)
@@ -141,6 +167,10 @@
       await rearrange(() => (order = next))
     }
     over = under
+    carry(at)
+  }
+  /** Keep the card under the pointer, wherever its place is now. */
+  function carry(at: { x: number; y: number }) {
     const slot = drag && slotOf(drag.key)
     if (drag && slot) drag.by = { x: at.x - drag.x - slot.offsetLeft, y: at.y - drag.y - slot.offsetTop }
   }
@@ -149,24 +179,24 @@
   function letGo(keep: boolean) {
     if (!drag) return
     const { key, on, size, by } = drag
-    if (on && !size) {
-      const card = slotOf(key)?.querySelector('.card')
-      const duration = animDuration(320)
-      if (card && duration) card.animate([{ translate: `${by.x}px ${by.y}px` }, { translate: '0 0' }], { duration, easing: BOUNCE })
-    }
     if (on) {
       dropped = true
       setTimeout(() => (dropped = false))
     }
     const finish = () => {
       if (keep && order) orderWidgets(order)
+      const sizes = sizesNow()
       if (keep && size) resizeWidget(key, size)
+      if (keep && trying) keepPlaces(closeRows(trying, sizes))
       drag = null
       order = null
+      trying = null
     }
-    // One that is let go in its place needs no more than its own way there.
-    if (keep && !size) finish()
-    else void rearrange(finish)
+    void rearrange(finish).then(() => {
+      const card = on && !size && slotOf(key)?.querySelector('.card')
+      const duration = animDuration(320)
+      if (card && duration) card.animate([{ translate: `${by.x}px ${by.y}px` }, { translate: '0 0' }], { duration, easing: BOUNCE })
+    })
   }
   function onclickcapture(e: MouseEvent) {
     if (!dropped) return
@@ -178,15 +208,27 @@
     const [w, h] = drag?.key === key && drag.size ? drag.size : sizeOf(key)
     return [Math.min(w, columns), h]
   }
+  /** Give one another size, where it is: what it then covers moves aside. */
+  const resize = (key: string, size: Size) =>
+    rearrange(() => {
+      const sizes = { ...sizesNow(), [key]: size }
+      if (!isMobile) keepPlaces(closeRows(moveTo(key, spots[key]!, spots, sizes, columns), sizes))
+      resizeWidget(key, size)
+    })
   const held = (key: string) => !!drag?.on && !drag.size && drag.key === key
   async function onkey(e: KeyboardEvent, key: string) {
     const by = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]
     if (!by) return
     e.preventDefault()
     const to = keys.indexOf(key) + by
-    if (to < 0 || to >= keys.length) return
     const handle = e.currentTarget as HTMLElement
-    await rearrange(() => orderWidgets(moved(key, to)))
+    if (!isMobile) {
+      const [column, row] = spots[key]!
+      const across = e.key === 'ArrowLeft' || e.key === 'ArrowRight'
+      const next = moveTo(key, across ? [column + by * 2, row] : [column, row + by], spots, sizesNow(), columns)
+      await rearrange(() => keepPlaces(closeRows(next, sizesNow())))
+    } else if (to < 0 || to >= keys.length) return
+    else await rearrange(() => orderWidgets(moved(key, to)))
     handle.focus() // its card has moved in the page, which takes the keyboard from it
   }
   function onEscape(e: KeyboardEvent) {
@@ -215,8 +257,9 @@
 >
   {#each cards as { key, name, icon, view, app, added } (key)}
     {@const [w, h] = shownSize(key)}
-    <div class="slot" class:slim={w <= LEAST_COLUMNS} style:--w={w} style:--h={h} class:stretched={drag?.size && drag.key === key} data-widget={key}>
-      {#if drag?.size && drag.key === key}<span class="ghost"></span>{/if}
+    {@const at = spots[key]}
+    <div class="slot" class:slim={w <= LEAST_COLUMNS} style:--w={w} style:--h={h} style:--x={at && at[0] + 1} style:--y={at && at[1] + 1} class:stretched={drag?.size && drag.key === key} data-widget={key}>
+      {#if drag?.on && drag.key === key}<span class="ghost"></span>{/if}
       <!-- svelte-ignore a11y_no_static_element_interactions (arranging has buttons for it) -->
       <div
         class="card"
@@ -255,7 +298,7 @@
         <Menu>
           {#each SIZES.filter((s) => s.size[0] <= columns) as { name, size } (name)}
             {@const on = size[0] === w && size[1] === h}
-            <button role="menuitemradio" aria-checked={on} onclick={menuAction(() => rearrange(() => resizeWidget(key, [...size])))}><i class="shape" style:--w={size[0]} style:--h={size[1]}></i> <span>{t(name)}</span>{#if on}<Icon name="check" />{/if}</button>
+            <button role="menuitemradio" aria-checked={on} onclick={menuAction(() => resize(key, [...size]))}><i class="shape" style:--w={size[0]} style:--h={size[1]}></i> <span>{t(name)}</span>{#if on}<Icon name="check" />{/if}</button>
           {/each}
           <hr />
           <button role="menuitem" onclick={menuAction(() => (arranging = true))}><Icon name="widgets" /> <span>{t('arrange.title')}</span></button>
@@ -278,17 +321,17 @@
 
 <style>
   .widgets {
-    position: relative; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-auto-rows: 80px; grid-auto-flow: dense;
+    position: relative; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-auto-rows: 80px;
     gap: 13px; margin-bottom: 1.1rem;
   }
-  .slot { position: relative; display: grid; min-width: 0; grid-column: span var(--w); grid-row: span var(--h); }
+  .slot { position: relative; display: grid; min-width: 0; grid-column: var(--x, auto) / span var(--w); grid-row: var(--y, auto) / span var(--h); }
   .card { display: grid; min-width: 0; min-height: 0; border-radius: 14px; }
   .held { z-index: 2; background: color-mix(in srgb, var(--fg) 6%, var(--bg)); box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); }
   .slot:has(.held) { z-index: 2; }
   .dragging, .dragging :global(button) { cursor: grabbing; }
   .sizing, .sizing :global(button) { cursor: nwse-resize; }
 
-  /* Being resized: it is as large as the pointer has it, over the outline of the place it will take. */
+  /* Being resized: it is as large as the pointer has it. The outline, also of one that is moved, is the place it will take. */
   .stretched { z-index: 3; }
   .stretched .card { background: color-mix(in srgb, var(--fg) 7%, var(--bg)); box-shadow: 0 10px 30px rgb(0 0 0 / 0.35); }
   .stretched .corner { display: none; }
