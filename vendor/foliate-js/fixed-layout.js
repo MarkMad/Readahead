@@ -59,7 +59,10 @@ export class FixedLayout extends HTMLElement {
     #observer = new ResizeObserver(entries => {
         this.#viewWidth = entries.at(-1).contentRect.width
         if (this.#scroll) this.#layoutScroll(true)
-        else this.#render()
+        else {
+            this.#render()
+            if (this.#grid && this.hasAttribute('grid')) this.#arrange() // as many beside each other as suits it now
+        }
     })
     #spreads
     #index = -1
@@ -72,9 +75,10 @@ export class FixedLayout extends HTMLElement {
     #side
     #zoom
     #turn = 0
+    #dropped = new WeakMap() // of a frame still loading: what to call if it is taken away
     #scroll = false
     // Readahead patch: how the pages are arranged (see setLayout). `across`: the pages in a row when scrolling, or on
-    // the screen when turning (more than two make a grid of two rows). `cover`: with more than one, the first page is
+    // the screen when turning (more than two make a grid, see #gridColumns). `cover`: with more than one, the first page is
     // alone. `gap`, `rowGap`: px between pages and between rows. `sides`: percent of the width left at each side.
     // `crop`: which part of each page is shown (src/lib/formats/pdfCrop.ts, PageCrop), or null for all of it.
     #options = { across: 1, cover: true, gap: 0, rowGap: GAP, sides: 0, crop: null }
@@ -175,7 +179,10 @@ export class FixedLayout extends HTMLElement {
         ;(into ?? this.#root).append(element)
         if (!src) return { blank: true, element, iframe }
         return new Promise(resolve => {
+            // A frame taken away before it has loaded never does: whoever waits for it goes on without it (see #showSpread).
+            this.#dropped.set(element, () => resolve({ blank: true, element, iframe }))
             iframe.addEventListener('load', () => {
+                this.#dropped.delete(element)
                 const doc = iframe.contentDocument
                 this.dispatchEvent(new CustomEvent('load', { detail: { doc, index } }))
                 this.#listenSwipe(doc)
@@ -209,7 +216,10 @@ export class FixedLayout extends HTMLElement {
         const { across, gap, rowGap } = this.#options
         const grid = !this.#scroll && !!this.#grid
         this.toggleAttribute('grid', grid)
-        const columns = this.#scroll ? across : grid ? across / 2 : 0
+        const columns = this.#scroll ? across : grid ? this.#gridColumns() : 0
+        // The pages are there in the order they are read, which in some books goes from the right.
+        if (grid) this.#grid.forEach(({ element }, i) =>
+            element.style.order = this.rtl ? i - i % columns + columns - 1 - i % columns : i)
         this.style.gridTemplateColumns = columns ? `repeat(${columns}, max-content)` : ''
         this.style.columnGap = `${gap}px`
         this.style.rowGap = grid ? `${rowGap}px` : '0px'
@@ -225,7 +235,7 @@ export class FixedLayout extends HTMLElement {
     }
     /** The page in its box. Cropped, it keeps its size and is moved, so that all that is measured on it stays right. */
     #place({ iframe, pageWidth, pageHeight, area, onZoom }, scale) {
-        if (onZoom) onZoom({ doc: iframe.contentDocument, scale, area, areas: this.#options.crop?.of })
+        if (onZoom) onZoom({ doc: iframe.contentDocument, scale, area, areas: this.#options.crop?.of, ahead: this.#gridAhead() })
         const k = onZoom ? scale : 1
         Object.assign(iframe.style, {
             width: `${pageWidth * k}px`,
@@ -250,16 +260,43 @@ export class FixedLayout extends HTMLElement {
             marginBlock: 'auto',
         })
     }
+    /** The biggest page of a grid. */
+    #gridPage() {
+        const usual = this.#usual
+        return {
+            widest: usual?.width ?? Math.max(1, ...this.#grid.map(frame => frame.width || 0)),
+            tallest: usual?.height ?? Math.max(1, ...this.#grid.map(frame => frame.height || 0)),
+        }
+    }
+    #gridFit(columns, { widest, tallest }) {
+        const rows = this.#grid.length / columns
+        const room = this.#room(columns, rows)
+        return Math.min(room.width / (columns * widest), room.height / (rows * tallest))
+    }
+    /** How many pages to put beside each other for them to be as big as they can: two rows in a wide window, more in a tall one. */
+    #gridColumns() {
+        const count = this.#grid.length
+        const page = this.#gridPage()
+        let best = count / 2
+        for (let columns = 1; columns <= count; columns++)
+            if (count % columns === 0 && this.#gridFit(columns, page) > this.#gridFit(best, page) * 1.01) best = columns
+        return best
+    }
+    /** With a grid on screen: the pages of the next one, and of the one before, to be drawn before they are turned to. */
+    #gridAhead() {
+        if (!this.#grid) return null
+        return [1, -1].flatMap(by => this.#spreads[this.#index + by]?.pages ?? []).filter(unit => !unit.blank).map(unit => unit.index)
+    }
     #renderGrid() {
         const frames = this.#grid
-        const columns = frames.length / 2
-        const usual = this.#usual
-        const widest = usual?.width ?? Math.max(1, ...frames.map(frame => frame.width || 0))
-        const tallest = usual?.height ?? Math.max(1, ...frames.map(frame => frame.height || 0))
-        const room = this.#room(columns, 2)
-        this.#fit = Math.min(room.width / (columns * widest), room.height / (2 * tallest)) || 1
+        const page = this.#gridPage()
+        const { widest, tallest } = page
+        const columns = this.#gridColumns()
+        const room = this.#room(columns, frames.length / columns)
+        this.#fit = this.#gridFit(columns, page) || 1
         const scale = typeof this.#zoom === 'number' && !isNaN(this.#zoom) ? this.#zoom
-            : this.#zoom === 'fit-width' ? room.width / (columns * widest) : this.#fit
+            // Two rows as wide as the window may go on below it; more than two are there to be seen all at once.
+            : this.#zoom === 'fit-width' && frames.length / columns <= 2 ? room.width / (columns * widest) : this.#fit
         this.#shown = scale
         for (const frame of frames) this.#sizeFrame(frame, scale * this.#shrunk(frame, true), widest, tallest)
     }
@@ -593,7 +630,10 @@ export class FixedLayout extends HTMLElement {
         const turn = ++this.#turn
         this.#settle()
         for (const element of [...this.#root.children])
-            if ('next' in element.dataset) element.remove() // from a turn that never finished
+            if ('next' in element.dataset) { // from a turn that never finished
+                element.remove()
+                this.#dropped.get(element)?.()
+            }
         const old = [...this.#root.children]
         for (const element of old) element.dataset.leaving = ''
         const wasGrid = !!this.#grid
@@ -602,8 +642,7 @@ export class FixedLayout extends HTMLElement {
         this.#center = null
         this.#grid = null
         if (grid) {
-            const frames = []
-            for (const page of grid) frames.push(await this.#createFrame(page))
+            const frames = await Promise.all(grid.map(page => this.#createFrame(page)))
             if (turn !== this.#turn) return false
             this.#grid = frames
             this.#side = 'grid'
@@ -611,13 +650,19 @@ export class FixedLayout extends HTMLElement {
             if (!wasGrid) this.#refit()
             this.#render()
         } else if (center) {
-            this.#center = await this.#createFrame(center)
+            const frame = await this.#createFrame(center)
+            if (turn !== this.#turn) return false
+            this.#center = frame
             this.#side = 'center'
             if (wasGrid) this.#refit()
             this.#render()
         } else {
-            this.#left = await this.#createFrame(left)
-            this.#right = await this.#createFrame(right)
+            const first = await this.#createFrame(left)
+            if (turn !== this.#turn) return false
+            const second = await this.#createFrame(right)
+            if (turn !== this.#turn) return false
+            this.#left = first
+            this.#right = second
             this.#side = this.#left.blank ? 'right'
                 : this.#right.blank ? 'left' : side
             // The page's other area is drawn once this one is there.
@@ -704,14 +749,11 @@ export class FixedLayout extends HTMLElement {
         else if (rendition?.spread === 'none')
             this.#spreads = units.map(unit => ({ center: unit }))
         else if (across > 2) {
-            // Readahead patch: a screen of two rows. `pages` is in reading order, `grid` as they sit, row by row.
-            const columns = across / 2
+            // Readahead patch: a screen of a few rows. `pages` are its pages, `grid` its places, both in reading order.
             this.#spreads = cover && units.length ? [{ center: units[0] }] : []
             for (let i = this.#spreads.length; i < units.length; i += across) {
                 const pages = units.slice(i, i + across)
-                const cells = Array.from({ length: across }, (_, j) => pages[j] ?? null)
-                const rows = [cells.slice(0, columns), cells.slice(columns)]
-                this.#spreads.push({ pages, grid: rows.flatMap(row => rtl ? row.reverse() : row) })
+                this.#spreads.push({ pages, grid: Array.from({ length: across }, (_, j) => pages[j] ?? null) })
             }
         }
         else this.#spreads = units.reduce((arr, section, i) => {
@@ -1199,15 +1241,17 @@ export class FixedLayout extends HTMLElement {
         this.#index = index
         const spread = this.#spreads[index]
         if (spread.grid) {
-            const grid = []
-            for (const unit of spread.grid) grid.push(await this.#load(unit))
+            const grid = await Promise.all(spread.grid.map(unit => this.#load(unit)))
+            if (index !== this.#index) return // turned on meanwhile
             if (!await this.#showSpread({ grid, fromRight })) return
         } else if (spread.center) {
             const center = await this.#load(spread.center)
+            if (index !== this.#index) return
             if (!await this.#showSpread({ center, fromRight })) return
         } else {
             const left = await this.#load(spread.left)
             const right = await this.#load(spread.right)
+            if (index !== this.#index) return
             if (!await this.#showSpread({ left, right, side, fromRight, turns: spread.turns })) return
         }
         this.#reportLocation(reason)
