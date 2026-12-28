@@ -228,7 +228,7 @@
   .badge {
     position: absolute; left: 6px; bottom: 10px; display: grid; place-items: center;
     width: 24px; height: 24px; border-radius: 50%;
-    background: rgb(0 0 0 / 0.55); color: #fff; backdrop-filter: blur(4px);
+    background: rgb(0 0 0 / 0.6); color: #fff; /* no blur of what is behind: in a library of thousands, each pick took half a second */
   }
   .list .badge { left: 3px; bottom: 6px; width: 18px; height: 18px; }
   .badge.off { background: rgb(0 0 0 / 0.4); color: rgb(255 255 255 / 0.75); }
