@@ -79,21 +79,19 @@
 
 <style>
   .strip { position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: 4px; pointer-events: none; }
-  /* The page behind steps back, or white pages would stand on white. */
-  .strip::before {
-    content: ''; position: absolute; inset: -14px -0.9rem -4px;
-    background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 88%, transparent) 45%);
-  }
   /* The way from the line to a page is part of it, or the mouse would leave on its way there. */
-  @media (hover: hover) { .strip { pointer-events: auto; } }
+  @media (hover: hover) {
+    .strip { pointer-events: auto; }
+    .strip::before { content: ''; position: absolute; inset: 0 0 -4px; }
+  }
   button, button:hover {
     position: absolute; left: 0; bottom: 0; min-height: 0; padding: 0; overflow: hidden; pointer-events: auto;
     display: grid; place-items: center; border: none; border-radius: 3px; transform-origin: 0 100%;
     background: #fff; color: #777; font-size: 0.7rem; font-variant-numeric: tabular-nums;
-    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.22); transition: transform 140ms ease-out;
+    box-shadow: 0 0 0 1px rgb(128 128 128 / 0.55); transition: transform 140ms ease-out;
   }
   .moving button { transition-duration: 80ms; }
-  button.here { box-shadow: 0 0 0 2px var(--accent), 0 2px 8px rgb(0 0 0 / 0.3); }
+  button.here { box-shadow: 0 0 0 2px var(--accent); }
   :global(html.no-motion) button { transition: none; }
   .picture { display: block; width: 100%; height: 100%; }
   .picture :global(canvas) { display: block; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
