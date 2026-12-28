@@ -809,12 +809,10 @@
       if (target === p.at) continue
       p.at = target
       try {
-        if (v.isFixedLayout) await v.renderer.goTo({ index: target })
-        else if (v.renderer.scrolled) await v.showFraction(f)
-        else {
-          const where = screens?.locate(target)
-          if (where) await v.renderer.goTo({ index: where.index, anchor: where.fraction })
-        }
+        const where = v.isFixedLayout ? { index: target, fraction: undefined } : screens?.locate(target)
+        const shown = v.renderer.scrolled && !v.isFixedLayout ? v.showFraction(f) : where && v.renderer.goTo({ index: where.index, anchor: where.fraction })
+        // A chapter that another took the place of meanwhile (a page turned by a key) never tells that it is there.
+        await Promise.race([shown, sleep(1500)])
       } catch (e) {
         console.warn(e)
       }
