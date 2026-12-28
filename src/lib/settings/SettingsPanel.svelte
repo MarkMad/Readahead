@@ -18,6 +18,7 @@
     FONT_SIZE_MAX,
     ALIGNS,
     PAGE_TURNS,
+    type TurnStyleName,
     KEEP_AWAKE,
     PDF_ACROSS,
     PDF_COVERS,
@@ -257,9 +258,10 @@
     { id: 'off' as const, label: t('turn.off') },
     { id: 'slide' as const, label: t('anim.slide') },
     { id: 'fade' as const, label: t('anim.fade') },
+    { id: 'curl' as const, label: t('anim.curl') },
   ]
   const SPEEDS = PAGE_TURNS.filter((p) => p.id !== 'off')
-  function pickAnimation(id: 'off' | 'slide' | 'fade') {
+  function pickAnimation(id: 'off' | TurnStyleName) {
     if (id === 'off') updateSettings({ pageTurn: 'off' })
     else updateSettings({ turnStyle: id, pageTurn: settings.pageTurn === 'off' ? 'normal' : settings.pageTurn })
   }

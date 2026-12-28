@@ -733,6 +733,7 @@ const es: Messages = {
   "set.turnAnimation": "Animación",
   "anim.slide": "Deslizar",
   "anim.fade": "Desvanecer",
+  "anim.curl": "Pasar hoja",
   "set.turnSpeed": "Velocidad",
   "set.columns": "Columnas",
   "set.more": "Más",

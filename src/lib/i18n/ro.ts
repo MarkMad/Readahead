@@ -732,6 +732,7 @@ const ro: Messages = {
   "set.turnAnimation": "Animație",
   "anim.slide": "Glisare",
   "anim.fade": "Estompare",
+  "anim.curl": "Foaie întoarsă",
   "set.turnSpeed": "Viteză",
   "set.columns": "Coloane",
   "set.more": "Mai mult",

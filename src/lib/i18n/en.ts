@@ -737,6 +737,7 @@ const en = {
   "set.turnAnimation": "Animation",
   "anim.slide": "Slide",
   "anim.fade": "Fade",
+  "anim.curl": "Page curl",
   "set.turnSpeed": "Speed",
   "set.columns": "Columns",
   "set.more": "More",

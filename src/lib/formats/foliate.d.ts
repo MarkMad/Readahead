@@ -101,6 +101,10 @@ export interface FoliateView extends HTMLElement {
     page?: number
     pages?: number
     setStyles?: (css: string) => void
+    /** Readahead patch: for a page that curls as it turns (vendor/foliate-js/page-curl.js), the colour of its paper. */
+    paperOf?: (() => string) | null
+    /** Text only: where the paper is in the window. */
+    leafOf?: (() => { x: number; y: number; w: number; h: number }) | null
     /** PDFs: side by side, one page at a time, or all in one scrolling column (vendor/foliate-js/fixed-layout.js). */
     setLayout?: (
       mode: 'pages' | 'single' | 'scroll',

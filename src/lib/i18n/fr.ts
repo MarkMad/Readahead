@@ -732,6 +732,7 @@ const fr: Messages = {
   "set.turnAnimation": "Animation",
   "anim.slide": "Glissement",
   "anim.fade": "Fondu",
+  "anim.curl": "Page tournée",
   "set.turnSpeed": "Vitesse",
   "set.columns": "Colonnes",
   "set.more": "Plus",

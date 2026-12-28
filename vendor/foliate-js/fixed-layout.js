@@ -1,3 +1,5 @@
+import { PageCurl, goesOn, tiltAt, turnedBy, TAP_TILT } from './page-curl.js'
+
 const parseViewport = str => str
     ?.split(/[,;\s]/) // NOTE: technically, only the comma is valid
     ?.filter(x => x)
@@ -323,7 +325,8 @@ export class FixedLayout extends HTMLElement {
             transform(right)
         }
     }
-    // Readahead patch: a page turn is a slide, or a cross-fade (`animation="fade"`), while `animated` is set.
+    // Readahead patch: a page turn is a slide, a cross-fade (`animation="fade"`) or a curl (`animation="curl"`), while
+    // `animated` is set.
     get #turnMs() {
         return this.hasAttribute('animated') && !document.hidden
             ? Number(this.getAttribute('animation-duration')) || 300 : 0
@@ -352,13 +355,80 @@ export class FixedLayout extends HTMLElement {
     }
     /** End a turn's animation at once. */
     #settle() {
+        this.#curl?.end()
+        this.#curl = null
         for (const element of [...this.#root.children]) {
             for (const run of element.getAnimations()) run.cancel()
             if (element.dataset.gone !== undefined) this.#putAway(element)
         }
         this.style.overflow = ''
     }
+    // Readahead patch: the curl (see page-curl.js). Set by the reader: the colour of the paper.
+    paperOf = null
+    #curl = null
+    get #curls() {
+        return this.getAttribute('animation') === 'curl' && this.#turnMs > 0
+    }
+    /** Curl the pages `top` over the pages `under`; `blank` says which of them are not there yet. */
+    #makeCurl({ top, under, forward, tilt, blank }) {
+        const host = this.getRootNode().host.parentElement
+        const outer = host.getBoundingClientRect()
+        const places = new Map([...top, ...under].map(element => {
+            const { left, top: up, width, height } = element.getBoundingClientRect()
+            return [element, { x: left - outer.left, y: up - outer.top, w: width, h: height }]
+        }))
+        // The paper is where the pages are: a spread, and a single page after it, both have their room in it.
+        const boxes = [...places.values()].filter(({ w }) => w)
+        const x = Math.min(...boxes.map(box => box.x))
+        const y = Math.min(...boxes.map(box => box.y))
+        const w = Math.max(...boxes.map(box => box.x + box.w)) - x
+        const h = Math.max(...boxes.map(box => box.y + box.h)) - y
+        const cut = (elements, path) => {
+            for (const element of elements) {
+                const place = places.get(element)
+                element.style.clipPath = path(place.x, place.y)
+            }
+        }
+        for (const element of top) element.style.zIndex = '2'
+        const curl = new PageCurl({
+            host, tilt, blank,
+            leaf: { x, y, w, h },
+            flip: this.rtl,
+            spine: Math.max(top.length, under.length) > 1,
+            paper: this.paperOf?.() ?? '#fff',
+            clip: paths => {
+                cut(top, paths.top)
+                cut(under, paths.under)
+            },
+            end: () => {
+                for (const element of places.keys()) element.style.clipPath = element.style.zIndex = ''
+            },
+        }, forward ? 0 : 1)
+        host.append(curl.canvas)
+        return curl
+    }
+    #curlOver(leaving, entering, fromRight, ms) {
+        const forward = fromRight !== this.rtl
+        const swiped = this.#swiped
+        this.#swiped = null
+        const { t = forward ? 0 : 1, tilt = TAP_TILT } = swiped ?? {}
+        swiped?.end()
+        this.style.overflow = 'hidden'
+        for (const element of entering) element.style.transform = ''
+        const curl = this.#curl = this.#makeCurl({
+            top: forward ? leaving : entering, under: forward ? entering : leaving, forward, tilt,
+        })
+        curl.set(t)
+        const part = forward ? 1 - t : t
+        curl.to(forward ? 1 : 0, ms * 1.6 * (swiped ? Math.max(0.3, part) * 0.8 : 1), !!swiped).then(() => curl.end())
+        curl.over.then(() => {
+            if (this.#curl === curl) this.#curl = null
+            for (const element of leaving) if (element.dataset.gone !== undefined) this.#putAway(element)
+            if (!this.#root.querySelector('[data-gone]')) this.style.overflow = ''
+        })
+    }
     #animate(leaving, entering, fromRight, ms) {
+        if (this.#curls) return this.#curlOver(leaving, entering, fromRight, ms)
         const fade = this.getAttribute('animation') === 'fade'
         const x = fromRight ? this.clientWidth : -this.clientWidth
         const slide = (from, to) => [{ transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }]
@@ -392,6 +462,7 @@ export class FixedLayout extends HTMLElement {
     // Readahead patch: turning by swiping, the pages following the finger. Not while scrolling, zoomed in (the finger
     // moves the page then) or choosing text.
     #swipe = null
+    #swiped = null // the curl under a finger, until the turn that follows takes over from it
     #dragged = 0 // how far the pages were swiped, for the turn that follows to carry on from
     #listenSwipe(target) {
         target.addEventListener('touchstart', event => this.#swipeStart(event), { passive: true })
@@ -404,8 +475,16 @@ export class FixedLayout extends HTMLElement {
         this.#swipe = null
         if (this.#scroll || this.scrollWidth > this.clientWidth + 2 || (globalThis.visualViewport?.scale ?? 1) > 1
             || event.target.ownerDocument?.getSelection()?.isCollapsed === false) return
-        const { screenX: x, screenY: y } = event.touches[0]
-        this.#swipe = { x, y, start: event.timeStamp, last: event.timeStamp, dx: 0, speed: 0, on: false }
+        const { screenX: x, screenY: y, clientX, clientY } = event.touches[0]
+        const frame = event.target.ownerDocument?.defaultView?.frameElement
+        const inFrame = frame && frame.ownerDocument === this.ownerDocument ? frame : null
+        const at = inFrame?.getBoundingClientRect() ?? { left: 0, top: 0, width: 1, height: 1 }
+        // A frame may be drawn at another scale than its page is laid out in.
+        const scale = inFrame ? at.width / (inFrame.clientWidth || at.width) : 1
+        const box = this.getBoundingClientRect()
+        const from = at.left + clientX * scale - box.left
+        const tilt = tiltAt((at.top + clientY * scale - box.top) / box.height)
+        this.#swipe = { x, y, from, tilt, start: event.timeStamp, last: event.timeStamp, dx: 0, speed: 0, on: false }
     }
     #swipeMove(event) {
         const swipe = this.#swipe
@@ -423,23 +502,68 @@ export class FixedLayout extends HTMLElement {
             swipe.on = true
             this.#settle()
             this.style.overflow = 'hidden'
+            if (this.#curls) this.#swipeCurl(swipe, dx < 0)
         }
         event.preventDefault()
         swipe.speed = (dx - swipe.dx) / Math.max(1, event.timeStamp - swipe.last)
         swipe.dx = dx
         swipe.last = event.timeStamp
+        if (swipe.curls) {
+            const part = this.#swipedPart(swipe)
+            this.#swiped?.follow(swipe.forward ? part : 1 - part)
+            return
+        }
         for (const element of this.#root.children) element.style.transform = `translateX(${dx}px)`
+    }
+    /** What is on the right (or the left) of the pages on show: whether there is any, and if it is their other half. */
+    #beside(toRight) {
+        const forward = toRight !== this.rtl
+        const other = toRight ? this.#right : this.#left
+        const half = this.#portrait && !this.#center && !other?.blank && other?.element?.style.display === 'none'
+        return { forward, there: half || (forward ? this.#index < this.#spreads.length - 1 : this.#index > 0) }
+    }
+    /** A finger takes the page: it curls, over or under blank paper until the next one is there. */
+    #swipeCurl(swipe, toRight) {
+        const { forward, there } = this.#beside(toRight)
+        Object.assign(swipe, { curls: true, forward, toRight })
+        this.#swiped?.end()
+        this.#swiped = null
+        const shown = [...this.#root.children].filter(element => element.getBoundingClientRect().width)
+        if (!there || !shown.length) return
+        this.#swiped = this.#makeCurl({
+            top: forward ? shown : [], under: forward ? [] : shown,
+            forward, tilt: swipe.tilt, blank: forward ? 'under' : 'top',
+        })
+        this.#swiped.tilt = swipe.tilt
+    }
+    #swipedPart({ from, dx, toRight }) {
+        return turnedBy({ from, dx, width: this.clientWidth, toRight })
+    }
+    #swipeCurlEnd(swipe, cancelled) {
+        const curl = this.#swiped
+        const { forward, toRight, speed } = swipe
+        if (!curl) return void (this.style.overflow = '')
+        const part = this.#swipedPart(swipe)
+        const back = () => curl.to(forward ? 0 : 1, 200, true).then(() => {
+            curl.end()
+            if (this.#swiped === curl) this.#swiped = null
+            if (!this.#root.querySelector('[data-gone]')) this.style.overflow = ''
+        })
+        if (cancelled || !goesOn(part, toRight ? -speed : speed)) return back()
+        curl.set(forward ? part : 1 - part)
+        // The turn takes it over once the page is drawn; if there was none, the page falls back.
+        Promise.resolve(forward ? this.next() : this.prev()).finally(() => {
+            if (this.#swiped === curl) back()
+        })
     }
     #swipeEnd(cancelled) {
         const swipe = this.#swipe
         this.#swipe = null
         if (!swipe?.on) return
+        if (swipe.curls) return this.#swipeCurlEnd(swipe, cancelled)
         const { dx, speed } = swipe
         const toRight = dx < 0 // the finger went left: what is on the right comes on
-        const forward = toRight !== this.rtl
-        const other = toRight ? this.#right : this.#left
-        const half = this.#portrait && !this.#center && !other?.blank && other?.element?.style.display === 'none'
-        const there = half || (forward ? this.#index < this.#spreads.length - 1 : this.#index > 0)
+        const { forward, there } = this.#beside(toRight)
         const far = Math.abs(dx) > this.clientWidth * 0.2 || Math.abs(speed) > 0.3 && Math.sign(speed) === Math.sign(dx)
         if (cancelled || !there || !far) {
             for (const element of this.#root.children) {

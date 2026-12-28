@@ -850,6 +850,20 @@
     'theme' | 'font' | 'fontSize' | 'layout' | 'margins' | 'lineHeight' | 'paragraphSpacing' | 'indent' | 'align' | 'pageTurn' | 'turnStyle' | 'animations' | 'bookCss'
   >
 
+  /** For a page that curls as it turns (vendor/foliate-js/page-curl.js): the colour of its back. */
+  function paperColor() {
+    if (fixedLayout) return isPaged(book.format) && pdfNow.pdfInvert ? '#1b1b1b' : '#fff'
+    return getComputedStyle(host).getPropertyValue('--bg').trim() || '#fff'
+  }
+  /** And where its paper is: the Book theme's sheet (.host.sheet), or the whole window. */
+  function leafBox() {
+    const all = { x: 0, y: 0, w: host.clientWidth, h: host.clientHeight }
+    if (!onSheet) return all
+    const sheet = getComputedStyle(host, '::before')
+    const [y, w, h] = [sheet.top, sheet.width, sheet.height].map(parseFloat)
+    return y! >= 0 && w! > 0 && h! > 0 ? { x: (all.w - w!) / 2, y: y!, w: w!, h: h! } : all
+  }
+
   /** Push the theme, font and layout settings into the open book. */
   function applySettings(s: LayoutSettings) {
     const r = view?.renderer
@@ -860,6 +874,8 @@
       r.setAttribute('animated', '')
       r.setAttribute('animation-duration', String(ms))
       r.setAttribute('animation', s.turnStyle)
+      r.paperOf = paperColor
+      r.leafOf = leafBox
     } else {
       r.removeAttribute('animated')
     }

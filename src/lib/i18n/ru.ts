@@ -732,6 +732,7 @@ const ru: Messages = {
   "set.turnAnimation": "Анимация",
   "anim.slide": "Сдвиг",
   "anim.fade": "Затухание",
+  "anim.curl": "Перелистывание",
   "set.turnSpeed": "Скорость",
   "set.columns": "Колонки",
   "set.more": "Ещё",
