@@ -19,9 +19,11 @@ each with a list.
   book at once. Readahead asks first and keeps the original file.
 - Check a folder for new books: a folder you imported stays in the Add menu, and one press finds what was added to it since.
 - Pages that curl like paper as you turn them, and follow your finger: choose Page curl under Animation in Settings.
+- On a computer, drag a box around books in the library to select them. Hold Ctrl to go on from what is selected already.
 
 ### Improved
 
+- Selecting books in a library of thousands no longer lags.
 - The library always has a Plugins button, with the way to the plugin store in it, and it is there at once when the app
   starts.
 - A big import can be stopped, goes on while you read, and picks up the titles and covers it had not got to after a restart.

@@ -24,6 +24,7 @@
   import { setRemover, setShower } from '../plugins/reading'
   import { CONTINUE, showWidget } from '../plugins/widgets'
   import BookDrag from './BookDrag.svelte'
+  import DragSelect from './DragSelect.svelte'
   import BookPage from './BookPage.svelte'
   import { bookMenu, menuAction, toggleMenuAtButton } from '../ui/menuState.svelte'
   import AddSheet from './AddSheet.svelte'
@@ -593,7 +594,8 @@
   /** Picking books: started with the Select button, or by picking one. */
   const selecting = $derived(selection.active || picked.length > 0)
   $effect(() => {
-    const keep = page === 'library' ? selection.ids.filter((id) => shown.some((b) => b.id === id)) : []
+    const here = new Set(shown.map((b) => b.id))
+    const keep = page === 'library' ? selection.ids.filter((id) => here.has(id)) : []
     if (page !== 'library') selection.active = false
     if (keep.length !== untrack(() => selection.ids.length)) {
       selection.ids = keep
@@ -1016,6 +1018,7 @@
     }}
   />{/if}
 
+{#if page === 'library' && !pluginView && !isMobile}<DragSelect area={() => home} />{/if}
 
 {#if page === 'library' && (picked.length || selection.active)}
   <SelectionBar
