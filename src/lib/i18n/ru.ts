@@ -806,6 +806,7 @@ const ru: Messages = {
   "set.fullScreen": "Полный экран",
   "set.exitFull": "Выйти из полноэкранного режима",
   "set.enterFull": "Полноэкранный режим",
+  "set.fullWhileReading": "Скрывать панели телефона при чтении",
   "set.timeBattery": "Показывать время и заряд",
   "set.motion": "Движение",
   "icon.title": "Значок приложения",

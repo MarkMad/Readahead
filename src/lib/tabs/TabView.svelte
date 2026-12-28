@@ -21,7 +21,7 @@
   import TabMenu from './TabMenu.svelte'
   import Icon from '../ui/Icon.svelte'
   import { bookMenu, closeBookMenu } from '../ui/menuState.svelte'
-  import { exitFullscreen, fullscreen } from '../platform/fullscreen.svelte'
+  import { escapeLeaves, exitFullscreen } from '../platform/fullscreen.svelte'
   import PageTab from './PageTab.svelte'
   import { isPage, pageOf } from './pageTabs.svelte'
   import { activate, askForBook, bookOf, closeTab, keepSizes, layoutFor, learnAgain, removePlace, placeNow, setGoTo, sizesFor, stepTab, tabbed, TABS_BELOW, takePlace, tabs, view } from './tabs.svelte'
@@ -198,7 +198,7 @@
     if (!lead || !isPage(lead) || e.defaultPrevented || document.querySelector('[aria-modal="true"]') || tabKey(e)) return
     if (e.key !== 'Escape') return
     if (bookMenu.id) closeBookMenu()
-    else if (fullscreen.on) exitFullscreen()
+    else if (escapeLeaves()) exitFullscreen()
     // The phone's back button. On a computer Escape is pressed often in a page, and one too many should not leave it.
     else if (isMobile) onLibrary()
   }

@@ -27,6 +27,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import java.io.File
 import java.util.Locale
 import org.json.JSONArray
@@ -333,7 +337,7 @@ class Speech(private val activity: MainActivity) : TextToSpeech.OnInitListener {
   }
 }
 
-/** Keeps the screen from turning off while a book is read (the page decides when, see keepAwake.ts). */
+/** The screen while a book is read, as the page wants it: kept on (keepAwake.ts), its brightness, and without bars (fullscreen.svelte.ts). */
 class Screen(private val activity: Activity) {
   @JavascriptInterface
   fun keepOn(on: Boolean) {
@@ -351,6 +355,39 @@ class Screen(private val activity: Activity) {
       attrs.screenBrightness = if (level < 0f) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else level.coerceIn(0.01f, 1f)
       activity.window.attributes = attrs
     }
+  }
+
+  /** The status bar and the navigation bar. Hidden, a swipe from the edge has them over the page for a moment. */
+  @JavascriptInterface
+  fun bars(show: Boolean) {
+    activity.runOnUiThread {
+      val bars = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+      bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+      if (show) bars.show(WindowInsetsCompat.Type.systemBars()) else bars.hide(WindowInsetsCompat.Type.systemBars())
+    }
+  }
+
+  /** What the bars take of each side, up or not, and the camera, in pixels of the page. Empty before the window is up. */
+  @JavascriptInterface
+  fun room(): String {
+    val insets = ViewCompat.getRootWindowInsets(activity.window.decorView) ?: return ""
+    val density = activity.resources.displayMetrics.density.toDouble()
+    val bars = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars())
+    val cutout = insets.displayCutout
+    val hole = cutout?.boundingRects?.firstOrNull { it.top == 0 && it.bottom <= cutout.safeInsetTop }
+    return JSONObject()
+      .put("top", maxOf(bars.top, cutout?.safeInsetTop ?: 0) / density)
+      .put("right", maxOf(bars.right, cutout?.safeInsetRight ?: 0) / density)
+      .put("bottom", maxOf(bars.bottom, cutout?.safeInsetBottom ?: 0) / density)
+      .put("left", maxOf(bars.left, cutout?.safeInsetLeft ?: 0) / density)
+      .put("cutLeft", (cutout?.safeInsetLeft ?: 0) / density)
+      .put("cutRight", (cutout?.safeInsetRight ?: 0) / density)
+      .put(
+        "hole",
+        if (hole == null) JSONObject.NULL
+        else JSONObject().put("from", hole.left / density).put("to", hole.right / density).put("height", hole.bottom / density),
+      )
+      .toString()
   }
 }
 

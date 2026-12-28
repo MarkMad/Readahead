@@ -112,6 +112,7 @@
     padding-top: env(safe-area-inset-top);
     transform: translateY(-100%); transition: transform 160ms ease;
   }
+  :global(html.full) .shell.overlay { padding: var(--bar-top) var(--bar-right) 0 var(--bar-left); }
   .shell.overlay.reveal { transform: none; box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); }
   /* With a mouse, resting on the bar keeps it up. */
   @media (hover: hover) { .shell.overlay:hover { transform: none; box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); } }

@@ -54,7 +54,7 @@
 
 <style>
   .status {
-    position: absolute; top: 6px; right: 14px; z-index: 5; display: flex; align-items: center; gap: 0.7rem;
+    position: absolute; top: calc((var(--head-h, 28px) - 16px) / 2); right: var(--clock-right, 14px); z-index: 5; display: flex; align-items: center; gap: 0.7rem;
     font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums;
     pointer-events: none; user-select: none; opacity: 0.85;
   }

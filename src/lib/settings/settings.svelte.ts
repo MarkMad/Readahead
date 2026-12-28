@@ -62,6 +62,8 @@ export interface ReaderSettings {
   highlightStyle: HighlightStyleName
   /** Show the time and battery level while in full screen. */
   fullscreenInfo: boolean
+  /** Android: hide the phone's own bars while a book is read. */
+  phoneFullscreen: boolean
   /** What the line under the page shows at its left, middle and right. A phone has no middle. */
   footerLeft: FooterItem
   footerMiddle: FooterItem
@@ -379,6 +381,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   align: 'book',
   highlightStyle: 'highlight',
   fullscreenInfo: true,
+  phoneFullscreen: true,
   footerLeft: 'chapterPages',
   footerMiddle: 'none',
   footerRight: 'pagePercent',
@@ -473,6 +476,7 @@ function load(): ReaderSettings {
     if (Array.isArray(shades) && shades.length === 5 && shades.every((c) => /^#[0-9a-f]{6}$/i.test(c))) s.highlightColors = shades
     if (saved.highlightStyle === 'highlight' || saved.highlightStyle === 'underline' || saved.highlightStyle === 'squiggly') s.highlightStyle = saved.highlightStyle
     if (typeof saved.fullscreenInfo === 'boolean') s.fullscreenInfo = saved.fullscreenInfo
+    if (typeof saved.phoneFullscreen === 'boolean') s.phoneFullscreen = saved.phoneFullscreen
     for (const place of ['footerLeft', 'footerMiddle', 'footerRight'] as const) if (FOOTER_ITEMS.includes(saved[place]!)) s[place] = saved[place]!
     if (FOOTER_LINES.includes(saved.footerLine!)) s.footerLine = saved.footerLine!
     if (typeof saved.showContinue === 'boolean') s.showContinue = saved.showContinue

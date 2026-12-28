@@ -806,6 +806,7 @@ const ro: Messages = {
   "set.fullScreen": "Ecran complet",
   "set.exitFull": "Ieși din ecranul complet",
   "set.enterFull": "Intră în ecran complet",
+  "set.fullWhileReading": "Ascunde barele telefonului în timpul cititului",
   "set.timeBattery": "Arată ora și bateria",
   "set.motion": "Mișcare",
   "icon.title": "Pictograma aplicației",

@@ -24,6 +24,8 @@ each with a list.
 
 ### Improved
 
+- On Android, a book has the whole screen: the phone's own bars are hidden while you read, and a tap for the controls
+  brings them back. Settings → Screen → Full screen turns this off.
 - Selecting books in a library of thousands no longer lags.
 - The library always has a Plugins button, with the way to the plugin store in it, and it is there at once when the app
   starts.

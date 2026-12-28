@@ -188,6 +188,9 @@
   :global(html:not(.mobile)) .narrow .track-slot { order: -1; flex: 1 1 100%; }
   :global(html:not(.mobile)) .narrow .hist { margin-right: 0; }
 
+  /* Full screen: over the phone's own bar, which comes up with this one. */
+  :global(html.full) .controls { padding-bottom: var(--bar-bottom); padding-right: calc(0.9rem + var(--bar-right) - var(--cut-right)); }
+
   .controls.slim .labels { display: flex; flex-wrap: nowrap; gap: 0 0.5rem; padding: 0; }
   .controls.slim .side { display: contents; }
   .controls.slim .about, .controls.slim .hist button:disabled, .controls.slim .hist:not(:has(:enabled)) { display: none; }

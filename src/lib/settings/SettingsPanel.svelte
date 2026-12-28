@@ -60,7 +60,7 @@
   import { hasAndroidEngines } from '../reader/speech'
   import { bridge as reminders } from './reminder'
   import AboutDialog from '../updates/AboutDialog.svelte'
-  import { fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
+  import { fullscreen, phoneFullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
   import { isMobile, isWeb } from '../platform/platform'
   import { pluginsHere } from '../plugins/plugins'
   import PluginsSection from '../plugins/PluginsSection.svelte'
@@ -840,6 +840,7 @@
         <kbd>F11</kbd>
       </button>
     {/if}
+    {#if phoneFullscreen}{@render toggle(t('set.fullWhileReading'), settings.phoneFullscreen, (phoneFullscreen) => updateSettings({ phoneFullscreen }))}{/if}
     {@render toggle(t('set.timeBattery'), settings.fullscreenInfo, (fullscreenInfo) => updateSettings({ fullscreenInfo }))}
   </section>
   {/if}

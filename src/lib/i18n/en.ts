@@ -811,6 +811,7 @@ const en = {
   "set.fullScreen": "Full screen",
   "set.exitFull": "Exit full screen",
   "set.enterFull": "Enter full screen",
+  "set.fullWhileReading": "Hide the phone’s bars while reading",
   "set.timeBattery": "Show time and battery",
   "set.motion": "Motion",
   "icon.title": "App icon",

@@ -116,4 +116,5 @@
   .note-head .close:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
   .note-body { flex: 1; min-height: 0; position: relative; }
   :global(html.mobile) .note.raised { bottom: 120px; }
+  :global(html.full) .note.raised { bottom: calc(120px + var(--bar-bottom)); }
 </style>

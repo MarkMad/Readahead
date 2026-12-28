@@ -806,6 +806,7 @@ const fr: Messages = {
   "set.fullScreen": "Plein écran",
   "set.exitFull": "Quitter le plein écran",
   "set.enterFull": "Passer en plein écran",
+  "set.fullWhileReading": "Masquer les barres du téléphone pendant la lecture",
   "set.timeBattery": "Afficher l’heure et la batterie",
   "set.motion": "Mouvement",
   "icon.title": "Icône de l’application",

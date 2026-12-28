@@ -64,7 +64,7 @@
   import CharacterDialog from '../characters/CharacterDialog.svelte'
   import { newCharacter, withAlias } from '../characters/characters'
   import { colorValue, type HighlightStyle } from './highlights'
-  import { exitFullscreen, fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
+  import { camera, escapeLeaves, exitFullscreen, fullscreen, readingControls, readingStarts, toggleFullscreen } from '../platform/fullscreen.svelte'
   import { zoneAt, type TapAction } from './tapZones'
   import { createAutoScroll } from './autoScroll.svelte'
   import AutoScrollPill from './AutoScrollPill.svelte'
@@ -725,6 +725,11 @@
   $effect(() => {
     if (active) readerBar.up = titleUp
   })
+  // A phone's own bars go while the book is read, and come with the controls.
+  $effect(() => (active ? readingStarts() : undefined))
+  $effect(() => {
+    if (active) readingControls(titleUp || settingsOpen)
+  })
 
   /** The page the line points at while dragging and until the book is there, in the same shape as `page`. */
   const previewPage = $derived.by((): PageInfo | null => {
@@ -1244,6 +1249,18 @@
     const r = stage.getBoundingClientRect()
     place = { top: r.top, width: r.width, height: r.height }
   }
+  /** In a phone's full screen the chapter's name is beside the camera, where the status bar was, and the clock on its other side. */
+  const head = $derived.by(() => {
+    const hole = fullscreen.on && place.top < 1 ? camera.hole : null
+    if (!hole) return { height: undefined, left: undefined, right: undefined, clock: undefined }
+    const height = `${Math.max(28, hole.height)}px`
+    const middle = (hole.from + hole.to) / 2 / place.width
+    const beside = place.width - hole.from + 8
+    // The ribbon of a bookmarked page has the corner.
+    const clock = middle > 2 / 3 ? beside : bookmarkCtrl.bookmarked ? 38 : 14
+    if (middle < 1 / 3) return { height, left: `${hole.to + 8}px`, right: undefined, clock: `${clock}px` }
+    return { height, left: undefined, right: `${middle > 2 / 3 ? beside + 120 : beside}px`, clock: `${clock}px` }
+  })
   // The bars change height with the window (the controls take two rows in a narrow one).
   $effect(() => {
     if (!controlsEl || !host) return
@@ -1329,7 +1346,7 @@
       else if (drawer) drawer = null
       else if (searchCtrl.listOpen) searchCtrl.listOpen = false
       else if (searchCtrl.open) searchCtrl.close()
-      else if (fullscreen.on) exitFullscreen()
+      else if (escapeLeaves()) exitFullscreen()
       else if (noteOpen) notePopup?.close()
       else if (fnLayout.pageNotes.length && !fnLayout.collapsed && !fnLayout.notesInPage) fnLayout.collapsed = true
       else if (settingsOpen) closeSettings()
@@ -1499,6 +1516,8 @@
   class="stage"
   style:--bar-room="{Math.max(0, bar.height - place.top) + bar.strip}px"
   style:--stage-height="{place.height}px"
+  style:--head-h={head.height}
+  style:--clock-right={head.clock}
   role="presentation"
   bind:this={stage}
   onpointermove={onStageMove}
@@ -1506,7 +1525,7 @@
   <!-- Clicks on the page margins reach us here; clicks on the text arrive via the iframe handler. -->
   <!-- The running head: the chapter being read, above the page. -->
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (keys have their own) -->
-  <header class="chapter" class:beside-clock={fullscreen.on && settings.fullscreenInfo && clock} onpointerdown={() => (headPressedAt = performance.now())} onclick={onHeadTap}>{#if split}<b>{book.title}</b>{chapter ? ` · ${chapter}` : ''}{:else}{chapter}{/if}</header>
+  <header class="chapter" class:beside-clock={fullscreen.on && settings.fullscreenInfo && clock} style:padding-left={head.left} style:padding-right={head.right} onpointerdown={() => (headPressedAt = performance.now())} onclick={onHeadTap}>{#if split}<b>{book.title}</b>{chapter ? ` · ${chapter}` : ''}{:else}{chapter}{/if}</header>
   <!-- "corner": as at the bookmark's, the mouse resting here does not bring the title bar over it. -->
   <button class="corner theme-corner" aria-label={t('reader.lightDark')} title={t('reader.lightOrDark')} onclick={toggleTheme}></button>
   <div class="pull" class:ready={pullMark.ready} class:settling={!pullMark.pulling} style:height="{pullMark.pull}px" aria-hidden="true">
@@ -1799,7 +1818,7 @@
   .reader { flex: 1; min-height: 0; position: relative; }
   /* Padded clear of the bookmark ribbon in the corner, and of the full screen clock when that is shown. */
   header.chapter {
-    height: var(--footer-h); line-height: var(--footer-h); flex-shrink: 0; padding: 0 2.75rem 0 1rem;
+    height: var(--head-h, var(--footer-h)); line-height: var(--head-h, var(--footer-h)); flex-shrink: 0; padding: 0 2.75rem 0 1rem;
     font-size: 0.8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     user-select: none; -webkit-user-select: none; /* holding it must not select the chapter's name */
   }
@@ -1856,7 +1875,7 @@
   .fn-pill:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
   /* What a pull down on the page will do, in the space it opens above the page. */
   .pull {
-    position: absolute; top: var(--footer-h); left: 0; right: 0; z-index: 2; overflow: hidden;
+    position: absolute; top: var(--head-h, var(--footer-h)); left: 0; right: 0; z-index: 2; overflow: hidden;
     display: flex; align-items: center; justify-content: center; gap: 0.4rem;
     color: var(--muted); font-size: 0.8rem; pointer-events: none;
   }
