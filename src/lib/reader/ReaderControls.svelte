@@ -2,6 +2,8 @@
   import { t } from '../i18n'
   import Icon from '../ui/Icon.svelte'
   import ProgressBar from './ProgressBar.svelte'
+  import PageStrip from './PageStrip.svelte'
+  import type { PdfPages } from '../formats/pdfCrop'
   import SettingsPanel from '../settings/SettingsPanel.svelte'
   import { formatPage, formatPercent } from './pageinfo'
   import { isMobile } from '../platform/platform'
@@ -24,6 +26,8 @@
     page,
     previewPage,
     fixedLayout,
+    pdf,
+    invert = false,
     el = $bindable(),
     onBackHistory,
     onForwardHistory,
@@ -53,6 +57,10 @@
     page: PageInfo | null
     previewPage: PageInfo | null
     fixedLayout: boolean
+    /** A PDF, whose pages stand on the progress line. */
+    pdf?: PdfPages
+    /** Its pages are shown in dark colours. */
+    invert?: boolean
     el?: HTMLDivElement
     onBackHistory: () => void
     onForwardHistory: () => void
@@ -69,6 +77,9 @@
 
   /** A small book has no height for two rows either, and its title is on its tab: one row, the line and the settings. */
   const slim = $derived(split && (narrow || isMobile))
+  /** The mouse is on the progress line, or on the pages over it. */
+  let onLine = $state(false)
+  const strip = $derived(visible && !slim && !!pdf && pdf.numPages > 1 && (isMobile || onLine || scrub !== null))
 </script>
 
 <div
@@ -104,7 +115,10 @@
         </div>
       {/if}
     </div>
-    <div class="track-slot">
+    <div class="track-slot" role="presentation" onpointerenter={(e) => (onLine = e.pointerType === 'mouse')} onpointerleave={() => (onLine = false)}>
+      {#if strip && pdf}
+        <PageStrip {pdf} {invert} at={scrub ?? position} moving={scrub !== null} onPick={(n) => onSeek(n / (pdf.numPages - 1))} />
+      {/if}
       <ProgressBar value={position} {ticks} {onScrub} {onSeek} />
     </div>
     <div class="side right">
@@ -156,7 +170,7 @@
   }
   .hist button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
   .hist button:disabled { opacity: 0.3; cursor: default; }
-  .track-slot { min-width: 0; }
+  .track-slot { position: relative; min-width: 0; }
   .about { flex: 1; display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
   .about span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .book-title { color: var(--fg); font-size: 0.82rem; }

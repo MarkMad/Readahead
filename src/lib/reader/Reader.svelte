@@ -799,6 +799,11 @@
     await null
     while (aimed !== null && view === v) {
       const f = aimed
+      // A PDF's page is slow to draw, and the small ones over the line come first: it waits for the finger to rest.
+      if (pdfFile) {
+        for (let i = 0; i < 4 && aimed === f; i++) await sleep(30)
+        if (aimed !== f) continue
+      }
       aimed = null
       const target = Math.round(f * Math.max(0, (page?.total ?? 1) - 1))
       if (target === p.at) continue
@@ -1775,6 +1780,8 @@
     {page}
     {previewPage}
     {fixedLayout}
+    pdf={pdfFile}
+    invert={pdfNow.pdfInvert}
     bind:el={controlsEl}
     onBackHistory={() => view?.history.back()}
     onForwardHistory={() => view?.history.forward()}
