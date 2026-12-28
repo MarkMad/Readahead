@@ -866,7 +866,7 @@
     </button>
     <!-- A computer has a button for each page as well, unless there are many. -->
     {#if !isMobile && pagesHere().length <= IN_BAR}<PluginButton pages />{/if}
-    {#if isMobile ? allInBar : pluginsHere}<PluginMenu bar onStore={isMobile ? undefined : toPlugins} />{/if}
+    {#if isMobile ? allInBar : pluginsHere}<PluginMenu bar onStore={pluginsHere ? toPlugins : undefined} />{/if}
     <SyncStatus />
     <button
       class="ghost nav"
@@ -940,7 +940,7 @@
       {:else if loaded}
         <!-- A phone has the logo and name in the title bar, and the search here in their place. -->
         {#snippet find()}<LibrarySearch {books} {folders} {onOpen} onView={view} />{/snippet}
-        {#if isMobile}<div class="find">{@render find()}{#if settings.statsShown}<button class="to-stats" aria-label={t('stats.title')} title={t('stats.title')} onclick={openStats}><Icon name="stats" size={20} /></button>{/if}<PluginMenu /></div>{:else}<PageHeader />{/if}
+        {#if isMobile}<div class="find">{@render find()}{#if settings.statsShown}<button class="to-stats" aria-label={t('stats.title')} title={t('stats.title')} onclick={openStats}><Icon name="stats" size={20} /></button>{/if}<PluginMenu onStore={pluginsHere ? toPlugins : undefined} /></div>{:else}<PageHeader />{/if}
         {#if (arranging || homeWidgets(books).length) && !narrowed}
           <div transition:fold><HomeWidgets {books} go={{ open: onOpen, stats: openStats }} onHide={hideWidget} bind:arranging /></div>
         {/if}
