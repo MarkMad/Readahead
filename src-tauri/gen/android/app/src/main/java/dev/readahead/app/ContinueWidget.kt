@@ -232,28 +232,8 @@ object Widgets {
 }
 
 /** Opens when an "A book" widget is placed, or tapped while it has none: the library to pick its book from. */
-class BookPicker : WidgetPicker() {
-  override val heading = R.string.widget_choose
-  override val none = R.string.widget_no_books
-  override fun rows() = Widgets.books(this).map { book ->
-    Row(book.optString("id"), book.optString("title"), book.optString("author")) { height ->
-      Widgets.fileCover(book.optString("cover"), book.optString("title"), height)
-    }
-  }
-  override fun pick(key: String) = Widgets.pick(this, widget, key)
-}
-
-/** The list to pick what a widget shows from. */
-abstract class WidgetPicker : Activity() {
-  protected class Row(val key: String, val title: String, val about: String, val picture: ((height: Int) -> Bitmap)? = null)
-
-  protected var widget = AppWidgetManager.INVALID_APPWIDGET_ID
-    private set
-  protected abstract val heading: Int
-  /** What it says when there is nothing to pick. */
-  protected abstract val none: Int
-  protected abstract fun rows(): List<Row>
-  protected abstract fun pick(key: String)
+class BookPicker : Activity() {
+  private var widget = AppWidgetManager.INVALID_APPWIDGET_ID
 
   override fun onCreate(state: Bundle?) {
     super.onCreate(state)
@@ -262,7 +242,7 @@ abstract class WidgetPicker : Activity() {
     setResult(RESULT_CANCELED, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget))
     if (widget == AppWidgetManager.INVALID_APPWIDGET_ID) return finish()
 
-    val rows = rows()
+    val books = Widgets.books(this)
     // The widget's own paper and ink colours (light or dark with the phone), set here rather than left to the theme.
     val ink = getColor(R.color.widget_text)
     val muted = getColor(R.color.widget_muted)
@@ -270,14 +250,14 @@ abstract class WidgetPicker : Activity() {
     val dp = { v: Int -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt() }
     val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(20), 0, dp(8)) }
     root.addView(TextView(this).apply {
-      text = getString(heading)
+      text = getString(R.string.widget_choose)
       setTextColor(ink)
       textSize = 20f
       setTypeface(typeface, Typeface.BOLD)
       setPadding(dp(24), 0, dp(24), dp(12))
     })
-    if (rows.isEmpty()) {
-      root.addView(TextView(this).apply { text = getString(none); setTextColor(muted); setPadding(dp(24), 0, dp(24), dp(20)) })
+    if (books.isEmpty()) {
+      root.addView(TextView(this).apply { text = getString(R.string.widget_no_books); setTextColor(muted); setPadding(dp(24), 0, dp(24), dp(20)) })
       setContentView(root)
       return
     }
@@ -285,33 +265,33 @@ abstract class WidgetPicker : Activity() {
     val list = ListView(this).apply {
       divider = null
       adapter = object : BaseAdapter() {
-        override fun getCount() = rows.size
-        override fun getItem(i: Int) = rows[i]
+        override fun getCount() = books.size
+        override fun getItem(i: Int) = books[i]
         override fun getItemId(i: Int) = i.toLong()
         override fun getView(i: Int, old: View?, parent: ViewGroup): View {
-          val row = (old as? LinearLayout) ?: LinearLayout(this@WidgetPicker).apply {
+          val row = (old as? LinearLayout) ?: LinearLayout(this@BookPicker).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(24), dp(8), dp(24), dp(8))
-            addView(ImageView(this@WidgetPicker), LinearLayout.LayoutParams(dp(40), dp(60)).apply { marginEnd = dp(14) })
-            addView(LinearLayout(this@WidgetPicker).apply {
+            addView(ImageView(this@BookPicker), LinearLayout.LayoutParams(dp(40), dp(60)).apply { marginEnd = dp(14) })
+            addView(LinearLayout(this@BookPicker).apply {
               orientation = LinearLayout.VERTICAL
-              addView(TextView(this@WidgetPicker).apply { setTextColor(ink); textSize = 16f; maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
-              addView(TextView(this@WidgetPicker).apply { setTextColor(muted); textSize = 13f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+              addView(TextView(this@BookPicker).apply { setTextColor(ink); textSize = 16f; maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
+              addView(TextView(this@BookPicker).apply { setTextColor(muted); textSize = 13f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
           }
-          val it = rows[i]
-          val picture = row.getChildAt(0) as ImageView
-          if (it.picture == null) picture.visibility = View.GONE
-          else picture.setImageBitmap(thumbs.getOrPut(i) { it.picture.invoke(dp(60)) })
+          val book = books[i]
+          (row.getChildAt(0) as ImageView).setImageBitmap(
+            thumbs.getOrPut(i) { Widgets.fileCover(book.optString("cover"), book.optString("title"), dp(60)) },
+          )
           val text = row.getChildAt(1) as LinearLayout
-          (text.getChildAt(0) as TextView).text = it.title
-          (text.getChildAt(1) as TextView).text = it.about
+          (text.getChildAt(0) as TextView).text = book.optString("title")
+          (text.getChildAt(1) as TextView).text = book.optString("author")
           return row
         }
       }
       setOnItemClickListener { _, _, i, _ ->
-        pick(rows[i].key)
+        Widgets.pick(this@BookPicker, widget, books[i].optString("id"))
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget))
         finish()
       }

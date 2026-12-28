@@ -8,11 +8,6 @@
     <string name="widget_choose">"Выбрать книгу"</string>
     <string name="widget_choose_hint">"нажмите, чтобы выбрать"</string>
     <string name="widget_no_books">"Сначала добавьте книги в Readahead."</string>
-    <string name="plugin_widget_name">"Из плагина"</string>
-    <string name="plugin_widget_description">"Его рисует плагин, добавленный в Readahead"</string>
-    <string name="plugin_widget_choose">"Выбрать виджет"</string>
-    <string name="plugin_widget_waiting">"нажмите, чтобы нарисовать"</string>
-    <string name="plugin_widget_none">"Сначала добавьте в Readahead плагин с виджетом для главного экрана."</string>
     <string name="shortcut_open">"Открыть книгу"</string>
     <string name="shortcut_open_long">"Открыть книгу…"</string>
     <string name="shortcut_book">"Книга"</string>

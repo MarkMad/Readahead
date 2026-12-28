@@ -86,7 +86,6 @@ function run({ manifest, granted, app, settings, look, code }, port) {
   const pages = new Map()
   const libraryViews = new Map()
   const widgets = new Map()
-  const homeWidgets = new Map()
   const signs = new Map()
   const decorations = new Map()
   const listeners = new Map()
@@ -227,17 +226,6 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     },
     /** The library is on show again. */
     widgets: () => Promise.all([...widgets.keys()].map((id) => guarded(() => drawWidget(id)))),
-    /** The picture of a widget on the phone's home screen, `scale` pixels to each of its own. */
-    async drawHomeWidget(id, { width, height, scale, dark }) {
-      const widget = homeWidgets.get(id)
-      if (!widget) return null
-      const canvas = new OffscreenCanvas(Math.round(width * scale), Math.round(height * scale))
-      const context = canvas.getContext('2d')
-      context.scale(scale, scale)
-      await widget.draw(context, { width, height, scale, dark })
-      return canvas.transferToImageBitmap()
-    },
-    openHomeWidget: (id) => homeWidgets.get(id)?.open?.(),
     /** The reader closed the dialog, or it was closed from here. */
     async closeDialog() {
       const was = dialog
@@ -543,10 +531,6 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     addWidget: ({ id, name, icon, render }) => ({
       ...add('widget', widgets, id, { render: fn(render, 'render'), does: [] }, { name, icon }, () => drawWidget(id)),
       refresh: () => guarded(() => drawWidget(id)),
-    }),
-    addHomeWidget: ({ id, name, draw, open }) => ({
-      ...add('homeWidget', homeWidgets, id, { draw: fn(draw, 'draw'), open: open == null ? null : fn(open, 'open') }, { name }),
-      refresh: () => call('homeWidget.refresh', id),
     }),
     addSigns: ({ id, name, icon, list, open }) => ({
       ...add('sign', signs, id, { list: fn(list, 'list'), open: fn(open, 'open') }, { name, icon }, () => placeSigns(id)),

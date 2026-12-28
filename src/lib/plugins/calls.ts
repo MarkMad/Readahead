@@ -21,8 +21,8 @@ import type { WidgetView } from './widgets'
  * what comes through it was written by someone else, so every call checks what it is given.
  */
 
-/** What a plugin can add: a command, a button over selected words, a line in a book's menu, a panel, a page, a way to show the library, a widget, one for a phone's home screen, signs at words. */
-export type AddedKind = 'command' | 'action' | 'bookAction' | 'source' | 'panel' | 'page' | 'libraryView' | 'widget' | 'homeWidget' | 'sign'
+/** What a plugin can add: a command, a button over selected words, a line in a book's menu, a panel, a page, a way to show the library, a widget, signs at words. */
+export type AddedKind = 'command' | 'action' | 'bookAction' | 'source' | 'panel' | 'page' | 'libraryView' | 'widget' | 'sign'
 
 /** Where something can be used: anywhere, only while a book is open, or only in the library. */
 export type Where = '' | 'book' | 'library'
@@ -38,8 +38,6 @@ export interface Host {
   renameTab(id: string, key: string, title: string): void
   closeTab(id: string, key: string): void
   drawWidget(id: string, view: WidgetView | null): void
-  /** What it shows on the home screen has changed. */
-  refreshHomeWidget(id: string): void
   placeSigns(id: string, signs: Sign[]): Promise<void>
   openDialog(title: string, width: number): void
   sizeDialog(height: number): void
@@ -308,9 +306,6 @@ const calls: Record<string, Call> = {
   'widget.add': [null, (_, host, about) => host.add('widget', thing(about))],
   'widget.remove': [null, (_, host, id: string) => host.remove('widget', id)],
   'widget.draw': [null, (_, host, id: string, view) => host.drawWidget(id, view == null ? null : widgetView(view))],
-  'homeWidget.add': [null, (_, host, about) => host.add('homeWidget', thing(about))],
-  'homeWidget.remove': [null, (_, host, id: string) => host.remove('homeWidget', id)],
-  'homeWidget.refresh': [null, (_, host, id: string) => host.refreshHomeWidget(id)],
   'action.add': ['reader:selection', (_, host, about) => host.add('action', thing(about))],
   'action.remove': ['reader:selection', (_, host, id: string) => host.remove('action', id)],
   'bookAction.add': ['library:read', (_, host, about) => host.add('bookAction', { ...thing(about), ...formats(about) })],

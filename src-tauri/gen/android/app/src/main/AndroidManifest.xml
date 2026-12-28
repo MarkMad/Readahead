@@ -52,16 +52,6 @@
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
         </activity>
-        <activity
-            android:name=".PluginWidgetPicker"
-            android:exported="true"
-            android:excludeFromRecents="true"
-            android:taskAffinity=""
-            android:theme="@style/Theme.AppCompat.DayNight.Dialog">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
-            </intent-filter>
-        </activity>
 
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
@@ -234,19 +224,6 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/book_widget_info" />
-        </receiver>
-
-        <!-- A widget that a plugin draws (PluginWidget.kt). -->
-        <receiver
-            android:name=".PluginWidget"
-            android:exported="false"
-            android:label="@string/plugin_widget_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/plugin_widget_info" />
         </receiver>
 
         <provider

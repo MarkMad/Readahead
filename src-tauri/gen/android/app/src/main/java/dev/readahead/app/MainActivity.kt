@@ -73,7 +73,6 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(Player(this), "ReadaheadPlayer")
     webView.addJavascriptInterface(Shortcuts(this), "ReadaheadShortcuts")
     webView.addJavascriptInterface(ContinueWidget.Bridge(applicationContext), "ReadaheadWidget")
-    webView.addJavascriptInterface(PluginWidget.Bridge(applicationContext), "ReadaheadPluginWidgets")
     webView.addJavascriptInterface(Translate(this), "ReadaheadTranslate")
     webView.addJavascriptInterface(Print(this, webView), "ReadaheadPrint")
   }
@@ -359,7 +358,6 @@ class Screen(private val activity: Activity) {
 object Asks {
   const val OPEN_BOOK = "dev.readahead.app.OPEN_BOOK"
   const val ADD_BOOKS = "dev.readahead.app.ADD_BOOKS"
-  const val OPEN_WIDGET = "dev.readahead.app.OPEN_WIDGET"
   private val waiting = mutableListOf<String>()
 
   @Synchronized
@@ -367,7 +365,6 @@ object Asks {
     val ask = when (intent?.action) {
       OPEN_BOOK -> intent.getStringExtra("book")?.let { "book:$it" }
       ADD_BOOKS -> "add"
-      OPEN_WIDGET -> intent.getStringExtra("widget")?.let { "widget:$it" }
       else -> null
     } ?: return false
     waiting.add(ask)

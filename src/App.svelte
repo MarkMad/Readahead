@@ -23,7 +23,7 @@
   import PluginHost from './lib/plugins/PluginHost.svelte'
   import { pluginsHere } from './lib/plugins/plugins'
   import { setOpener } from './lib/plugins/reading'
-  import { openHomeWidget, plugins } from './lib/plugins/plugins.svelte'
+  import { plugins } from './lib/plugins/plugins.svelte'
   import TabView from './lib/tabs/TabView.svelte'
   import TabDialogs from './lib/tabs/TabDialogs.svelte'
   import { isReading, openTab, tabs } from './lib/tabs/tabs.svelte'
@@ -97,7 +97,6 @@
         await tick() // the library is there to take them
         window.dispatchEvent(new Event('readahead-add-books'))
       },
-      openHomeWidget,
     )
     if (!/Android/i.test(navigator.userAgent)) {
       return () => {
