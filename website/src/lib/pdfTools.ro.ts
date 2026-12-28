@@ -37,17 +37,18 @@ export default {
     'compress-pdf': {
       name: 'Comprimă un PDF', h1: 'Micșorează un PDF',
       title: 'Comprimă un PDF în browser, fără încărcare · Readahead',
-      description: 'Micșorează un PDF prin imaginile lui. Trei niveluri, textul rămâne clar, iar fișierul nu pleacă de pe dispozitiv. Gratuit, cu cod deschis.',
-      lead: 'Un PDF mare este mai ales imagini. Ele devin mai mici, restul este împachetat mai bine, iar textul rămâne text.',
-      step: ['Alege cât de mult', 'Hardly touched (aproape neatins), Good on screens (bun pe ecran) sau Small (mic). După Apply vezi mărimea de dinainte și de după.'],
+      description: 'Scanări cu până la 99% mai mici, cu litere clare. Cinci niveluri, iar fișierul nu pleacă de pe dispozitiv. Gratuit, cu cod deschis.',
+      lead: 'Un PDF mare este mai ales imagini sau pagini scanate. Ele devin mult mai mici, literele din scanări rămân clare, iar textul rămâne text.',
+      step: ['Alege cât de mult', 'Light (aproape neatins), Good (bun pe ecran), Small (mic), Tiny (foarte mic) sau Ultra (cât se poate de mic). După Apply vezi mărimea de dinainte și de după.'],
       facts: [
         ['Textul rămâne text', 'Cuvintele nu devin imagini: rămân clare și pot fi căutate și copiate.'],
         ['Niciodată mai rău', 'O imagine care nu s-ar micșora rămâne cum era.'],
         ['Privește înainte să salvezi', 'Verifică paginile pe ecran și anulează pasul dacă vrei un nivel mai blând.'],
       ],
       faqs: [
+        ['Cum poate o scanare să fie cu 99% mai mică?', 'Fiecare formă de literă este păstrată o singură dată și rămâne clară, iar hârtia din spate devine o imagine mică sau o singură culoare. Scanările color câștigă cel mai mult. Fotografiile pierd detalii la fiecare nivel, iar la Ultra rămâne doar o idee din ele, așa că păstrează originalul.'],
         ['De ce s-a micșorat atât de puțin?', 'Probabil are puține imagini sau au fost deja comprimate. Un PDF aproape numai cu text este oricum mic.'],
-        ['Pot ajunge sub limita de la e-mail?', 'Încearcă întâi Small. Dacă nu ajunge, „Split by size” face părți care încap.'],
+        ['Pot ajunge sub limita de la e-mail?', 'Încearcă întâi Small, apoi Tiny sau Ultra. Dacă nu ajunge, „Split by size” face părți care încap.'],
       ],
     },
     'edit-pdf': {

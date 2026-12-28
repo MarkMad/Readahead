@@ -37,17 +37,18 @@ export default {
     'compress-pdf': {
       name: 'Compress a PDF', h1: 'Make a PDF smaller',
       title: 'Compress a PDF in Your Browser, No Upload · Readahead',
-      description: 'Reduce the size of a PDF by shrinking its pictures. Three levels, text stays sharp, and the file never leaves your device. Free and open source.',
-      lead: 'Most of a large PDF is pictures. This makes them smaller, packs the rest better, and leaves the text as text.',
-      step: ['Choose how much', 'Hardly touched, Good on screens, or Small. After Apply you see the size before and after.'],
+      description: 'Make scans up to 99% smaller with sharp letters. Five levels, from Light to Ultra, and the file never leaves your device. Free and open source.',
+      lead: 'Most of a large PDF is pictures or scanned pages. This makes them much smaller, keeps the letters in scans sharp, and leaves text as text.',
+      step: ['Choose how much', 'Light, Good, Small, Tiny or Ultra, with a line about what each does. After Apply you see the size before and after.'],
       facts: [
         ['Text stays text', 'Words are not turned into pictures, so they stay sharp and can be searched and copied.'],
         ['Never worse', 'A picture that would not get smaller is left as it was.'],
         ['Look before you save', 'Compare the pages on the screen, and take the step back if you want a gentler level.'],
       ],
       faqs: [
+        ['How can a scan get 99% smaller?', 'Each letter shape is kept once and stays sharp, and the paper behind it becomes a small picture or one plain colour. Scans in colour gain the most. Photos get coarser with each level, and with Ultra they are only a hint, so keep the original.'],
         ['Why did my PDF hardly shrink?', 'It probably has few pictures, or they were compressed before. A PDF that is mostly text is small already.'],
-        ['Can I get below a size for email?', 'Try Small first. If that is not enough, “Split by size” makes parts that fit.'],
+        ['Can I get below a size for email?', 'Try Small first, then Tiny or Ultra. If that is not enough, “Split by size” makes parts that fit.'],
       ],
     },
     'edit-pdf': {

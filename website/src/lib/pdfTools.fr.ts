@@ -37,17 +37,18 @@ export default {
     'compress-pdf': {
       name: 'Compresser un PDF', h1: 'Réduire la taille d’un PDF',
       title: 'Compresser un PDF dans le navigateur, sans envoi · Readahead',
-      description: 'Réduisez un PDF en allégeant ses images. Trois niveaux, le texte reste net et le fichier ne quitte pas votre appareil. Gratuit, à code ouvert.',
-      lead: 'Un PDF lourd, ce sont surtout des images. Elles deviennent plus petites, le reste est mieux rangé, et le texte reste du texte.',
-      step: ['Choisissez le niveau', 'Hardly touched (presque intact), Good on screens (bon à l’écran) ou Small (petit). Après Apply, vous voyez la taille avant et après.'],
+      description: 'Des scans jusqu’à 99 % plus légers, aux lettres nettes. Cinq niveaux, et le fichier ne quitte pas votre appareil. Gratuit, à code ouvert.',
+      lead: 'Un PDF lourd, ce sont surtout des images ou des pages scannées. Elles deviennent bien plus légères, les lettres des scans restent nettes, et le texte reste du texte.',
+      step: ['Choisissez le niveau', 'Light (presque intact), Good (bon à l’écran), Small (petit), Tiny (très petit) ou Ultra (le plus petit possible). Après Apply, vous voyez la taille avant et après.'],
       facts: [
         ['Le texte reste du texte', 'Les mots ne deviennent pas des images : ils restent nets, on peut les chercher et les copier.'],
         ['Jamais pire', 'Une image qui ne serait pas plus petite reste telle quelle.'],
         ['Regardez avant d’enregistrer', 'Vérifiez les pages à l’écran et annulez l’étape si vous voulez un niveau plus doux.'],
       ],
       faqs: [
+        ['Comment un scan peut-il perdre 99 % de son poids ?', 'Chaque forme de lettre est gardée une seule fois et reste nette, et le papier derrière devient une petite image ou une seule couleur. Les scans en couleur y gagnent le plus. Les photos perdent en détail à chaque niveau et, avec Ultra, il n’en reste qu’une idée : gardez donc l’original.'],
         ['Pourquoi mon PDF a-t-il si peu diminué ?', 'Il a sans doute peu d’images, ou elles étaient déjà compressées. Un PDF fait surtout de texte est déjà petit.'],
-        ['Puis-je passer sous la limite d’un e-mail ?', 'Essayez d’abord Small. Si cela ne suffit pas, « Split by size » fait des parties qui passent.'],
+        ['Puis-je passer sous la limite d’un e-mail ?', 'Essayez d’abord Small, puis Tiny ou Ultra. Si cela ne suffit pas, « Split by size » fait des parties qui passent.'],
       ],
     },
     'edit-pdf': {
