@@ -37,7 +37,7 @@ class MainActivity : TauriActivity() {
   private val speech by lazy { Speech(this) }
   private val icon by lazy { AppIcon(applicationContext) }
   private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folders.picked(it) }
-  private val folders by lazy { Folders(contentResolver, { folderPicker.launch(null) }, ::tell) }
+  private val folders: Folders by lazy { Folders(contentResolver, { folderPicker.launch(null) }, ::tell) }
 
   /** The reader wants the volume buttons for turning pages (set by the page, see `Keys`). */
   @Volatile var volumeTurnsPages = false
