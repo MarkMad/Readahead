@@ -96,10 +96,13 @@
           <Icon name="redo" size={16} />
         </button>
       </div>
-      <div class="about" title={book.author ? `${book.author} - ${book.title}` : book.title}>
-        <span class="book-title">{book.title}</span>
-        {#if book.author}<span class="book-author">{book.author}</span>{/if}
-      </div>
+      <!-- A phone has no room for them beside the page number. -->
+      {#if !isMobile}
+        <div class="about" title={book.author ? `${book.author} - ${book.title}` : book.title}>
+          <span class="book-title">{book.title}</span>
+          {#if book.author}<span class="book-author">{book.author}</span>{/if}
+        </div>
+      {/if}
     </div>
     <div class="track-slot">
       <ProgressBar value={position} {ticks} {onScrub} {onSeek} />
@@ -177,11 +180,11 @@
   :global(html.mobile) .side { display: contents; }
   :global(html.mobile) .track-slot { order: -1; flex: 1 1 100%; }
   :global(html.mobile) .hist { gap: 0.25rem; margin-right: 0; }
-  :global(html.mobile) .about { align-items: center; }
-  :global(html.mobile) .about span { max-width: 100%; }
-  :global(html.mobile) .book-title { font-size: 0.95rem; }
-  :global(html.mobile) .book-author { font-size: 0.8rem; }
+  /* The page dragged to, in the middle of the screen: there are two buttons at its left and one at its right. */
+  :global(html.mobile) .controls:not(.slim) .nums { display: flex; flex: 1; justify-content: center; gap: 0.75rem; padding-right: 50px; }
+  :global(html.mobile) .controls:not(.slim) .pct { min-width: 0; }
   :global(html.mobile) .hist button, :global(html.mobile) .aa { width: 46px; height: 46px; margin: 0; }
+  :global(html.mobile) .aa { margin-left: auto; }
   /* A narrow window has no room for three parts side by side: the progress line gets a row of its own, as on a phone. */
   :global(html:not(.mobile)) .narrow .labels { display: flex; flex-wrap: wrap; height: auto; gap: 0 0.6rem; padding: 0.15rem 0 0.25rem; }
   :global(html:not(.mobile)) .narrow .side { display: contents; }
