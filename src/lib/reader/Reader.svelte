@@ -1364,11 +1364,11 @@
     return () => watch.disconnect()
   })
 
-  // The phone's volume buttons, when wanted, turn pages; with a panel or the search open they set the volume again.
+  // The phone's volume buttons, when wanted, turn pages; with the controls, a panel or the search open they set the volume again.
   const volumeKeys = (window as unknown as { ReadaheadKeys?: { volumeTurnsPages(on: boolean): void } }).ReadaheadKeys
   $effect(() => {
     if (!active) return
-    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchCtrl.open && !hlCtrl.noting && !looking && !charCtrl.picking && !charCtrl.editing && !viewing && !quoting && !cropping)
+    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !controlsVisible && !settingsOpen && !tocOpen && !drawer && !searchCtrl.open && !hlCtrl.noting && !looking && !charCtrl.picking && !charCtrl.editing && !viewing && !quoting && !cropping)
     return () => volumeKeys?.volumeTurnsPages(false)
   })
   const onVolume = (e: Event) => void (active && ((e as CustomEvent<number>).detail > 0 ? view?.next() : view?.prev()))
