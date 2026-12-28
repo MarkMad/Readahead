@@ -982,7 +982,7 @@ const ro: Messages = {
   "upd.groupImproved": "Îmbunătățit",
   "upd.groupFixed": "Reparat",
   "about.title": "Despre",
-  "about.text": "Un cititor de cărți electronice pentru calculator și telefon, cu notițe, evidențieri și sincronizare prin propriul Google Drive.",
+  "about.text": "Un cititor de cărți electronice pentru calculator și telefon, cu notițe, evidențieri, pluginuri și sincronizare prin propriul Google Drive.",
   "about.changes": "Ce s-a schimbat în fiecare versiune",
   "about.source": "Codul sursă",
   "about.support": "Susține Readahead",

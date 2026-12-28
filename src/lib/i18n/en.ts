@@ -987,7 +987,7 @@ const en = {
   "upd.groupImproved": "Improved",
   "upd.groupFixed": "Fixed",
   "about.title": "About",
-  "about.text": "An ebook reader for your computer and phone, with notes, highlights and sync through your own Google Drive.",
+  "about.text": "An ebook reader for your computer and phone, with notes, highlights, plugins and sync through your own Google Drive.",
   "about.changes": "What changed in each version",
   "about.source": "Source code",
   "about.support": "Support Readahead",

@@ -982,7 +982,7 @@ const fr: Messages = {
   "upd.groupImproved": "Amélioré",
   "upd.groupFixed": "Corrigé",
   "about.title": "À propos",
-  "about.text": "Une liseuse pour votre ordinateur et votre téléphone, avec notes, surlignages et synchronisation via votre propre Google Drive.",
+  "about.text": "Une liseuse pour votre ordinateur et votre téléphone, avec notes, surlignages, extensions et synchronisation via votre propre Google Drive.",
   "about.changes": "Ce qui a changé à chaque version",
   "about.source": "Code source",
   "about.support": "Soutenir Readahead",

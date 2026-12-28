@@ -983,7 +983,7 @@ const es: Messages = {
   "upd.groupImproved": "Mejorado",
   "upd.groupFixed": "Corregido",
   "about.title": "Acerca de",
-  "about.text": "Un lector de libros electrónicos para tu equipo y tu teléfono, con notas, subrayados y sincronización mediante tu propio Google Drive.",
+  "about.text": "Un lector de libros electrónicos para tu equipo y tu teléfono, con notas, subrayados, complementos y sincronización mediante tu propio Google Drive.",
   "about.changes": "Qué cambió en cada versión",
   "about.source": "Código fuente",
   "about.support": "Apoyar a Readahead",
