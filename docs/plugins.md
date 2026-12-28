@@ -94,6 +94,18 @@ or from the menu of each (right click, or hold), hides them, and adds others fro
 (`WidgetList.svelte`). A widget has columns and rows (`sizeOf`): with more than one row its chart, text and cover are larger,
 and a narrow one leaves out its chart and buttons. A plugin does not choose or know the size.
 
+## Widgets on an Android home screen
+
+Android runs no page in a widget, so there a plugin draws a picture (`addHomeWidget`), and the widget "From a plugin" shows
+it (`PluginWidget.kt`). The page asks Android which are placed and how large, has the plugin draw each of them for light and
+for dark on an `OffscreenCanvas`, and hands over the pictures (`homeWidgets.ts`). They are kept as files, so they are there
+while the app is closed, and change only while it runs: when a widget is placed or resized, when the app is opened or left,
+and when the plugin asks. A plugin that rests is started for it.
+
+The plugin hands over an `ImageBitmap`, never a file: the app draws that on a canvas of the size it asked for and makes the
+PNG itself. So Android decodes nothing a plugin wrote. The two pictures together stay under the one and a half screens of
+pixels that Android allows a widget.
+
 ## The + menu
 
 `addSource` puts a line in the menu of the library's + button (`AddSheet.svelte` on a phone, a menu in `Home.svelte` on a

@@ -10,7 +10,7 @@ import { base64, listForWidgets, showInWidget } from './widget'
 interface AndroidShortcuts {
   /** {books: [{id, title, icon}], add} with the icons as base64 PNG. */
   set(json: string): void
-  /** What a shortcut asked for since the last time, as a JSON list ("book:<id>", "add"). */
+  /** What a shortcut or a widget asked for since the last time, as a JSON list ("book:<id>", "add", "widget:<key>"). */
   asks(): string
 }
 const android = (window as unknown as { ReadaheadShortcuts?: AndroidShortcuts }).ReadaheadShortcuts
@@ -106,10 +106,11 @@ export async function showRecentBooks(books: Book[]) {
  * Do what the list was used for: open a book, or pick books to add. Both when the app was started from it and when
  * it was running already. Returns how to stop listening.
  */
-export function onJumpList(open: (b: Book) => void, add: () => void): () => void {
+export function onJumpList(open: (b: Book) => void, add: () => void, widget: (key: string) => void): () => void {
   const handle = async (asks: string[]) => {
     for (const ask of asks) {
       if (ask === 'add') add()
+      else if (ask.startsWith('widget:')) widget(ask.slice(7))
       else if (ask.startsWith('book:')) {
         const book = (await listBooks()).find((b) => b.id === ask.slice(5))
         if (book) open(book)

@@ -10,6 +10,11 @@
     <string name="widget_choose">"Choose a book"</string>
     <string name="widget_choose_hint">"tap to pick one"</string>
     <string name="widget_no_books">"Add books in Readahead first."</string>
+    <string name="plugin_widget_name">"From a plugin"</string>
+    <string name="plugin_widget_description">"Drawn by a plugin you added to Readahead"</string>
+    <string name="plugin_widget_choose">"Choose a widget"</string>
+    <string name="plugin_widget_waiting">"tap to have it drawn"</string>
+    <string name="plugin_widget_none">"In Readahead, add a plugin that has a home screen widget first."</string>
     <string name="shortcut_open">"Open a book"</string>
     <string name="shortcut_open_long">"Open a book…"</string>
     <string name="shortcut_book">"Book"</string>
