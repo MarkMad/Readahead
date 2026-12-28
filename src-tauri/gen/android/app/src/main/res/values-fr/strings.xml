@@ -8,11 +8,11 @@
     <string name="widget_choose">"Choisir un livre"</string>
     <string name="widget_choose_hint">"touchez pour en choisir un"</string>
     <string name="widget_no_books">"Ajoutez d’abord des livres dans Readahead."</string>
-    <string name="plugin_widget_name">"Un widget"</string>
-    <string name="plugin_widget_description">"Celui de votre choix, de la page principale de Readahead ou d’une extension"</string>
+    <string name="plugin_widget_name">"D’une extension"</string>
+    <string name="plugin_widget_description">"Dessiné par une extension ajoutée à Readahead"</string>
     <string name="plugin_widget_choose">"Choisir un widget"</string>
     <string name="plugin_widget_waiting">"touchez pour le dessiner"</string>
-    <string name="plugin_widget_none">"Ouvrez Readahead une fois, et ses widgets seront ici."</string>
+    <string name="plugin_widget_none">"Ajoutez d’abord dans Readahead une extension qui a un widget pour l’écran d’accueil."</string>
     <string name="shortcut_open">"Ouvrir un livre"</string>
     <string name="shortcut_open_long">"Ouvrir un livre…"</string>
     <string name="shortcut_book">"Livre"</string>

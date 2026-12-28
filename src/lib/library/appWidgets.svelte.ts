@@ -53,10 +53,10 @@ const byDay = $derived(daysOf(shownSessions(sessions)))
 const read = (day: string) => byDay.get(day)?.seconds ?? 0
 const daysBack = (n: number) => Array.from({ length: n }, (_, i) => plusDays(thisDay, i - n + 1))
 
-/** Read again what the ones on show need, and those with these keys. */
-export async function loadWidgets(also: string[] = []) {
+/** Read again what the ones on show need. */
+export async function loadWidgets() {
   thisDay = today()
-  const wanted = APP_WIDGETS.filter((w) => isShown(w.key) || also.includes(w.key))
+  const wanted = APP_WIDGETS.filter((w) => isShown(w.key))
   try {
     await Promise.all([
       settings.statsShown && wanted.some((w) => w.stats) && listSessions().then((s) => (sessions = s)),

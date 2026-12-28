@@ -1,7 +1,7 @@
 /**
- * Pictures for the widgets on an Android home screen (PluginWidget.kt). A widget there cannot run a page, so a plugin, or
- * the app for the ones of the library's page (library/homeScreen.svelte.ts), draws a picture of it, as large as the widget
- * is, and the widget shows that until there is a newer one. So it changes only while the app runs.
+ * Widgets on an Android home screen that a plugin draws (PluginWidget.kt). A widget there cannot run a page, so the
+ * plugin draws a picture of it, as large as the widget is, and the widget shows that until there is a newer one. So it
+ * changes only while the app runs.
  */
 import { base64 } from '../platform/widget'
 
@@ -40,7 +40,7 @@ export function offerHomeWidgets(all: { key: string; name: string; from: string 
   bridge.offer(now)
 }
 
-/** A plugin's picture as the app's own: what is given to Android is made here, and never larger than was asked for. */
+/** The plugin's picture as the app's own: what is given to Android is made here, and never larger than was asked for. */
 async function asPng(picture: unknown, { width, height, scale }: Placed): Promise<string | null> {
   if (!(picture instanceof ImageBitmap)) return null
   const canvas = document.createElement('canvas')
@@ -56,14 +56,11 @@ async function asPng(picture: unknown, { width, height, scale }: Placed): Promis
   return blob && base64(new Uint8Array(await blob.arrayBuffer()))
 }
 
-/** Draws the widget with this key: an ImageBitmap, or anything else if it could not. */
+/** Has a plugin draw the widget with this key, `plugin/id`. */
 type Draw = (key: string, size: { width: number; height: number; scale: number; dark: boolean }) => Promise<unknown>
 
 /** What each showed last, so the home screen is not told the same again. */
 const shown = new Map<number, string>()
-
-let draw: Draw | null = null
-export const drawWith = (by: Draw) => void (draw = by)
 
 async function drawOne(one: Placed, draw: Draw) {
   const { id, key, width, height, scale } = one
@@ -86,8 +83,8 @@ let timer: ReturnType<typeof setTimeout> | undefined
 let drawing = false
 
 /** Draw those that are on the home screen anew, soon: all of them, or only the ones with this key. */
-export function drawHomeWidgets(key = '') {
-  if (!bridge || !draw) return
+export function drawHomeWidgets(draw: Draw, key = '') {
+  if (!bridge) return
   wanted.add(key)
   clearTimeout(timer)
   timer = setTimeout(async () => {
@@ -98,7 +95,7 @@ export function drawHomeWidgets(key = '') {
         const keys = new Set(wanted)
         wanted.clear()
         for (const one of JSON.parse(bridge.placed()) as Placed[])
-          if (keys.has('') || keys.has(one.key)) await drawOne(one, draw!).catch(console.warn)
+          if (keys.has('') || keys.has(one.key)) await drawOne(one, draw).catch(console.warn)
       }
     } finally {
       drawing = false

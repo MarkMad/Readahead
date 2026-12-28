@@ -16,7 +16,7 @@ import { hasIcon, type IconName } from '../ui/Icon.svelte'
 import { listElsewhere, listPlugins, framePages, codeOf, foldersHere, fromStore, itemsStamp, missing, pluginsHere, pluginStamp, savePluginSettings, setBusy, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
 import { STORE } from './github'
 import { CHANGED } from '../stats/stats.svelte'
-import { drawHomeWidgets } from './homeWidgets'
+import { drawHomeWidgets, homeWidgetsHere, offerHomeWidgets } from './homeWidgets'
 import { onReading, reading, type Kind } from './reading'
 import { openRealm, type Realm } from './realm'
 import { dropRecording, endRecording, recorder } from './recorder.svelte'
@@ -273,7 +273,7 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
     },
     refreshHomeWidget(id) {
       if (!find('homeWidget', id)) throw new Error(`There is no home screen widget called ${id}`)
-      drawHomeWidgets(key(id))
+      drawHomeWidgets(drawAtHome, key(id))
     },
     async placeSigns(id, signs) {
       const sign = find('sign', id)
@@ -509,12 +509,12 @@ function tell(id: string, ask: string, ...args: unknown[]) {
   else run?.realm.tell(ask, ...args)
 }
 
-// ---- The home screen of a phone (library/homeScreen.svelte.ts)
+// ---- The home screen of a phone (homeWidgets.ts)
 
 const split = (key: string) => [key.slice(0, key.indexOf('/')), key.slice(key.indexOf('/') + 1)] as const
 
 /** Have a plugin draw one, when it has started. */
-export async function drawAtHome(key: string, size: unknown): Promise<unknown> {
+async function drawAtHome(key: string, size: unknown): Promise<unknown> {
   const [plugin, id] = split(key)
   if (!plugins.homeWidgets.some((w) => widgetKey(w) === key)) return null
   const rests = resting.get(plugin)
@@ -525,10 +525,14 @@ export async function drawAtHome(key: string, size: unknown): Promise<unknown> {
   return run?.realm.ask('drawHomeWidget', id, size)
 }
 
-/** One was pressed there, which opened the app. */
-export function openAtHome(key: string) {
+/** Pressed before the plugins were there. */
+let pressedAtHome = ''
+/** One was pressed on the home screen, which opened the app. */
+export function openHomeWidget(key: string) {
   const [plugin, id] = split(key)
-  if (plugins.homeWidgets.some((w) => widgetKey(w) === key)) tell(plugin, 'openHomeWidget', id)
+  const isThere = plugins.homeWidgets.some((w) => widgetKey(w) === key)
+  pressedAtHome = isThere ? '' : key
+  if (isThere) tell(plugin, 'openHomeWidget', id)
 }
 
 const broken = new Map<string, string>()
@@ -649,7 +653,7 @@ export function runWidget(w: Added, at: number) {
 
 /** The library is on show again: what its widgets say may have changed. */
 export function redrawWidgets() {
-  drawHomeWidgets()
+  drawHomeWidgets(drawAtHome)
   for (const plugin of new Set(plugins.widgets.filter((w) => !w.old).map((w) => w.plugin))) runs.get(plugin)?.realm.tell('widgets')
 }
 
@@ -817,6 +821,15 @@ export function runPlugins(into: HTMLElement): () => void {
   offs.push(
     $effect.root(() => {
       $effect(holdTabs)
+      // While one starts, the list is not whole: a widget of its on the home screen would say that it is gone.
+      $effect(() => {
+        if (!homeWidgetsHere || !plugins.loaded || Object.values(plugins.status).includes('starting')) return
+        offerHomeWidgets(plugins.homeWidgets.map((w) => ({ key: widgetKey(w), name: w.name, from: w.from })))
+        untrack(() => {
+          drawHomeWidgets(drawAtHome)
+          if (pressedAtHome) openHomeWidget(pressedAtHome)
+        })
+      })
       $effect(() => {
         void settings.pluginDeveloper
         untrack(reconcile)
@@ -835,11 +848,17 @@ export function runPlugins(into: HTMLElement): () => void {
   const system = matchMedia('(prefers-color-scheme: dark)')
   const onSystem = () => runs.forEach((r) => r.realm.tell('look', look()))
   system.addEventListener('change', onSystem)
+  // One was placed or resized on the home screen; or the reader comes from there, or goes there.
+  const onHome = () => drawHomeWidgets(drawAtHome)
+  addEventListener('readahead-widgets', onHome)
+  document.addEventListener('visibilitychange', onHome)
 
   return () => {
     over = true
     clearInterval(poll)
     system.removeEventListener('change', onSystem)
+    removeEventListener('readahead-widgets', onHome)
+    document.removeEventListener('visibilitychange', onHome)
     for (const off of offs) off()
     for (const id of [...runs.keys()]) stop(id)
     place = null

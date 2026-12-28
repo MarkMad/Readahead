@@ -18,13 +18,12 @@
   import { isEmbedded, notifyEmbedClose, onFreeBookRequests } from './lib/platform/freeBookLink'
   import { bookEdit, editText } from './lib/library/bookEdit.svelte'
   import { onJumpList } from './lib/platform/jumpList'
-  import { openFromHome, runHomeScreen } from './lib/library/homeScreen.svelte'
   import { message } from '@tauri-apps/plugin-dialog'
   import { openInWindow, opensInWindows } from './lib/platform/bookWindows'
   import PluginHost from './lib/plugins/PluginHost.svelte'
   import { pluginsHere } from './lib/plugins/plugins'
   import { setOpener } from './lib/plugins/reading'
-  import { plugins } from './lib/plugins/plugins.svelte'
+  import { openHomeWidget, plugins } from './lib/plugins/plugins.svelte'
   import TabView from './lib/tabs/TabView.svelte'
   import TabDialogs from './lib/tabs/TabDialogs.svelte'
   import { isReading, openTab, tabs } from './lib/tabs/tabs.svelte'
@@ -98,21 +97,13 @@
         await tick() // the library is there to take them
         window.dispatchEvent(new Event('readahead-add-books'))
       },
-      openFromHome,
+      openHomeWidget,
     )
-    const stopHomeScreen = runHomeScreen({
-      open: (b, at) => read(b, at ?? null),
-      stats: () => {
-        tabs.library = true
-        libraryPage = 'stats'
-      },
-    })
     if (!/Android/i.test(navigator.userAgent)) {
       return () => {
         stopOpening()
         stopFreeBooks()
         stopJumpList()
-        stopHomeScreen()
       }
     }
     // Google's sign-in page opens as a Custom Tab over the app (see MainActivity.kt).
@@ -134,7 +125,6 @@
       stopOpening()
       stopFreeBooks()
       stopJumpList()
-      stopHomeScreen()
       listener.then((l) => l.unregister())
       signIn.then((off) => off())
     }

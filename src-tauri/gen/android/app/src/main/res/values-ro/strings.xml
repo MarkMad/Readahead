@@ -8,11 +8,11 @@
     <string name="widget_choose">"Alege o carte"</string>
     <string name="widget_choose_hint">"atinge ca să alegi una"</string>
     <string name="widget_no_books">"Adaugă mai întâi cărți în Readahead."</string>
-    <string name="plugin_widget_name">"Un widget"</string>
-    <string name="plugin_widget_description">"Unul la alegere, din pagina principală Readahead sau dintr-un plugin"</string>
+    <string name="plugin_widget_name">"De la un plugin"</string>
+    <string name="plugin_widget_description">"Desenat de un plugin adăugat în Readahead"</string>
     <string name="plugin_widget_choose">"Alege un widget"</string>
     <string name="plugin_widget_waiting">"atinge ca să fie desenat"</string>
-    <string name="plugin_widget_none">"Deschide Readahead o dată și widgeturile lui vor fi aici."</string>
+    <string name="plugin_widget_none">"Adaugă mai întâi în Readahead un plugin care are un widget pentru ecranul principal."</string>
     <string name="shortcut_open">"Deschide o carte"</string>
     <string name="shortcut_open_long">"Deschide o carte…"</string>
     <string name="shortcut_book">"Carte"</string>

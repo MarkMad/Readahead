@@ -96,11 +96,9 @@ and a narrow one leaves out its chart and buttons. A plugin does not choose or k
 
 ## Widgets on an Android home screen
 
-The widget "A widget" there shows one the reader picks: any of those at the top of the library, a plugin's or the app's own,
-which the app draws (`library/cardPicture.ts`), or one a plugin draws itself (`addHomeWidget`).
-
-Android runs no page in a widget, so what is drawn is a picture, and the widget shows it (`PluginWidget.kt`). The page asks Android which are placed and how large, has each of them drawn for light and for
-dark, and hands over the pictures (`homeWidgets.ts`, `library/homeScreen.svelte.ts`). They are kept as files, so they are there
+Android runs no page in a widget, so there a plugin draws a picture (`addHomeWidget`), and the widget "From a plugin" shows
+it (`PluginWidget.kt`). The page asks Android which are placed and how large, has the plugin draw each of them for light and
+for dark on an `OffscreenCanvas`, and hands over the pictures (`homeWidgets.ts`). They are kept as files, so they are there
 while the app is closed, and change only while it runs: when a widget is placed or resized, when the app is opened or left,
 and when the plugin asks. A plugin that rests is started for it.
 
