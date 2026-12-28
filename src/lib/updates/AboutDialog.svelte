@@ -77,7 +77,7 @@
   .legal a { color: inherit; text-decoration: underline; }
 
   /* Rows as in a phone's settings: a round icon, the words, and where it goes. */
-  .rows { display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; background: var(--fill); }
+  .rows { display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden; border-radius: 18px; background: var(--fill); }
   .row {
     display: flex; align-items: center; gap: 0.9rem; width: 100%; padding: 0.75rem 0.9rem; border: none; border-radius: 0;
     text-align: left; text-decoration: none; font-size: 0.98rem; color: var(--fg); background: none;
