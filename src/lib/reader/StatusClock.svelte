@@ -47,7 +47,9 @@
         <path d="M20.5 4v4" stroke-linecap="round" />
         <rect x="2.4" y="2.4" width={(pct / 100) * 14.6} height="7.2" rx="1.2" fill="currentColor" stroke="none" />
       </svg>
-      {pct}%{battery.charging ? ' ⚡' : ''}
+      {pct}%
+      <!-- Drawn, as the character for it is a yellow picture on a phone. -->
+      {#if battery.charging}<svg width="8" height="12" viewBox="0 0 8 12" fill="currentColor"><path d="M5 0 0 7h3.2L2.6 12 8 4.8H4.6z" /></svg>{/if}
     </span>
   {/if}
 </div>
