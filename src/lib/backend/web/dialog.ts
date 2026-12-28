@@ -1,6 +1,6 @@
 // The system dialogs, as the browser has them.
 
-import { pathFor } from './files'
+import { folderPathFor, pathFor } from './files'
 
 interface OpenOptions {
   multiple?: boolean
@@ -11,19 +11,21 @@ interface OpenOptions {
 
 /** Pick files. Resolves with their stand-in paths (see files.ts), or null when the person gives up. */
 export function open(options: OpenOptions = {}): Promise<string | string[] | null> {
-  if (options.directory) {
-    // Folders need the File System Access API, which not every browser has.
-    console.warn('Picking a folder is not available in the web version')
-    return Promise.resolve(null)
-  }
   return new Promise((resolve) => {
     const input = document.createElement('input')
     input.type = 'file'
     input.multiple = !!options.multiple
+    input.webkitdirectory = !!options.directory
     const extensions = options.filters?.flatMap((f) => f.extensions)
     if (extensions?.length) input.accept = extensions.map((e) => `.${e}`).join(',')
     input.addEventListener('change', () => {
-      const paths = [...(input.files ?? [])].map(pathFor)
+      const files = [...(input.files ?? [])]
+      if (options.directory && files.length) {
+        // Each says where it is from the picked folder down: "Books/Asimov/Foundation.epub".
+        const places = files.map((file) => ({ file, at: file.webkitRelativePath.split('/').slice(0, -1) }))
+        return resolve(folderPathFor(places[0]!.at[0] ?? '', places.map(({ file, at }) => ({ file, dirs: at.slice(1) }))))
+      }
+      const paths = files.map(pathFor)
       resolve(!paths.length ? null : options.multiple ? paths : paths[0]!)
     })
     input.addEventListener('cancel', () => resolve(null))

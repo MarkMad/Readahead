@@ -131,6 +131,7 @@ pub fn run() {
             #[cfg(desktop)]
             book_window::show_library,
             library::import_book,
+            library::scan::scan_folder,
             opened::take_opened_files,
             opened::take_asks,
             jumplist::set_recent_books,

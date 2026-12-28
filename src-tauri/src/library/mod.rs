@@ -13,6 +13,7 @@ pub mod covers;
 pub mod versions;
 pub(crate) mod format;
 mod schema;
+pub mod scan;
 
 pub(crate) use annotations::{clear_tombstone, record_tombstone};
 pub(crate) use format::{sniff_format, SUPPORTED};

@@ -5,7 +5,7 @@
 // What is here is what the page itself does. The library (books, notes, folders, tags, characters, catalogs) is in a
 // worker, in store/, and `invoke` asks it for any command that is not here.
 
-import { fileAt, forget } from './files'
+import { fileAt, folderAt, forget } from './files'
 import { call } from './store/client'
 import { commands as catalogs } from './opds'
 import { commands as plugins } from './plugins/commands'
@@ -39,6 +39,11 @@ export const commands: Record<string, Command> = {
     const result = await call('import_file', { name: file.name }, new Uint8Array(await file.arrayBuffer()))
     forget(String(path))
     return result
+  },
+  scan_folder({ path }) {
+    const folder = folderAt(String(path))
+    if (!folder) throw 'That is not a folder'
+    return folder
   },
 
   // Sync: the library's side is in the worker; signing in and out is the page's (sync.ts).

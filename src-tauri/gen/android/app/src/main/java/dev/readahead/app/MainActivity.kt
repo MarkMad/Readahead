@@ -24,6 +24,7 @@ import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.FileProvider
 import java.io.File
@@ -35,6 +36,8 @@ class MainActivity : TauriActivity() {
   private var page: WebView? = null
   private val speech by lazy { Speech(this) }
   private val icon by lazy { AppIcon(applicationContext) }
+  private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folders.picked(it) }
+  private val folders by lazy { Folders(contentResolver, { folderPicker.launch(null) }, ::tell) }
 
   /** The reader wants the volume buttons for turning pages (set by the page, see `Keys`). */
   @Volatile var volumeTurnsPages = false
@@ -61,6 +64,7 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(Browser(this), "ReadaheadBrowser")
     webView.addJavascriptInterface(icon, "ReadaheadIcon")
     webView.addJavascriptInterface(Files(this), "ReadaheadFiles")
+    webView.addJavascriptInterface(folders, "ReadaheadFolders")
     webView.addJavascriptInterface(Share(this), "ReadaheadShare")
     webView.addJavascriptInterface(Reminders(this), "ReadaheadReminder")
     webView.addJavascriptInterface(Keys(this), "ReadaheadKeys")

@@ -1,7 +1,7 @@
 // Files dragged onto the page. The desktop app is told by its webview, with paths; here the page's own drag events
 // are turned into the same thing, with stand-in paths (see files.ts).
 
-import { pathFor } from './files'
+import { folderPathFor, pathFor } from './files'
 
 type DragDrop =
   | { type: 'enter' | 'over'; paths: string[]; position: { x: number; y: number } }
@@ -9,6 +9,24 @@ type DragDrop =
   | { type: 'leave' }
 
 const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files')
+
+const fileOf = (entry: FileSystemFileEntry) => new Promise<File>((resolve, reject) => entry.file(resolve, reject))
+
+/** The files in a dropped folder and in the folders inside it. */
+async function inside(folder: FileSystemDirectoryEntry, dirs: string[] = []): Promise<{ file: File; dirs: string[] }[]> {
+  const reader = folder.createReader()
+  const found: { file: File; dirs: string[] }[] = []
+  // It gives some at a time, and none when there are no more.
+  for (;;) {
+    const some = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject))
+    if (!some.length) return found
+    for (const entry of some) {
+      if (entry.name.startsWith('.')) continue
+      if (entry.isDirectory) found.push(...(await inside(entry as FileSystemDirectoryEntry, [...dirs, entry.name])))
+      else found.push({ file: await fileOf(entry as FileSystemFileEntry), dirs })
+    }
+  }
+}
 
 async function onDragDropEvent(handler: (event: { payload: DragDrop }) => void): Promise<() => void> {
   let depth = 0
@@ -32,7 +50,13 @@ async function onDragDropEvent(handler: (event: { payload: DragDrop }) => void):
     if (!hasFiles(e)) return
     e.preventDefault()
     depth = 0
-    handler({ payload: { type: 'drop', paths: [...e.dataTransfer!.files].map(pathFor), position: at(e) } })
+    const position = at(e)
+    // Asked for right away: after the event the browser no longer has them.
+    const entries = [...e.dataTransfer!.items].map((i) => i.webkitGetAsEntry?.()).filter((x) => !!x)
+    if (!entries.some((x) => x.isDirectory)) return handler({ payload: { type: 'drop', paths: [...e.dataTransfer!.files].map(pathFor), position } })
+    Promise.all(entries.map(async (x) => (x.isDirectory ? folderPathFor(x.name, await inside(x as FileSystemDirectoryEntry)) : pathFor(await fileOf(x as FileSystemFileEntry)))))
+      .then((paths) => handler({ payload: { type: 'drop', paths, position } }))
+      .catch((error) => (console.error(error), handler({ payload: { type: 'leave' } })))
   }
   addEventListener('dragenter', enter)
   addEventListener('dragover', over)
