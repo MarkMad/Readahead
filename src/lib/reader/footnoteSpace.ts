@@ -431,8 +431,39 @@ function makeBox(g: PageGeometry, col: Column, notes: PageFootnote[], text: Note
   ol.addEventListener('scroll', () => notesEl.classList.toggle('clipped', ol.scrollTop + ol.clientHeight < ol.scrollHeight - 1), {
     passive: true,
   })
+  scrollByTouch(ol)
   doc.documentElement.append(box)
   return box
+}
+
+const canScroll = (ol: Element) => ol.scrollHeight > ol.clientHeight + 1
+
+/** Whether a touch is on notes that scroll: then a pull down scrolls them back, and is not a pull on the page. */
+export function onScrollingNotes(target: EventTarget | null): boolean {
+  const ol = (target as Element | null)?.closest?.(`[${NOTES_ATTR}]`)?.shadowRoot?.querySelector('ol')
+  return !!ol && canScroll(ol)
+}
+
+/**
+ * Notes that do not fit scroll under a finger. The page takes every move for turning itself, and cancels the browser's
+ * own scrolling, so an upright one is kept from it. A sideways one still turns the page.
+ */
+function scrollByTouch(ol: HTMLElement) {
+  let from: { x: number; y: number } | null = null
+  let isUpright = false
+  ol.addEventListener('touchstart', (e) => {
+    const touch = e.touches[0]
+    from = e.touches.length === 1 && touch && canScroll(ol) ? { x: touch.screenX, y: touch.screenY } : null
+    isUpright = false
+  }, { passive: true })
+  ol.addEventListener('touchmove', (e) => {
+    const touch = e.touches[0]
+    if (from && touch) {
+      isUpright = Math.abs(touch.screenY - from.y) > Math.abs(touch.screenX - from.x)
+      from = null // the first move says which it is
+    }
+    if (isUpright) e.stopPropagation()
+  }, { passive: true })
 }
 
 /** The notes' list starts this far below the top of the box (under the rule). */

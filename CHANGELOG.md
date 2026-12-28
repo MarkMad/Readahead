@@ -27,6 +27,7 @@ each with a list.
 
 ### Fixed
 
+- A long footnote at the foot of a page scrolls under your finger. Before, it could not be read to its end on a phone.
 - Footnotes at the foot of a page: a long one is no longer cut off when its line fits on the next page, and in books made
   from Wikipedia they no longer begin with stray numbers or show a piece of the chapter as a note.
 

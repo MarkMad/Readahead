@@ -1,3 +1,5 @@
+import { onScrollingNotes } from './footnoteSpace'
+
 /**
  * Pull the page down with one finger to toggle a bookmark (phones).
  * The page follows the finger at half speed; releasing past PULL_AT triggers the action.
@@ -30,7 +32,7 @@ export function createPullBookmark(opts: {
       (e) => {
         reset()
         const touch = e.touches[0]
-        if (e.touches.length === 1 && touch) from = { x: touch.screenX, y: touch.screenY }
+        if (e.touches.length === 1 && touch && !onScrollingNotes(e.target)) from = { x: touch.screenX, y: touch.screenY }
       },
       { capture: true, passive: true },
     )
