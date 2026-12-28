@@ -417,7 +417,7 @@
         {/each}
         <!-- The third button holds the bigger counts and the finer settings, in a drawer joined to it. -->
         <button class="align morebtn" class:active={pdfAcross > 2} class:open={pdfMore} aria-expanded={pdfMore} onclick={() => (pdfMore = !pdfMore)}>
-          {pdfAcross > 2 ? pdfAcross : t('set.more')}
+          {pdfAcross > 2 && !pdfMore ? pdfAcross : t('set.more')}
           <i><Icon name="chevron" size={14} /></i>
         </button>
       </div>
@@ -1059,14 +1059,14 @@
   .aligns.tabbed { --drawer: color-mix(in srgb, var(--fg) 7%, transparent); align-items: start; }
   .morebtn { display: flex; align-items: center; justify-content: center; gap: 0.25rem; }
   .morebtn i { display: flex; transform: rotate(90deg); }
-  /* Open, the button reaches down into the drawer and the two read as one shape. */
-  .align.morebtn.open {
-    position: relative; align-self: stretch; margin-bottom: -6px; padding-bottom: calc(0.4rem + 6px); border-color: transparent;
-    border-radius: 10px 10px 0 0; background: var(--drawer); animation: none;
-  }
+  /* Open, the button reaches down into the drawer and the two read as one shape. It keeps its size, so its words stay in
+     line with the others, and the parts that join it begin outside its border (1px), or they would show as lines. */
+  .align.morebtn.open { position: relative; border-color: transparent; border-radius: 10px 10px 0 0; background: var(--drawer); animation: none; }
   .morebtn.open i { transform: rotate(-90deg); }
+  .morebtn.open::before, .morebtn.open::after { content: ''; position: absolute; }
+  .morebtn.open::after { top: calc(100% + 1px); left: -1px; right: -1px; height: 6px; background: var(--drawer); }
   .morebtn.open::before {
-    content: ''; position: absolute; right: 100%; bottom: 0; width: 10px; height: 10px;
+    top: calc(100% - 3px); right: calc(100% + 1px); width: 10px; height: 10px;
     background: radial-gradient(circle at 0 0, transparent 10px, var(--drawer) 10.5px);
   }
   .drawer {
