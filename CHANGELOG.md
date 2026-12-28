@@ -18,6 +18,7 @@ each with a list.
 - A plugin such as PDF Tools can sit in a tab beside the book you are reading, and what you change there is shown in the
   book at once. Readahead asks first and keeps the original file.
 - Check a folder for new books: a folder you imported stays in the Add menu, and one press finds what was added to it since.
+- Pages that curl like paper as you turn them, and follow your finger: choose Page curl under Animation in Settings.
 
 ### Improved
 
