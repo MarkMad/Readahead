@@ -49,4 +49,26 @@
         <item>"Sáltate hoy y mañana olvidarás la trama."</item>
         <item>"Abre la app. Demuéstrame que me equivoco."</item>
     </string-array>
+    <string name="streak_widget_name">"Racha"</string>
+    <string name="streak_widget_description">"Cuántos días seguidos has leído"</string>
+    <string name="time_widget_name">"Tiempo de lectura"</string>
+    <string name="time_widget_description">"Tu tiempo de lectura hoy y durante la última semana"</string>
+    <string name="heatmap_widget_name">"Mapa de calor"</string>
+    <string name="heatmap_widget_description">"Los días en que leíste durante los últimos meses"</string>
+    <string name="widget_today">"Hoy"</string>
+    <string name="widget_week">"%1$s en los últimos 7 días"</string>
+    <string name="widget_year">"Últimos 12 meses"</string>
+    <string name="widget_streak_longest">"Más larga: %1$s"</string>
+    <string name="widget_streak_keep">"Lee hoy para mantenerla"</string>
+    <string name="widget_streak_sample">"días seguidos"</string>
+    <plurals name="widget_streak_days">
+        <item quantity="one">"día seguido"</item>
+        <item quantity="many">"días seguidos"</item>
+        <item quantity="other">"días seguidos"</item>
+    </plurals>
+    <plurals name="widget_days_read">
+        <item quantity="one">"%1$s día con lectura"</item>
+        <item quantity="many">"%1$s días con lectura"</item>
+        <item quantity="other">"%1$s días con lectura"</item>
+    </plurals>
 </resources>

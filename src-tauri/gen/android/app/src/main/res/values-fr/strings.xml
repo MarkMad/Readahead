@@ -49,4 +49,26 @@
         <item>"Sautez aujourd’hui, oubliez l’intrigue demain."</item>
         <item>"Ouvrez l’appli. Prouvez-moi que j’ai tort."</item>
     </string-array>
+    <string name="streak_widget_name">"Série"</string>
+    <string name="streak_widget_description">"Depuis combien de jours vous lisez sans interruption"</string>
+    <string name="time_widget_name">"Temps de lecture"</string>
+    <string name="time_widget_description">"Votre temps de lecture du jour et de la semaine passée"</string>
+    <string name="heatmap_widget_name">"Carte de lecture"</string>
+    <string name="heatmap_widget_description">"Les jours où vous avez lu ces derniers mois"</string>
+    <string name="widget_today">"Aujourd’hui"</string>
+    <string name="widget_week">"%1$s ces 7 derniers jours"</string>
+    <string name="widget_year">"12 derniers mois"</string>
+    <string name="widget_streak_longest">"Record : %1$s"</string>
+    <string name="widget_streak_keep">"Lisez aujourd’hui pour la prolonger"</string>
+    <string name="widget_streak_sample">"jours d’affilée"</string>
+    <plurals name="widget_streak_days">
+        <item quantity="one">"jour d’affilée"</item>
+        <item quantity="many">"jours d’affilée"</item>
+        <item quantity="other">"jours d’affilée"</item>
+    </plurals>
+    <plurals name="widget_days_read">
+        <item quantity="one">"%1$s jour de lecture"</item>
+        <item quantity="many">"%1$s jours de lecture"</item>
+        <item quantity="other">"%1$s jours de lecture"</item>
+    </plurals>
 </resources>

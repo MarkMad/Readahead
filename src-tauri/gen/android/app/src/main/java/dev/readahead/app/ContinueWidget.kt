@@ -64,6 +64,10 @@ open class ContinueWidget : AppWidgetProvider() {
 
     @JavascriptInterface
     fun books(json: String) = Widgets.storeBooks(context, json)
+
+    /** How long was read on each day (StatsWidgets.kt). */
+    @JavascriptInterface
+    fun days(json: String) = StatsWidgets.store(context, json)
   }
 }
 
@@ -165,7 +169,7 @@ object Widgets {
     val percent = "${Math.round(progress * 100)}%"
     val tap = open(context, id, Asks.OPEN_BOOK, book.getString("id"))
     return RemoteViews(context.packageName, layout).apply {
-      cover?.let { setImageViewBitmap(R.id.cover, it) }
+      setImageViewBitmap(R.id.cover, cover ?: fileCover("", book.optString("title")))
       setOnClickPendingIntent(R.id.widget_root, tap)
       if (layout == R.layout.widget_cover) return@apply
       setProgressBar(R.id.progress, 1000, (progress * 1000).toInt(), false)

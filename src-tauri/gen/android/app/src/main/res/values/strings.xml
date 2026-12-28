@@ -51,4 +51,24 @@
         <item>"Skip today, forget the plot tomorrow."</item>
         <item>"Open the app. Prove me wrong."</item>
     </string-array>
+    <string name="streak_widget_name">"Streak"</string>
+    <string name="streak_widget_description">"How many days in a row you have read"</string>
+    <string name="time_widget_name">"Reading time"</string>
+    <string name="time_widget_description">"Your reading time today and over the last week"</string>
+    <string name="heatmap_widget_name">"Heatmap"</string>
+    <string name="heatmap_widget_description">"The days you read on over the last months"</string>
+    <string name="widget_today">"Today"</string>
+    <string name="widget_week">"%1$s in the last 7 days"</string>
+    <string name="widget_year">"Last 12 months"</string>
+    <string name="widget_streak_longest">"Longest: %1$s"</string>
+    <string name="widget_streak_keep">"Read today to keep it going"</string>
+    <string name="widget_streak_sample">"days in a row"</string>
+    <plurals name="widget_streak_days">
+        <item quantity="one">"day in a row"</item>
+        <item quantity="other">"days in a row"</item>
+    </plurals>
+    <plurals name="widget_days_read">
+        <item quantity="one">"%1$s day with reading"</item>
+        <item quantity="other">"%1$s days with reading"</item>
+    </plurals>
 </resources>

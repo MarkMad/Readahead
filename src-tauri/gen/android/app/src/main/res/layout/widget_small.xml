@@ -16,7 +16,8 @@
         android:layout_weight="1"
         android:adjustViewBounds="true"
         android:contentDescription="@string/widget_name"
-        android:scaleType="fitCenter" />
+        android:scaleType="fitCenter"
+        android:src="@drawable/widget_preview_cover" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -31,13 +32,14 @@
             android:layout_height="5dp"
             android:layout_weight="1"
             android:max="1000"
-            android:progress="0"
+            android:progress="340"
             android:progressDrawable="@drawable/widget_progress" />
         <TextView
             android:id="@+id/percent"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
+            android:text="34%"
             android:textColor="@color/widget_text"
             android:textSize="12sp"
             android:textStyle="bold" />

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reading time, for the list of widgets. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="210dp" android:height="70dp" android:viewportWidth="210" android:viewportHeight="70">
+    <path android:fillColor="#338CED" android:pathData="M11.0,31.5h8.0a5,5 0 0 1 5,5v28.5a5,5 0 0 1 -5,5h-8.0a5,5 0 0 1 -5,-5v-28.5a5,5 0 0 1 5,-5z" />
+    <path android:fillColor="#338CED" android:pathData="M41.0,14.0h8.0a5,5 0 0 1 5,5v46.0a5,5 0 0 1 -5,5h-8.0a5,5 0 0 1 -5,-5v-46.0a5,5 0 0 1 5,-5z" />
+    <path android:fillColor="#338CED" android:pathData="M71.0,45.5h8.0a5,5 0 0 1 5,5v14.5a5,5 0 0 1 -5,5h-8.0a5,5 0 0 1 -5,-5v-14.5a5,5 0 0 1 5,-5z" />
+    <path android:fillColor="#338CED" android:pathData="M101.0,3.5h8.0a5,5 0 0 1 5,5v56.5a5,5 0 0 1 -5,5h-8.0a5,5 0 0 1 -5,-5v-56.5a5,5 0 0 1 5,-5z" />
+    <path android:fillColor="#338CED" android:pathData="M131.0,26.6h8.0a5,5 0 0 1 5,5v33.4a5,5 0 0 1 -5,5h-8.0a5,5 0 0 1 -5,-5v-33.4a5,5 0 0 1 5,-5z" />
+    <path android:fillColor="#338CED" android:pathData="M161.0,38.5h8.0a5,5 0 0 1 5,5v21.5a5,5 0 0 1 -5,5h-8.0a5,5 0 0 1 -5,-5v-21.5a5,5 0 0 1 5,-5z" />
+    <path android:fillColor="#338CED" android:pathData="M191.0,17.5h8.0a5,5 0 0 1 5,5v42.5a5,5 0 0 1 -5,5h-8.0a5,5 0 0 1 -5,-5v-42.5a5,5 0 0 1 5,-5z" />
+</vector>

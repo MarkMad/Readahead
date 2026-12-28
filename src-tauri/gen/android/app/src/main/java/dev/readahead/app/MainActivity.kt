@@ -358,6 +358,7 @@ class Screen(private val activity: Activity) {
 object Asks {
   const val OPEN_BOOK = "dev.readahead.app.OPEN_BOOK"
   const val ADD_BOOKS = "dev.readahead.app.ADD_BOOKS"
+  const val STATS = "dev.readahead.app.STATS"
   private val waiting = mutableListOf<String>()
 
   @Synchronized
@@ -365,6 +366,7 @@ object Asks {
     val ask = when (intent?.action) {
       OPEN_BOOK -> intent.getStringExtra("book")?.let { "book:$it" }
       ADD_BOOKS -> "add"
+      STATS -> "stats"
       else -> null
     } ?: return false
     waiting.add(ask)

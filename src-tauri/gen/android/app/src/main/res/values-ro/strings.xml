@@ -49,4 +49,26 @@
         <item>"Sari peste azi și mâine uiți acțiunea."</item>
         <item>"Deschide aplicația. Demonstrează-mi că greșesc."</item>
     </string-array>
+    <string name="streak_widget_name">"Serie"</string>
+    <string name="streak_widget_description">"Câte zile la rând ai citit"</string>
+    <string name="time_widget_name">"Timp de citit"</string>
+    <string name="time_widget_description">"Cât ai citit azi și în ultima săptămână"</string>
+    <string name="heatmap_widget_name">"Hartă termică"</string>
+    <string name="heatmap_widget_description">"Zilele în care ai citit în ultimele luni"</string>
+    <string name="widget_today">"Azi"</string>
+    <string name="widget_week">"%1$s în ultimele 7 zile"</string>
+    <string name="widget_year">"Ultimele 12 luni"</string>
+    <string name="widget_streak_longest">"Maximum: %1$s"</string>
+    <string name="widget_streak_keep">"Citește azi ca să nu o întrerupi"</string>
+    <string name="widget_streak_sample">"zile la rând"</string>
+    <plurals name="widget_streak_days">
+        <item quantity="one">"zi la rând"</item>
+        <item quantity="few">"zile la rând"</item>
+        <item quantity="other">"zile la rând"</item>
+    </plurals>
+    <plurals name="widget_days_read">
+        <item quantity="one">"%1$s zi cu citit"</item>
+        <item quantity="few">"%1$s zile cu citit"</item>
+        <item quantity="other">"%1$s zile cu citit"</item>
+    </plurals>
 </resources>

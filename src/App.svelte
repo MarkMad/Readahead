@@ -18,6 +18,8 @@
   import { isEmbedded, notifyEmbedClose, onFreeBookRequests } from './lib/platform/freeBookLink'
   import { bookEdit, editText } from './lib/library/bookEdit.svelte'
   import { onJumpList } from './lib/platform/jumpList'
+  import { daysForWidgets } from './lib/platform/widget'
+  import { CHANGED } from './lib/stats/stats.svelte'
   import { message } from '@tauri-apps/plugin-dialog'
   import { openInWindow, opensInWindows } from './lib/platform/bookWindows'
   import PluginHost from './lib/plugins/PluginHost.svelte'
@@ -97,6 +99,10 @@
         await tick() // the library is there to take them
         window.dispatchEvent(new Event('readahead-add-books'))
       },
+      () => {
+        tabs.library = true
+        libraryPage = 'stats'
+      },
     )
     if (!/Android/i.test(navigator.userAgent)) {
       return () => {
@@ -105,6 +111,11 @@
         stopJumpList()
       }
     }
+    // The home screen's Streak, Reading time and Heatmap: anew after reading, a sync, or a change of what is counted.
+    const sendDays = () => void daysForWidgets().catch(console.warn)
+    const daysChanged = [listen(CHANGED, sendDays), listen('plugins-synced', sendDays)]
+    document.addEventListener('visibilitychange', sendDays)
+    sendDays()
     // Google's sign-in page opens as a Custom Tab over the app (see MainActivity.kt).
     const signIn = listen<string>('open-sign-in-page', (e) => {
       const browser = (window as unknown as { ReadaheadBrowser?: { open(url: string): void } }).ReadaheadBrowser
@@ -126,6 +137,8 @@
       stopJumpList()
       listener.then((l) => l.unregister())
       signIn.then((off) => off())
+      for (const off of daysChanged) off.then((f) => f())
+      document.removeEventListener('visibilitychange', sendDays)
     }
   })
 </script>
