@@ -1,5 +1,5 @@
 /**
- * The app's words in the reader's language: English, Russian, Romanian or French, as the device is set, unless the
+ * The app's words in the reader's language: English, Russian, Romanian, French or Spanish, as the device is set, unless the
  * reader picked one in Settings. The language is chosen once, when the app starts; picking another reloads the page.
  *
  * `t('library.markRead')` gives the words; `{name}` in them is filled from the second argument. An entry with forms for
@@ -9,17 +9,19 @@ import en, { type Key, type Messages, type Plural } from './en'
 import ru from './ru'
 import ro from './ro'
 import fr from './fr'
+import es from './es'
 
-export type Lang = 'en' | 'ru' | 'ro' | 'fr'
+export type Lang = 'en' | 'ru' | 'ro' | 'fr' | 'es'
 /** The languages, each named in itself, for the picker in Settings. */
 export const LANGS: { id: Lang; name: string }[] = [
   { id: 'en', name: 'English' },
   { id: 'ru', name: 'Русский' },
   { id: 'ro', name: 'Română' },
   { id: 'fr', name: 'Français' },
+  { id: 'es', name: 'Español' },
 ]
 
-const DICTS: Record<Lang, Messages> = { en, ru, ro, fr }
+const DICTS: Record<Lang, Messages> = { en, ru, ro, fr, es }
 const STORE = 'readahead.language'
 
 /** The language the reader picked in Settings, or null to follow the device. */

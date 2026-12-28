@@ -1,0 +1,52 @@
+<resources>
+    <string name="widget_name">"Seguir leyendo"</string>
+    <string name="widget_description">"El libro que estás leyendo, a un toque de tu página"</string>
+    <string name="widget_open_a_book">"Abrir un libro"</string>
+    <string name="widget_nothing_yet">"aún no has leído nada"</string>
+    <string name="book_widget_name">"Un libro"</string>
+    <string name="book_widget_description">"Un libro que elijas, a un toque de tu página"</string>
+    <string name="widget_choose">"Elegir un libro"</string>
+    <string name="widget_choose_hint">"toca para elegir uno"</string>
+    <string name="widget_no_books">"Añade primero algún libro en Readahead."</string>
+    <string name="shortcut_open">"Abrir un libro"</string>
+    <string name="shortcut_open_long">"Abrir un libro…"</string>
+    <string name="shortcut_book">"Libro"</string>
+    <string name="reminder_channel">"Recordatorio de lectura"</string>
+    <string name="reminder_title">"Hora de leer"</string>
+    <string name="signin_title">"Inicio de sesión con Google"</string>
+    <string name="signin_text">"Termina en el navegador para volver a Readahead."</string>
+    <string name="signin_channel">"Inicio de sesión"</string>
+    <string name="speech_failed">"La voz no pudo decirlo"</string>
+    <string name="speech_failed_code" formatted="true">"La voz no pudo decirlo (%1$d)"</string>
+    <string name="speech_not_ready">"La voz aún no está lista"</string>
+    <string name="player_channel">"Lectura en voz alta"</string>
+    <string name="player_previous">"Frase anterior"</string>
+    <string name="player_pause">"Pausar"</string>
+    <string name="player_play">"Reproducir"</string>
+    <string name="player_next">"Frase siguiente"</string>
+    <string name="player_stop">"Detener lectura en voz alta"</string>
+    <string name="player_time_book">"Mostrar el tiempo del libro"</string>
+    <string name="player_time_chapter">"Mostrar el tiempo del capítulo"</string>
+    <string-array name="reminder_lines">
+        <item>"Con esa actitud nunca cumplirás tu meta de lectura."</item>
+        <item>"Tu libro está acumulando polvo digital."</item>
+        <item>"Tres horas en el teléfono, cero páginas leídas."</item>
+        <item>"Ese marcador lleva días sin moverse."</item>
+        <item>"Tu racha de lectura pende de un hilo."</item>
+        <item>"Los personajes de tu libro están olvidando quién eres."</item>
+        <item>"Cinco minutos de lectura no te van a matar."</item>
+        <item>"Compraste el libro. Ahora prueba a abrirlo."</item>
+        <item>"Tu lista de pendientes crece más rápido que tu atención."</item>
+        <item>"¿Un capítulo ahora, o deslizar el dedo hasta las 2 de la mañana?"</item>
+        <item>"A este ritmo, terminarás ese capítulo en 2028."</item>
+        <item>"Tu meta de lectura de hoy se siente abandonada."</item>
+        <item>"¿Tiempo para otro video? Entonces hay tiempo para dos páginas."</item>
+        <item>"Giro inesperado: quien retrasa la historia eres tú."</item>
+        <item>"No dejes que la racha de ayer muera en vano."</item>
+        <item>"Dale a tu cerebro una historia, no otro algoritmo."</item>
+        <item>"¿Sigues en la misma página? Estrategia audaz."</item>
+        <item>"Solo diez minutos. Si no te gusta, lo dejas."</item>
+        <item>"Sáltate hoy y mañana olvidarás la trama."</item>
+        <item>"Abre la app. Demuéstrame que me equivoco."</item>
+    </string-array>
+</resources>
