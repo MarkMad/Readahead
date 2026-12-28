@@ -10,6 +10,8 @@ const siteRoot = resolve(here, '..')
 const PLUGINS = [
   { id: 'Library3D', dest: join(siteRoot, 'public', 'cozy-lib3d') },
   { id: 'PdfToEpub', dest: join(siteRoot, 'public', 'tools-plugins', 'PdfToEpub') },
+  // 10 MB, so it is not kept in this repository (.gitignore): the store has to be there.
+  { id: 'PdfTools', dest: join(siteRoot, 'public', 'tools-plugins', 'PdfTools') },
   { id: 'BookTranslator', dest: join(siteRoot, 'public', 'tools-plugins', 'BookTranslator') },
 ]
 

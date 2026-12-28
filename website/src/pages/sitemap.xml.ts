@@ -1,5 +1,6 @@
-// The sitemap, with every page (including all 22 EPUB translation & 11 PDF OCR language tool pages) in every language.
+// The sitemap, with every page (including those of each translation language, OCR language and PDF tool) in every language.
 import { LANGS, ORIGIN, PAGES } from '../lib/site'
+import { PDF_TOOL_PAGES } from '../lib/pdfTools'
 import { OCR_LANG_PAGES, TRANSLATE_LANG_PAGES } from '../lib/toolLanguages'
 
 const PRIORITY: Record<string, [string, string]> = {
@@ -8,6 +9,7 @@ const PRIORITY: Record<string, [string, string]> = {
   'tools/pdf-to-epub': ['weekly', '0.9'],
   'tools/translate-epub': ['weekly', '0.9'],
   'tools/edit-epub': ['weekly', '0.9'],
+  'tools/pdf-tools': ['weekly', '0.9'],
   themes: ['monthly', '0.7'],
   'whats-new': ['weekly', '0.6'],
   privacy: ['yearly', '0.2'],
@@ -16,7 +18,7 @@ const PRIORITY: Record<string, [string, string]> = {
 const GUIDE: [string, string] = ['monthly', '0.8']
 const LANG_TOOL: [string, string] = ['monthly', '0.7']
 
-const ALL_PAGES: string[] = [...PAGES, ...TRANSLATE_LANG_PAGES, ...OCR_LANG_PAGES]
+const ALL_PAGES: string[] = [...PAGES, ...TRANSLATE_LANG_PAGES, ...OCR_LANG_PAGES, ...PDF_TOOL_PAGES]
 const htmlOf = (page: string) => (page === 'index' ? '' : `${page}.html`)
 
 export function GET() {
@@ -25,7 +27,7 @@ export function GET() {
       const target = htmlOf(page)
       const alternates = LANGS.map((l) => `<xhtml:link rel="alternate" hreflang="${l}" href="${ORIGIN}${l}/${target}"/>`).join('')
       const isLangSub = page.startsWith('tools/translate-epub/') || page.startsWith('tools/pdf-to-epub/')
-      const [freq, priority] = PRIORITY[page] ?? (isLangSub ? LANG_TOOL : GUIDE)
+      const [freq, priority] = PRIORITY[page] ?? (page.startsWith('tools/pdf-tools/') ? GUIDE : isLangSub ? LANG_TOOL : GUIDE)
       return `  <url><loc>${ORIGIN}${lang}/${target}</loc>${alternates}<changefreq>${freq}</changefreq><priority>${priority}</priority></url>`
     }),
   )

@@ -1,6 +1,7 @@
 ---
 // Full-viewport standalone Readahead Plugin Host shell + crawlable SEO content & JSON-LD structured data
-// for /tools/pdf-to-epub/, /tools/pdf-to-epub/<ocr-lang>/, /tools/translate-epub/, and /tools/translate-epub/to-<lang>/.
+// for /tools/pdf-to-epub/, /tools/pdf-to-epub/<ocr-lang>/, /tools/translate-epub/, /tools/translate-epub/to-<lang>/,
+// /tools/pdf-tools/ and /tools/pdf-tools/<tool>/.
 import { LANGS, LANG_NAMES, ORIGIN, WEB_APP, type Lang } from '../lib/site'
 import { TOOL_STRINGS } from '../lib/tools'
 import {
@@ -13,13 +14,14 @@ import {
   type OcrLanguage,
   type TranslateLanguage,
 } from '../lib/toolLanguages'
+import { PDF_TOOLS, buildPdfToolsSeo, pdfToolsWords, type PdfTool } from '../lib/pdfTools'
 
 interface Props {
   lang: Lang
   /** Page path relative to `/<lang>/`, without `.html` (e.g. `tools/translate-epub` or `tools/translate-epub/to-spanish`). */
   pagePath: string
   /** `BookEditor` is no plugin: the page hands the file to the app's own editor (scripts/tools/editHost.ts). */
-  pluginId: 'PdfToEpub' | 'BookTranslator' | 'BookEditor'
+  pluginId: 'PdfToEpub' | 'BookTranslator' | 'PdfTools' | 'BookEditor'
   accept?: string
   acceptExtensions?: string[]
   showTranslateAction?: boolean
@@ -27,6 +29,8 @@ interface Props {
   targetLanguage?: TranslateLanguage
   /** Pre-selected OCR language when rendering a `/tools/pdf-to-epub/<slug>/` page. */
   ocrLanguage?: OcrLanguage
+  /** The tool that a `/tools/pdf-tools/<slug>/` page is about. */
+  pdfTool?: PdfTool
 }
 
 const {
@@ -38,16 +42,20 @@ const {
   showTranslateAction = false,
   targetLanguage,
   ocrLanguage,
+  pdfTool,
 } = Astro.props
 
 const allTools = TOOL_STRINGS[lang]
 const isEditor = pluginId === 'BookEditor'
-const meta = isEditor ? allTools.editEpub : pluginId === 'PdfToEpub' ? allTools.pdfToEpub : allTools.translateEpub
+const isPdfTools = pluginId === 'PdfTools'
+const meta = isPdfTools ? allTools.pdfTools : isEditor ? allTools.editEpub : pluginId === 'PdfToEpub' ? allTools.pdfToEpub : allTools.translateEpub
 const nav = allTools.nav
 const common = allTools.common
 
 const seo = isEditor
   ? buildEditSeo(lang)
+  : isPdfTools
+    ? buildPdfToolsSeo(lang, pdfTool, buildPdfSeo(lang))
   : pluginId === 'BookTranslator'
     ? buildTranslateSeo(lang, targetLanguage)
     : buildPdfSeo(lang, ocrLanguage)
@@ -69,13 +77,14 @@ const cleanRootUrl = `${ORIGIN}${pagePath}/`
 
 const isPdf = pluginId === 'PdfToEpub'
 const isTranslator = pluginId === 'BookTranslator'
-const parentSlug = isEditor ? 'tools/edit-epub' : isPdf ? 'tools/pdf-to-epub' : 'tools/translate-epub'
+const parentSlug = isPdfTools ? 'tools/pdf-tools' : isEditor ? 'tools/edit-epub' : isPdf ? 'tools/pdf-to-epub' : 'tools/translate-epub'
 const crossHref = isPdf || isEditor ? `${toToolsDir}translate-epub.html` : `${toToolsDir}pdf-to-epub.html`
 
 const breadcrumbs = [
   { name: seo.breadcrumbHome, url: `${ORIGIN}${lang}/` },
   { name: seo.breadcrumbTools, url: `${ORIGIN}${lang}/tools.html` },
   ...(seo.breadcrumbParent ? [{ name: seo.breadcrumbParent, url: `${ORIGIN}${lang}/${parentSlug}.html` }] : []),
+  ...(isPdfTools && seo.breadcrumbParent ? [{ name: seo.breadcrumbParent, url: `${ORIGIN}${lang}/${parentSlug}.html` }] : []),
   { name: seo.breadcrumbCurrent, url: url(lang) },
 ]
 
@@ -103,6 +112,7 @@ const payload = {
   translateUrl: showTranslateAction ? `${toToolsDir}translate-epub.html` : null,
   acceptExtensions,
   defaultSettings,
+  tool: pdfTool ? { id: pdfTool.id, makes: 'makes' in pdfTool } : null,
   strings: {
     failed: common.failed,
     dropTitle: meta.dropTitle,
@@ -353,7 +363,7 @@ const payload = {
     }
     .tw-get-link:hover { border-color: var(--accent); color: var(--accent); }
 
-    @media (max-width: 1000px) { .tw-nav-all { display: none; } }
+    @media (max-width: 1400px) { .tw-nav-all { display: none; } }
     @media (max-width: 860px) { .tw-get-link, .tw-sample-btn, .tw-brand span { display: none; } .tw-bar { gap: 0.6rem; } .tw-nav { padding-left: 0.6rem; } }
     @media (max-width: 720px) {
       /* The word stays for screen readers. */
@@ -395,6 +405,9 @@ const payload = {
 
     /* The editor page's stage is only the place to give it a file. */
     .tw-edit-drop { margin: auto; padding: 2.6rem 1.5rem; }
+    /* The page of one PDF tool asks for a PDF in the middle of the stage, which stays as large as it will be. */
+    .tw-workspace { position: relative; }
+    .tw-tool-drop { position: absolute; top: 50%; left: 50%; z-index: 2; margin: 0; padding: 2.6rem 1.5rem; translate: -50% -50%; }
 
     /* ---- Main plugin stage ---- */
     .tw-stage-wrap { position: relative; flex: 1; min-height: 0; overflow: hidden; }
@@ -631,6 +644,7 @@ const payload = {
           <a href={`${toToolsDir}pdf-to-epub.html`} aria-current={isPdf ? 'page' : undefined}>{nav.pdfToEpub}</a>
           <a href={`${toToolsDir}translate-epub.html`} aria-current={isTranslator ? 'page' : undefined}>{nav.translateEpub}</a>
           <a href={`${toToolsDir}edit-epub.html`} aria-current={isEditor ? 'page' : undefined}>{nav.editEpub}</a>
+          <a href={`${toToolsDir}pdf-tools.html`} aria-current={isPdfTools ? 'page' : undefined}>{nav.pdfTools}</a>
         </div>
       </nav>
 
@@ -684,9 +698,9 @@ const payload = {
       <button type="button" class="ghost" data-output-close aria-label={common.closeBtn}>✕</button>
     </div>
 
-    {isTranslator && (
-      <section id="tool-empty-drop" class="tw-empty-drop" hidden>
-        <h2>{targetLanguage ? seo.h1 : meta.emptyTitle}</h2>
+    {(isTranslator || (pdfTool && !('makes' in pdfTool))) && (
+      <section id="tool-empty-drop" class:list={['tw-empty-drop', pdfTool && 'tw-tool-drop']} hidden={!pdfTool}>
+        <h2>{targetLanguage || pdfTool ? seo.h1 : meta.emptyTitle}</h2>
         <p>{meta.emptyBody}</p>
         <div class="tw-empty-drop-btns">
           <button type="button" class="tw-btn-primary" data-empty-upload>{meta.uploadBtn}</button>
@@ -719,7 +733,7 @@ const payload = {
         <li><a href={toLangRoot}>{seo.breadcrumbHome}</a></li>
         <li><a href={`${toLangRoot}tools.html`}>{seo.breadcrumbTools}</a></li>
         {seo.breadcrumbParent && (
-          <li><a href={`${toToolsDir}${isPdf ? 'pdf-to-epub.html' : 'translate-epub.html'}`}>{seo.breadcrumbParent}</a></li>
+          <li><a href={`${toLangRoot}${parentSlug}.html`}>{seo.breadcrumbParent}</a></li>
         )}
         <li aria-current="page">{seo.breadcrumbCurrent}</li>
       </ol>
@@ -757,7 +771,18 @@ const payload = {
       <h2>{seo.languagesTitle}</h2>
       <p class="tw-seo-sub">{seo.languagesSub}</p>
       <div class="tw-lang-grid">
-        {isTranslator ? (
+        {isPdfTools ? (
+          <>
+            <a class="tw-lang-pill" href={`${toToolsDir}pdf-tools.html`} aria-current={!pdfTool ? 'page' : undefined}>
+              {seo.allLanguagesLabel}
+            </a>
+            {PDF_TOOLS.map((tool) => (
+              <a class="tw-lang-pill" href={`${toToolsDir}pdf-tools/${tool.slug}.html`} aria-current={pdfTool?.slug === tool.slug ? 'page' : undefined}>
+                <span>{pdfToolsWords(lang).tools[tool.slug].name}</span>
+              </a>
+            ))}
+          </>
+        ) : isTranslator ? (
           <>
             <a class="tw-lang-pill" href={`${toToolsDir}translate-epub.html`} aria-current={!targetLanguage ? 'page' : undefined}>
               {seo.allLanguagesLabel}
@@ -887,6 +912,10 @@ const payload = {
       const open = document.querySelector<HTMLDetailsElement>('.tw-lang[open]')
       if (open && !open.contains(e.target as Node)) open.open = false
     })
+    // On a narrow window the tabs scroll: the one of this page is in sight.
+    const tabs = document.querySelector<HTMLElement>('.tw-nav')
+    const tab = tabs?.querySelector<HTMLElement>('[aria-current]')
+    if (tabs && tab) tabs.scrollLeft = tab.offsetLeft + tab.offsetWidth - tabs.offsetLeft - tabs.clientWidth + 8
     const config = JSON.parse(document.getElementById('tool-host-config')!.textContent!)
     if (config.pluginId === 'BookEditor') mountEditor(config)
     else mountToolPlugin(document.getElementById('tool-stage')!, config)

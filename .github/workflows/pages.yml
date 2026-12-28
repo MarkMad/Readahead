@@ -30,15 +30,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check out plugins from plugin store (optional, falls back to synced snapshots)
+      # PDF Tools has no copy in website/public, as the others do, so the build needs this.
+      - name: Check out plugins from plugin store
         uses: actions/checkout@v4
-        continue-on-error: true
         with:
           repository: TimurCravtov/ReadaheadPluginStore
           path: plugins-store
           sparse-checkout: |
             plugins/Library3D
             plugins/PdfToEpub
+            plugins/PdfTools
             plugins/BookTranslator
       - uses: actions/setup-node@v4
         with:

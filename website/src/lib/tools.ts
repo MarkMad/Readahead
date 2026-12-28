@@ -3,7 +3,7 @@
 import type { Lang } from './site'
 import type { ReaderOverlayStrings } from '../scripts/tools/toolReader'
 
-export const TOOL_PAGES = ['tools', 'tools/pdf-to-epub', 'tools/translate-epub', 'tools/edit-epub'] as const
+export const TOOL_PAGES = ['tools', 'tools/pdf-to-epub', 'tools/translate-epub', 'tools/edit-epub', 'tools/pdf-tools'] as const
 export type ToolPage = (typeof TOOL_PAGES)[number]
 
 export interface ToolCardMeta {
@@ -40,7 +40,9 @@ export interface ToolStrings {
       pdfToEpub: ToolCardMeta
       translateEpub: ToolCardMeta
       editEpub: ToolCardMeta
+      pdfTools: ToolCardMeta
     }
+    pdfToolsLabel: string
     intoLabel: string
     scansLabel: string
     ctaTitle: string
@@ -55,6 +57,7 @@ export interface ToolStrings {
     pdfToEpub: string
     translateEpub: string
     editEpub: string
+    pdfTools: string
     files: string
     settings: string
     getApp: string
@@ -63,6 +66,7 @@ export interface ToolStrings {
   pdfToEpub: ToolWorkspaceMeta
   translateEpub: ToolWorkspaceMeta
   editEpub: ToolWorkspaceMeta
+  pdfTools: ToolWorkspaceMeta
   common: {
     failed: string
     fileAdded: string
@@ -110,9 +114,16 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
           cta: 'Edit an EPUB',
           facts: [['Takes', 'EPUB up to 150 MB'], ['Saves', 'EPUB'], ['Views', 'Page and code']],
         },
+        pdfTools: {
+          title: 'PDF tools',
+          description: '103 tools for one PDF or several: merge, split, compress, change the text, sign, crop, black out and read scans.',
+          cta: 'Open the PDF tools',
+          facts: [['Takes', 'PDF, or pictures to make one'], ['Saves', 'PDF, text, Markdown, pictures']],
+        },
       },
       intoLabel: 'Translate into',
       scansLabel: 'Scans in',
+      pdfToolsLabel: 'Most used',
       ctaTitle: 'In the app',
       ctaBody: 'The converter and translator are also plugins for Readahead, an open-source reader for Windows, macOS, Linux, Android, iOS and the web. The editor is part of the app.',
       ctaWeb: 'Open in the browser',
@@ -125,6 +136,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       pdfToEpub: 'PDF → EPUB',
       translateEpub: 'Translate EPUB',
       editEpub: 'Edit EPUB',
+      pdfTools: 'PDF tools',
       files: 'Files',
       settings: 'Settings',
       getApp: 'Get app',
@@ -169,6 +181,19 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       emptyBody: 'Drop an EPUB here or pick one. It opens in the editor, where you can change its text and chapters and save it back to your device.',
       unsupportedFile: 'Please choose an .epub file.',
       unavailable: 'The editor could not open here. Open Readahead Web, add the file, and choose Edit.',
+    },
+    pdfTools: {
+      title: 'PDF tools',
+      description: '103 tools for one PDF or several: merge, split, compress, change the text, sign, crop, black out and read scans.',
+      heading: 'PDF tools',
+      shortLabel: 'PDF tools',
+      uploadBtn: 'Upload PDF',
+      sampleBtn: 'Try sample PDF',
+      dropTitle: 'Drop a PDF anywhere to open it',
+      dropHint: 'It is opened in your browser and is not uploaded.',
+      emptyTitle: 'Open a PDF',
+      emptyBody: 'Drop it here or pick one. It is opened in your browser and is not uploaded.',
+      unsupportedFile: 'Please choose a .pdf file.',
     },
     common: {
       failed: 'Could not start this tool on your browser.',
@@ -222,9 +247,16 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
           cta: 'Редактировать EPUB',
           facts: [['Открывает', 'EPUB до 150 МБ'], ['Сохраняет', 'EPUB'], ['Режимы', 'Страница и код']],
         },
+        pdfTools: {
+          title: 'Инструменты PDF',
+          description: '103 инструмента для одного или нескольких PDF: объединить, разделить, сжать, изменить текст, подписать, обрезать, закрасить, распознать скан.',
+          cta: 'Открыть инструменты PDF',
+          facts: [['Открывает', 'PDF или картинки, чтобы его собрать'], ['Сохраняет', 'PDF, текст, Markdown, картинки']],
+        },
       },
       intoLabel: 'Языки перевода',
       scansLabel: 'Языки сканов',
+      pdfToolsLabel: 'Чаще всего',
       ctaTitle: 'В приложении',
       ctaBody: 'Конвертер и переводчик есть и в виде плагинов для Readahead, читалки с открытым кодом для Windows, macOS, Linux, Android, iOS и браузера. Редактор встроен в приложение.',
       ctaWeb: 'Открыть в браузере',
@@ -237,6 +269,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       pdfToEpub: 'PDF → EPUB',
       translateEpub: 'Перевод EPUB',
       editEpub: 'Редактор EPUB',
+      pdfTools: 'Инструменты PDF',
       files: 'Файлы',
       settings: 'Настройки',
       getApp: 'Скачать',
@@ -281,6 +314,19 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       emptyBody: 'Перетащите сюда EPUB или выберите файл. Он откроется в редакторе: меняйте текст и главы и сохраняйте книгу обратно на устройство.',
       unsupportedFile: 'Выберите файл .epub.',
       unavailable: 'Не удалось открыть редактор здесь. Откройте веб-версию Readahead, добавьте файл и выберите редактирование.',
+    },
+    pdfTools: {
+      title: 'Инструменты PDF',
+      description: '103 инструмента для одного или нескольких PDF: объединить, разделить, сжать, изменить текст, подписать, обрезать, закрасить, распознать скан.',
+      heading: 'Инструменты PDF',
+      shortLabel: 'Инструменты PDF',
+      uploadBtn: 'Загрузить PDF',
+      sampleBtn: 'Пример PDF',
+      dropTitle: 'Перетащите PDF в любое место, чтобы открыть его',
+      dropHint: 'Он откроется в вашем браузере и никуда не отправится.',
+      emptyTitle: 'Откройте PDF',
+      emptyBody: 'Перетащите файл сюда или выберите его. Он откроется в вашем браузере и никуда не отправится.',
+      unsupportedFile: 'Пожалуйста, выберите файл .pdf.',
     },
     common: {
       failed: 'Не удалось запустить инструмент в этом браузере.',
@@ -334,9 +380,16 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
           cta: 'Editează un EPUB',
           facts: [['Deschide', 'EPUB de până la 150 MB'], ['Salvează', 'EPUB'], ['Vizualizări', 'Pagină și cod']],
         },
+        pdfTools: {
+          title: 'Instrumente PDF',
+          description: '103 instrumente pentru unul sau mai multe PDF-uri: unește, împarte, comprimă, schimbă textul, semnează, decupează, înnegrește și citește scanări.',
+          cta: 'Deschide instrumentele PDF',
+          facts: [['Deschide', 'PDF sau imagini din care să faci unul'], ['Salvează', 'PDF, text, Markdown, imagini']],
+        },
       },
       intoLabel: 'Limbi de traducere',
       scansLabel: 'Limbi pentru scanări',
+      pdfToolsLabel: 'Cele mai folosite',
       ctaTitle: 'În aplicație',
       ctaBody: 'Convertorul și traducătorul există și ca pluginuri pentru Readahead, un cititor open source pentru Windows, macOS, Linux, Android, iOS și web. Editorul face parte din aplicație.',
       ctaWeb: 'Deschide în browser',
@@ -349,6 +402,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       pdfToEpub: 'PDF → EPUB',
       translateEpub: 'Traduce EPUB',
       editEpub: 'Editor EPUB',
+      pdfTools: 'Instrumente PDF',
       files: 'Fișiere',
       settings: 'Setări',
       getApp: 'Descarcă',
@@ -393,6 +447,19 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       emptyBody: 'Trage un EPUB aici sau alege unul. Se deschide în editor, unde îi poți schimba textul și capitolele și îl poți salva înapoi pe dispozitiv.',
       unsupportedFile: 'Alege un fișier .epub.',
       unavailable: 'Editorul nu s-a putut deschide aici. Deschide Readahead Web, adaugă fișierul și alege editarea.',
+    },
+    pdfTools: {
+      title: 'Instrumente PDF',
+      description: '103 instrumente pentru unul sau mai multe PDF-uri: unește, împarte, comprimă, schimbă textul, semnează, decupează, înnegrește și citește scanări.',
+      heading: 'Instrumente PDF',
+      shortLabel: 'Instrumente PDF',
+      uploadBtn: 'Încarcă PDF',
+      sampleBtn: 'Încearcă PDF demo',
+      dropTitle: 'Trage un PDF oriunde pe pagină ca să-l deschizi',
+      dropHint: 'Se deschide în browserul tău și nu este încărcat nicăieri.',
+      emptyTitle: 'Deschide un PDF',
+      emptyBody: 'Trage-l aici sau alege unul. Se deschide în browserul tău și nu este încărcat nicăieri.',
+      unsupportedFile: 'Te rugăm să alegi un fișier .pdf.',
     },
     common: {
       failed: 'Nu s-a putut porni această unealtă în browser.',
@@ -446,9 +513,16 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
           cta: 'Modifier un EPUB',
           facts: [['Ouvre', 'EPUB jusqu’à 150 Mo'], ['Enregistre', 'EPUB'], ['Vues', 'Page et code']],
         },
+        pdfTools: {
+          title: 'Outils PDF',
+          description: '103 outils pour un ou plusieurs PDF : fusionner, diviser, compresser, modifier le texte, signer, rogner, caviarder et lire des scans.',
+          cta: 'Ouvrir les outils PDF',
+          facts: [['Ouvre', 'PDF, ou des images pour en faire un'], ['Enregistre', 'PDF, texte, Markdown, images']],
+        },
       },
       intoLabel: 'Langues de traduction',
       scansLabel: 'Langues des scans',
+      pdfToolsLabel: 'Les plus utilisés',
       ctaTitle: 'Dans l’application',
       ctaBody: 'Le convertisseur et le traducteur existent aussi comme plugins de Readahead, un lecteur open source pour Windows, macOS, Linux, Android, iOS et le web. L’éditeur fait partie de l’application.',
       ctaWeb: 'Ouvrir dans le navigateur',
@@ -461,6 +535,7 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       pdfToEpub: 'PDF → EPUB',
       translateEpub: 'Traduire EPUB',
       editEpub: 'Éditeur EPUB',
+      pdfTools: 'Outils PDF',
       files: 'Fichiers',
       settings: 'Réglages',
       getApp: 'Télécharger',
@@ -505,6 +580,19 @@ export const TOOL_STRINGS: Record<Lang, ToolStrings> = {
       emptyBody: 'Déposez un EPUB ici ou choisissez-en un. Il s’ouvre dans l’éditeur, où vous pouvez changer le texte et les chapitres puis l’enregistrer sur votre appareil.',
       unsupportedFile: 'Choisissez un fichier .epub.',
       unavailable: 'L’éditeur n’a pas pu s’ouvrir ici. Ouvrez Readahead Web, ajoutez le fichier et choisissez de le modifier.',
+    },
+    pdfTools: {
+      title: 'Outils PDF',
+      description: '103 outils pour un ou plusieurs PDF : fusionner, diviser, compresser, modifier le texte, signer, rogner, caviarder et lire des scans.',
+      heading: 'Outils PDF',
+      shortLabel: 'Outils PDF',
+      uploadBtn: 'Choisir un PDF',
+      sampleBtn: 'Essayer un PDF',
+      dropTitle: 'Déposez un PDF n’importe où pour l’ouvrir',
+      dropHint: 'Il s’ouvre dans votre navigateur et n’est pas envoyé.',
+      emptyTitle: 'Ouvrez un PDF',
+      emptyBody: 'Déposez-le ici ou choisissez-en un. Il s’ouvre dans votre navigateur et n’est pas envoyé.',
+      unsupportedFile: 'Veuillez choisir un fichier .pdf.',
     },
     common: {
       failed: 'Impossible de lancer cet outil dans votre navigateur.',

@@ -26,7 +26,9 @@ import {
 } from './toolStore'
 
 export interface ToolHostConfig {
-  pluginId: 'PdfToEpub' | 'BookTranslator' | 'BookEditor'
+  pluginId: 'PdfToEpub' | 'BookTranslator' | 'PdfTools' | 'BookEditor'
+  /** The one tool of PDF Tools that the page is about, and whether it begins with nothing (pictures to PDF). */
+  tool?: { id: string; makes?: boolean } | null
   lang: string
   base: string
   webApp: string
@@ -350,6 +352,11 @@ export async function mountToolPlugin(stageEl: HTMLElement, config: ToolHostConf
   const emptyDropBanner = document.getElementById('tool-empty-drop')
   async function syncEmptyDropBanner() {
     if (!emptyDropBanner) return
+    // A page about one PDF tool asks for a PDF first.
+    if (config.tool) {
+      emptyDropBanner.hidden = config.tool.makes || stageEl.childElementCount > 0
+      return
+    }
     if (config.pluginId !== 'BookTranslator') {
       emptyDropBanner.hidden = true
       return
@@ -512,7 +519,7 @@ export async function mountToolPlugin(stageEl: HTMLElement, config: ToolHostConf
     try {
       const { book } = await addToolBook(name, bytes, { generatedBy: null })
       await refreshFilesBadge()
-      await showPage({ id: book.id })
+      await showPage({ id: book.id, tool: config.tool?.id })
     } catch (e) {
       console.error('Could not import file:', e)
       await showNotice(config.strings.unsupportedFile)
@@ -534,7 +541,7 @@ export async function mountToolPlugin(stageEl: HTMLElement, config: ToolHostConf
     if (btn) btn.disabled = true
     try {
       await showNotice(config.strings.sampleLoading)
-      const sample = config.pluginId === 'PdfToEpub' ? makeSamplePdf() : makeSampleEpub()
+      const sample = config.pluginId !== 'BookTranslator' ? makeSamplePdf() : makeSampleEpub()
       await importAndOpenFile(sample.name, sample.bytes)
       await showNotice(config.strings.sampleReady)
     } finally {
@@ -732,6 +739,9 @@ export async function mountToolPlugin(stageEl: HTMLElement, config: ToolHostConf
           await page.close?.()
           stageEl.replaceChildren()
         },
+        openTab: async () => false,
+        renameTab: async () => {},
+        closeTab: async () => {},
       }
     },
     addBookAction: () => ({ remove: () => {} }),
@@ -750,7 +760,11 @@ export async function mountToolPlugin(stageEl: HTMLElement, config: ToolHostConf
     const initialBookId = params.get('book')
     if (initialBookId) {
       const exists = await getToolBook(initialBookId)
-      await showPage(exists ? { id: exists.id } : null)
+      await showPage(exists ? { id: exists.id, tool: config.tool?.id } : null)
+    } else if (config.tool && !config.tool.makes) {
+      await syncEmptyDropBanner()
+    } else if (config.tool) {
+      await showPage({ tool: config.tool.id })
     } else {
       await showPage(null)
     }

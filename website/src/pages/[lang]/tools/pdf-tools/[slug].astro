@@ -1,0 +1,20 @@
+---
+// A page for each of the PDF tools that people look for by its name (/en/tools/pdf-tools/merge-pdf.html).
+import ToolWorkspace from '../../../../components/ToolWorkspace.astro'
+import { langPaths, type Lang } from '../../../../lib/site'
+import { PDF_TOOLS, type PdfTool } from '../../../../lib/pdfTools'
+
+export const getStaticPaths = () =>
+  langPaths().flatMap(({ params }) => PDF_TOOLS.map((pdfTool) => ({ params: { ...params, slug: pdfTool.slug }, props: { pdfTool } })))
+
+const lang = Astro.params.lang as Lang
+const { pdfTool } = Astro.props as { pdfTool: PdfTool }
+---
+<ToolWorkspace
+  lang={lang}
+  pagePath={`tools/pdf-tools/${pdfTool.slug}`}
+  pluginId="PdfTools"
+  accept=".pdf,application/pdf"
+  acceptExtensions={['pdf']}
+  pdfTool={pdfTool}
+/>

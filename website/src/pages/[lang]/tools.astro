@@ -1,10 +1,11 @@
 ---
-// /tools/ Hub: The browser tools: PDF to EPUB, translator, editor
+// /tools/ Hub: The browser tools: PDF to EPUB, translator, PDF tools, editor
 // Laid out like the rest of the site. Includes language links and JSON-LD structured data.
 import Base from '../../layouts/Base.astro'
 import Icon from '../../components/Icon.astro'
 import { ORIGIN, PLUGINS_SITE, WEB_APP, langPaths, strings, type Lang } from '../../lib/site'
 import { TOOL_STRINGS } from '../../lib/tools'
+import { PDF_TOOLS, pdfToolsWords } from '../../lib/pdfTools'
 import { OCR_LANGUAGES, TRANSLATE_LANGUAGES, buildTranslateSeo } from '../../lib/toolLanguages'
 
 export const getStaticPaths = langPaths
@@ -22,6 +23,10 @@ const tools = [
   {
     href: 'tools/translate-epub.html', banner: 'translate-epub', ...t.cards.translateEpub, label: t.intoLabel,
     languages: TRANSLATE_LANGUAGES.map((l) => ({ href: `tools/translate-epub/to-${l.slug}.html`, name: l.name[lang] })),
+  },
+  {
+    href: 'tools/pdf-tools.html', banner: 'pdf-tools', ...t.cards.pdfTools, label: t.pdfToolsLabel,
+    languages: PDF_TOOLS.map((p) => ({ href: `tools/pdf-tools/${p.slug}.html`, name: pdfToolsWords(lang).tools[p.slug].name })),
   },
   { href: 'tools/edit-epub.html', banner: 'edit-epub', ...t.cards.editEpub, label: '', languages: [] },
 ]
@@ -41,6 +46,7 @@ const ld = [
         { '@type': 'ListItem', position: 1, name: t.cards.pdfToEpub.title, url: `${ORIGIN}${lang}/tools/pdf-to-epub.html` },
         { '@type': 'ListItem', position: 2, name: t.cards.translateEpub.title, url: `${ORIGIN}${lang}/tools/translate-epub.html` },
         { '@type': 'ListItem', position: 3, name: t.cards.editEpub.title, url: `${ORIGIN}${lang}/tools/edit-epub.html` },
+        { '@type': 'ListItem', position: 4, name: t.cards.pdfTools.title, url: `${ORIGIN}${lang}/tools/pdf-tools.html` },
       ],
     },
   },

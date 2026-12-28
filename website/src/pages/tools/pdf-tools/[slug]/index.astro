@@ -1,0 +1,17 @@
+---
+// Clean root folder redirects for every PDF tool page (/tools/pdf-tools/merge-pdf/).
+import Redirect from '../../../../components/Redirect.astro'
+import { PDF_TOOLS, pdfToolsWords, type PdfTool } from '../../../../lib/pdfTools'
+
+export const getStaticPaths = () => PDF_TOOLS.map((pdfTool) => ({ params: { slug: pdfTool.slug }, props: { pdfTool } }))
+
+const { pdfTool } = Astro.props as { pdfTool: PdfTool }
+const words = pdfToolsWords('en').tools[pdfTool.slug]
+---
+<Redirect
+  page={`tools/pdf-tools/${pdfTool.slug}`}
+  prefix="../../../"
+  title={words.title}
+  description={words.description}
+  social={{ title: words.h1, description: words.description }}
+/>
