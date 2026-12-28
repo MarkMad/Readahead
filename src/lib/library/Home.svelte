@@ -7,8 +7,7 @@
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import {
     listBooks,
-    importBook,
-    readMetadata,
+    resumeMetadata,
     fillMissingCovers,
     shareBook,
     removeBook,
@@ -73,7 +72,12 @@
   import MergeTagsDialog from './MergeTagsDialog.svelte'
   import { folderUp, libraryNav } from './libraryNav.svelte'
   import { zoomFolder } from './folderZoom'
-  import { failure, pickFiles, supported } from './pickFiles'
+  import { pickFiles, supported } from './pickFiles'
+  import ImportFolderDialog from './ImportFolderDialog.svelte'
+  import { canImportFolder, canReopen, lookIn, pickFolder } from './folderSource'
+  import { chosen, folderMaker, markOf, placeOf, together, type FoundFolder, type Options } from './importFolder'
+  import { importAll, importing, libraryChanged, stopImporting } from './importRun.svelte'
+  import { saveWatched, unwatch, watch, watched, type Watched } from './watchedFolders.svelte'
   import {
     listFolders,
     createFolder,
@@ -107,6 +111,7 @@
   let dialog = $state<
     | { kind: 'add' }
     | { kind: 'link' }
+    | { kind: 'folder'; found: FoundFolder; again?: Watched; into: string | null }
     | { kind: 'renameTag'; tag: string }
     | { kind: 'mergeTag'; tag: string }
     | { kind: 'new'; parent: string | null }
@@ -252,7 +257,8 @@
     catalogs.trail = []
     page = 'catalogs'
   }
-  let importing = $state(0)
+  /** Looking through a folder. */
+  let looking = $state(false)
   let toast = $state('')
   /** The message says something went through: it gets a tick. */
   let toastDone = $state(false)
@@ -357,6 +363,7 @@
     loaded = true
     remindAbout(currentBook(books))
     tellPlugins('library', null)
+    resumeMetadata(books, libraryChanged)
     fillMissingCovers(books, refresh)
   }
 
@@ -487,31 +494,76 @@
   async function importPaths(paths: string[]) {
     const files = supported(paths)
     if (!files.length) return say(t('home.noSupported'))
-    importing = files.length
     // New books land in the folder being looked at.
     const into = libraryNav.folder
-    let added = 0
-    let existing = 0
-    const failed: string[] = []
-    for (const path of files) {
-      try {
-        const { book, isNew } = await importBook(path)
-        isNew ? added++ : existing++
-        if (isNew && into) await setBookFolder(book.id, into)
-        // The book is in the library now; its title and cover follow when they have been read.
-        if (isNew) readMetadata(book).then(refresh, console.error)
-      } catch (e) {
-        console.error(e)
-        failed.push(failure(path, e))
-      }
-      importing--
-      await refresh()
+    await importAll(files.map((path) => ({ path, place: () => into })))
+  }
+
+  /** Files import at once; with a folder among them, what is in it is shown first. */
+  async function importDropped(paths: string[]) {
+    const files = supported(paths)
+    const others = paths.filter((p) => !files.includes(p))
+    looking = others.length > 0
+    // What is neither a book nor a folder is passed by.
+    const inside = (await Promise.all(others.map((p) => lookIn(p).catch(() => null)))).filter((f) => !!f)
+    looking = false
+    if (!inside.length) return importPaths(files)
+    const loose = files.map((path) => ({ path, name: path.split(/[\\/]/).pop() ?? path, dirs: [], size: 0 }))
+    showFound(together(inside, loose))
+  }
+
+  function showFound(found: FoundFolder) {
+    if (!found.files.length) return say(t('folder.none'))
+    page = 'library'
+    dialog = { kind: 'folder', found, into: libraryNav.folder }
+  }
+
+  async function addFolder() {
+    dialog = null
+    try {
+      const root = await pickFolder()
+      if (!root) return
+      looking = true
+      showFound(await lookIn(root))
+    } catch (e) {
+      say(e instanceof Error ? e.message : String(e))
+    } finally {
+      looking = false
     }
-    const parts = []
-    if (added) parts.push(t('home.added', { n: added }))
-    if (existing) parts.push(t('home.already', { n: existing }))
-    if (failed.length) parts.push(t('home.failed', { list: failed.join(', ') }))
-    say(parts.join(' · '))
+  }
+
+  /** Look for books that were not in a remembered folder the last time. */
+  async function checkFolder(folder: Watched) {
+    dialog = null
+    looking = true
+    // A folder that is gone, or not reachable now, can still be forgotten.
+    let found: FoundFolder = { root: folder.root, name: folder.name, files: [], more: false }
+    try {
+      found = await lookIn(folder.root)
+    } catch (e) {
+      say(e instanceof Error ? e.message : String(e))
+    }
+    looking = false
+    const seen = new Set(folder.seen)
+    const into = folders.some((f) => f.id === folder.into) ? folder.into : null
+    // The kinds of files left out the last time are not news.
+    const files = chosen(found.files, folder.options).filter((f) => !seen.has(markOf(f)))
+    dialog = { kind: 'folder', found: { ...found, files }, again: folder, into }
+  }
+
+  async function importFound(found: FoundFolder, into: string | null, options: Options, keep: boolean) {
+    dialog = null
+    const levels = MAX_DEPTH - folderPath(folders, into).length
+    const entry = keep ? watch({ root: found.root, name: found.name, into, options }) : null
+    const folderFor = folderMaker(await listFolders(), into, createFolder)
+    await importAll(
+      chosen(found.files, options).map((file) => ({
+        path: file.path,
+        place: () => folderFor(placeOf(file, found, options, levels)),
+        done: () => entry?.seen.push(markOf(file)),
+      })),
+    )
+    saveWatched()
   }
 
   /** What was at an address: into the folder being looked at, and opened if it is to be read now. */
@@ -708,6 +760,15 @@
   $effect(() => {
     if (sync.changes) refresh()
   })
+  // So may an import, which goes on while a book is open.
+  $effect(() => {
+    if (importing.changed) refresh()
+  })
+  $effect(() => {
+    if (!importing.outcome) return
+    say(importing.outcome)
+    importing.outcome = ''
+  })
 
   onMount(() => {
     refresh()
@@ -719,7 +780,7 @@
       else if (p.type === 'leave') dragging = false
       else if (p.type === 'drop') {
         dragging = false
-        importPaths(p.paths)
+        importDropped(p.paths)
       }
     })
     // "Open a book…" from the taskbar's list (App).
@@ -968,6 +1029,12 @@
 {#if bookMenu.id === 'add'}
   <Menu>
     <button role="menuitem" onclick={menuAction(addFiles)}><Icon name="upload" size={14} /> {t('home.importFiles')}</button>
+    {#if canImportFolder}
+      <button role="menuitem" onclick={menuAction(addFolder)}><Icon name="folder" size={14} /> {t('add.folder')}…</button>
+      {#each watched.list as w (w.root)}
+        <button role="menuitem" title={w.root} onclick={menuAction(() => checkFolder(w))}><Icon name="refresh" size={14} /> {t('folder.check', { name: w.name })}</button>
+      {/each}
+    {/if}
     <button role="menuitem" onclick={menuAction(() => (dialog = { kind: 'link' }))}><Icon name="link" size={14} /> {t('add.link')}…</button>
     <button role="menuitem" onclick={menuAction(openCatalogs)}><Icon name="globe" size={14} /> {t('add.catalogs')}</button>
     {#if plugins.sources.length}
@@ -989,12 +1056,26 @@
       dialog = null
       addFiles()
     }}
+    onFolder={canImportFolder ? addFolder : undefined}
+    onCheck={checkFolder}
     onLink={() => (dialog = { kind: 'link' })}
     onCatalogs={openCatalogs}
     onClose={() => (dialog = null)}
   />
 {:else if dialog?.kind === 'link'}
   <LinkDialog onAdded={linkAdded} onClose={() => (dialog = null)} />
+{:else if dialog?.kind === 'folder'}
+  {@const d = dialog}
+  <ImportFolderDialog
+    folder={d.found}
+    again={d.again}
+    levels={MAX_DEPTH - folderPath(folders, d.into).length}
+    into={folders.find((f) => f.id === d.into)?.name}
+    canWatch={canReopen && !!d.found.root}
+    onImport={(options, keep) => importFound(d.found, d.into, options, keep)}
+    onForget={() => (unwatch(d.found.root), (dialog = null))}
+    onClose={() => (dialog = null)}
+  />
 {:else if dialog?.kind === 'group'}
   {@const into = dialog}
   <FolderNameDialog
@@ -1183,10 +1264,15 @@
   </div>
 {/if}
 
-{#if importing || toast || voiceDownload}
-  <div class="toast" class:done={toastDone && !importing} role="status">
-    {#if toastDone && !importing}<span class="tick"><Icon name="check" size={14} /></span>{/if}
-    {importing ? t('home.importing', { n: importing }) : toast || voiceDownload}
+{#if importing.left || looking || toast || voiceDownload}
+  {@const busy = importing.left > 0 || looking}
+  <div class="toast" class:done={toastDone && !busy} role="status">
+    {#if toastDone && !busy}<span class="tick"><Icon name="check" size={14} /></span>{/if}
+    {importing.left ? t('home.importing', { n: importing.left }) : looking ? t('folder.looking') : toast || voiceDownload}
+    {#if importing.total > 1}
+      <button onclick={stopImporting}>{t('folder.stop')}</button>
+      <progress max={importing.total} value={importing.total - importing.left} aria-hidden="true"></progress>
+    {/if}
   </div>
 {/if}
 
@@ -1242,6 +1328,9 @@
     animation: toast-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .toast.done { padding-left: 0.7rem; }
+  .toast button { min-height: 0; height: auto; margin: -0.4rem -0.4rem -0.4rem 0.2rem; padding: 0.4rem; border: none; background: none; font-size: inherit; font-weight: 600; color: var(--accent); }
+  :global(html.mobile) .toast button { padding-block: 0.75rem; margin-block: -0.75rem; }
+  .toast progress { position: absolute; left: 1rem; right: 1rem; bottom: 0; width: calc(100% - 2rem); height: 2px; accent-color: var(--accent); }
   .tick { display: grid; flex-shrink: 0; color: var(--muted); }
   @keyframes toast-up { from { opacity: 0; translate: 0 12px; } }
   :global(html.mobile) .toast { bottom: calc(1.25rem + env(safe-area-inset-bottom)); font-size: 0.85rem; }

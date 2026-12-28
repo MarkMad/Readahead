@@ -9,6 +9,17 @@ each with a list.
 
 ## Unreleased
 
+### New
+
+- Import a whole folder: Add → Import a folder finds the books in it and in the folders inside, on Android, on computers and
+  in the web version. Pick the file types, and keep the folders, only the outer ones, or none. On a computer you can also
+  drop a folder on the library.
+- Check a folder for new books: a folder you imported stays in the Add menu, and one press finds what was added to it since.
+
+### Improved
+
+- A big import can be stopped, goes on while you read, and picks up the titles and covers it had not got to after a restart.
+
 ## 0.20.0 — 2026-12-27
 
 ### New

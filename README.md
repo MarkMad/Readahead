@@ -67,6 +67,7 @@ own machine unless you turn sync on.
   contents, search inside the book, footnotes in a popup, auto-scroll, taps that do what you choose, and full screen.
 - **Notes:** highlights and underlines in several colours, named bookmarks, and one page with the highlights from all books.
   Comics, and scans without text, can be bookmarked but not highlighted.
+- **Whole folders:** import a folder with everything inside it, keep its folders or not, and check it for new books later.
 - **Articles from the web:** paste a link, and the article is kept in the library as a book, with its pictures
   ([more](https://readaheadnow.com/en/save-web-articles.html); in the web version now, in the apps from 0.20).
 - **Phones:** swipe to turn pages, pinch to zoom, pull a page down to bookmark it, and share a book to a messenger.
