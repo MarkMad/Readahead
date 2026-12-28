@@ -74,6 +74,7 @@ export interface FoliateView extends HTMLElement {
   /** Where you have jumped from: links, footnotes and other jumps are recorded; page turns are not. */
   history: {
     pushState(state: string | number | { fraction: number }): void
+    replaceState(state: string | number | { fraction: number }): void
     back(): void
     forward(): void
     readonly canGoBack: boolean
@@ -81,6 +82,8 @@ export interface FoliateView extends HTMLElement {
     addEventListener(type: 'index-change', listener: () => void): void
   }
   renderer: HTMLElement & {
+    /** Text: the chapter on screen stays until the next one is ready. */
+    keepUntilReady?: boolean
     atEnd?: boolean
     scrolled?: boolean
     /** Readahead patch: hold the page still (paginated flow) while a selection is dragged. */
@@ -134,6 +137,8 @@ export interface FoliateView extends HTMLElement {
   search(opts: { query: string; matchCase?: boolean; matchWholeWords?: boolean }): AsyncGenerator<unknown>
   clearSearch(): void
   goToFraction(fraction: number): Promise<void>
+  /** The same, without a place in the history. */
+  showFraction(fraction: number): Promise<void>
   getSectionFractions(): number[]
   resolveNavigation(target: string | number): { index?: number } | null
   prev(): Promise<void>

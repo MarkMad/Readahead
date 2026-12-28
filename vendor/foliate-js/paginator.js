@@ -680,15 +680,26 @@ export class Paginator extends HTMLElement {
                     `break-${x}: ${y ?? ''}column`))
         })
     }
+    // Readahead patch: while true, a chapter stays on screen until the one that takes its place is laid out, in place of an
+    // empty page meanwhile (dragging the progress line goes through many).
+    keepUntilReady = false
+    #leaving = null
+    #dropLeaving() {
+        this.#leaving?.remove()
+        this.#leaving = null
+    }
     #createView() {
+        this.#dropLeaving()
         if (this.#view) {
             this.#view.destroy()
-            this.#container.removeChild(this.#view.element)
+            if (this.keepUntilReady) this.#leaving = this.#view.element
+            else this.#container.removeChild(this.#view.element)
         }
         this.#view = new View({
             container: this,
             onExpand: () => this.#scrollToAnchor(this.#anchor),
         })
+        if (this.#leaving) Object.assign(this.#view.element.style, { position: 'absolute', visibility: 'hidden' })
         this.#container.append(this.#view.element)
         return this.#view
     }
@@ -1160,6 +1171,10 @@ export class Paginator extends HTMLElement {
             }
             const beforeRender = this.#beforeRender.bind(this)
             await view.load(src, afterLoad, beforeRender)
+            if (this.#leaving) {
+                this.#dropLeaving()
+                Object.assign(view.element.style, { position: '', visibility: '' })
+            }
             this.dispatchEvent(new CustomEvent('create-overlayer', {
                 detail: {
                     doc: view.document, index,

@@ -746,7 +746,13 @@
     const before = relocates
     sought = f
     try {
-      await jumpAlong(f)
+      const p = await endPreview()
+      if (p === 'again') return
+      // Back returns to where the dragging began, not to a page it went by.
+      if (p) view?.history.replaceState(p.start)
+      await jumpAlong(f, p?.start)
+      // A PDF that is at the page already does not say so again.
+      if (p?.seen && relocates === before && view?.isFixedLayout) arrived(p.seen)
       // The new place can be told a moment after the jump; on the same page, never.
       for (let i = 0; i < 10 && relocates === before; i++) await sleep(30)
     } finally {
@@ -754,7 +760,85 @@
     }
   }
 
-  async function jumpAlong(f: number) {
+  /** The progress line is being dragged, and the book goes along. Until it is let go, that is no reading: nothing of it is
+   *  saved, counted or told. */
+  interface Preview {
+    /** Where the book was. */
+    start: string
+    /** The place it told of last. */
+    seen: FoliateRelocate | null
+    /** The page shown, so that the same one is not asked for twice. */
+    at: number
+    busy: Promise<void> | null
+    /** Let go: the last page asked for may still be on its way. */
+    over: boolean
+  }
+  let preview: Preview | null = null
+  let aimed: number | null = null
+
+  function onScrub(f: number | null) {
+    scrub = f
+    const v = view
+    // Let go, `seek` follows at once. If it does not, the drag was taken away (a call, a gesture): back to where it was.
+    if (f === null) return void queueMicrotask(() => preview && !preview.over && void dropPreview())
+    // What moves the book by itself would pull it back.
+    if (!v || !page || aloud || auto.on || !v.lastLocation?.cfi) return
+    if (!preview) {
+      preview = { start: v.lastLocation.cfi, seen: null, at: page.current, busy: null, over: false }
+      settleToken++ // the page counted last is not the one on screen any more
+      v.renderer.keepUntilReady = true
+      hlCtrl.closeToolbar()
+    }
+    preview.over = false
+    aimed = f
+    preview.busy ??= follow(preview, v)
+  }
+
+  /** One page after another, always the one under the finger by then: those it went over meanwhile are left out. */
+  async function follow(p: Preview, v: FoliateView) {
+    await null
+    while (aimed !== null && view === v) {
+      const f = aimed
+      aimed = null
+      const target = Math.round(f * Math.max(0, (page?.total ?? 1) - 1))
+      if (target === p.at) continue
+      p.at = target
+      try {
+        if (v.isFixedLayout) await v.renderer.goTo({ index: target })
+        else if (v.renderer.scrolled) await v.showFraction(f)
+        else {
+          const where = screens?.locate(target)
+          if (where) await v.renderer.goTo({ index: where.index, anchor: where.fraction })
+        }
+      } catch (e) {
+        console.warn(e)
+      }
+      await new Promise(requestAnimationFrame) // on screen, before the next one
+    }
+    p.busy = null
+  }
+
+  /** The line was let go. "again": it was taken up anew before the last page was there. */
+  async function endPreview(): Promise<Preview | 'again' | null> {
+    const p = preview
+    if (!p) return null
+    p.over = true
+    aimed = null
+    await p.busy
+    if (!p.over) return 'again'
+    preview = null
+    if (view) view.renderer.keepUntilReady = false
+    return p
+  }
+
+  async function dropPreview() {
+    const p = await endPreview()
+    const back = p && p !== 'again' && p.seen ? view?.resolveNavigation(p.start) : null
+    if (back) await view?.renderer.goTo(back as { index: number })
+  }
+
+  /** `start`: where the book was, if it has gone along with the line since. */
+  async function jumpAlong(f: number, start?: string) {
     const v = view
     if (!v || !page) return
     const target = Math.round(f * Math.max(0, page.total - 1))
@@ -768,7 +852,7 @@
     }
     const where = screens?.locate(target)
     if (!where) return
-    const from = v.lastLocation?.cfi
+    const from = start ?? v.lastLocation?.cfi
     await v.renderer.goTo({ index: where.index, anchor: where.fraction })
     // Unlike goTo(), the renderer doesn't record the jump, so Back could not return from it.
     // The history entry for where you were is already kept up to date by page turns; add the new place.
@@ -781,6 +865,27 @@
 
   let lastDetail: FoliateRelocate | null = null
   let settleToken = 0
+  let relocatedAt = ''
+
+  /** The book is at a place, and stays there to be read. */
+  function arrived(detail: FoliateRelocate) {
+    relocates++
+    // A tap on a phone reports the same page again (it snaps into place): only a real move closes things.
+    const moved = detail.cfi !== relocatedAt
+    if (moved) {
+      if (noteOpen) notePopup?.close() // the page moved on
+      hlCtrl.closeToolbar()
+    }
+    relocatedAt = detail.cfi
+    if (active) userActive() // the book's own frame does not pass touches up to the page
+    settle(detail)
+    if (moved && isReading()) tellPlugins('page', whereNow())
+    if (!aloud) left.turned(detail)
+    if (moved) tracker.moved({ ...left.spot(detail), page: page?.current ?? null, flows: !view?.isFixedLayout, progress: detail.fraction ?? 0 })
+    tracked = detail
+    fnLayout.arrangePage()
+    if (selCtrl.handles) selCtrl.placeHandles()
+  }
 
   function update(detail: FoliateRelocate) {
     const v = view
@@ -1040,27 +1145,12 @@
       canGoBack = v.history.canGoBack
       canGoForward = v.history.canGoForward
     })
-    let relocatedAt = ''
     v.addEventListener('relocate', (e) => {
       const detail = (e as CustomEvent<FoliateRelocate>).detail
       // Readest also skips late relocates that carry no location.
       if (!detail.location && !v.isFixedLayout) return
-      relocates++
-      // A tap on a phone reports the same page again (it snaps into place): only a real move closes things.
-      const moved = detail.cfi !== relocatedAt
-      if (moved) {
-        if (noteOpen) notePopup?.close() // the page moved on
-        hlCtrl.closeToolbar()
-      }
-      relocatedAt = detail.cfi
-      if (active) userActive() // the book's own frame does not pass touches up to the page
-      settle(detail)
-      if (moved && isReading()) tellPlugins('page', whereNow())
-      if (!aloud) left.turned(detail)
-      if (moved) tracker.moved({ ...left.spot(detail), page: page?.current ?? null, flows: !v.isFixedLayout, progress: detail.fraction ?? 0 })
-      tracked = detail
-      fnLayout.arrangePage()
-      if (selCtrl.handles) selCtrl.placeHandles()
+      if (preview) preview.seen = detail
+      else arrived(detail)
     })
     // Foliate asks us to draw each stored highlight once its chapter is on screen.
     v.addEventListener('create-overlay', (e) => {
@@ -1688,7 +1778,7 @@
     bind:el={controlsEl}
     onBackHistory={() => view?.history.back()}
     onForwardHistory={() => view?.history.forward()}
-    onScrub={(v) => (scrub = v)}
+    {onScrub}
     onSeek={seek}
     onToggleSettings={() => {
       settingsOpen = !settingsOpen

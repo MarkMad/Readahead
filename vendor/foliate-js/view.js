@@ -478,6 +478,11 @@ export class View extends HTMLElement {
         await this.renderer.goTo({ index, anchor })
         this.history.pushState({ fraction: frac })
     }
+    // Readahead patch: go there without it being a place to come Back to.
+    async showFraction(frac) {
+        const [index, anchor] = this.#sectionProgress.getSection(frac)
+        await this.renderer.goTo({ index, anchor })
+    }
     async select(target) {
         try {
             const obj = await this.resolveNavigation(target)
