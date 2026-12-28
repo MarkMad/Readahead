@@ -166,14 +166,14 @@ const devicesPage = () => `${readmeHead(1680, 960, `
   .base::after { content: ''; position: absolute; left: 50%; top: 0; width: 170px; height: 10px; translate: -50% 0; border-radius: 0 0 10px 10px; background: #7d7d7d; }
   .tablet { left: 1010px; top: 176px; width: 372px; padding: 16px; border-radius: 34px; }
   .tablet img { border-radius: 20px; }
-  .phone { left: 1330px; top: 322px; width: 272px; padding: 10px; border-radius: 40px; }
-  .phone img { border-radius: 31px; }
+  .phone { left: 1346px; top: 262px; width: 250px; padding: 9px; border-radius: 38px; }
+  .phone img { border-radius: 30px; }
   .on { position: absolute; left: 0; right: 0; bottom: 38px; text-align: center; font-size: 34px; }
   .on i { margin: 0 14px; font-style: normal; opacity: 0.55; }`)}
   <div class="card">
     <div class="device laptop"><img src="${web('desktop-library')}"></div><div class="base"></div>
     <div class="device tablet"><img src="${raw('tablet', 'characters')}"></div>
-    <div class="device phone"><img src="${raw('phone', 'themes')}"></div>
+    <div class="device phone"><img src="${raw('phone-tall', 'themes')}"></div>
     <p class="on">${['Windows', 'macOS', 'Linux', 'Android', 'iPhone and iPad', 'the web'].join('<i>·</i>')}</p>
   </div>`
 
@@ -282,7 +282,7 @@ async function render(tab, html, width, height, file) {
   return file
 }
 
-const missing = [...PALETTE.map((t) => raw('desktop', `theme-${t}`)), ...PHONE.map(([n]) => raw('phone', n)), ...TABLET.map(([n]) => raw('tablet', n)), ...DESKTOP.map(([n]) => raw('desktop', n))]
+const missing = [raw('phone-tall', 'themes'), ...PALETTE.map((t) => raw('desktop', `theme-${t}`)), ...PHONE.map(([n]) => raw('phone', n)), ...TABLET.map(([n]) => raw('tablet', n)), ...DESKTOP.map(([n]) => raw('desktop', n))]
   .filter((f) => !existsSync(join(ROOT, f)))
 if (missing.length) throw new Error(`Run capture.mjs first; missing:\n${missing.join('\n')}`)
 

@@ -91,6 +91,8 @@ const ANDROID_UA =
 /** Google Play wants 9:16 (or 16:9) shots at least 1080 wide; Microsoft's desktop shots are 16:9. */
 const DEVICES = {
   phone: { width: 432, height: 768, deviceScaleFactor: 2.5, mobile: true },
+  // As tall as phones are, for the README, where it is shown as one.
+  'phone-tall': { width: 412, height: 916, deviceScaleFactor: 2.5, mobile: true },
   // Upright: on Android the reader has one column of text, which a tablet held sideways stretches too wide.
   tablet: { width: 720, height: 1280, deviceScaleFactor: 1.5, mobile: true },
   desktop: { width: 1280, height: 720, deviceScaleFactor: 1.5, mobile: false },
@@ -406,6 +408,7 @@ const SCENES = {
   'phone-library': (tab) => library(tab, 'phone', 'dark'),
   'phone-reading': (tab) => reading(tab, 'phone', 'sepia'),
   'phone-themes': (tab) => themes(tab, 'phone', 'nord'),
+  'phone-tall-themes': (tab) => themes(tab, 'phone-tall', 'nord'),
   'phone-picture': (tab) => picture(tab, 'phone'),
   'phone-sync': (tab) => sync(tab, 'phone', 'dark'),
   'tablet-library': (tab) => library(tab, 'tablet', 'light'),
