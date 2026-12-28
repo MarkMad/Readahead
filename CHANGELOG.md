@@ -25,6 +25,11 @@ each with a list.
   starts.
 - A big import can be stopped, goes on while you read, and picks up the titles and covers it had not got to after a restart.
 
+### Fixed
+
+- Footnotes at the foot of a page: a long one is no longer cut off when its line fits on the next page, and in books made
+  from Wikipedia they no longer begin with stray numbers or show a piece of the chapter as a note.
+
 ## 0.20.0 — 2026-12-27
 
 ### New

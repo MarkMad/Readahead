@@ -9,7 +9,7 @@
 // aloud. They are tied to the page size and the text settings, so a change of either clears them.
 //
 // Paginated, horizontal, left-to-right text only; anything else keeps the notes panel over the page.
-import type { PageFootnote } from './pageFootnotes'
+import { refWidth, type PageFootnote } from './pageFootnotes'
 
 export const SPACER_ATTR = 'data-readahead-spacer'
 /** The notes at the foot of a column. Its value: the references the column holds as set (their keys, in order). */
@@ -308,6 +308,8 @@ function placeSpacer(g: PageGeometry, col: { left: number; right: number }, cove
 
 /** Between the last line of text and the notes. */
 const AIR = 12
+/** How many lines may be left empty above the notes for all of them to be there whole. */
+const MOST_EMPTY = 2.5
 
 /** The bottom of the line a reference is on (chapter coordinates): it stays on the page if the cut is at or below it. */
 function lineBottom(g: PageGeometry, col: Column, n: PageFootnote): number {
@@ -346,13 +348,17 @@ const BOX_CSS = `
     all: unset; box-sizing: border-box; display: flex; align-items: baseline; gap: 0.45em;
     width: calc(100% + 0.5em); margin: 0 -0.25em; padding: 0.05em 0.25em; border-radius: 5px; cursor: pointer;
   }
-  button:hover { background: color-mix(in srgb, var(--ra-fg, currentColor) 7%, transparent); }
+  /* Not on touch screens, where it would stay on after a press. */
+  @media (hover: hover) {
+    button:hover { background: color-mix(in srgb, var(--ra-fg, currentColor) 7%, transparent); }
+    button:hover .ref { text-decoration: underline; text-underline-offset: 2px; }
+  }
+  button:active { background: color-mix(in srgb, var(--ra-fg, currentColor) 7%, transparent); }
   button:focus-visible { outline: 2px solid var(--ra-accent, currentColor); outline-offset: -2px; }
   .ref {
-    flex-shrink: 0; font-size: 0.85em; font-weight: 600; font-variant-numeric: tabular-nums;
+    flex-shrink: 0; min-width: var(--ra-ref, 0); font-size: 0.85em; font-weight: 600; font-variant-numeric: tabular-nums;
     color: var(--ra-accent, currentColor);
   }
-  button:hover .ref { text-decoration: underline; text-underline-offset: 2px; }
   .text {
     min-width: 0; white-space: pre-line; overflow-wrap: anywhere;
     color: color-mix(in srgb, var(--ra-fg, currentColor) 84%, var(--ra-bg, transparent));
@@ -396,6 +402,7 @@ function makeBox(g: PageGeometry, col: Column, notes: PageFootnote[], text: Note
   box.style.setProperty('--ra-notes-font', body.fontFamily)
   box.style.setProperty('--ra-notes-size', `${size}px`)
   box.style.setProperty('--ra-notes-max', `${Math.round(g.bottom * 0.36)}px`)
+  box.style.setProperty('--ra-ref', refWidth(notes))
   const root = box.attachShadow({ mode: 'open' })
   root.innerHTML = `<style>${BOX_CSS}</style><div class="notes"><div class="rule"></div><ol></ol></div>`
   const ol = root.querySelector('ol')!
@@ -466,7 +473,9 @@ export function setColumn(g: PageGeometry, col: Column, found: PageFootnote[], t
   let ceiling = g.bottom
   let cut = g.bottom
   let box: HTMLElement | null = null
-  for (let round = 0; round < 4; round++) {
+  const style = g.doc.defaultView!.getComputedStyle(g.doc.body)
+  const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5
+  for (let round = 0; round < 6; round++) {
     box?.remove()
     box = null
     if (!notes.length) {
@@ -480,6 +489,23 @@ export function setColumn(g: PageGeometry, col: Column, found: PageFootnote[], t
     if (low <= cut + 0.5) break
     // A reference under the cut. Its note fits below its line, if only in part: it stays, and the note scrolls.
     const room = g.bottom - low - AIR
+    // A few pixels short: they come out of the space above the notes.
+    if (room < h && room + AIR / 2 >= h) {
+      cut = low
+      break
+    }
+    // Rather than cutting a note short, its line goes on with it when the others then fit whole and little is left empty.
+    const upper = notes.filter((n) => lines.get(n)! < low - 1)
+    if (upper.length && room < h - 1) {
+      const trial = makeBox(g, col, upper, text)
+      const free = g.bottom - trial.getBoundingClientRect().height - AIR
+      trial.remove()
+      if (free >= Math.max(...upper.map((n) => lines.get(n)!)) && free - (low - line) <= line * MOST_EMPTY) {
+        ceiling = Math.min(ceiling, low - 1)
+        notes = upper
+        continue
+      }
+    }
     if (room >= Math.min(h, leastHeight(box))) {
       fitBox(box, room)
       cut = low
