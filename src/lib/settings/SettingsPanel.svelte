@@ -66,6 +66,7 @@
   import PluginsInBook from '../plugins/PluginsInBook.svelte'
   import { inBook, plugins } from '../plugins/plugins.svelte'
   import WidgetList from '../plugins/WidgetList.svelte'
+  import { settingsAt } from './settingsAt.svelte'
   import LayoutPicker from '../tabs/LayoutPicker.svelte'
   import { canOpenWindows } from '../platform/bookWindows'
   import { LANGUAGES, SEARCH_ENGINES, TRANSLATORS, phoneTranslator, textApps, usableAddress } from '../lookup/lookup'
@@ -141,6 +142,7 @@
   const current = $derived(tabs.find((t) => t.id === tab) ?? tabs[0]!)
   const active = $derived(current.id)
   $effect(() => {
+    if (placement === 'page' && settingsAt.tab) ((tab = settingsAt.tab), (settingsAt.tab = null))
     lastTab[placement] = tab
   })
   /** Whether a group of settings is on show: only the chosen tab's. */

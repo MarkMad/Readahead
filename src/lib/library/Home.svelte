@@ -19,6 +19,7 @@
   import BarBack from '../ui/BarBack.svelte'
   import PluginButton, { IN_BAR } from '../plugins/PluginButton.svelte'
   import PluginMenu from '../plugins/PluginMenu.svelte'
+  import { pluginsHere } from '../plugins/plugins'
   import { chooseLibraryView, libraryView, libraryViewNow, pagesHere, showLibraryView, tellPlugins, iconOf, plugins, runSource } from '../plugins/plugins.svelte'
   import { setRemover, setShower } from '../plugins/reading'
   import { CONTINUE, showWidget } from '../plugins/widgets'
@@ -44,6 +45,7 @@
   import { isMobile } from '../platform/platform'
   import BookShelf from './BookShelf.svelte'
   import EmptyLibrary from './EmptyLibrary.svelte'
+  import { settingsAt } from '../settings/settingsAt.svelte'
   import SettingsPage from '../settings/SettingsPage.svelte'
   import { packs, packName } from '../reader/voices.svelte'
   import ConfirmDialog from '../ui/ConfirmDialog.svelte'
@@ -280,6 +282,11 @@
   /** A phone has the statistics and the plugins beside the library's search. In the bar they would leave no room for the
    *  app's name, or another page's title, so they are there only when there is no search. */
   const allInBar = $derived(!isMobile || !!pluginView || (page === 'library' && !barBrand))
+  /** The settings, at the plugins that are there and those that can be added. */
+  function toPlugins() {
+    settingsAt.tab = 'plugins'
+    page = 'settings'
+  }
   const shown = $derived(
     visibleBooks(
       narrowed ? tagged : books.filter((b) => b.folderId === libraryNav.folder),
@@ -857,8 +864,9 @@
     <button class="add-outline" aria-haspopup="menu" onclick={addBooks} title={t('add.title')} aria-label={t('add.title')}>
       <Icon name="plus" size={18} />
     </button>
-    <!-- A computer has a button for each, unless there are many. -->
-    {#if isMobile ? allInBar : pagesHere().length > IN_BAR}<PluginMenu bar />{:else if !isMobile}<PluginButton pages />{/if}
+    <!-- A computer has a button for each page as well, unless there are many. -->
+    {#if !isMobile && pagesHere().length <= IN_BAR}<PluginButton pages />{/if}
+    {#if isMobile ? allInBar : pluginsHere}<PluginMenu bar onStore={isMobile ? undefined : toPlugins} />{/if}
     <SyncStatus />
     <button
       class="ghost nav"

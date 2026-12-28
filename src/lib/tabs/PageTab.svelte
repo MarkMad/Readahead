@@ -51,6 +51,8 @@
 <div class="room" bind:this={room}>
   {#if gone}
     <p>{t('tab.pageGone', { name: page?.title ?? '…' })}</p>
+  {:else if here && plugins.status[page!.plugin] === 'starting'}
+    <p role="status">{t('plug.starting')}</p>
   {:else if page && !here}
     <button onclick={onActivate}><Icon name={hasIcon(page.icon) ? page.icon : 'puzzle'} size={18} /> <span>{t('tab.showHere', { name: page.title })}</span></button>
   {/if}
