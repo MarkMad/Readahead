@@ -1809,7 +1809,9 @@
     position: absolute; top: 0; left: 0; z-index: 7; width: 96px; height: 52px; padding: 0; border: none;
     background: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
-  .host { position: absolute; inset: 0; }
+  /* `contain`: as a page begins to curl, the browser shows a picture of this. A chapter is as wide as all its pages, and
+     on Android that picture was all of it, drawn over the window as white stripes for two frames. */
+  .host { position: absolute; inset: 0; contain: paint; }
   /* The Book theme: the page is a sheet of grained paper lying on a gray desk, with the edges of the leaves showing, and
      in two-page layout a shadow down the spine. The book's own frames are see-through then (reader/bookStyles.ts), so the
      sheet is drawn here, sized like the paginator sizes its text column. */
