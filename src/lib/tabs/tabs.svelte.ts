@@ -136,6 +136,8 @@ function handOver(before: Tabs, now: Tabs) {
 }
 /** A tab's reader has moved. */
 export const movedTo = (id: string, place: Place) => void placeOf.set(id, place)
+/** Where a tab's reader is, for another one in its place. */
+export const placeNow = (id: string) => placeOf.get(id)?.location ?? null
 /** Save where a tab's reader is. Says whether it is the book's place too, and not just that of one of its copies. */
 export function savePlace(id: string): boolean {
   const place = placeOf.get(id)

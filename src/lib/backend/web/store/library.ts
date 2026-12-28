@@ -300,6 +300,12 @@ const commands: Record<string, Handler> = {
     const ext = COVER_TYPES[header(raw, 'content-type') ?? ''] ?? 'jpg'
     // "x-cover-edit": the reader picked it, rather than it being read from the book. A new name, so the page shows
     // it at once rather than the old one it has kept.
+    // "x-cover-renew": the book's file changed. A cover that the reader picked stays.
+    if (header(raw, 'x-cover-renew') !== undefined) {
+      const was = c.db.one<{ cover: string | null; cover_at: number | null }>('SELECT cover, cover_at FROM books WHERE id = ?1', id)
+      if (was?.cover_at != null) return was.cover ? c.covers.url(was.cover) : ''
+      return keepCover(c, `${id}.${now()}.${ext}`, id, raw.body)
+    }
     if (header(raw, 'x-cover-edit') === undefined) return setCover(c, id, ext, raw.body)
     const at = now()
     const url = await keepCover(c, `${id}.${at}.${ext}`, id, raw.body)

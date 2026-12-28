@@ -282,14 +282,25 @@ export async function parseBook(book: Book): Promise<ParsedBook> {
   return (file instanceof File ? await makeBook(file) : file) as unknown as ParsedBook
 }
 
-async function saveCover(book: Book, parsed: ParsedBook): Promise<boolean> {
+async function saveCover(book: Book, parsed: ParsedBook, renews = false): Promise<boolean> {
   const cover = await parsed.getCover?.()
   if (!cover?.size) return false
   await invoke<string>('save_cover', await cover.arrayBuffer(), {
-    headers: { 'x-book-id': book.id, 'content-type': cover.type || 'image/jpeg' },
+    headers: { 'x-book-id': book.id, 'content-type': cover.type || 'image/jpeg', ...(renews && { 'x-cover-renew': '1' }) },
   })
   return true
 }
+
+/** The cover again, after the book's file changed. One that the reader picked stays. */
+export const refreshCover = (book: Book) =>
+  queued(async () => {
+    const parsed = await parseBook(book)
+    try {
+      await saveCover(book, parsed, true)
+    } finally {
+      parsed.destroy?.()
+    }
+  })
 
 /** The title, author and details as the book's file gives them: what the edit form starts from, or goes back to. */
 export async function detailsFromFile(book: Book): Promise<{ title: string; author: string; details: BookDetails }> {

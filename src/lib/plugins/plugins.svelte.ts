@@ -86,6 +86,8 @@ export const plugins = $state({
   notice: null as { from: string; message: string } | null,
   /** A link a plugin wants opened, until the reader says yes or no. */
   link: null as { from: string; url: string } | null,
+  /** A book a plugin wants to change, until the reader says yes or no. */
+  change: null as { from: string; title: string; answer: (may: boolean) => void } | null,
   /** The CSS plugins give the book's pages, by plugin. */
   css: {} as Record<string, string>,
 })
@@ -151,8 +153,10 @@ const NO_SIGNS: ReadonlyMap<string, SignAt[]> = new Map()
 export const signsIn = (bookId: string): ReadonlyMap<string, SignAt[]> => signsByBook.get(bookId) ?? NO_SIGNS
 
 const isHere = (x: Added) => !x.where || (x.where === 'book') === bookOpen.now
+/** Whether a page of the library's can be opened while reading: in a tab beside the book. */
+const isBeside = (x: Added) => x.where === 'library' && bookOpen.now && tabbed() && !opensInWindows()
 /** The pages, panels and commands that can be used now. */
-export const usable = () => [...plugins.pages, ...plugins.panels, ...plugins.commands].filter(isHere)
+export const usable = () => [...plugins.pages.filter((x) => isHere(x) || isBeside(x)), ...[...plugins.panels, ...plugins.commands].filter(isHere)]
 export const pagesHere = () => plugins.pages.filter(isHere)
 /** The panels and commands that need the other place: in the library, a book to be open. */
 export const notHere = () => [...plugins.panels, ...plugins.commands].filter((x) => !isHere(x))
@@ -245,11 +249,7 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
       const page = find('page', id)
       if (!page) throw new Error(`There is no page called ${id}`)
       if (!tabbed() || opensInWindows()) return false
-      if (plugins.dialog?.plugin === p.id) closeDialog()
-      closePage()
-      const tab = pageTabId(p.id, id, name)
-      keepPage(tab, { plugin: p.id, page: id, key: name, title, icon: page.icon, given })
-      openPageTab(tab, beside)
+      inTab(page, { key: name, title, given, beside })
       return true
     },
     renameTab(id, name, title) {
@@ -308,8 +308,25 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
     },
     notice: (message) => notify(from, message),
     openLink: (url) => (plugins.link = { from, url }),
+    mayChange(book) {
+      if (changes.has(key(book.id))) return Promise.resolve(true)
+      if (plugins.change) return Promise.resolve(false)
+      return new Promise((done) => {
+        plugins.change = {
+          from,
+          title: book.title,
+          answer(may) {
+            plugins.change = null
+            if (may) changes.add(key(book.id))
+            done(may)
+          },
+        }
+      })
+    },
   }
 }
+/** The books that plugins may change, as "plugin/book", until the app is closed. */
+const changes = new Set<string>()
 
 /** Whether something of a plugin's is on screen: its dialog, panel or page, or a tab. */
 const isShowing = (id: string) => !!pageTabs.held[id] || [plugins.dialog, plugins.panel, plugins.page].some((x) => x?.plugin === id)
@@ -438,7 +455,12 @@ const resting = new Map<string, string>()
 /** A plugin being written always runs, so its author sees what is wrong with it. */
 const canRest = (p: Plugin) => !!p.manifest!.onDemand && !p.devPath
 /** Its names are in the app's language, and the app may have a newer version of it. */
-const thingsKey = (key: string) => [key, lang, version].join()
+const thingsKey = (key: string) => [...(JSON.parse(key) as unknown[]).slice(0, -1), lang, version].join()
+/** Its files are other ones: what it adds may be too. The count starts anew with the app, so it is not kept with the things. */
+function filesChanged(id: string) {
+  files.set(id, (files.get(id) ?? 0) + 1)
+  lastThings.change((all) => delete all[id])
+}
 
 function keepThings(id: string, key: string) {
   const things: ReturnType<typeof lastThings.read>[string]['things'] = {}
@@ -557,9 +579,19 @@ export function setSetting(p: Plugin, key: string, value: SettingValue) {
   void savePluginSettings(p.id, $state.snapshot(p.settings)).catch(console.error)
 }
 
+/** Show a page in a tab of its own. */
+function inTab(page: Added, { key: name, title, given, beside }: { key: string; title: string; given: unknown; beside: boolean }) {
+  if (plugins.dialog?.plugin === page.plugin) closeDialog()
+  closePage()
+  const tab = pageTabId(page.plugin, page.id, name)
+  keepPage(tab, { plugin: page.plugin, page: page.id, key: name, title, icon: page.icon, given })
+  openPageTab(tab, beside)
+}
+
 export function runCommand(c: Added) {
   plugins.palette = false
-  if (plugins.pages.includes(c)) openPage(c)
+  if (plugins.pages.includes(c) && isBeside(c)) inTab(c, { key: '', title: c.name, given: null, beside: true })
+  else if (plugins.pages.includes(c)) openPage(c)
   else if (plugins.panels.includes(c)) openPanel(c)
   else tell(c.plugin, 'command', c.id)
 }
@@ -697,7 +729,7 @@ export function runPlugins(into: HTMLElement): () => void {
 
   keep(
     listen<{ id: string; files: boolean }>('plugins-changed', ({ payload }) => {
-      if (payload.files) files.set(payload.id, (files.get(payload.id) ?? 0) + 1)
+      if (payload.files) filesChanged(payload.id)
       void load().catch(console.error)
     }),
   )
@@ -746,7 +778,7 @@ export function runPlugins(into: HTMLElement): () => void {
       const old = seen.get(p.id)
       seen.set(p.id, stamp)
       if (stamp && old && stamp !== old) {
-        files.set(p.id, (files.get(p.id) ?? 0) + 1)
+        filesChanged(p.id)
         await load().catch(console.error)
       }
     }

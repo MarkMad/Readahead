@@ -3,6 +3,7 @@ import { emit } from '@tauri-apps/api/event'
 import { listCharacters, deleteCharacter, newCharacter, quotesOf, saveCharacter, type Character } from '../characters/characters'
 import { listFolders } from '../library/folders'
 import { coverUrl, importBytes, listBooks, readBookBytes, readMetadata, SUPPORTED_EXTENSIONS, type Book } from '../library/library'
+import { changeBookFile, restoreBookFile } from '../library/changeFile'
 import { deleteBookmark, listBookmarks, saveBookmark } from '../reader/bookmarks'
 import { deleteHighlight, HIGHLIGHT_COLORS, listHighlights, saveHighlight, type HighlightColor } from '../reader/highlights'
 import { toBase64 } from './github'
@@ -51,6 +52,8 @@ export interface Host {
   setCss(css: string): void
   notice(message: string): void
   openLink(url: string): void
+  /** Ask the reader whether it may change this book, once for as long as the app runs. */
+  mayChange(book: { id: string; title: string }): Promise<boolean>
 }
 
 type Call = [permission: string | null, run: (p: Plugin, host: Host, ...args: never[]) => unknown]
@@ -69,6 +72,17 @@ export const EVENTS: Record<string, string> = {
 }
 
 // ---- Checking what is given
+
+/** Whether a file can be of this format, by how it begins: a book must not become something that does not open. */
+export function isFormat(format: string, bytes: Uint8Array): boolean {
+  const begins = (words: string, within = 0) => {
+    const start = String.fromCharCode(...bytes.subarray(0, within + words.length))
+    return within ? start.includes(words) : start === words
+  }
+  if (format === 'pdf') return begins('%PDF-', 1024)
+  if (['epub', 'cbz', 'docx', 'odt', 'pptx', 'odp'].includes(format)) return begins('PK')
+  return bytes.length > 0
+}
 
 const text = (v: unknown, what: string, most = 200): string => {
   if (typeof v !== 'string') throw new TypeError(`${what} must be text`)
@@ -432,6 +446,25 @@ const calls: Record<string, Call> = {
       if (isNew) await readMetadata(book)
       await emit('library-changed')
       return { book: bookFor(await bookOf(book.id)), isNew }
+    },
+  ],
+  // The reader is asked in the app's own dialog, so these need no permission of their own.
+  'library.replace': [
+    'library:add',
+    async (_p, host, id, content: unknown) => {
+      const book = await bookOf(id)
+      if (!(content instanceof Uint8Array)) throw new TypeError('The book must be a Uint8Array')
+      if (!isFormat(book.format, content)) throw new Error(`This is not a ${book.format} file`)
+      if (!(await host.mayChange(book))) return false
+      await changeBookFile(book, content)
+      return true
+    },
+  ],
+  'library.restore': [
+    'library:add',
+    async (_p, host, id) => {
+      const book = await bookOf(id)
+      return (await host.mayChange(book)) && restoreBookFile(book)
     },
   ],
 

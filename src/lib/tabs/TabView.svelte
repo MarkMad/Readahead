@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { getCurrentWindow } from '@tauri-apps/api/window'
   import { onMount, tick, untrack } from 'svelte'
   import { MediaQuery } from 'svelte/reactivity'
   import { fade } from 'svelte/transition'
   import { t } from '../i18n'
+  import { FILE_CHANGED } from '../library/changeFile'
   import { coverUrl, type Book } from '../library/library'
   import { isMobile } from '../platform/platform'
   import Reader from '../reader/Reader.svelte'
@@ -22,7 +24,7 @@
   import { exitFullscreen, fullscreen } from '../platform/fullscreen.svelte'
   import PageTab from './PageTab.svelte'
   import { isPage, pageOf } from './pageTabs.svelte'
-  import { activate, askForBook, bookOf, closeTab, keepSizes, layoutFor, learnAgain, removePlace, setGoTo, sizesFor, stepTab, tabbed, TABS_BELOW, takePlace, tabs, view } from './tabs.svelte'
+  import { activate, askForBook, bookOf, closeTab, keepSizes, layoutFor, learnAgain, removePlace, placeNow, setGoTo, sizesFor, stepTab, tabbed, TABS_BELOW, takePlace, tabs, view } from './tabs.svelte'
 
   // The books on screen: one, or up to four side by side. The readers of tabs gone back to often are kept, out of sight,
   // so that going between two books does not open them again each time. How the books share the screen is the layout picked
@@ -34,12 +36,13 @@
   const GAP = 8
 
   /** The readers there are, in the order they came: one that is moved in the page would start again. */
-  let readers = $state<{ id: string; book: Book; at: string | null; place: Box; up: boolean }[]>([])
+  let readers = $state<{ id: string; key: string; book: Book; at: string | null; place: Box; up: boolean; behind?: boolean }[]>([])
   /** What is on screen. It follows the tabs once the readers for them are there. */
   let panes = $state<string[]>([])
   /** The one the bar and the keys are for. */
   let lead = $state<string | null>(null)
   const refs: Record<string, ReturnType<typeof Reader> | undefined> = $state({})
+  const readerOf = (id: string) => refs[readers.find((r) => r.id === id && !r.behind)?.key ?? '']
 
   /** The places after them that have no book yet. */
   let empty = $state(0)
@@ -77,7 +80,7 @@
     // The one in use stays until the next has taken over: its buttons are in the bar.
     const stay = readers.filter((r) => keep.includes(r.id) || r.id === lead)
     const come = wanted.filter((id) => !stay.some((r) => r.id === id) && bookOf(id))
-    readers = [...stay, ...come.map((id) => ({ id, book: bookOf(id)!, at: takePlace(id), place: WHOLE, up: false }))]
+    readers = [...stay, ...come.map((id) => ({ id, key: id, book: bookOf(id)!, at: takePlace(id), place: WHOLE, up: false }))]
     panes = all
     empty = tabbed() ? tabs.empty : 0
     // One is let go before the next takes over: the keys, the screen and the plugins belong to one book at a time.
@@ -112,11 +115,32 @@
 
   onMount(() =>
     setGoTo((id, at) => {
-      const reader = readers.some((r) => r.id === id) && refs[id]
+      const reader = readerOf(id)
       if (reader) void reader.jump(at)
       return !!reader
     }),
   )
+
+  // A book's file was changed, by a plugin beside it. Another reader opens it behind the one there is, at the same page, and
+  // takes its place once the page is drawn: the book does not go away in between.
+  let changes = 0
+  function openAgain(bookId: string) {
+    readers = readers.filter((r) => !(r.behind && r.book.id === bookId))
+    const again = readers.filter((r) => r.book.id === bookId)
+    readers.push(...again.map((r) => ({ ...r, key: `${r.id} ${++changes}`, at: placeNow(r.id) ?? r.at, up: false, behind: true })))
+  }
+  function isUp(key: string) {
+    const r = readers.find((r) => r.key === key)
+    if (!r) return
+    r.up = true
+    if (!r.behind) return
+    r.behind = false
+    readers = readers.filter((o) => o.id !== r.id || o.key === key)
+  }
+  onMount(() => {
+    const off = getCurrentWindow().listen<{ id: string }>(FILE_CHANGED, ({ payload }) => openAgain(payload.id))
+    return () => void off.then((f) => f())
+  })
 
   /** Ctrl+Tab and Ctrl+Shift+Tab go round the tabs, Ctrl+T opens one, Ctrl+W closes one. Says whether the key was one of these. */
   function tabKey(e: KeyboardEvent) {
@@ -165,7 +189,7 @@
   const over = (e: PointerEvent, on: boolean) => e.pointerType === 'mouse' && nearTop(on)
   function nearTop(near: boolean) {
     atTop = near
-    if (lead) refs[lead]?.pointerAtTop(near)
+    if (lead) readerOf(lead)?.pointerAtTop(near)
   }
   /** How far down in its place a page starts. */
   const under = (cell: Box) => (cell.y === 0 ? Math.max(0, bar.height - from) : 0) + (strips ? bar.strip : 0)
@@ -225,35 +249,37 @@
   {@attach watchTop}
   onpointermove={overGap}
 >
-  {#each readers as r (r.id)}
+  {#each readers as r (r.key)}
     {@const id = r.id}
     {@const at = panes.indexOf(id)}
     {@const shown = at >= 0}
+    {@const isLead = id === lead && !r.behind}
     <section
       class="pane"
       class:lead={split && id === lead}
       class:away={!shown}
-      inert={!shown}
+      class:behind={r.behind}
+      inert={!shown || r.behind}
       aria-label={r.book.title}
       style={spread(r.place)}
       onpointerdowncapture={() => activate(id)}
     >
       <Reader
-        bind:this={refs[id]}
+        bind:this={refs[r.key]}
         tab={id}
         book={r.book}
         startAt={r.at}
-        active={id === lead}
+        active={isLead}
         {shown}
         {split}
         clock={at === corner}
         {tabKey}
         onActivate={() => activate(id)}
         onTop={nearTop}
-        onShown={() => (r.up = true)}
+        onShown={() => isUp(r.key)}
         onBack={onLibrary}
       />
-      {#if !r.up}
+      {#if !r.up && !r.behind}
         {@const cover = coverUrl(r.book)}
         <!-- A large book takes a moment to open. -->
         <div class="opening" out:fade={{ duration: animDuration(200) }}>{#if cover}<img src={cover} alt="" />{/if}</div>
@@ -309,7 +335,7 @@
   .space { flex: 1; align-self: stretch; }
   .split { background: color-mix(in srgb, var(--fg) 9%, var(--bg)); }
   .pane { position: absolute; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--bg); }
-  .away { visibility: hidden; pointer-events: none; }
+  .away, .behind { visibility: hidden; pointer-events: none; }
   /* The one the bar is for. */
   .lead::after { content: ''; position: absolute; top: 0; left: 0; right: 0; z-index: 8; height: 2px; background: var(--accent); pointer-events: none; }
   .cell { position: absolute; overflow: hidden; pointer-events: none; }

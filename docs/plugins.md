@@ -68,6 +68,19 @@ one of the app's. A plugin has one frame, so it shows one of them at a time, wit
 A page can be in tabs as well, among the books (`openTab`; `tabs/pageTabs.svelte.ts`, `PageTab.svelte`). The frame is laid
 over the tab in use, or over one that is on screen; a second tab of the same plugin beside it waits until it is pressed.
 
+A page meant for the library can also be opened while reading, if books open in tabs: the app puts it in a tab beside the
+book, with an empty key.
+
+## Changing a book
+
+`api.library.replace` puts another file in a book's place (`library/changeFile.ts`). It needs `library:add`, and the app asks
+in its own dialog before a plugin changes a book for the first time since the app was started. The file the book came with
+is kept beside it, as for the app's own editor, and `api.library.restore` gives it back. Notes, bookmarks and the place in
+the book stay as they are.
+
+Where the book is open, `TabView.svelte` opens it again behind the reader on screen, at the same page, and puts it in front
+once that page is drawn, so nothing flashes. The cover is made anew, unless the reader picked one.
+
 ## Widgets
 
 A plugin says what is on its widget at the top of the library, and the app draws it (`WidgetCard.svelte`). A frame there

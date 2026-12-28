@@ -78,7 +78,7 @@
   })
 
   function keydown(e: KeyboardEvent) {
-    if (plugins.link) return
+    if (plugins.link || plugins.change) return
     if (e.key !== 'Escape') {
       // Under a page there is still the library or a book: its keys are not for now.
       if (page && !dialog && !plugins.palette && !/^F\d/.test(e.key)) (pluginKey(e), e.stopImmediatePropagation())
@@ -145,6 +145,18 @@
     danger={false}
     onConfirm={() => ((plugins.link = null), openLink(link.url))}
     onCancel={() => (plugins.link = null)}
+  />
+{/if}
+
+{#if plugins.change}
+  {@const { from, title, answer } = plugins.change}
+  <ConfirmDialog
+    title={t('plug.changeTitle', { title })}
+    message={t('plug.changeText', { name: from })}
+    confirmLabel={t('plug.change')}
+    danger={false}
+    onConfirm={() => answer(true)}
+    onCancel={() => answer(false)}
   />
 {/if}
 

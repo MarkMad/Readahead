@@ -590,6 +590,8 @@ function run({ manifest, granted, app, settings, look, code }, port) {
       remove: (id) => call('library.remove', id),
       file: (id) => call('library.file', id),
       add: (name, bytes) => call('library.add', name, bytes),
+      replace: (id, bytes) => call('library.replace', id, bytes),
+      restore: (id) => call('library.restore', id),
     },
     highlights: {
       list: (bookId) => call('highlights.list', bookId),
