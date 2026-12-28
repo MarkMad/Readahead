@@ -45,7 +45,7 @@ abstract class StatsWidget : AppWidgetProvider() {
     val options = manager.getAppWidgetOptions(id)
     val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 250
     val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 110
-    val views = if (days.isEmpty) RemoteViews(context.packageName, R.layout.widget_empty) else views(context, days, width, height)
+    val views = if (days.isEmpty) Widgets.nothing(context, id) else views(context, days, width, height)
     val intent = Intent(context, MainActivity::class.java).setAction(if (days.isEmpty) Asks.ADD_BOOKS else Asks.STATS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     views.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
     manager.updateAppWidget(id, views)
