@@ -19,7 +19,8 @@ each with a list.
   book at once. Readahead asks first and keeps the original file.
 - Check a folder for new books: a folder you imported stays in the Add menu, and one press finds what was added to it since.
 - Pages that curl like paper as you turn them, and follow your finger: choose Page curl under Animation in Settings.
-- Plugins can have a widget on an Android phone's home screen: add From a plugin in the phone's list of widgets.
+- On an Android phone's home screen, have any widget of Readahead's main page, or one from a plugin: pick A widget in the phone's
+  list of widgets, then the one you want.
 - On a computer, drag a box around books in the library to select them. Hold Ctrl to go on from what is selected already.
 
 ### Improved

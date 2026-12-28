@@ -22,9 +22,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * A home screen widget that a plugin draws with JavaScript. Android lets no page run in a widget, so the page asks how
- * large each one is (`placed`), has the plugin draw that, and sends the pictures (`show`; homeWidgets.ts). They are kept
- * in files, so the widget has them while the app is closed. Which plugin's it is, is picked in PluginWidgetPicker.
+ * A home screen widget of the reader's choice: one of those at the top of the library, or one that a plugin draws. Both
+ * are drawn with JavaScript. Android lets no page run in a widget, so the page asks how large each one is (`placed`),
+ * draws that, and sends the pictures (`show`; homeScreen.svelte.ts). They are kept in files, so the widget has them while
+ * the app is closed. Which one it is, is picked in PluginWidgetPicker.
  */
 class PluginWidget : AppWidgetProvider() {
   override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -59,7 +60,7 @@ object PluginWidgets {
   private fun picture(context: Context, id: Int, dark: Boolean) = File(File(context.filesDir, PREFS), "$id-${if (dark) "dark" else "light"}.png")
   private fun ids(context: Context) = AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, PluginWidget::class.java))
 
-  /** The plugins' widgets there are: [{key, name, from}]. */
+  /** The ones there are to pick from: [{key, name, from}]. */
   fun offered(context: Context): List<JSONObject> {
     val list = JSONArray(prefs(context).getString(OFFERED, null) ?: return emptyList())
     return (0 until list.length()).map { list.getJSONObject(it) }
@@ -166,7 +167,7 @@ object PluginWidgets {
   }
 }
 
-/** Opens when a "From a plugin" widget is placed, or tapped while it has none. */
+/** Opens when "A widget" is placed, or tapped while it has none. */
 class PluginWidgetPicker : WidgetPicker() {
   override val heading = R.string.plugin_widget_choose
   override val none = R.string.plugin_widget_none

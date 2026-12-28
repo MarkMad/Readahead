@@ -236,7 +236,7 @@
                 android:resource="@xml/book_widget_info" />
         </receiver>
 
-        <!-- A widget that a plugin draws (PluginWidget.kt). -->
+        <!-- A widget of the library's page, or one that a plugin draws (PluginWidget.kt). -->
         <receiver
             android:name=".PluginWidget"
             android:exported="false"
