@@ -400,12 +400,18 @@
     await refresh()
   }
 
-  /** A book dragged onto a folder (or onto a step of the path above it). */
-  async function dropOnFolder(id: string, folder: string | null) {
-    const book = books.find((b) => b.id === id)
-    if (!book || book.folderId === folder) return
-    await organise(setBookFolder(id, folder))
-    say(t('home.moved', { title: book.title, where: placeName(folders.find((f) => f.id === folder)) }))
+  /** The books dragged with one: all that are picked, if it is. */
+  const draggedWith = (id: string) => (isSelected(id) ? [id, ...picked.map((b) => b.id).filter((x) => x !== id)] : [id])
+  const booksOf = (ids: string[]) => ids.flatMap((id) => books.find((b) => b.id === id) ?? [])
+
+  /** Books dragged onto a folder (or onto a step of the path above it). */
+  async function dropOnFolder(ids: string[], folder: string | null) {
+    const going = booksOf(ids).filter((b) => b.folderId !== folder)
+    if (!going.length) return
+    await organise(Promise.all(going.map((b) => setBookFolder(b.id, folder))))
+    if (ids.length > 1) clearSelection()
+    const where = placeName(folders.find((f) => f.id === folder))
+    say(going.length > 1 ? t('home.movedMany', { books: t('lib.books', { n: going.length }), where }) : t('home.moved', { title: going[0]!.title, where }))
   }
 
   /** Whether a folder can go into another (or to the top level) with the folders in it, as they only go so deep. */
@@ -426,8 +432,8 @@
     say(t('home.moved', { title: folder.name, where: placeName(folders.find((f) => f.id === into)) }))
   }
 
-  /** A book dragged onto another: ask what to call the folder that will hold both. */
-  function dropOnBook(id: string, other: string) {
+  /** Books dragged onto another: ask what to call the folder that will hold them all. */
+  function dropOnBook(ids: string[], other: string) {
     const target = books.find((b) => b.id === other)
     if (!target) return
     const parent = target.folderId
@@ -435,7 +441,7 @@
     const taken = new Set(childFolders(folders, parent).map((f) => f.name.toLowerCase()))
     let name = t('home.folder')
     for (let n = 2; taken.has(name.toLowerCase()); n++) name = t('home.folderN', { n })
-    dialog = { kind: 'group', books: [other, id], parent, name }
+    dialog = { kind: 'group', books: [other, ...ids], parent, name }
   }
 
   async function group(name: string, ids: string[], parent: string | null) {
@@ -444,16 +450,25 @@
         for (const id of ids) await setBookFolder(id, folder.id)
       }),
     )
+    if (ids.some(isSelected)) clearSelection()
   }
 
-  function dropOnRead(id: string) {
-    const book = books.find((b) => b.id === id)
-    if (book) void markRead(book, !isFinished(book))
+  async function dropOnRead(ids: string[]) {
+    const dropped = booksOf(ids)
+    const read = !dropped.every(isFinished)
+    if (dropped.length === 1) return markRead(dropped[0]!, read)
+    const changed = dropped.filter((b) => isFinished(b) !== read)
+    for (const b of changed) await setRead(b, read)
+    clearSelection()
+    await refresh()
+    say(t(read ? 'home.areRead' : 'home.areUnread', { books: t('lib.books', { n: changed.length }) }))
+    syncNow()
   }
 
-  function dropOnBin(id: string) {
-    const book = books.find((b) => b.id === id)
-    if (book) remove(book)
+  function dropOnBin(ids: string[]) {
+    const dropped = booksOf(ids)
+    if (dropped.length > 1) dialog = { kind: 'removeMany', books: dropped }
+    else if (dropped[0]) remove(dropped[0])
   }
 
   async function flattenFolder(folder: Folder) {
@@ -745,10 +760,12 @@
     }
   }
 
+  // Unread: a mark only for a book read to the end, which would count as read without one. Otherwise no mark, so
+  // reaching the end later makes it read.
+  const setRead = (book: Book, read: boolean) => setBookRead(book.id, read ? true : book.progress >= 0.995 ? false : null)
+
   async function markRead(book: Book, read: boolean) {
-    // Unread: a mark only for a book read to the end, which would count as read without one. Otherwise no mark, so
-    // reaching the end later makes it read.
-    await setBookRead(book.id, read ? true : book.progress >= 0.995 ? false : null)
+    await setRead(book, read)
     await refresh()
     say(read ? t('home.isRead', { title: book.title }) : t('home.isUnread', { title: book.title }))
     syncNow()
@@ -1005,10 +1022,11 @@
 </div>
 
 {#if page === 'library'}<BookDrag
+    together={draggedWith}
     onFolder={dropOnFolder}
     onBook={dropOnBook}
     onRemove={dropOnBin}
-    isRead={(id) => books.some((b) => b.id === id && isFinished(b))}
+    isRead={(ids) => booksOf(ids).every(isFinished)}
     onRead={dropOnRead}
     onFolderInto={dropFolderOn}
     {folderFits}
