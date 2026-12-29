@@ -28,7 +28,9 @@
     const here = arranging ? every.filter((w) => isShown(w.key)).map((w) => ({ ...w, view: viewOf(w, books) })) : homeWidgets(books)
     return order ? here.sort((a, b) => order!.indexOf(a.key) - order!.indexOf(b.key)) : here
   })
-  const others = $derived(arranging ? every.filter((w) => !isShown(w.key)) : [])
+  const others = $derived(every.filter((w) => !isShown(w.key)))
+  /** The menu of the room around the widgets. */
+  const ROOM_MENU = 'widgets'
   const keys = $derived(cards.map((c) => c.key))
   onMount(redrawWidgets)
 
@@ -38,6 +40,12 @@
       showWidget(key, true)
       orderWidgets(last)
     }).then(() => grid?.scrollTo({ left: grid.scrollWidth, behavior: 'smooth' })) // on a phone, at the end of the row
+  }
+  /** From the menu: arranging begins too, where the new one is put in its place, and shows even with nothing on it yet. */
+  async function addFromMenu(key: string) {
+    arranging = true
+    await tick() // `undo` is what was there before it
+    add(key)
   }
   /** Puts them back as they were when arranging began. */
   let undo = () => {}
@@ -310,7 +318,8 @@
 
 <svelte:window onpointermove={follow} onpointerup={() => letGo(true)} onpointercancel={() => letGo(false)} onkeydown={onEscape} />
 
-<div class="holder">
+<!-- svelte-ignore a11y_no_static_element_interactions (a widget's own menu, and the library's buttons, can arrange them too) -->
+<div class="holder" oncontextmenu={(e) => e.defaultPrevented || openMenuAtPointer(ROOM_MENU, e)}>
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events (it only stops the click at the end of a drag) -->
 <div
   class="widgets"
@@ -331,7 +340,7 @@
   {#each cards as { key, name, icon, view, app, added } (key)}
     {@const [w, h] = shownSize(key)}
     {@const at = spots[key]}
-    <div class="slot" class:slim={w <= LEAST_COLUMNS} style:--w={w} style:--h={h} style:--x={at && at[0] + 1} style:--y={at && at[1] + 1} class:stretched={drag?.size && drag.key === key} data-widget={key}>
+    <div class="slot" class:slim={w <= LEAST_COLUMNS} style:--w={w} style:--h={h} style:--x={at && at[0] + 1} style:--y={at && at[1] + 1} class:stretched={drag?.size && drag.key === key} data-widget={key} oncontextmenu={(e) => openMenuAtPointer(`widget:${key}`, e)}>
       {#if drag?.on && drag.key === key}<span class="ghost"></span>{/if}
       <!-- svelte-ignore a11y_no_static_element_interactions (arranging has buttons for it) -->
       <div
@@ -343,7 +352,6 @@
         inert={arranging}
         onpointerdown={(e) => hold(e, key)}
         ondragstart={(e) => e.preventDefault()}
-        oncontextmenu={(e) => openMenuAtPointer(`widget:${key}`, e)}
       >
         {#if view}
           <WidgetCard
@@ -385,6 +393,15 @@
 <!-- Below the cards, whose grips and corners take the finger, there is room to swipe the row along: the row's own, under this. -->
 {#if isMobile && arranging && cards.length > 1}
   <div class="rail" aria-hidden="true" transition:fold>{#each cards as { key }, i (key)}<i class:on={i === at}></i>{/each}</div>
+{/if}
+{#if bookMenu.id === ROOM_MENU}
+  <Menu>
+    {#each others as w (w.key)}
+      <button role="menuitem" title={w.note} aria-label="{t('arrange.add')}: {w.name}" onclick={menuAction(() => addFromMenu(w.key))}><Icon name={w.icon} /> <span>{w.name}</span><Icon name="plus" /></button>
+    {/each}
+    {#if others.length}<hr />{/if}
+    <button role="menuitem" onclick={menuAction(() => (arranging = !arranging))}><Icon name="widgets" /> <span>{t(arranging ? 'arrange.stop' : 'arrange.title')}</span></button>
+  </Menu>
 {/if}
 </div>
 
