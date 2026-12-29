@@ -40,6 +40,7 @@ each with a list.
 
 ### Fixed
 
+- On a phone, the red button that confirms a deletion shows its words again.
 - PDFs open again on computers and phones whose web engine is not the newest, as on some Windows 10 computers. They showed
   "toHex is not a function" instead.
 - Reading aloud no longer stops in the middle of a sentence where the book's file happens to have a line break.

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from '../i18n'
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { toBody } from './motion'
 
   let {
@@ -11,6 +11,7 @@
     altLabel,
     altDanger,
     row = false,
+    wait = 0,
     onAlt,
     onConfirm,
     onCancel,
@@ -26,6 +27,8 @@
     altDanger?: boolean
     /** Keep three buttons on one horizontal row (e.g. Leave … Cancel / Save), matching native OS dialogs. */
     row?: boolean
+    /** So many seconds pass before it can be confirmed, to have the message read. The button counts them. */
+    wait?: number
     onAlt?: () => void
     onConfirm: () => void
     onCancel: () => void
@@ -37,6 +40,17 @@
 
   // Focus starts on Cancel, so a stray Enter never deletes anything.
   onMount(() => cancelButton?.focus())
+
+  let left = $state(untrack(() => wait))
+  onMount(() => {
+    if (!left) return
+    const end = performance.now() + left * 1000
+    const clock = setInterval(() => {
+      left = Math.max(0, Math.ceil((end - performance.now()) / 1000))
+      if (!left) clearInterval(clock)
+    }, 200)
+    return () => clearInterval(clock)
+  })
 
   function keydown(e: KeyboardEvent) {
     if (e.key === 'Escape') {
@@ -61,7 +75,7 @@
         <button class="cancel" bind:this={cancelButton} onclick={onCancel}>{t('ui.cancel')}</button>
         {#if altLabel}<button class="alt" class:danger={isAltDanger} onclick={onAlt}>{altLabel}</button>{/if}
       {/if}
-      <button class="confirm" class:danger onclick={onConfirm}>{confirmLabel}</button>
+      <button class="confirm" class:danger disabled={left > 0} onclick={onConfirm}>{confirmLabel}{#if left}{" "}<span class="left">({left})</span>{/if}</button>
     </div>
   </div>
 </div>
@@ -98,7 +112,9 @@
   .alt.danger:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 18%, transparent); }
   .confirm { font-weight: 600; color: #fff; background: var(--accent); }
   .confirm.danger { background: var(--danger); }
-  :global(html:not(.mobile)) .confirm:hover { color: #fff; background: var(--accent); filter: brightness(1.08); }
+  .confirm:disabled { opacity: 0.45; cursor: default; }
+  .left { font-variant-numeric: tabular-nums; }
+  :global(html:not(.mobile)) .confirm:hover:not(:disabled) { color: #fff; background: var(--accent); filter: brightness(1.08); }
   :global(html:not(.mobile)) .confirm.danger:hover { background: var(--danger); }
 
   /* A phone's own dialogs: round, the title large, and the choices plain coloured words at the bottom right, never
@@ -119,8 +135,8 @@
     color: var(--accent); font-size: 0.95rem; font-weight: 600; filter: none;
   }
   :global(html.mobile) .cancel { color: var(--muted); }
-  :global(html.mobile) .confirm.danger, :global(html.mobile) .alt.danger { color: var(--danger); }
-  :global(html.mobile) button:active { background: color-mix(in srgb, currentColor 14%, transparent); }
+  :global(html.mobile) .confirm.danger, :global(html.mobile) .alt.danger { color: var(--danger); background: none; }
+  :global(html.mobile) .buttons button:active:not(:disabled) { background: color-mix(in srgb, currentColor 14%, transparent); }
 
   @keyframes fade { from { opacity: 0; } }
   @keyframes pop { from { opacity: 0; transform: scale(0.96); } }
