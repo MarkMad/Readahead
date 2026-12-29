@@ -38,6 +38,8 @@ each with a list.
 
 ### Fixed
 
+- PDFs open again on computers and phones whose web engine is not the newest, as on some Windows 10 computers. They showed
+  "toHex is not a function" instead.
 - Reading aloud no longer stops in the middle of a sentence where the book's file happens to have a line break.
 - On Android, reading aloud with the screen off goes on to the next chapter, where it used to stop at the end of one.
 - A long footnote at the foot of a page scrolls under your finger. Before, it could not be read to its end on a phone.

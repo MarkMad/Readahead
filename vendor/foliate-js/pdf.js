@@ -2,6 +2,8 @@
 // vite.config.ts) instead of a path relative to this file, which a bundled build loses.
 const pdfjsPath = path => new URL(`/pdfjs/${path}`, location.origin).toString()
 
+// Readahead patch: pdf.js's "legacy" build (pdfjs-dist/legacy/build), which brings the newest functions along. The other
+// one opens no PDF in a webview that is some months old, as on Windows 10 ("toHex is not a function").
 import './vendor/pdfjs/pdf.mjs'
 const pdfjsLib = globalThis.pdfjsLib
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsPath('pdf.worker.mjs')
