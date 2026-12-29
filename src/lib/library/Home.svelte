@@ -313,9 +313,9 @@
     const opening = to.length > from.length
     const [outer, inner] = opening ? [from, to] : [to, from]
     const tile = outer.every((f, i) => inner[i] === f) ? inner[outer.length] : undefined
-    // A search lists books only, with no tiles.
-    if (!tile || !folderTiles || search.text.trim()) return go()
-    zoomFolder(tile, tileBooks(books, folders, tile, sort, pins.ids).map((b) => b.id), opening, go)
+    // A search lists books only, with no folders.
+    if (!tile || search.text.trim()) return go()
+    zoomFolder(tile, folderTiles ? tileBooks(books, folders, tile, sort, pins.ids).map((b) => b.id) : [], opening, go)
   }
   onMount(() => {
     const plain = folderUp.go
