@@ -1,5 +1,6 @@
 // What every command works with: the database, the files, and the links the page loads covers from.
 
+import type { Database, Sqlite3Static } from '@sqlite.org/sqlite-wasm'
 import type { Blobs } from './blobs'
 import type { Db } from './db'
 
@@ -7,6 +8,9 @@ export interface Ctx {
   db: Db
   blobs: Blobs
   covers: Covers
+  /** SQLite itself and the database as it knows it, for what works on a whole one (backup.ts). */
+  sqlite3: Sqlite3Static
+  raw: Database
 }
 
 /** What a command is given besides its arguments: a body of bytes (a cover, an edited book) and its headers. */

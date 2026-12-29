@@ -17,6 +17,7 @@ pub mod scan;
 
 pub(crate) use annotations::{clear_tombstone, record_tombstone};
 pub(crate) use format::{sniff_format, SUPPORTED};
+pub(crate) use schema::open_db;
 
 use crate::organize::{self, Tree};
 use format::{name_parts, safe_file_name, UNTITLED};
@@ -242,6 +243,14 @@ impl Library {
         })
     }
 
+    /// Every book, the last one read or added first.
+    pub(crate) fn all_books(&self, db: &Connection) -> rusqlite::Result<Vec<Book>> {
+        let mut stmt = db.prepare("SELECT * FROM books ORDER BY COALESCE(last_read_at, added_at) DESC")?;
+        let mut books = stmt.query_map([], |r| self.row_to_book(r))?.collect::<rusqlite::Result<Vec<_>>>()?;
+        organise(db, &mut books)?;
+        Ok(books)
+    }
+
     fn get(&self, db: &Connection, id: &str) -> rusqlite::Result<Option<Book>> {
         let mut book = db
             .query_row("SELECT * FROM books WHERE id = ?1", [id], |r| self.row_to_book(r))
@@ -464,16 +473,7 @@ pub async fn import_book_bytes(lib: State<'_, Library>, request: Request<'_>) ->
 #[tauri::command]
 pub async fn list_books(lib: State<'_, Library>) -> Result<Vec<Book>, String> {
     let db = lib.db()?;
-    let mut stmt = db
-        .prepare("SELECT * FROM books ORDER BY COALESCE(last_read_at, added_at) DESC")
-        .map_err(err)?;
-    let mut books = stmt
-        .query_map([], |r| lib.row_to_book(r))
-        .map_err(err)?
-        .collect::<rusqlite::Result<Vec<_>>>()
-        .map_err(err)?;
-    organise(&db, &mut books).map_err(err)?;
-    Ok(books)
+    lib.all_books(&db).map_err(err)
 }
 
 /// The book file's bytes, sent as a raw binary response.

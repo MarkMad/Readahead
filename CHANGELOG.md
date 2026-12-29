@@ -28,6 +28,8 @@ each with a list.
 - Drag one of several selected books and they all come along in a pile: into a folder, onto a book to make a folder of them,
   into the bin, or to mark them read.
 - When a book does not open, a button copies the error message, to send it to us.
+- Back up everything into one file and import it on any device: books, notes, places, statistics and settings in a zip, or all
+  but the books as an SQLite database. In Settings → Library.
 
 ### Improved
 

@@ -95,10 +95,18 @@ fn same(a: &Value, b: &Value) -> bool {
     a == b || a.as_f64().is_some_and(|x| b.as_f64() == Some(x))
 }
 
-/// Put the settings that came from the reader's other devices in the plugin's own, if it is here.
+/// Put the settings that came from the reader's other devices in the plugin's own, if it is here. And what it kept in one
+/// piece, if that waits for it since a backup was taken in (backup/merge.sql) and it has nothing of the kind yet.
 pub(crate) fn take_settings(db: &Connection, plugin: &str) -> Result<(), String> {
     let theirs = list(db, plugin, SETTING)?;
     let Ok(row) = row(db, plugin) else { return Ok(()) };
+    let waiting = format!("backup.plugin.{plugin}");
+    db.execute(
+        "UPDATE plugins SET data = m.value FROM meta m WHERE plugins.id = ?1 AND plugins.data = 'null' AND m.key = ?2",
+        [plugin, &waiting],
+    )
+    .map_err(err)?;
+    db.execute("DELETE FROM meta WHERE key = ?1", [waiting]).map_err(err)?;
     if theirs.is_empty() {
         return Ok(());
     }

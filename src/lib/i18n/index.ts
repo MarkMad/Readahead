@@ -51,11 +51,16 @@ const REOPEN = 'readahead.reopen-settings'
 export function setLang(next: Lang | null) {
   if (next) localStorage.setItem(STORE, next)
   else localStorage.removeItem(STORE)
+  restart()
+}
+
+/** Start the app again, on the Settings page. */
+export function restart() {
   sessionStorage.setItem(REOPEN, '1')
   location.reload()
 }
 
-/** Whether the app has just started again for a new language, so it opens Settings again. Asked once. */
+/** Whether the app has just started again from Settings (`restart`), so it opens Settings again. Asked once. */
 export function reopenSettings(): boolean {
   const again = sessionStorage.getItem(REOPEN) === '1'
   sessionStorage.removeItem(REOPEN)

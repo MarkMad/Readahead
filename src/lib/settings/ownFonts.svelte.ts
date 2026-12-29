@@ -100,6 +100,27 @@ export async function addFonts(picked: File[]): Promise<string[]> {
   return bad
 }
 
+const PACKED = 'font:'
+const asDataUrl = (file: Blob) =>
+  new Promise<string>((yes, no) => {
+    const reader = new FileReader()
+    reader.onload = () => yes(String(reader.result))
+    reader.onerror = () => no(reader.error)
+    reader.readAsDataURL(file)
+  })
+
+/** The font files as text, for a backup (backup.ts): `font:` and what it is called, with its bytes in base64. */
+export async function packFonts(): Promise<Record<string, string>> {
+  const kept: Kept[] = await done((await files('readonly')).getAll())
+  return Object.fromEntries(await Promise.all(kept.map(async (k) => [`${PACKED}${k.id}`, (await asDataUrl(k.file)).split(',')[1] ?? ''])))
+}
+
+/** Add the fonts of a backup, as if they were picked again. */
+export async function unpackFonts(packed: Record<string, string>) {
+  const picked = Object.entries(packed).filter(([key]) => key.startsWith(PACKED))
+  if (picked.length) await addFonts(picked.map(([key, bytes]) => new File([Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0))], `${key.slice(PACKED.length).split('|')[0]}.ttf`)))
+}
+
 export async function removeFont(id: FontName) {
   if (settings.font === id) updateSettings({ font: 'book' })
   const family = own.fonts.find((f) => f.id === id)?.label

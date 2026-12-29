@@ -1,6 +1,7 @@
 // Every command the library has, as the worker runs them.
 
 import type { Ctx, Handler } from './context'
+import backup from './backup'
 import catalogs from './catalogs'
 import characters from './characters'
 import library from './library'
@@ -18,7 +19,7 @@ export interface StorageInfo {
 }
 
 export function handlers(info: StorageInfo): Record<string, Handler> {
-  return { ...library, ...organize, ...catalogs, ...characters, ...plugins, ...stats, ...sync, storage_info: () => info }
+  return { ...library, ...organize, ...catalogs, ...characters, ...plugins, ...stats, ...sync, ...backup, storage_info: () => info }
 }
 
 export type { Ctx }

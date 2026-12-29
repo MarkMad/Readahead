@@ -2,6 +2,7 @@
 mod app_icon;
 mod articles;
 mod awake;
+mod backup;
 mod bars;
 #[cfg(desktop)]
 mod book_window;
@@ -131,6 +132,8 @@ pub fn run() {
             export::export_text,
             export::export_sound,
             export::export_book,
+            backup::export_backup,
+            backup::import_backup,
             export::export_pdf,
             #[cfg(desktop)]
             book_window::open_book_window,

@@ -95,7 +95,7 @@ async function open(): Promise<{ ctx: Ctx; info: StorageInfo }> {
   migrate(db)
   mark('tables')
   console.info(`[readahead] library open in ${Math.round(performance.now() - began)} ms: ${marks.map(([n, ms]) => `${n} ${ms}`).join(', ')}`)
-  return { ctx: { db, blobs, covers: new Covers(blobs) }, info }
+  return { ctx: { db, blobs, covers: new Covers(blobs), sqlite3, raw }, info }
 }
 
 const opened = open()

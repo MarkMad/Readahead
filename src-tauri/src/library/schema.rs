@@ -156,7 +156,7 @@ fn add_column(db: &Connection, table: &str, column: &str, definition: &str) {
     }
 }
 
-pub(super) fn open_db(path: &Path) -> Result<Connection, Box<dyn std::error::Error>> {
+pub(crate) fn open_db(path: &Path) -> Result<Connection, Box<dyn std::error::Error>> {
     let db = Connection::open(path)?;
     db.execute_batch("PRAGMA journal_mode = WAL;")?;
     db.execute_batch(SCHEMA)?;

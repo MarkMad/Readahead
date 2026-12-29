@@ -90,10 +90,10 @@ function formatOf(c: Ctx, id: string): string {
   return row.format
 }
 
-const bookFile = (id: string, format: string) => `${id}.${format}`
-const originalFile = (id: string, format: string) => `${id}.original.${format}`
+export const bookFile = (id: string, format: string) => `${id}.${format}`
+export const originalFile = (id: string, format: string) => `${id}.original.${format}`
 const versionIndex = (id: string) => `${id}.versions.json`
-const versionFile = (id: string, versionId: string, format: string) => `${id}.ver.${versionId}.${format}`
+export const versionFile = (id: string, versionId: string, format: string) => `${id}.ver.${versionId}.${format}`
 
 interface BookVersion {
   id: string
@@ -106,7 +106,7 @@ let versionSeq = 0
 const enc = new TextEncoder()
 const dec = new TextDecoder()
 
-async function readVersionList(c: Ctx, id: string): Promise<BookVersion[]> {
+export async function readVersionList(c: Ctx, id: string): Promise<BookVersion[]> {
   const bytes = await c.blobs.read('books', versionIndex(id))
   if (!bytes) return []
   try {
@@ -116,7 +116,7 @@ async function readVersionList(c: Ctx, id: string): Promise<BookVersion[]> {
   }
 }
 
-async function writeVersionList(c: Ctx, id: string, list: BookVersion[]) {
+export async function writeVersionList(c: Ctx, id: string, list: BookVersion[]) {
   if (!list.length) await c.blobs.remove('books', versionIndex(id)).catch(() => {})
   else await c.blobs.write('books', versionIndex(id), enc.encode(JSON.stringify(list)))
 }
