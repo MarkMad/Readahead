@@ -1243,6 +1243,8 @@ const en = {
   "tab.resize": "Change the sizes",
   "reader.backToLibrary": "Back to library",
   "reader.library": "Library",
+  "reader.copyError": "Copy the message",
+  "reader.errorCopied": "Copied",
   "reader.toc": "Table of contents",
   "reader.zoom": "Zoom",
   "reader.zoomOut": "Zoom out",

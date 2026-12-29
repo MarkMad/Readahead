@@ -24,6 +24,7 @@ each with a list.
 - Three more widgets for Android's home screen: Streak, Reading time and Heatmap.
 - In a PDF, small pictures of the pages stand on the progress line, the biggest where you are. Press one to go there.
 - On a computer, drag a box around books in the library to select them. Hold Ctrl to go on from what is selected already.
+- When a book does not open, a button copies the error message, to send it to us.
 
 ### Improved
 

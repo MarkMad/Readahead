@@ -1238,6 +1238,8 @@ const fr: Messages = {
   "tab.resize": "Changer les tailles",
   "reader.backToLibrary": "Retour à la bibliothèque",
   "reader.library": "Bibliothèque",
+  "reader.copyError": "Copier le message",
+  "reader.errorCopied": "Copié",
   "reader.toc": "Table des matières",
   "reader.zoom": "Zoom",
   "reader.zoomOut": "Zoom arrière",

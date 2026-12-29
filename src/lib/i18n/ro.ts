@@ -1238,6 +1238,8 @@ const ro: Messages = {
   "tab.resize": "Schimbă dimensiunile",
   "reader.backToLibrary": "Înapoi la bibliotecă",
   "reader.library": "Bibliotecă",
+  "reader.copyError": "Copiază mesajul",
+  "reader.errorCopied": "Copiat",
   "reader.toc": "Cuprins",
   "reader.zoom": "Zoom",
   "reader.zoomOut": "Micșorează",

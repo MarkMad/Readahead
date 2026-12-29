@@ -1239,6 +1239,8 @@ const es: Messages = {
   "tab.resize": "Cambiar los tamaños",
   "reader.backToLibrary": "Volver a la biblioteca",
   "reader.library": "Biblioteca",
+  "reader.copyError": "Copiar el mensaje",
+  "reader.errorCopied": "Copiado",
   "reader.toc": "Índice",
   "reader.zoom": "Zoom",
   "reader.zoomOut": "Alejar",

@@ -10,6 +10,7 @@
   import { ScreenPages, pageInfoFrom, scrolls } from './pageinfo'
   import { createReadingLeft } from './readingLeft.svelte'
   import { emptyLine } from './footerItems'
+  import BookError from './BookError.svelte'
   import PageFooter from './PageFooter.svelte'
   import PageHeader from './PageHeader.svelte'
   import { onText, sleep, toWindowPoint } from './domGeom'
@@ -1693,7 +1694,7 @@
       onCollapse={() => (fnLayout.collapsed = true)}
     />
   {/if}
-  {#if error}<p class="error">{error}</p>{/if}
+  {#if error}<BookError {error} />{/if}
   {#if clockShown}<StatusClock />{/if}
 
   {#if tocOpen}
@@ -1989,7 +1990,6 @@
   .pull.ready { color: var(--accent); }
   .pull-tag { display: flex; transition: transform 0.15s; }
   .pull.ready .pull-tag { transform: scale(1.2); }
-  .error { position: absolute; top: 0.5rem; left: 1rem; right: 1rem; z-index: 5; margin: 0; color: var(--danger); }
   /* The read aloud player floats above the page numbers, and hides while the bottom bar is up. */
   .aloud-slot { position: absolute; left: 0; right: 0; bottom: calc(var(--footer-h) - 4px); z-index: 30; pointer-events: none; transition: opacity 160ms ease; }
   .aloud-slot.hidden { opacity: 0; }

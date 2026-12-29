@@ -1238,6 +1238,8 @@ const ru: Messages = {
   "tab.resize": "Изменить размеры",
   "reader.backToLibrary": "Назад в библиотеку",
   "reader.library": "Библиотека",
+  "reader.copyError": "Скопировать сообщение",
+  "reader.errorCopied": "Скопировано",
   "reader.toc": "Оглавление",
   "reader.zoom": "Масштаб",
   "reader.zoomOut": "Уменьшить",
