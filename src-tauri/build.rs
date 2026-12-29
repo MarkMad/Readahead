@@ -28,7 +28,17 @@ fn google_client() {
     println!("cargo:rustc-env={SECRET}={secret}");
 }
 
+/// New Android phones have memory pages of 16 KB, and Google Play asks for libraries that are laid out for them. The NDK
+/// does that by itself from r28 on. scripts/check-16kb.mjs looks at the outcome.
+fn android_pages() {
+    if env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "android") {
+        println!("cargo:rustc-link-arg=-Wl,-z,max-page-size=16384");
+        println!("cargo:rustc-link-arg=-Wl,-z,common-page-size=16384");
+    }
+}
+
 fn main() {
     google_client();
+    android_pages();
     tauri_build::build()
 }

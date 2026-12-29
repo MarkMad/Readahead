@@ -158,6 +158,7 @@ jobs:
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
           "$APKSIGNER" verify --print-certs "$APK_IN" | grep -E "Signer #1 certificate DN|Verifies" || true
           "$APKSIGNER" verify "$APK_IN"
+          node scripts/check-16kb.mjs "$APK_IN"
           OUT_APK="Readahead-${TAG}-android-arm64.apk"
           cp "$APK_IN" "$OUT_APK"
           rm -f "$RUNNER_TEMP/release.jks" src-tauri/gen/android/keystore.properties

@@ -201,6 +201,8 @@ That build differs from the APK on GitHub, as Play's rules ask:
 - It never looks for updates (`VITE_READAHEAD_STORE=play`): Play updates it.
 - It has no `USE_EXACT_ALARM` permission, which Play keeps for alarm and calendar apps. On Android 13 and later the
   reading reminder may then arrive late, by up to an hour.
+- Like the APK, its library is laid out for phones with memory pages of 16 KB (`src-tauri/build.rs`), without which Play
+  takes no updates from February 2027. `scripts/check-16kb.mjs` looks at every build, and stops one that is not.
 - It carries the native debug symbols, so crashes in the Play Console show function names. People don't download them.
 
 Reading aloud with the screen off uses a foreground service of the type **media playback** (`Player.kt`), which Play
