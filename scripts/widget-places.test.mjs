@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { layOut, moveTo, readingOrder, settle, settleBeside, settleNear } from '../src/lib/library/widgetPlaces.ts'
+import { layOut, moveTo, pushIn, readingOrder, settle, settleBeside, settleNear } from '../src/lib/library/widgetPlaces.ts'
 
 const usual = (...keys) => Object.fromEntries(keys.map((k) => [k, [4, 1]]))
 /** No two in one place, and none past the edge. */
@@ -87,6 +87,21 @@ test('closed up, one is dragged to another line or place', () => {
   assert.deepEqual(settleBeside('a', [1, 0], row, sizes, 16), { a: [4, 0], b: [0, 0], c: [8, 0] })
   assert.deepEqual(settleBeside('c', [0, 1], row, sizes, 16), { a: [0, 0], b: [4, 0], c: [0, 1] })
   assert.equal(settleBeside('c', [1, 0], row, sizes, 16), null)
+})
+
+test('closed up, one goes in between two others, which move along', () => {
+  // As the user's were: `next` alone on the second line, and just enough room for it on the first.
+  const sizes = { quote: [3, 1], reading: [3, 1], streak: [3, 1], year: [5, 1], today: [4, 1], next: [2, 1] }
+  const was = { quote: [0, 0], reading: [3, 0], streak: [6, 0], year: [9, 0], today: [14, 0], next: [0, 1] }
+  const now = settleNear('next', [9, 0], was, sizes, 20)
+  assert.deepEqual(now, { quote: [0, 0], reading: [3, 0], streak: [6, 0], next: [9, 0], year: [11, 0], today: [16, 0] })
+  assert.deepEqual(settleNear('next', [0, 0], was, sizes, 20), { next: [0, 0], quote: [2, 0], reading: [5, 0], streak: [8, 0], year: [11, 0], today: [16, 0] })
+  // And back down.
+  assert.deepEqual(settleNear('next', [9, 1], now, sizes, 20), was)
+  // With no room for all, the last one goes to the next line.
+  assert.deepEqual(settleNear('next', [9, 0], was, sizes, 18), { quote: [0, 0], reading: [3, 0], streak: [6, 0], next: [9, 0], year: [11, 0], today: [0, 1] })
+  // One that grows keeps the order too.
+  assert.deepEqual(pushIn('reading', [3, 0], was, { ...sizes, reading: [4, 1] }, 20), { quote: [0, 0], reading: [3, 0], streak: [7, 0], year: [10, 0], today: [15, 0], next: [0, 1] })
 })
 
 test('closed up, none is ever on another, and none can go further', () => {

@@ -85,9 +85,29 @@ export function settle(from: Spots, sizes: Sizes): Spots {
   return placed
 }
 
-/** Closed up with `key` as near to `to` as it can be, first of all in that row. Of two such, the one that moves the others less. */
+/** `key` put in at `at`: the ones there and after them move along to the right, and one the line has no room for any more
+ *  goes to a free place below. Null in the middle of another. */
+export function pushIn(key: string, at: Spot, from: Spots, sizes: Sizes, columns: number): Spots | null {
+  const size = sizes[key]!
+  const placed: Spots = { [key]: at }
+  const others = Object.keys(from).filter((k) => k !== key).sort((a, b) => from[a]![0] - from[b]![0] || from[a]![1] - from[b]![1])
+  if (others.some((k) => from[k]![0] < at[0] && meet(at, size, from[k]!, sizes[k]!))) return null
+  const left: string[] = []
+  for (const k of others) {
+    let [column, row] = from[k]!
+    while (column + sizes[k]![0] <= columns && !isFree([column, row], sizes[k]!, placed, sizes)) column++
+    if (column + sizes[k]![0] <= columns) placed[k] = [column, row]
+    else left.push(k)
+  }
+  for (const k of left) placed[k] = nearest([0, from[k]![1] + 1], sizes[k]!, placed, sizes, columns, bottom(placed, sizes))
+  return placed
+}
+
+/** Closed up with `key` as near to `to` as it can be, first of all in that row: between two others, or at the end of a line.
+ *  Of two such, the one that moves the others less. */
 export function settleNear(key: string, to: Spot, from: Spots, sizes: Sizes, columns: number): Spots {
-  const { [key]: _, ...others } = from
+  const { [key]: _, ...rest } = from
+  const others = settle(rest, sizes)
   const row = Math.min(Math.max(to[1], 0), bottom(others, sizes))
   const cost = (spots: Spots) => {
     const away = Math.abs(spots[key]![1] - row) * 100 + Math.abs(spots[key]![0] - to[0])
@@ -96,9 +116,13 @@ export function settleNear(key: string, to: Spot, from: Spots, sizes: Sizes, col
   }
   let best = settle(from, sizes)
   let least = cost(best)
+  // Where another begins or ends: from anywhere else it would slide there.
+  const edges = new Set([0, ...Object.entries(others).flatMap(([k, [column]]) => [column, column + sizes[k]![0]])])
   for (let r = 0; r <= bottom(others, sizes); r++)
-    for (let column = 0; column + sizes[key]![0] <= columns; column++) {
-      const next = settle(moveTo(key, [column, r], from, sizes, columns), sizes)
+    for (const column of edges) {
+      const put = column + sizes[key]![0] <= columns && pushIn(key, [column, r], others, sizes, columns)
+      if (!put) continue
+      const next = settle(put, sizes)
       const far = cost(next)
       if (far < least) [best, least] = [next, far]
     }
@@ -108,8 +132,8 @@ export function settleNear(key: string, to: Spot, from: Spots, sizes: Sizes, col
 /** Closed up with `key` one place further that way, or null if there is none. */
 export function settleBeside(key: string, [across, down]: Spot, from: Spots, sizes: Sizes, columns: number): Spots | null {
   const [column, row] = from[key]!
-  for (let n = 1; n < Math.max(columns, bottom(from, sizes) + 1); n++) {
-    const next = settle(moveTo(key, [column + across * n, row + down * n], from, sizes, columns), sizes)
+  for (let n = 1; n <= (down ? 1 : columns); n++) {
+    const next = settleNear(key, [column + across * n, row + down * n], from, sizes, columns)
     const [c, r] = next[key]!
     if (down ? (r - row) * down > 0 : r === row && (c - column) * across > 0) return next
   }

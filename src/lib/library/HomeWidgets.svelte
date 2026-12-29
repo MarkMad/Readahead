@@ -14,7 +14,7 @@
   import { settings, updateSettings } from '../settings/settings.svelte'
   import { bookDrag } from './bookDrag'
   import type { Book } from './library'
-  import { closeRows, layOut, moveTo, readingOrder, settle, settleBeside, settleNear, type Sizes, type Spot, type Spots } from './widgetPlaces'
+  import { closeRows, layOut, moveTo, pushIn, readingOrder, settle, settleBeside, settleNear, type Sizes, type Spot, type Spots } from './widgetPlaces'
 
   // The top of the library: the book that was last open, the app's other widgets, and what plugins put beside them.
   // They are dragged to any place in the grid (widgetPlaces.ts), and made larger or smaller by their corner; with a finger,
@@ -146,6 +146,8 @@
   const spots = $derived(trying ?? (packed ? settle(laidOut, sizesNow()) : laidOut))
   /** Where they were when one was taken hold of: each time it moves on, the others get their places back first. */
   let before: Spots = {}
+  /** `key` has another size: what it then covers moves aside, or along if they close up. */
+  const grown = (key: string, at: Spots, sizes: Sizes) => (packed && pushIn(key, at[key]!, at, sizes, columns)) || moveTo(key, at[key]!, at, sizes, columns)
   const tidy = (at: Spots, sizes: Sizes) => (packed ? settle : closeRows)(at, sizes)
   function keepPlaces(at: Spots) {
     placeWidgets(columns, at)
@@ -236,7 +238,7 @@
       const { key } = drag
       return rearrange(() => {
         drag!.size = size
-        if (!isMobile) trying = moveTo(key, before[key]!, before, { ...sizesNow(), [key]: size }, columns)
+        if (!isMobile) trying = grown(key, before, { ...sizesNow(), [key]: size })
       })
     }
     if (!isMobile) {
@@ -301,7 +303,7 @@
   const resize = (key: string, size: Size) =>
     rearrange(() => {
       const sizes = { ...sizesNow(), [key]: size }
-      if (!isMobile) keepPlaces(tidy(moveTo(key, spots[key]!, spots, sizes, columns), sizes))
+      if (!isMobile) keepPlaces(tidy(grown(key, spots, sizes), sizes))
       resizeWidget(key, size)
     })
   const held = (key: string) => !!drag?.on && !drag.size && drag.key === key
