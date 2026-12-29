@@ -61,6 +61,8 @@
   const cover = $derived(coverUrl(book))
   const pinned = $derived(isPinned(book.id))
   const pct = $derived(Math.round(book.progress * 100))
+  /** On a phone the list has the progress line under the words, where it can be seen, and not on the small cover. */
+  const lined = $derived(isMobile && layout === 'list')
   const status = $derived(
     isFinished(book) ? 'finished' : book.lastReadAt ? 'reading' : 'new',
   )
@@ -93,7 +95,7 @@
         <Icon name={sync.icon} size={layout === 'grid' ? 14 : 11} />
       </span>
     {/if}
-    {#if book.progress > 0}
+    {#if book.progress > 0 && !lined}
       <div class="bar"><div style="width: {Math.max(2, pct)}%"></div></div>
     {/if}
   </button>
@@ -101,6 +103,9 @@
   <div class="meta">
     <button class="title" onclick={click} onmousedown={noTextPick}>{book.title}</button>
     <div class="author">{book.author || t('card.unknownAuthor')}</div>
+    {#if lined && status === 'reading'}
+      <div class="line" aria-hidden="true"><div style="width: {pct && Math.max(2, pct)}%"></div></div>
+    {/if}
     <div class="row">
       <span class="status" class:done={status === 'finished'} class:new={status === 'new'}>
         {#if status === 'finished'}<Icon name="check" size={12} />{/if}
@@ -209,9 +214,20 @@
   .status.new { color: var(--accent); }
   .format { margin-left: auto; letter-spacing: 0.04em; font-size: 0.68rem; opacity: 0.8; }
 
+  .line { height: 4px; margin-top: 0.35rem; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--fg) 18%, transparent); }
+  .line div { height: 100%; border-radius: 2px; background: var(--accent); }
+
   .menu { position: relative; }
   .icon-btn { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: 7px; }
   .icon-btn:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
+  /* A phone makes every button at least 44px tall, which pulled the lines of the list apart: there they are as tall as their
+     words, and a finger still has more than it sees. */
+  /* The title's letters begin where the cover does, however many lines there are under them (tags make one more). */
+  :global(html.mobile) .card.list { align-items: flex-start; }
+  :global(html.mobile) .list .meta { margin-top: -4px; }
+  :global(html.mobile) .list .title { min-height: 0; padding: 0.5rem 0; margin: -0.5rem 0; line-height: 1.3; }
+  :global(html.mobile) .list .icon-btn { position: relative; min-height: 0; }
+  :global(html.mobile) .list .icon-btn::after { content: ''; position: absolute; inset: -9px; }
   /* One line of tags; the ones that do not fit are cut off (the tooltip has them all). */
   .tags { display: flex; gap: 0.25rem; overflow: hidden; margin-top: 0.1rem; }
   .tags span {
@@ -255,7 +271,7 @@
   .card.picked .tick { background: var(--accent); border-color: var(--accent); color: #fff; }
   /* A phone makes every button at least 44px tall, which stretched the tick into an oval. */
   :global(html.mobile) .tick { min-height: 0; width: 28px; height: 28px; }
-  :global(html.mobile) .list .tick { width: 22px; height: 22px; }
+  :global(html.mobile) .list .tick { top: calc(0.6rem + 39px); width: 22px; height: 22px; }
   /* Focused (a long press focuses the cover before its menu opens), the cover keeps its clear ring: the rule that hides
      a tap's focus ring took it away, and when focus left (a tap on Edit) it came back fading from the text colour. */
   .cover:focus { outline: 3px solid transparent; }

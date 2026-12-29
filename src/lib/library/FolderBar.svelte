@@ -221,4 +221,10 @@
   .tile .count { font-size: 0.75rem; }
   .tile .more { width: 26px; height: 26px; margin-left: auto; border-radius: 7px; }
   .tile .more :global(svg) { width: 20px; height: 20px; }
+  /* As close together as a book's lines in the list (BookCard.svelte). */
+  :global(html.mobile) .tiles.list .tile { align-items: flex-start; }
+  :global(html.mobile) .tiles.list .meta { margin-top: -4px; }
+  :global(html.mobile) .tiles.list .name { min-height: 0; padding: 0.5rem 0; margin: -0.5rem 0; line-height: 1.3; }
+  :global(html.mobile) .tiles.list .more { position: relative; width: 26px; height: 26px; min-height: 0; }
+  :global(html.mobile) .tiles.list .more::after { content: ''; position: absolute; inset: -9px; }
 </style>
