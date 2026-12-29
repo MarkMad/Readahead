@@ -8,7 +8,7 @@ use super::{
     },
     state::{merge, BookState, SyncState},
     store::{apply, local_books, read_local},
-    plugins, Provider,
+    plugins, stats, Provider,
 };
 use crate::library::{err, now, write_atomic, Library, Removal};
 use rusqlite::params;
@@ -46,7 +46,7 @@ pub(super) struct Outcome {
 pub(super) async fn run_all(lib: &Library, places: &[(String, &dyn Provider)]) -> Result<(SyncReport, Vec<Outcome>), String> {
     let snapshot = || {
         let db = lib.db()?;
-        Ok::<_, String>((read_local(&db)?, plugins::read_local(&db)?))
+        Ok::<_, String>((read_local(&db)?, plugins::read_local(&db)?, stats::read_local(&db)?))
     };
     let mut total = SyncReport { at: now(), ..Default::default() };
     let mut outcomes = vec![];
@@ -527,6 +527,12 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
 
     // 7. Plugins: a document of their own, which holds up nothing else.
     if let Err(e) = plugins::run(lib, provider).await {
+        problems.push(e);
+    }
+
+    // 8. Reading statistics: the same.
+    let left = |id: &str| merged.books.get(id).is_some_and(|b| b.has_left());
+    if let Err(e) = stats::run(lib, provider, &left).await {
         problems.push(e);
     }
 

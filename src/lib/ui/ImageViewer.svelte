@@ -5,11 +5,14 @@
   import Icon from './Icon.svelte'
   import { animDuration } from './motion'
   import { isMobile } from '../platform/platform'
-  import { savePicture, type Picture } from './picture'
+  import { onHold } from './hold'
+  import { bookMenu, closeBookMenu, openMenuAtPointer } from './menuState.svelte'
+  import PictureMenu, { PICTURE_MENU } from './PictureMenu.svelte'
+  import { canSharePicture, savePicture, sharePicture, type Picture } from './picture'
 
   // A picture (from a book, or its cover) over the whole window, to look at closely: a pinch, the mouse wheel, Ctrl and + or −, or a
   // double tap zooms it (around where it is pointed at); a drag moves it about once it is larger than the window. It
-  // can be saved. Escape, ✕, a tap beside it or (not zoomed) a swipe down closes it.
+  // can be saved, and on a phone, held for a menu that shares it too. Escape, ✕, a tap beside it or (not zoomed) a swipe down closes it.
   let { picture, name, onClose }: { picture: Picture; /** For the saved file. */ name: string; onClose: () => void } = $props()
 
   const MAX = 8
@@ -80,6 +83,7 @@
   }
 
   function down(e: PointerEvent) {
+    if (bookMenu.id) return // this tap only closes the menu
     if (e.button !== 0 || (e.target as Element).closest('.bar, .note')) return
     stage.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId, point(e))
@@ -134,11 +138,21 @@
     if (!(e.target as Element).closest('img')) setTimeout(() => lastTap && e.timeStamp === lastTap && onClose(), 300)
   }
 
+  /** Held: the finger no longer moves the picture. */
+  function hold(e: PointerEvent) {
+    pointers.clear()
+    start = null
+    live = false
+    pulled = 0
+    lastTap = 0
+    openMenuAtPointer(PICTURE_MENU, e)
+  }
+
   function key(e: KeyboardEvent) {
     // While it is open, keys are its own: the book under it does not turn a page.
     e.stopPropagation()
     const k = e.key
-    if (k === 'Escape') onClose()
+    if (k === 'Escape') bookMenu.id ? closeBookMenu() : onClose()
     else if (k === '+' || k === '=') zoomTo(scale * 1.5)
     else if (k === '-' || k === '_') zoomTo(scale / 1.5)
     else if (k === '0') place(1, { x: 0, y: 0 })
@@ -165,6 +179,15 @@
     } catch (e) {
       console.error(e)
       tell(`Couldn't save the picture: ${e}`)
+    }
+  }
+
+  async function share() {
+    try {
+      await sharePicture(picture.src, name)
+    } catch (e) {
+      console.error(e)
+      tell(t('quote.failed', { error: String(e) }))
     }
   }
 
@@ -207,6 +230,7 @@
 >
   <img
     bind:this={img}
+    {@attach isMobile && onHold(hold)}
     src={picture.src}
     alt={picture.alt}
     draggable="false"
@@ -227,6 +251,7 @@
     <button class="round" onclick={download} aria-label={t('ui.savePicture')} title={t('ui.savePicture')}><Icon name="download" size={19} /></button>
   </div>
 
+  <PictureMenu onSave={download} onShare={canSharePicture ? share : undefined} />
   {#if note}<p class="note" role="status" transition:fade={{ duration: time(160) }}>{note}</p>{/if}
 </div>
 

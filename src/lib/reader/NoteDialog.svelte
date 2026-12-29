@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '../i18n'
-  import { onMount, untrack } from 'svelte'
+  import { untrack } from 'svelte'
+  import NoteEditor from '../notes/NoteEditor.svelte'
   import Dialog from '../ui/Dialog.svelte'
 
   // Writing a note on a highlighted passage.
@@ -18,24 +19,27 @@
   } = $props()
 
   let note = $state(untrack(() => initial))
-  let input: HTMLTextAreaElement
-
-  onMount(() => {
-    input.focus({ preventScroll: true })
-    input.setSelectionRange(note.length, note.length)
-  })
 </script>
 
-<Dialog title={initial ? t('note.edit') : t('note.add')} compact width={420} onClose={onCancel} action={{ label: t('ui.save'), run: () => onSave(note) }}>
-  <p class="quote">{quote}</p>
-  <textarea class="filled" bind:this={input} bind:value={note} rows="5" maxlength="5000" placeholder={t('note.placeholder')} aria-label={t('note.label')}></textarea>
+<Dialog title={initial ? t('note.edit') : t('note.add')} compact width={560} onClose={onCancel} action={{ label: t('ui.save'), run: () => onSave(note) }}>
+  <blockquote class="quote">
+    <p><span class="words"><span class="mark" aria-hidden="true">”</span>{quote}</span></p>
+  </blockquote>
+  <NoteEditor bind:value={note} class="filled" label={t('note.label')} hint={t('note.placeholder')} />
 </Dialog>
 
 <style>
+  /* The passage as a quotation, its closing mark at the top right. */
   .quote {
-    margin: 0; padding-left: 0.6rem; border-left: 3px solid var(--accent); color: var(--muted); font-size: 0.84rem; line-height: 1.4;
+    flex-shrink: 0; margin: 0; padding: 0.5rem 0.7rem; border-radius: 7px; background: color-mix(in srgb, var(--fg) 5%, transparent);
+  }
+  .quote p {
+    margin: 0; color: var(--muted); font-size: 0.82rem; line-height: 1.45; overflow-wrap: anywhere;
     display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
   }
-  textarea { resize: vertical; line-height: 1.45; }
-  :global(html.mobile) .quote { font-size: 0.9rem; }
+  /* A block of its own inside the clamped box, where a float still floats: only the first line makes room for the mark,
+     and the lines under it run the whole width. */
+  .words { display: block; }
+  .mark { float: right; height: 0.9rem; margin-left: 0.6rem; font: 1.8rem/1 Georgia, 'Noto Serif', serif; user-select: none; }
+  :global(html.mobile) .quote p { font-size: 0.88rem; }
 </style>

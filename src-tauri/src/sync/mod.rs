@@ -19,12 +19,14 @@ pub mod layout;
 mod places;
 mod plugins;
 pub mod state;
+mod stats;
 mod store;
 mod webdav;
 
 use crate::library::{err, Library};
 use async_trait::async_trait;
-use config::{builtin_client, secret_clear, secret_set, CLIENT_SECRET, REFRESH_TOKEN};
+use config::{builtin_client, CLIENT_SECRET, REFRESH_TOKEN};
+pub(crate) use config::{meta_get, meta_set, secret_clear, secret_get, secret_set};
 pub use engine::SyncReport;
 use engine::{run_all, Outcome};
 use gdrive_oauth::random;
@@ -77,6 +79,8 @@ pub struct SyncStatus {
     gdrive_builtin: bool,
     /// Books deleted from this device only, which syncing therefore skips.
     excluded: i64,
+    /// Whether a book added here is synced from the start.
+    sync_new: bool,
 }
 
 #[tauri::command]
@@ -86,7 +90,14 @@ pub async fn sync_status(lib: State<'_, Library>) -> Result<SyncStatus, String> 
         places: places::load(&db)?,
         gdrive_builtin: builtin_client().is_some(),
         excluded: db.query_row("SELECT COUNT(*) FROM excluded", [], |r| r.get(0)).unwrap_or(0),
+        sync_new: meta_get(&db, "sync.new").as_deref() != Some("0"),
     })
+}
+
+/// Sync books added from now on, or leave them on this device until asked. Those here already stay as they are.
+#[tauri::command]
+pub async fn sync_set_new(lib: State<'_, Library>, on: bool) -> Result<(), String> {
+    meta_set(&*lib.db()?, "sync.new", (!on).then_some("0"))
 }
 
 /// Stop syncing with a place for now, or go on. Unlike disconnecting, the sign-in and the folder are kept.
@@ -238,7 +249,7 @@ pub async fn sync_now(lib: State<'_, Library>) -> Result<SyncReport, String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::{engine::run, *};
     use super::layout::{book_file_name, STATE_FILE};
     use crate::library::{now, Removal};
@@ -314,7 +325,7 @@ mod tests {
         }
     }
 
-    pub(super) fn device(name: &str) -> Library {
+    pub(crate) fn device(name: &str) -> Library {
         let root = std::env::temp_dir().join(format!("readahead-sync-test-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         Library::open(root).unwrap()
@@ -674,6 +685,23 @@ mod tests {
 
     fn set_enabled(lib: &Library, id: &str, on: bool) {
         lib.db.lock().unwrap().execute("UPDATE books SET sync_enabled = ?2 WHERE id = ?1", params![id, on]).unwrap();
+    }
+
+    #[test]
+    fn new_books_can_be_left_out_of_sync_until_asked() {
+        let (a, cloud) = (device("new-off"), Memory::default());
+        meta_set(&a.db.lock().unwrap(), "sync.new", Some("0")).unwrap();
+        a.add_book(b"a new book", "txt", "Mine").unwrap();
+        let mine = book_ids(&a).remove(0);
+        block_on(run(&a, &cloud)).unwrap();
+        assert!(cloud.areas.lock().unwrap().is_empty(), "nothing is uploaded");
+
+        // Asked for, it goes; and with the setting on again, the next one goes by itself.
+        a.start_sync(&mine).unwrap();
+        meta_set(&a.db.lock().unwrap(), "sync.new", None).unwrap();
+        a.add_book(b"another book", "txt", "Shared").unwrap();
+        block_on(run(&a, &cloud)).unwrap();
+        assert_eq!(cloud.area_names(Area::Books).len(), 2);
     }
 
     fn synced_at(lib: &Library, id: &str) -> Option<i64> {

@@ -71,5 +71,30 @@ const locales: Record<Lang, string> = { en: 'en_US', ru: 'ru_RU', ro: 'ro_RO', f
   <footer class="foot">
     <p set:html={footer ?? t.footer} />
   </footer>
+  <script>
+    // Questions and version notes slide open and shut. (CSS alone can't animate this in every browser.)
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      for (const details of document.querySelectorAll<HTMLDetailsElement>('.faq details, .versions details')) {
+        const summary = details.querySelector('summary')!
+        let running: Animation | undefined
+        summary.addEventListener('click', (e) => {
+          e.preventDefault()
+          const from = details.offsetHeight // as it is now, halfway or not
+          running?.cancel()
+          const opening = !details.open || details.classList.contains('closing')
+          details.classList.toggle('closing', !opening)
+          details.open = true
+          const to = opening ? details.offsetHeight : summary.offsetHeight + details.offsetHeight - details.clientHeight
+          details.style.overflow = 'hidden'
+          running = details.animate({ height: [`${from}px`, `${to}px`] }, { duration: 260, easing: 'cubic-bezier(0.3, 0.7, 0.3, 1)' })
+          running.onfinish = () => {
+            details.open = opening
+            details.classList.remove('closing')
+            details.style.overflow = ''
+          }
+        })
+      }
+    }
+  </script>
 </body>
 </html>

@@ -1,0 +1,14 @@
+---
+import ToolWorkspace from '../../../components/ToolWorkspace.astro'
+import { langPaths, type Lang } from '../../../lib/site'
+
+export const getStaticPaths = langPaths
+const lang = Astro.params.lang as Lang
+---
+<ToolWorkspace
+  lang={lang}
+  pagePath="tools/translate-epub"
+  pluginId="BookTranslator"
+  accept=".epub,.fb2,.fbz,.txt,.md,.markdown,application/epub+zip"
+  acceptExtensions={['epub', 'fb2', 'fbz', 'txt', 'md', 'markdown']}
+/>

@@ -37,4 +37,5 @@
   }
   /* Two thirds of a phone: the page left beside it is where a tap closes it. */
   :global(html.mobile) .panel { width: min(max(67%, 260px), 440px); }
+  :global(html.full) .panel { box-sizing: border-box; padding-bottom: var(--bar-bottom); }
 </style>

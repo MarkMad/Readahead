@@ -81,6 +81,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
   const commands = new Map()
   const actions = new Map()
   const bookActions = new Map()
+  const sources = new Map()
   const panels = new Map()
   const pages = new Map()
   const libraryViews = new Map()
@@ -160,6 +161,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     command: (id) => commands.get(id)?.(),
     action: (id, selection) => actions.get(id)?.(selection),
     bookAction: (id, book) => bookActions.get(id)?.(book),
+    source: (id) => sources.get(id)?.(),
     event: (name, detail) => Promise.all([...(listeners.get(name) ?? [])].map((f) => guarded(() => f(detail)))),
     look: applyLook,
     settings(next) {
@@ -184,7 +186,8 @@ function run({ manifest, granted, app, settings, look, code }, port) {
       if (changed.length) for (const f of itemListeners) guarded(() => f(changed))
     },
     openPanel: (id) => show(panels.get(id), 'ra-panel'),
-    openPage: (id, given) => show(pages.get(id), 'ra-page', given),
+    /** `tab`: it is in a tab, with this key. */
+    openPage: (id, given, tab) => show(pages.get(id), 'ra-page', given, tab == null ? {} : { tab }),
     async openLibraryView(id) {
       await asked.closeLibraryView()
       const view = libraryViews.get(id)
@@ -257,7 +260,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
   const makeWay = () => library?.el.toggleAttribute('hidden', !!(shown || dialog))
 
   /** Fill the frame with a panel or a page: one at a time. */
-  async function show(view, look, given) {
+  async function show(view, look, given, where) {
     if (!view) return
     await asked.closeView()
     const el = document.createElement('div')
@@ -265,7 +268,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     document.body.append(el)
     shown = { view, el }
     makeWay()
-    await view.open(el, given)
+    await view.open(el, given, where)
     takeFocus()
   }
 
@@ -344,6 +347,8 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     if (e.key.toLowerCase() === 'p' && e.ctrlKey) e.preventDefault() // not the system's print dialog
   })
 
+  addEventListener('pointerdown', () => port.postMessage({ press: true }), true)
+
   // ---- The API
 
   const EVENTS = {
@@ -355,6 +360,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     highlights: 'highlights:read',
     bookmarks: 'bookmarks:read',
     characters: 'characters:read',
+    stats: 'stats:read',
   }
 
   /** Keep `value` to be called back, tell the app about it, and give back a way to take it off again. */
@@ -507,6 +513,7 @@ function run({ manifest, granted, app, settings, look, code }, port) {
     addCommand: ({ id, name, icon, hotkey, where, run }) => add('command', commands, id, fn(run, 'run'), { name, icon, hotkey, where }),
     addSelectionAction: ({ id, name, icon, run }) => add('action', actions, id, fn(run, 'run'), { name, icon }),
     addBookAction: ({ id, name, icon, formats, run }) => add('bookAction', bookActions, id, fn(run, 'run'), { name, icon, formats }),
+    addSource: ({ id, name, about, icon, run }) => add('source', sources, id, fn(run, 'run'), { name, about, icon }),
     addPanel: ({ id, name, icon, open, close }) => ({
       ...add('panel', panels, id, { open: fn(open, 'open'), close }, { name, icon }),
       show: () => call('panel.show', id),
@@ -516,6 +523,9 @@ function run({ manifest, granted, app, settings, look, code }, port) {
       ...add('page', pages, id, { open: fn(open, 'open'), close }, { name, icon, where }),
       show: (given) => call('page.show', id, given ?? null),
       hide: () => call('page.hide', id),
+      openTab: (tab) => call('page.openTab', id, tab),
+      renameTab: (key, title) => call('page.renameTab', id, key, title),
+      closeTab: (key) => call('page.closeTab', id, key),
     }),
     addLibraryView: ({ id, name, icon, open, close }) => add('libraryView', libraryViews, id, { open: fn(open, 'open'), close }, { name, icon }),
     addWidget: ({ id, name, icon, render }) => ({
@@ -580,6 +590,8 @@ function run({ manifest, granted, app, settings, look, code }, port) {
       remove: (id) => call('library.remove', id),
       file: (id) => call('library.file', id),
       add: (name, bytes) => call('library.add', name, bytes),
+      replace: (id, bytes) => call('library.replace', id, bytes),
+      restore: (id) => call('library.restore', id),
     },
     highlights: {
       list: (bookId) => call('highlights.list', bookId),
@@ -595,6 +607,10 @@ function run({ manifest, granted, app, settings, look, code }, port) {
       list: (bookId) => call('characters.list', bookId),
       save: (bookId, character) => call('characters.save', bookId, character),
       remove: (bookId, id) => call('characters.remove', bookId, id),
+    },
+    stats: {
+      sessions: (which) => call('stats.sessions', which ?? null),
+      days: (which) => call('stats.days', which ?? null),
     },
 
     reader: {

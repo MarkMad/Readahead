@@ -2,7 +2,7 @@ import { t } from '../i18n'
 import { invoke } from '@tauri-apps/api/core'
 import { settings } from '../settings/settings.svelte'
 
-export type HighlightStyle = 'highlight' | 'underline'
+export type HighlightStyle = 'highlight' | 'underline' | 'squiggly'
 
 /** The five colours on offer. Highlights store the id; the shade is the reader's choice (Settings → Theme). */
 export const HIGHLIGHT_COLORS = [

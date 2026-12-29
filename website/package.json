@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "predev": "node scripts/sync-library3d.mjs",
+    "predev": "node scripts/sync-plugins.mjs",
     "dev": "astro dev",
-    "prebuild": "node scripts/sync-library3d.mjs",
+    "prebuild": "node scripts/sync-plugins.mjs",
     "build": "astro build",
     "preview": "astro preview"
   },

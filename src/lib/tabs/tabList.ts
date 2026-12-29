@@ -104,6 +104,9 @@ export function showBeside(t: Tabs, id: string, last = false): Tabs {
   return beside === t ? show(t, id) : beside
 }
 
+/** The same for a tab picked with Alt: one that is on screen already stays where it is, and is the one in use. */
+export const pickBeside = (t: Tabs, id: string): Tabs => (shownIn(t).includes(id) ? show(t, id) : showBeside(t, id))
+
 /** Put a tab at a place in a pane's order. Coming from another pane, it shows in the new one. */
 export function move(t: Tabs, id: string, to: number, at: number): Tabs {
   const from = paneOf(t, id)

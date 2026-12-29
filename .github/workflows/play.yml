@@ -18,6 +18,9 @@ jobs:
     env:
       # No updates from outside the store, in the page and in Rust.
       VITE_READAHEAD_STORE: play
+      # Cargo leaves the function names in the library; Gradle then moves them into the bundle's symbol file, which Play
+      # reads crashes with (app/build.gradle.kts).
+      CARGO_PROFILE_RELEASE_STRIP: 'false'
     steps:
       - uses: actions/checkout@v4
 
@@ -89,13 +92,22 @@ jobs:
           READAHEAD_GOOGLE_CLIENT_SECRET: ${{ secrets.READAHEAD_GOOGLE_CLIENT_SECRET }}
         run: npx tauri android build --aab --target aarch64
 
-      - name: Check it is signed and name it
+      - name: Check it is signed and ready for 16 KB pages, and name it
         run: |
           AAB_IN=$(find src-tauri/gen/android/app/build/outputs/bundle -name "*release*.aab" | head -n 1)
           echo "Found bundle: $AAB_IN"
           jarsigner -verify "$AAB_IN" | grep -q "jar verified"
+          node scripts/check-16kb.mjs "$AAB_IN"
+          unzip -l "$AAB_IN" > "$RUNNER_TEMP/files.txt"
+          grep -E '\.so' "$RUNNER_TEMP/files.txt"
+          grep -q 'debugsymbols/arm64-v8a/libreadahead_lib\.so\.sym' "$RUNNER_TEMP/files.txt" || { echo "The bundle has no native debug symbols."; exit 1; }
           VERSION=$(node -p "require('./package.json').version")
           cp "$AAB_IN" "Readahead-v${VERSION}-play.aab"
+          {
+            echo "### Readahead ${VERSION} for Google Play"
+            echo "Download **Readahead-play-bundle** below, unzip it, and upload \`Readahead-v${VERSION}-play.aab\` in the Play Console."
+            echo "It is signed, and ready for memory pages of 16 KB."
+          } >> "$GITHUB_STEP_SUMMARY"
           rm -f "$RUNNER_TEMP/release.jks" src-tauri/gen/android/keystore.properties
 
       - uses: actions/upload-artifact@v4

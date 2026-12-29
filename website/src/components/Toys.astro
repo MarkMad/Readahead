@@ -1,6 +1,7 @@
 ---
-// Links to the three zero-signup interactive web demos on the front page.
+// Links to the zero-signup browser tools & interactive web demos on the front page.
 import { file, type Lang } from '../lib/site'
+import { TOOL_STRINGS } from '../lib/tools'
 import { TOY_STRINGS } from '../lib/toys'
 
 interface Props {
@@ -8,22 +9,28 @@ interface Props {
 }
 const { lang } = Astro.props
 const t = TOY_STRINGS[lang]
+const tools = TOOL_STRINGS[lang]
 const items = [
-  { page: 'cozy' as const, heading: t.cozy.heading, body: t.cozy.short },
-  { page: 'speed-test' as const, heading: t.speedTest.heading, body: t.speedTest.short },
-  { page: 'how-long' as const, heading: t.howLong.heading, body: t.howLong.short },
+  { href: file('tools/pdf-to-epub'), heading: tools.hub.cards.pdfToEpub.title, body: tools.hub.cards.pdfToEpub.description },
+  { href: file('tools/translate-epub'), heading: tools.hub.cards.translateEpub.title, body: tools.hub.cards.translateEpub.description },
+  { href: file('tools/pdf-tools'), heading: tools.hub.cards.pdfTools.title, body: tools.hub.cards.pdfTools.description },
+  { href: file('tools/edit-epub'), heading: tools.hub.cards.editEpub.title, body: tools.hub.cards.editEpub.description },
+  { href: file('cozy'), heading: t.cozy.heading, body: t.cozy.short },
+  { href: file('speed-test'), heading: t.speedTest.heading, body: t.speedTest.short },
+  { href: file('how-long'), heading: t.howLong.heading, body: t.howLong.short },
 ]
 ---
 <section id="demos">
   <div class="sec-head">
     <h2>{t.sectionTitle}</h2>
     <p class="sub">{t.sectionSub}</p>
+    <p class="small"><a href={file('tools')}>{tools.common.allToolsLink}</a></p>
   </div>
   <div class="sec-body">
     <ul class="more-guides">
       {items.map((item) => (
         <li>
-          <a href={file(item.page)}>
+          <a href={item.href}>
             <strong>{item.heading}</strong>
             <span>{item.body}</span>
           </a>

@@ -5,6 +5,8 @@
 </script>
 
 <script lang="ts">
+  import { tick, untrack } from 'svelte'
+  import { fade } from 'svelte/transition'
   import { t, LANGS, chosenLang, deviceLang, setLang, type Lang } from '../i18n'
   import {
     settings,
@@ -16,6 +18,7 @@
     FONT_SIZE_MAX,
     ALIGNS,
     PAGE_TURNS,
+    type TurnStyleName,
     KEEP_AWAKE,
     PDF_ACROSS,
     PDF_COVERS,
@@ -35,12 +38,18 @@
     type ThemeName,
     DETAILS_TO_FILE,
   } from './settings.svelte'
+  import { addFonts, fontOf, ownFonts, removeFont } from './ownFonts.svelte'
   import Icon, { type IconName } from '../ui/Icon.svelte'
   import StopSlider from './StopSlider.svelte'
   import PillSelect from '../ui/PillSelect.svelte'
+  import { animDuration } from '../ui/motion'
+  import { cutPadding } from './tabRow'
   import SyncSection from '../sync/SyncSection.svelte'
   import UpdateSection from '../updates/UpdateSection.svelte'
   import ReminderSection from './ReminderSection.svelte'
+  import StatsSection from '../stats/StatsSection.svelte'
+  import AppIconSection from '../appIcon/AppIconSection.svelte'
+  import { appIconsHere } from '../appIcon/appIcon.svelte'
   import FooterSection from './FooterSection.svelte'
   import TapZonesSection from './TapZonesSection.svelte'
   import { AUTO_PACE } from '../reader/autoPace'
@@ -51,13 +60,14 @@
   import { hasAndroidEngines } from '../reader/speech'
   import { bridge as reminders } from './reminder'
   import AboutDialog from '../updates/AboutDialog.svelte'
-  import { fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
-  import { isMobile, isWeb } from '../platform/platform'
+  import { FULLSCREEN_KEYS, fullscreen, phoneFullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
+  import { isIos, isMobile, isWeb } from '../platform/platform'
   import { pluginsHere } from '../plugins/plugins'
   import PluginsSection from '../plugins/PluginsSection.svelte'
   import PluginsInBook from '../plugins/PluginsInBook.svelte'
   import { inBook, plugins } from '../plugins/plugins.svelte'
   import WidgetList from '../plugins/WidgetList.svelte'
+  import { settingsAt } from './settingsAt.svelte'
   import LayoutPicker from '../tabs/LayoutPicker.svelte'
   import { canOpenWindows } from '../platform/bookWindows'
   import { LANGUAGES, SEARCH_ENGINES, TRANSLATORS, phoneTranslator, textApps, usableAddress } from '../lookup/lookup'
@@ -79,8 +89,8 @@
   // for more, each with a heading, and for what is about the library rather than one book (sync, the reminder).
   type Section =
     | 'pdf' | 'theme' | 'highlights' | 'css' | 'font' | 'spacing' | 'layout' | 'buttons' | 'margins'
-    | 'library' | 'reminder' | 'lookup' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'update' | 'about'
-    | 'language' | 'voices' | 'footer' | 'plugins' | 'tabs' | 'taps' | 'auto'
+    | 'library' | 'reminder' | 'lookup' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'icon' | 'update' | 'about'
+    | 'language' | 'voices' | 'footer' | 'plugins' | 'tabs' | 'taps' | 'auto' | 'stats'
   interface TabInfo { id: Tab; label: string; icon: IconName; about?: string; sections: Section[] }
   /** Colours offered for the sentence being read aloud; the picker next to them takes any. */
   const ALOUD_COLORS = ['#ffc400', '#4fb866', '#4a95ee', '#ec5f95', '#ff8a3d', '#9a78e8']
@@ -93,11 +103,11 @@
     { id: 'screen', label: t('set.tabScreen'), icon: 'screen', sections: ['tabs', 'brightness', 'awake', 'fullscreen', 'motion'] },
   ]
   const PAGE_TABS: TabInfo[] = [
-    { id: 'theme', label: t('set.tabAppearance'), icon: 'palette', about: t('set.aboutAppearance'), sections: ['language', 'theme', 'highlights'] },
+    { id: 'theme', label: t('set.tabAppearance'), icon: 'palette', about: t('set.aboutAppearance'), sections: ['language', 'theme', 'highlights', 'icon'] },
     { id: 'text', label: t('set.tabText'), icon: 'font', about: t('set.aboutText'), sections: ['font', 'spacing'] },
     { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', about: t('set.aboutPages'), sections: ['layout', 'margins', 'footer', 'auto', 'taps', 'buttons', 'pdf'] },
     { id: 'lookup', label: t('set.tabSelection'), icon: 'search', about: t('set.aboutSelection'), sections: ['lookup'] },
-    { id: 'library', label: t('set.tabLibrary'), icon: 'book', about: t('set.aboutLibrary'), sections: ['library', 'reminder'] },
+    { id: 'library', label: t('set.tabLibrary'), icon: 'book', about: t('set.aboutLibrary'), sections: ['library', 'stats', 'reminder'] },
     ...(voicesHere || hasAndroidEngines
       ? [{ id: 'voices', label: t('set.tabVoices'), icon: 'listen', about: t('set.aboutVoices'), sections: ['voices'] } satisfies TabInfo]
       : []),
@@ -121,9 +131,19 @@
   // svelte-ignore state_referenced_locally (a panel never changes its placement)
   let tab = $state<Tab>(lastTab[placement])
   let aboutOpen = $state(false)
+
+  let fontPicker = $state<HTMLInputElement>()!
+  let badFonts = $state<string[]>([])
+  const ownFont = $derived(ownFonts().find((f) => f.id === settings.font))
+  async function fontsPicked() {
+    const picked = [...(fontPicker.files ?? [])]
+    fontPicker.value = ''
+    if (picked.length) badFonts = await addFonts(picked)
+  }
   const current = $derived(tabs.find((t) => t.id === tab) ?? tabs[0]!)
   const active = $derived(current.id)
   $effect(() => {
+    if (placement === 'page' && settingsAt.tab) ((tab = settingsAt.tab), (settingsAt.tab = null))
     lastTab[placement] = tab
   })
   /** Whether a group of settings is on show: only the chosen tab's. */
@@ -131,21 +151,33 @@
 
   let heading = $state<HTMLElement | null>(null)
 
-  // On the page, a thin line under the tabs shows where in the row you are, so it reads as one that scrolls sideways.
+  // On a phone's page the tabs are in a row that scrolls sideways, and must look it: most of them are out of sight.
+  const [TAB_PADDING, ARROW] = [16, 44]
   let tabRow = $state<HTMLElement | null>(null)
-  let rail = $state({ at: 0, size: 1 })
+  /** On a phone, whether the row of tabs goes on at either end: there it fades out, with an arrow to go along it. */
+  let more = $state({ left: false, right: false })
+  /** The room at the sides of a tab's name, in pixels (tabRow.ts). */
+  let tabPadding = $state(TAB_PADDING)
   function measureTabs() {
     if (!tabRow) return
     const { scrollLeft, scrollWidth, clientWidth } = tabRow
-    rail = scrollWidth > clientWidth + 1 ? { at: scrollLeft / scrollWidth, size: clientWidth / scrollWidth } : { at: 0, size: 1 }
+    more = { left: scrollLeft > 2, right: scrollLeft < scrollWidth - clientWidth - 2 }
   }
   $effect(() => {
     if (!tabRow || !page) return
-    measureTabs()
-    const watch = new ResizeObserver(measureTabs)
-    watch.observe(tabRow)
+    const row = tabRow
+    const fitTabs = () => {
+      if (isMobile) {
+        const widths = [...row.children].map((b) => (b as HTMLElement).offsetWidth - 2 * (untrack(() => tabPadding) - TAB_PADDING))
+        tabPadding = cutPadding(widths, TAB_PADDING, { start: 16, gap: 6, edge: row.clientWidth - ARROW })
+      }
+      void tick().then(measureTabs)
+    }
+    const watch = new ResizeObserver(fitTabs)
+    watch.observe(row)
     return () => watch.disconnect()
   })
+  const moreTabs = () => tabRow?.scrollBy({ left: tabRow.clientWidth * 0.65, behavior: settings.animations ? 'smooth' : 'auto' })
   /** On the page, a tab chosen far down starts at its top. */
   function choose(t: Tab) {
     tab = t
@@ -226,9 +258,10 @@
     { id: 'off' as const, label: t('turn.off') },
     { id: 'slide' as const, label: t('anim.slide') },
     { id: 'fade' as const, label: t('anim.fade') },
+    { id: 'curl' as const, label: t('anim.curl') },
   ]
   const SPEEDS = PAGE_TURNS.filter((p) => p.id !== 'off')
-  function pickAnimation(id: 'off' | 'slide' | 'fade') {
+  function pickAnimation(id: 'off' | TurnStyleName) {
     if (id === 'off') updateSettings({ pageTurn: 'off' })
     else updateSettings({ turnStyle: id, pageTurn: settings.pageTurn === 'off' ? 'normal' : settings.pageTurn })
   }
@@ -323,15 +356,16 @@
 <!-- svelte-ignore a11y_click_events_have_key_events (only marks the button clicked, for its bounce) -->
 <div class="panel" class:page role={page ? 'region' : 'dialog'} aria-label={t('set.title')} onclick={markPicked}>
   <div class="tabbar">
-    <div class="tabs" role="tablist" aria-orientation="horizontal" bind:this={tabRow} onscroll={measureTabs}>
+    <div class="tabs" class:left={page && isMobile && more.left} class:right={page && isMobile && more.right} style:--tab-padding="{tabPadding}px" role="tablist" aria-orientation="horizontal" bind:this={tabRow} onscroll={measureTabs}>
       {#each tabs as tb (tb.id)}
         <button role="tab" data-tab={tb.id} aria-selected={active === tb.id} class:active={active === tb.id} onclick={() => choose(tb.id)}>
           <span class="ic"><Icon name={tb.icon} size={18} /></span><span>{tb.label}</span>
         </button>
       {/each}
     </div>
-    {#if page && rail.size < 1}
-      <div class="rail" aria-hidden="true"><i style:left="{rail.at * 100}%" style:width="{rail.size * 100}%"></i></div>
+    <!-- For a finger only: with a keyboard or a screen reader, the tabs themselves are gone through. -->
+    {#if page && isMobile && more.right}
+      <button class="more-tabs" tabindex="-1" aria-hidden="true" transition:fade={{ duration: animDuration(160) }} onclick={moreTabs}><Icon name="chevron" size={20} /></button>
     {/if}
   </div>
   <div class="body">
@@ -385,7 +419,7 @@
         {/each}
         <!-- The third button holds the bigger counts and the finer settings, in a drawer joined to it. -->
         <button class="align morebtn" class:active={pdfAcross > 2} class:open={pdfMore} aria-expanded={pdfMore} onclick={() => (pdfMore = !pdfMore)}>
-          {pdfAcross > 2 ? pdfAcross : t('set.more')}
+          {pdfAcross > 2 && !pdfMore ? pdfAcross : t('set.more')}
           <i><Icon name="chevron" size={14} /></i>
         </button>
       </div>
@@ -529,6 +563,7 @@
     {#if !page && show('css')}{@render customCss()}{/if}
   </section>
   {/if}
+  {#if show('icon') && appIconsHere}<AppIconSection />{/if}
   {#if show('highlights')}
     <section>
       <h3>{t('set.highlightColours')}</h3>
@@ -610,7 +645,7 @@
     <section>
       <h3>{t('set.font')}</h3>
       <div class="fonts">
-        {#each FONTS as f}
+        {#each [...FONTS, ...ownFonts()] as f (f.id)}
           <button
             class="font"
             class:active={settings.font === f.id}
@@ -621,7 +656,17 @@
             {f.label}
           </button>
         {/each}
+        <button class="font add" title={t('font.addAbout')} onclick={() => fontPicker.click()}><Icon name="plus" size={14} />{t('font.add')}</button>
       </div>
+      <!-- A phone's file list hides files whose kind it does not know, so there it shows them all. -->
+      <input bind:this={fontPicker} type="file" multiple accept={isMobile ? undefined : '.ttf,.otf,.woff,.woff2'} onchange={fontsPicked} hidden />
+      {#each badFonts as bad}<p class="note bad" role="alert">{bad}</p>{/each}
+      {#if ownFont}
+        <p class="note own">
+          {#if !ownFont.whole}{t('font.imitated')}{/if}
+          <button onclick={() => removeFont(ownFont.id)}>{t('font.remove', { name: ownFont.label })}</button>
+        </p>
+      {/if}
 
       <div class="size">
         <button
@@ -688,7 +733,9 @@
     </section>
     {/if}
   {/if}
-  {#if show('footer')}<FooterSection />{/if}
+  {#if show('footer')}
+    <FooterSection />
+  {/if}
   {#if show('auto')}
     <section>
       <h3>{t('auto.title')}</h3>
@@ -723,22 +770,21 @@
   {#if show('library')}
     <section>
       <h3>{t('set.library')}</h3>
-      {#if plugins.widgets.length}
-        <p class="choice-label">{t('set.widgets')}</p>
-        <WidgetList />
-      {:else}
-        {@render toggle(t('set.showContinue'), settings.showContinue, (showContinue) => updateSettings({ showContinue }))}
-      {/if}
+      <p class="choice-label">{t('set.widgets')}</p>
+      <WidgetList />
       {@render inTabs()}
       {#if canOpenWindows}
         {@render toggle(t('set.ownWindow'), settings.bookWindows, (bookWindows) => updateSettings(bookWindows ? { bookWindows, tabs: false } : { bookWindows }))}
         <p class="note">{t('set.ownWindowNote')}</p>
       {/if}
+      {@render toggle(t('set.tagArticles'), settings.tagArticles, (tagArticles) => updateSettings({ tagArticles }))}
+      <p class="note">{t('set.tagArticlesNote')}</p>
       <p class="choice-label">{t('set.detailsToFile')}</p>
       {@render choices(DETAILS_CHOICES, settings.detailsToFile, (detailsToFile) => updateSettings({ detailsToFile }), '', t('set.detailsToFile'))}
       <p class="note">{t('set.detailsToFileNote')}</p>
     </section>
   {/if}
+  {#if show('stats')}<StatsSection />{/if}
   {#if show('reminder') && reminders}<ReminderSection />{/if}
   {#if show('voices')}<VoicesSection />{/if}
   {#if show('sync')}<SyncSection />{/if}
@@ -793,9 +839,10 @@
       <button class="fs" onclick={toggleFullscreen}>
         <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} size={16} />
         {fullscreen.on ? t('set.exitFull') : t('set.enterFull')}
-        <kbd>F11</kbd>
+        <kbd>{FULLSCREEN_KEYS}</kbd>
       </button>
     {/if}
+    {#if phoneFullscreen}{@render toggle(t(isIos ? 'set.statusBarHidden' : 'set.fullWhileReading'), settings.phoneFullscreen, (phoneFullscreen) => updateSettings({ phoneFullscreen }))}{/if}
     {@render toggle(t('set.timeBattery'), settings.fullscreenInfo, (fullscreenInfo) => updateSettings({ fullscreenInfo }))}
   </section>
   {/if}
@@ -964,6 +1011,10 @@
   }
   .font:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
   .font.active { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+  .panel .font.add { gap: 0.35rem; color: var(--muted); background: transparent; border: 1px dashed color-mix(in srgb, var(--muted) 45%, transparent); }
+  .note.own, .note.bad { margin: 0 0 0.7rem; }
+  .note.bad { color: var(--danger); }
+  .note.own button { padding: 0; border: none; background: none; font-size: inherit; color: var(--accent); }
 
   .size { display: flex; align-items: center; gap: 0.5rem; }
   .size button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 8px; flex-shrink: 0; }
@@ -1013,14 +1064,14 @@
   .aligns.tabbed { --drawer: color-mix(in srgb, var(--fg) 7%, transparent); align-items: start; }
   .morebtn { display: flex; align-items: center; justify-content: center; gap: 0.25rem; }
   .morebtn i { display: flex; transform: rotate(90deg); }
-  /* Open, the button reaches down into the drawer and the two read as one shape. */
-  .align.morebtn.open {
-    position: relative; align-self: stretch; margin-bottom: -6px; padding-bottom: calc(0.4rem + 6px); border-color: transparent;
-    border-radius: 10px 10px 0 0; background: var(--drawer); animation: none;
-  }
+  /* Open, the button reaches down into the drawer and the two read as one shape. It keeps its size, so its words stay in
+     line with the others, and the parts that join it begin outside its border (1px), or they would show as lines. */
+  .align.morebtn.open { position: relative; border-color: transparent; border-radius: 10px 10px 0 0; background: var(--drawer); animation: none; }
   .morebtn.open i { transform: rotate(-90deg); }
+  .morebtn.open::before, .morebtn.open::after { content: ''; position: absolute; }
+  .morebtn.open::after { top: calc(100% + 1px); left: -1px; right: -1px; height: 6px; background: var(--drawer); }
   .morebtn.open::before {
-    content: ''; position: absolute; right: 100%; bottom: 0; width: 10px; height: 10px;
+    top: calc(100% - 3px); right: calc(100% + 1px); width: 10px; height: 10px;
     background: radial-gradient(circle at 0 0, transparent 10px, var(--drawer) 10.5px);
   }
   .drawer {
@@ -1076,9 +1127,6 @@
   .panel.page .tabs {
     flex-direction: row; gap: 0.35rem; margin: 0; padding: 0.5rem 0 0.4rem; border: none; overflow-x: auto; scrollbar-width: none;
   }
-  /* Where in the row of tabs you are. */
-  .panel.page .rail { position: relative; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--fg) 8%, transparent); }
-  .panel.page .rail i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: color-mix(in srgb, var(--fg) 35%, transparent); }
   .panel.page .tabs::-webkit-scrollbar { display: none; }
   /* Scrolled to on a tab switch: clear of the tabs stuck above it. */
   .panel.page .heading { scroll-margin-top: 4rem; }
@@ -1111,16 +1159,21 @@
 
   /* Narrow windows and phones: the tabs become a row along the top that scrolls sideways. */
   :global(html.mobile) .panel.page { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; margin: 0 -1.25rem; }
-  :global(html.mobile) .panel.page .tabs { gap: 0.4rem; padding: 0.4rem 1rem; }
-  :global(html.mobile) .panel.page .rail { margin: 0 1rem; }
-  :global(html.mobile) .panel.page .tabs button { padding: 0.6rem 1rem; border-radius: 999px; white-space: nowrap; font-size: 0.98rem; }
+  /* Where the row goes on it fades out, the last tab in sight cut by it, and an arrow goes along. A chosen tab stays clear of both. */
+  :global(html.mobile) .panel.page .tabs {
+    --l: 0px; --r: 0px; --under: 0px; gap: 6px; padding: 0.4rem 16px; scroll-padding-inline: 34px 58px;
+    mask-image: linear-gradient(to right, transparent, #000 var(--l), #000 calc(100% - var(--under) - var(--r)), transparent calc(100% - var(--under)));
+  }
+  :global(html.mobile) .panel.page .tabs.left { --l: 34px; }
+  :global(html.mobile) .panel.page .tabs.right { --r: 34px; --under: 30px; }
+  .more-tabs { position: absolute; top: 0; right: 0; bottom: 0.3rem; display: grid; place-items: center; width: 44px; padding: 0 0 0 6px; border: none; border-radius: 0; color: var(--fg); background: none; }
+  :global(html.mobile) .panel.page .tabs button { padding: 0.6rem var(--tab-padding); border-radius: 999px; white-space: nowrap; font-size: 0.98rem; }
   :global(html.mobile) .panel.page .heading { padding: 0 1.25rem; }
   :global(html.mobile) .panel.page .heading h2 { font-size: 1.4rem; }
 
   /* A computer: no row to scroll sideways, which a mouse wheel cannot do. A narrow window wraps the tabs onto more
      lines; a wide one lists them down the left, staying there while the settings beside them scroll. */
   :global(html:not(.mobile)) .panel.page .tabs { flex-wrap: wrap; overflow: visible; }
-  :global(html:not(.mobile)) .panel.page .rail { display: none; }
   @media (min-width: 760px) {
     :global(html:not(.mobile)) .panel.page { grid-template-columns: 190px minmax(0, 1fr); gap: 2rem; }
     :global(html:not(.mobile)) .panel.page .tabbar { top: 0; margin-top: 0; padding: 0; }

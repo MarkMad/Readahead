@@ -107,6 +107,9 @@ export function formatMarker(raw: string): string {
   return (m ? m[1]! : s).trim()
 }
 
+/** How wide the notes' numbers are to be, for their texts to start at one line: the longest, unless it is out of the ordinary. */
+export const refWidth = (notes: { marker: string }[]) => `${Math.min(4, Math.max(0, ...notes.map((n) => n.marker.length)))}ch`
+
 function isLabelOnly(el: Element | null): boolean {
   const text = cleanSpace(el?.textContent ?? '')
   return !text || (text.length <= 18 && LABEL_ONLY_RE.test(text))
@@ -120,6 +123,29 @@ function startsAnotherNote(el: Element | null): boolean {
   return NEW_NOTE_PREFIX_RE.test(cleanSpace(el.textContent ?? ''))
 }
 
+/**
+ * The links at the start of a note that lead back to the places it is mentioned at, one for each: "^ 1 2", "↑ a b c".
+ * What makes them that is where they are, how short they are, and that they lead to a place in the book.
+ */
+function removeLeadingBacklinks(note: Element) {
+  for (const el of Array.from(note.querySelectorAll('.mw-cite-backlink'))) el.remove()
+  const texts = note.ownerDocument.createTreeWalker(note, 4 /* text */)
+  const gone: Node[] = []
+  let [found, isMore] = [false, false]
+  for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+    const text = cleanSpace(node.textContent ?? '')
+    const link = node.parentElement?.closest('a')
+    if (link && note.contains(link)) {
+      if (!link.getAttribute('href')?.includes('#') || !/^(?:[a-zа-яё]{1,2}|\d{1,3}|[↑↩←^])$/iu.test(cleanSpace(link.textContent ?? ''))) isMore = true
+      else found = true
+    } else if (!/^[\^↑↩←,.;\s]*$/.test(text)) isMore = true
+    if (isMore) break
+    gone.push(node)
+  }
+  // With nothing after them, they are the note.
+  if (found && isMore) for (const node of gone) node.textContent = ' '
+}
+
 /** Strip backlinks and redundant number headings from a cloned note node before reading its text. */
 function cleanNoteNode(node: Element, marker: string): string {
   const clone = node.cloneNode(true) as Element
@@ -130,6 +156,7 @@ function cleanNoteNode(node: Element, marker: string): string {
       link.remove()
     }
   }
+  removeLeadingBacklinks(clone)
   // Remove a leading title/heading that only repeats the note number (common in FB2 <section> and LitRes <div class="title1">)
   for (const head of Array.from(clone.querySelectorAll(`.title, [class*="title"], ${HEADING_SELECTOR}`))) {
     if (isLabelOnly(head)) head.remove()
@@ -325,8 +352,10 @@ export async function findFootnotesIn(
     if (resolved.index === c.sectionIndex && target && typeof target === 'object' && 'contains' in target && target.contains(c.a)) {
       continue
     }
-    // Skip backlinks from an endnotes section pointing back to an earlier chapter's prose
-    if (resolved.index < c.sectionIndex) {
+    // Skip backlinks from the notes pointing back to the prose, in an earlier chapter or further up in this one
+    const isBack = resolved.index === c.sectionIndex && target && typeof target === 'object' && 'compareDocumentPosition' in target
+      && !!((target as Element).compareDocumentPosition(c.a) & 4) /* the link comes after it */
+    if (resolved.index < c.sectionIndex || isBack) {
       const ownId = c.a.id || c.a.closest('[id]')?.id
       if (ownId && target && typeof target === 'object' && 'closest' in target) {
         const targetBlock = (target as Element).closest('p, li, div, section') ?? (target as Element)

@@ -1,0 +1,12 @@
+---
+import Redirect from '../../../components/Redirect.astro'
+import { TOOL_STRINGS } from '../../../lib/tools'
+const t = TOOL_STRINGS.en.translateEpub
+---
+<Redirect
+  page="tools/translate-epub"
+  prefix="../../"
+  title={t.title}
+  description={t.description}
+  social={{ title: t.heading, description: t.description }}
+/>

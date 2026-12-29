@@ -1,6 +1,7 @@
 ---
-import { LANGS, LANG_NAMES, REPO, WEB_APP, file, strings, type Lang, type Page } from '../lib/site'
+import { SECTIONS, LANGS, LANG_NAMES, REPO, WEB_APP, file, strings, type Lang, type Page } from '../lib/site'
 import Icon from './Icon.astro'
+import Wordmark from './Wordmark.astro'
 
 interface Props {
   lang: Lang
@@ -10,22 +11,35 @@ const { lang, page } = Astro.props
 const t = strings(lang)
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
 const home = page === 'index'
-// The front page's sections; the other pages link home.
-const sections = ['changes', 'formats', 'reading', 'notes', 'sync', 'plugins', 'faq'] as const
+// On the left, places on this page (on the front page its sections, elsewhere the way home). On the right, links away.
+const pages = [
+  { id: 'tools', href: 'tools.html', label: t.nav.tools },
+  { id: 'themes', href: 'themes.html', label: t.nav.themes },
+] as const
+const tabs = home ? SECTIONS.map((id) => ({ id, href: `#${id}`, label: t.nav[id] })) : [{ id: 'home' as const, href: './', label: t.homeLink }]
 ---
 <header class="top">
   <div class="top-in">
     <a class="brand" href={home ? '#top' : './'}>
-      <img src={`${base}logo.svg`} alt="" width="26" height="26"> Readahead
+      <img src={`${base}logo.svg`} alt="" width="26" height="26"><Wordmark />
     </a>
     <nav class="sections">
-      {home ? sections.map((id) => <a href={`#${id}`}>{t.nav[id]}</a>) : <a href="./">{t.homeLink}</a>}
+      {tabs.map((tab) => (
+        <a href={tab.href}>
+          <Icon name={tab.id} />
+          <span>{tab.label}</span>
+        </a>
+      ))}
     </nav>
     <div class="top-end">
-      <a class="top-web" href={WEB_APP}>{t.web.short}<Icon name="arrow-up-right" /></a>
-      <a class="top-gh" href={REPO} aria-label="GitHub" title="GitHub"><Icon name="github" /><span>GitHub</span></a>
+      {pages.map((p) => (
+        <a href={p.href} aria-current={p.id === page ? 'page' : undefined}><Icon name={p.id} /><span>{p.label}</span></a>
+      ))}
+      <a class="top-web" href={WEB_APP} title={t.web.short}><Icon name="globe" /><span>{t.web.short}</span></a>
+      <a class="top-gh" href={REPO}><Icon name="github" /><span>GitHub</span></a>
+      <a class="top-get" href={home ? '#get' : './#get'} aria-label={t.nav.get} title={t.nav.get}><Icon name="download" /></a>
       <details class="langs">
-        <summary aria-label={t.languageLabel}>{LANG_NAMES[lang]}</summary>
+        <summary aria-label={`${t.languageLabel}: ${LANG_NAMES[lang]}`}><span class="lang-name">{LANG_NAMES[lang]}</span><span class="lang-code">{lang.toUpperCase()}</span></summary>
         <div>
           {LANGS.map((l) => (
             <a href={`../${l}/${file(page)}`} hreflang={l} lang={l} aria-current={l === lang ? 'page' : undefined}>
@@ -56,4 +70,26 @@ const sections = ['changes', 'formats', 'reading', 'notes', 'sync', 'plugins', '
   const mark = () => top.classList.toggle('scrolled', scrollY > 8)
   addEventListener('scroll', mark, { passive: true })
   mark()
+  // On the front page, the tab of the section being read is marked, and kept in sight where the tabs scroll sideways.
+  const nav = document.querySelector<HTMLElement>('.sections')!
+  const tabs = [...nav.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')]
+  if (tabs.length) {
+    const sections = [...document.querySelectorAll<HTMLElement>('main > section[id]')]
+    let shown = ''
+    const follow = () => {
+      const at = top.getBoundingClientRect().height + 120
+      const id = sections.filter((s) => s.getBoundingClientRect().top <= at).pop()?.id ?? ''
+      if (id === shown) return
+      shown = id
+      for (const a of tabs) {
+        if (a.hash !== `#${id}`) a.removeAttribute('aria-current')
+        else {
+          a.setAttribute('aria-current', 'true')
+          nav.scrollTo({ left: a.offsetLeft - nav.offsetLeft - (nav.clientWidth - a.offsetWidth) / 2 })
+        }
+      }
+    }
+    addEventListener('scroll', follow, { passive: true })
+    follow()
+  }
 </script>

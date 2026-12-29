@@ -40,7 +40,8 @@ import org.json.JSONObject
 /**
  * The home screen widgets. Continue reading shows the book read last; A book shows one picked when it is placed
  * (BookPicker), and can be changed later. Both show the cover and how far you are, one tap from the page, and their
- * size picks the layout: 4 x 2, 2 x 2, a 4 x 1 strip, or the cover alone when one cell wide.
+ * size picks the layout: 4 x 2, 2 x 2, a 4 x 1 strip, or the cover alone when one cell wide. A book has no play button,
+ * and in one row it is only the title and the author.
  *
  * The page sends the book read last with its cover (`set`) and the whole library without covers (`books`), whenever
  * the library changes (widget.ts, through `ReadaheadWidget`). The widgets keep both, so they draw while the app is
@@ -64,6 +65,10 @@ open class ContinueWidget : AppWidgetProvider() {
 
     @JavascriptInterface
     fun books(json: String) = Widgets.storeBooks(context, json)
+
+    /** How long was read on each day (StatsWidgets.kt). */
+    @JavascriptInterface
+    fun days(json: String) = StatsWidgets.store(context, json)
   }
 }
 
@@ -119,11 +124,11 @@ object Widgets {
       val want = prefs(context).getString("pick-$id", null)
       val book = want?.let { w -> books(context).firstOrNull { it.optString("id") == w } }
       if (book == null) empty(context, id, picked = true)
-      else reading(context, manager, id, book, fileCover(book.optString("cover"), book.optString("title")))
+      else reading(context, manager, id, book, fileCover(book.optString("cover"), book.optString("title")), picked = true)
     } else {
       val book = prefs(context).getString(LAST, null)?.let { JSONObject(it) }?.takeIf { it.optString("id").isNotEmpty() }
       if (book == null) empty(context, id, picked = false)
-      else reading(context, manager, id, book, lastCover(context).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) })
+      else reading(context, manager, id, book, lastCover(context).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }, picked = false)
     }
     manager.updateAppWidget(id, views)
   }
@@ -142,7 +147,7 @@ object Widgets {
     return PendingIntent.getActivity(context, 100_000 + id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   }
 
-  private fun empty(context: Context, id: Int, picked: Boolean) = RemoteViews(context.packageName, R.layout.widget_empty).apply {
+  private fun empty(context: Context, id: Int, picked: Boolean) = nothing(context, id).apply {
     if (picked) {
       setTextViewText(R.id.label, context.getString(R.string.widget_choose))
       setTextViewText(R.id.hint, context.getString(R.string.widget_choose_hint))
@@ -150,14 +155,20 @@ object Widgets {
     } else setOnClickPendingIntent(R.id.widget_root, open(context, id, Asks.ADD_BOOKS))
   }
 
-  private fun reading(context: Context, manager: AppWidgetManager, id: Int, book: JSONObject, cover: Bitmap?): RemoteViews {
+  /** Before there is anything to show. One row has no room for the plus. */
+  fun nothing(context: Context, id: Int) = RemoteViews(context.packageName, R.layout.widget_empty).apply {
+    val height = AppWidgetManager.getInstance(context).getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+    setViewVisibility(R.id.add, if (height in 1 until 100) View.GONE else View.VISIBLE)
+  }
+
+  private fun reading(context: Context, manager: AppWidgetManager, id: Int, book: JSONObject, cover: Bitmap?, picked: Boolean): RemoteViews {
     // In dp, as the home screen shows it upright: the narrowest width, the tallest height.
     val options = manager.getAppWidgetOptions(id)
     val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
     val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
     val layout = when {
       width in 1 until 110 -> R.layout.widget_cover
-      height in 1 until 100 -> R.layout.widget_slim
+      height in 1 until 100 -> if (picked) R.layout.widget_title else R.layout.widget_slim
       width in 1 until 200 -> R.layout.widget_small
       else -> R.layout.widget_large
     }
@@ -165,8 +176,14 @@ object Widgets {
     val percent = "${Math.round(progress * 100)}%"
     val tap = open(context, id, Asks.OPEN_BOOK, book.getString("id"))
     return RemoteViews(context.packageName, layout).apply {
-      cover?.let { setImageViewBitmap(R.id.cover, it) }
       setOnClickPendingIntent(R.id.widget_root, tap)
+      if (layout == R.layout.widget_title) {
+        setTextViewText(R.id.title, book.optString("title"))
+        setTextViewText(R.id.author, book.optString("author"))
+        setViewVisibility(R.id.author, if (book.optString("author").isEmpty()) View.GONE else View.VISIBLE)
+        return@apply
+      }
+      setImageViewBitmap(R.id.cover, cover ?: fileCover("", book.optString("title")))
       if (layout == R.layout.widget_cover) return@apply
       setProgressBar(R.id.progress, 1000, (progress * 1000).toInt(), false)
       when (layout) {
@@ -174,6 +191,7 @@ object Widgets {
           setTextViewText(R.id.title, book.optString("title"))
           setTextViewText(R.id.author, book.optString("author"))
           setTextViewText(R.id.status, book.optString("status").ifEmpty { percent })
+          setViewVisibility(R.id.play, if (picked) View.GONE else View.VISIBLE)
           setOnClickPendingIntent(R.id.play, tap)
         }
         R.layout.widget_slim -> {

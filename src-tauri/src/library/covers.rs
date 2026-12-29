@@ -21,6 +21,18 @@ impl Library {
         Ok(path)
     }
 
+    /// The cover of a book whose file changed, under a new name too. One that the reader picked stays.
+    pub fn renew_cover(&self, id: &str, ext: &str, bytes: &[u8]) -> Result<String, String> {
+        let (cover, picked): (Option<String>, Option<i64>) = self
+            .db()?
+            .query_row("SELECT cover, cover_at FROM books WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(err)?;
+        if picked.is_some() {
+            return Ok(cover.map(|c| self.root.join("covers").join(c).to_string_lossy().into_owned()).unwrap_or_default());
+        }
+        self.keep_cover(format!("{id}.{}.{ext}", now()), id, bytes)
+    }
+
     fn keep_cover(&self, name: String, id: &str, bytes: &[u8]) -> Result<String, String> {
         let db = self.db()?;
         // Only a book in the library has a cover: the id is in the file's name, so this also keeps the file in covers/.
@@ -77,6 +89,8 @@ pub async fn save_cover(lib: State<'_, Library>, request: Request<'_>) -> Result
     // "x-cover-edit": the reader picked it, rather than it being read from the book.
     if header("x-cover-edit").is_some() {
         lib.change_cover(&id, ext, &bytes)
+    } else if header("x-cover-renew").is_some() {
+        lib.renew_cover(&id, ext, &bytes)
     } else {
         lib.set_cover(&id, ext, &bytes)
     }

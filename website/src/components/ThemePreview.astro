@@ -1,0 +1,78 @@
+---
+// The app in miniature (public/themes/preview.html), styled by a theme. Buttons with data-set="view" or data-set="look"
+// in the same section change what it shows, and ones with data-set="theme" which of the app's colour themes it wears.
+import { BUILT_IN, THEME_STRINGS } from '../lib/themes'
+import type { Lang } from '../lib/site'
+
+interface Props {
+  lang: Lang
+  /** A file of public/themes/, without .css; without it, the app as it is. */
+  css?: string
+  label: string
+}
+const { lang, css = '', label } = Astro.props
+const t = THEME_STRINGS[lang]
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
+const themes = Object.fromEntries(BUILT_IN.map(([id, app, bg, fg, muted, accent, dark]) => [id, { id: app, bg, fg, muted, accent, dark }]))
+---
+<div class="preview-bar">
+  <div role="group">
+    <button type="button" data-set="view" data-value="library" aria-pressed="true">{t.library}</button>
+    <button type="button" data-set="view" data-value="settings" aria-pressed="false">{t.settings}</button>
+  </div>
+  {css && (
+    <div role="group">
+      <button type="button" data-set="look" data-value="light" aria-pressed="false">{t.light}</button>
+      <button type="button" data-set="look" data-value="dark" aria-pressed="false">{t.dark}</button>
+    </div>
+  )}
+</div>
+<div class="preview" role="img" aria-label={label} data-css={css} data-src={`${base}themes/preview.html`} data-themes={JSON.stringify(themes)}>
+  <iframe width="960" height="600" tabindex="-1" loading="lazy" title={label} inert></iframe>
+</div>
+
+<script>
+  type Theme = { id: string; bg: string; fg: string; muted: string; accent: string; dark: boolean }
+  const system = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+
+  for (const box of document.querySelectorAll<HTMLElement>('.preview')) {
+    const section = box.closest('section')!
+    const frame = box.querySelector('iframe')!
+    const themes: Record<string, Theme> = JSON.parse(box.dataset.themes!)
+    const css = box.dataset.css!
+    // A theme file starts in the visitor's own light or dark; the built-in ones start with that one of the two.
+    const state: Record<string, string> = { view: 'library', look: system, theme: system }
+
+    const show = () => {
+      const theme = themes[css ? state.look : state.theme]
+      const query = new URLSearchParams({ view: state.view, id: theme.id, bg: theme.bg.slice(1), fg: theme.fg.slice(1), muted: theme.muted.slice(1), accent: theme.accent.slice(1) })
+      if (theme.dark) query.set('dark', '1')
+      if (css) query.set('css', css)
+      // Only the part after the # changes, so the preview is redrawn without being loaded again.
+      frame.src = `${box.dataset.src}#${query}`
+      for (const button of section.querySelectorAll<HTMLButtonElement>('[data-set]')) {
+        button.setAttribute('aria-pressed', String(state[button.dataset.set!] === button.dataset.value))
+      }
+    }
+    for (const button of section.querySelectorAll<HTMLButtonElement>('[data-set]')) {
+      button.addEventListener('click', () => {
+        state[button.dataset.set!] = button.dataset.value!
+        show()
+      })
+    }
+    new ResizeObserver(() => box.style.setProperty('--scale', String(box.clientWidth / 960))).observe(box)
+    show()
+  }
+</script>
+
+<style>
+  .preview-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.8rem; }
+  .preview-bar div { display: flex; gap: 0.4rem; }
+  .preview-bar button {
+    padding: 0.3rem 0.8rem; border: 1px solid var(--line); border-radius: 999px; cursor: pointer;
+    background: transparent; color: var(--fg-2); font: 14px var(--sans);
+  }
+  .preview-bar button[aria-pressed='true'] { background: var(--hover); color: var(--fg); border-color: var(--fg-2); }
+  .preview { position: relative; aspect-ratio: 960 / 600; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; }
+  .preview iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; transform: scale(var(--scale, 0.75)); }
+</style>

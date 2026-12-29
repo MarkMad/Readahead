@@ -2,23 +2,26 @@
   import { t, locale } from '../i18n'
   import { onMount, tick } from 'svelte'
   import Icon from '../ui/Icon.svelte'
+  import NoteView from '../notes/NoteView.svelte'
   import ImageViewer from '../ui/ImageViewer.svelte'
   import QuoteCardDialog from '../ui/QuoteCardDialog.svelte'
   import TagMenu from './TagMenu.svelte'
   import BookActions from './BookActions.svelte'
   import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from '../ui/menuState.svelte'
   import type { TagAction } from './folders'
-  import { coverUrl, isPaged, languageLabel, readDetails, titleHue, type Book, type FileDetails } from './library'
+  import { coverTitle, coverUrl, isPaged, languageLabel, readDetails, titleHue, type Book, type FileDetails } from './library'
   import { bookSyncInfo, isFinished } from './libraryView'
   import { listBookmarks, type Bookmark } from '../reader/bookmarks'
   import { colorValue, listHighlights, type Highlight } from '../reader/highlights'
   import { ago, sync } from '../sync/sync.svelte'
+  import { openLink } from '../platform/links'
   import CharacterList from '../characters/CharacterList.svelte'
   import Signs from '../plugins/Signs.svelte'
   import CharacterDialog from '../characters/CharacterDialog.svelte'
   import { byAppearance, deleteCharacter, listCharacters, newCharacter, saveCharacter, type Character } from '../characters/characters'
   import { settings } from '../settings/settings.svelte'
   import { exportNotes } from './exportNotes.svelte'
+  import BookStats from '../stats/BookStats.svelte'
 
   // A book's own page: Read at the top, then what the file says about it, and the places marked in it.
   let {
@@ -34,6 +37,7 @@
     onMarkRead,
     canMerge,
     onTag,
+    onStats,
   }: {
     book: Book
     /** The folder it is in; '' at the top of the library. */
@@ -51,6 +55,8 @@
     /** There is another tag in the library to merge with. */
     canMerge: boolean
     onTag: (action: TagAction, tag: string) => void
+    /** Open the statistics page with only this book. */
+    onStats: (b: Book) => void
   } = $props()
 
   let details = $state<FileDetails | null>(null)
@@ -253,7 +259,10 @@
           {#if cover}
             <img src={cover} alt="" draggable="false" class:page={isPaged(book.format)} />
           {:else}
-            <div class="placeholder" style="--h: {hue}">{book.title}</div>
+            <div class="placeholder" style="--h: {hue}">
+              <span>{coverTitle(book.title)}</span>
+              {#if book.author}<small>{book.author}</small>{/if}
+            </div>
           {/if}
         </button>
         {#if cover}
@@ -281,13 +290,15 @@
     <div class="desc">
       <h3>{t('page.description')}</h3>
       {#if description}
-        <p class="summary" class:long={overflows} class:cut={!uncut} style:--lines={lines} bind:this={summaryEl}>{description}</p>
+        <p class="summary" class:long={overflows} class:cut={!uncut} style:--lines={lines} bind:this={summaryEl}>{#each description.split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)])/) as part, i (i)}{#if i % 2}<a href={part} onclick={(e) => (e.preventDefault(), openLink(part))}>{part}</a>{:else}{part}{/if}{/each}</p>
         {#if overflows}<button class="link" onclick={toggleSummary}>{wholeSummary ? t('page.showLess') : t('page.showMore')}</button>{/if}
       {:else}
         <p class="none">{details ? t('page.noDescription') : unreadable ? t('page.unreadable') : t('page.readingFile')}</p>
       {/if}
     </div>
   </header>
+
+  {#if settings.statsShown}<BookStats {book} onMore={() => onStats(book)} />{/if}
 
   {#if details?.subjects.length}
     <h3>{t('page.genres')}</h3>
@@ -348,8 +359,8 @@
         <li class="place-row">
           <div class="entry">
           <button onclick={() => onRead(book, h.cfi)}>
-            <span class="quote" class:underline={h.style === 'underline'} style="--c: {colorValue(h.color)}">{h.text}</span>
-            {#if h.note}<span class="written">{h.note}</span>{/if}
+            <span class="quote" class:underline={h.style === 'underline' || h.style === 'squiggly'} class:wavy={h.style === 'squiggly'} style="--c: {colorValue(h.color)}">{h.text}</span>
+            {#if h.note}<span class="written"><NoteView text={h.note} /></span>{/if}
             <span class="when">{[percent(h.progress), day(h.createdAt)].filter(Boolean).join(' · ')}</span>
           </button>
           <Signs bookId={book.id} cfi={h.cfi} --room="0.35rem 0 0.2rem" />
@@ -424,10 +435,11 @@
   .expand:hover { color: #fff; background: rgb(0 0 0 / 0.75); }
   :global(html.mobile) .expand { display: none; }
   .placeholder {
-    display: grid; place-items: center; width: 100%; height: 100%; padding: 12%; box-sizing: border-box; text-align: center;
-    overflow: hidden; color: #fff; font-family: Georgia, serif;
-    background: linear-gradient(160deg, hsl(var(--h) 45% 46%), hsl(calc(var(--h) + 40) 50% 30%));
+    display: grid; place-items: center; align-content: center; gap: 0.5em; width: 100%; height: 100%; padding: 12%; box-sizing: border-box; text-align: center;
+    grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; overflow: hidden; color: #fff; font-family: Georgia, serif;
+    background: linear-gradient(160deg, hsl(var(--h) 45% 46%), hsl(calc(var(--h) + 12) 48% 30%));
   }
+  .placeholder small { font-size: 0.75em; opacity: 0.8; }
   .head { min-width: 0; }
   h2 { margin: 0; font-size: 1.5rem; line-height: 1.25; overflow-wrap: anywhere; }
   .author { margin: 0.35rem 0 0; color: var(--muted); }
@@ -482,8 +494,9 @@
   .excerpt { color: var(--muted); font-size: 0.85rem; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .when { color: var(--muted); font-size: 0.75rem; }
   .quote { background: color-mix(in srgb, var(--c) 35%, transparent); border-radius: 3px; line-height: 1.55; }
-  .written { display: block; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 0.35rem; padding-left: 0.6rem; border-left: 2px solid var(--accent); }
+  .written { display: block; overflow-wrap: anywhere; margin-top: 0.35rem; padding-left: 0.6rem; border-left: 2px solid var(--accent); }
   .quote.underline { background: none; text-decoration: underline 2px var(--c); text-underline-offset: 3px; }
+  .quote.wavy { text-decoration-style: wavy; text-decoration-thickness: 1.5px; }
 
   /* Narrow: a smaller cover beside the title, and Read across the whole width under them. */
   @media (max-width: 560px) {

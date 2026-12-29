@@ -15,6 +15,7 @@
   import CharacterList from '../characters/CharacterList.svelte'
   import type { Character } from '../characters/characters'
   import Signs from '../plugins/Signs.svelte'
+  import NoteView from '../notes/NoteView.svelte'
 
   let {
     tab,
@@ -220,10 +221,11 @@
               <button class="item" onclick={() => onJump(h.cfi)}>
                 <span
                   class="text quote"
-                  class:underline={h.style === 'underline'}
+                  class:underline={h.style === 'underline' || h.style === 'squiggly'}
+                  class:wavy={h.style === 'squiggly'}
                   style="--c: {colorValue(h.color)}"
                 >{h.text}</span>
-                {#if h.note}<span class="written">{h.note}</span>{/if}
+                {#if h.note}<span class="written"><NoteView text={h.note} /></span>{/if}
                 {#if pos(h.progress)}<span class="pct where">{pos(h.progress)}</span>{/if}
               </button>
               <Signs {bookId} cfi={h.cfi} />
@@ -285,6 +287,7 @@
   .quote { color: var(--fg); padding: 0.05rem 0.25rem; border-radius: 3px; width: fit-content; max-width: 100%; }
   .quote:not(.underline) { background: color-mix(in srgb, var(--c) 32%, transparent); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   .quote.underline { text-decoration: underline; text-decoration-color: var(--c); text-decoration-thickness: 2px; text-underline-offset: 3px; padding-left: 0; }
+  .quote.wavy { text-decoration-style: wavy; text-decoration-thickness: 1.5px; }
 
   .row-actions { position: absolute; top: 0.4rem; right: 0.35rem; display: flex; gap: 1px; opacity: 0; transition: opacity 100ms ease; }
   li:hover .row-actions, .row-actions:focus-within { opacity: 1; }
@@ -311,7 +314,7 @@
     color: var(--fg); background: transparent; border: 1px solid var(--accent); outline: none;
   }
   .chapter { font-size: 0.75rem; color: var(--muted); }
-  .written { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; padding-left: 0.5rem; border-left: 2px solid var(--accent); }
+  .written { overflow-wrap: anywhere; line-height: 1.4; padding-left: 0.5rem; border-left: 2px solid var(--accent); }
   .where { align-self: flex-start; }
   .empty { margin: 2rem 1rem; text-align: center; color: var(--muted); font-size: 0.85rem; line-height: 1.5; }
 

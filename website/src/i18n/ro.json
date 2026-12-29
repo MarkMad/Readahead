@@ -1,9 +1,9 @@
 {
   "home": {
-    "title": "Readahead: cititor gratuit de EPUB și PDF pentru Windows, Mac, Linux și Android",
-    "description": "Readahead este un cititor de cărți electronice gratuit și open source pentru Windows, Mac, Linux, Android, iPhone și iPad. Citește EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT și Markdown, cu evidențieri, notițe, semne de carte, teme și sincronizare între dispozitive.",
+    "title": "Readahead: cititor open source de EPUB și PDF pentru Windows, Mac, Linux și Android",
+    "description": "Readahead este un cititor de cărți electronice open source pentru Windows, Mac, Linux, Android, iPhone și iPad. Citește EPUB, PDF, MOBI, AZW3, FB2, DjVu, CBZ, CBR, TXT și Markdown, cu evidențieri, notițe, semne de carte, teme și sincronizare între dispozitive.",
     "ogTitle": "Readahead :: Citește orice, în felul tău",
-    "ogDescription": "Un cititor de cărți electronice gratuit pentru Windows, Mac, Linux, Android, iPhone și iPad: EPUB, PDF, MOBI și altele, cu evidențieri, semne de carte și sincronizare.",
+    "ogDescription": "Un cititor de cărți electronice open source pentru Windows, Mac, Linux, Android, iPhone și iPad: EPUB, PDF, MOBI și altele, cu evidențieri, semne de carte și sincronizare.",
     "ogImageAlt": "Readahead pe două telefoane: o bibliotecă de romane clasice și o pagină cu evidențieri",
     "ld": [
       {
@@ -11,7 +11,7 @@
         "@type": "SoftwareApplication",
         "name": "Readahead",
         "inLanguage": "ro",
-        "description": "Un cititor de cărți electronice gratuit și open source pentru Windows, Mac, Linux, Android, iPhone și iPad, care deschide EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT și Markdown, cu evidențieri, semne de carte, teme și sincronizare între dispozitive.",
+        "description": "Un cititor de cărți electronice open source pentru Windows, Mac, Linux, Android, iPhone și iPad, care deschide EPUB, PDF, MOBI, AZW3, FB2, DjVu, CBZ, CBR, TXT și Markdown, cu evidențieri, semne de carte, teme și sincronizare între dispozitive.",
         "url": "{{site}}/",
         "image": "{{site}}/og.jpg",
         "applicationCategory": "ReferenceApplication",
@@ -32,10 +32,10 @@
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "Readahead este gratuit?",
+            "name": "Readahead este open source?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Da. Readahead este gratuit și open source, fără reclame, fără cont și fără abonament."
+              "text": "Da. Readahead este open source, fără reclame, fără cont și fără abonament."
             }
           },
           {
@@ -43,7 +43,7 @@
             "name": "Ce formate poate deschide?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "EPUB, PDF, MOBI, AZW3, FB2, benzi desenate CBZ, text simplu și Markdown, precum și documente Word, prezentări PowerPoint și foi de calcul. Cărțile vândute cu protecție la copiere (DRM), cum sunt cele din magazinul Kindle, pot fi deschise doar de aplicația magazinului."
+              "text": "EPUB, PDF, MOBI, AZW3, FB2, DjVu, benzi desenate CBZ, CBR și CB7, text simplu și Markdown, precum și documente Word și RTF, prezentări PowerPoint și foi de calcul. Cărțile vândute cu protecție la copiere (DRM), cum sunt cele din magazinul Kindle, pot fi deschise doar de aplicația magazinului."
             }
           },
           {
@@ -89,15 +89,17 @@
     "notes": "Notițe",
     "sync": "Sincronizare",
     "plugins": "Pluginuri",
+    "tools": "Unelte",
+    "themes": "Teme",
     "faq": "Întrebări",
     "get": "Descarcă"
   },
   "languageLabel": "Limba: Română",
   "hero": {
     "title": "Citește orice, în felul tău",
-    "lead": "Readahead este un cititor de cărți electronice gratuit pentru Windows, Mac, Linux, Android, iPhone și iPad. Deschide cărțile EPUB, PDF și altele pe care le ai deja, ține minte unde ai rămas, păstrează evidențierile și semnele de carte și te urmează de pe un dispozitiv pe altul. Pornește repede, nu te încurcă și îți ține biblioteca la tine.",
+    "lead": "Readahead este un cititor de cărți electronice open source pentru Windows, Mac, Linux, Android, iPhone și iPad. Deschide cărțile EPUB, PDF și altele pe care le ai deja, ține minte unde ai rămas, păstrează evidențierile și semnele de carte și te urmează de pe un dispozitiv pe altul. Pornește repede, nu te încurcă și îți ține biblioteca la tine.",
     "logoAlt": "Sigla Readahead: o carte deschisă cu doi ochi",
-    "note": "Gratuit și open source. <a href=\"{{repo}}\">Codul pe GitHub</a>"
+    "note": "Open source. <a href=\"{{repo}}\">Codul pe GitHub</a>"
   },
   "download": {
     "all": "Toate descărcările",
@@ -171,49 +173,68 @@
     "note": "Lista modificărilor este deocamdată doar în engleză."
   },
   "guides": {
+    "how": "Cum funcționează",
     "more": "Mai multe despre Readahead",
     "pages": {
       "character-tracker": {
-        "title": "Evidența personajelor din cărți, gratuit · Readahead",
-        "description": "Ai uitat cine este un personaj? Selectează numele și vezi: notița ta, celelalte nume, replicile lui. Cititor gratuit, merge fără internet, fără spoilere.",
+        "title": "Evidența personajelor din cărți, open source · Readahead",
+        "description": "Ai uitat cine este un personaj? Selectează numele și vezi: notița ta, celelalte nume, replicile lui. Cititor open source, merge fără internet, fără spoilere.",
         "heading": "Un cititor care ține minte cine este cine",
-        "lead": "Readahead este un cititor de cărți electronice gratuit care ține evidența personajelor. Selectează un nume și scrie cine este. Când îl întâlnești din nou peste 200 de pagini, selectează-l și îți vezi notița, fără să pleci de la pagină.",
+        "lead": "Readahead este un cititor de cărți electronice open source care ține evidența personajelor. Selectează un nume și scrie cine este. Când îl întâlnești din nou peste 200 de pagini, selectează-l și îți vezi notița, fără să pleci de la pagină.",
         "alt": "Un roman deschis în Readahead, cu lista personajelor lângă text",
         "link": "Evidența personajelor",
         "about": "Selectează un nume dintr-un roman și vezi cine este."
       },
       "tabs-split-view": {
         "title": "Cititor de cărți cu file și ecran împărțit · Readahead",
-        "description": "Citește două, trei sau patru cărți una lângă alta sau ține-le în file, ca într-un browser. EPUB lângă PDF, text lângă note. Gratuit, pe calculator și telefon.",
+        "description": "Citește două, trei sau patru cărți una lângă alta sau ține-le în file, ca într-un browser. EPUB lângă PDF, text lângă note. Open source, pe calculator și telefon.",
         "heading": "Un cititor de cărți cu file și ecran împărțit",
-        "lead": "Readahead este un cititor de cărți electronice gratuit care ține mai multe cărți deschise. Pune până la patru una lângă alta și treci la celelalte prin file, ca într-un browser.",
+        "lead": "Readahead este un cititor de cărți electronice open source care ține mai multe cărți deschise. Pune până la patru una lângă alta și treci la celelalte prin file, ca într-un browser.",
         "alt": "Două cărți una lângă alta în Readahead, fiecare parte a ferestrei cu filele ei",
         "link": "File și ecran împărțit",
         "about": "Până la patru cărți pe ecran, iar altele în file."
       },
+      "infinite-canvas": {
+        "title": "Cititor de cărți cu planșă infinită pentru notițe · Readahead",
+        "description": "Așază o carte pe o planșă fără margini, chiar lângă ea: citate, evidențieri, personaje, notițe, săgeți, desene și formule. Open source, EPUB și PDF, fără internet.",
+        "heading": "Un cititor de cărți cu planșă infinită",
+        "lead": "Readahead este un cititor de cărți electronice open source cu o planșă fără margini pentru fiecare carte. Așază citate, notițe, personaje și desene, leagă-le cu săgeți și vezi toată cartea dintr-o privire.",
+        "alt": "Mândrie și prejudecată deschisă în Readahead, iar lângă ea o planșă cu un citat, o notiță, o listă și patru personaje legate prin linii",
+        "link": "Planșă infinită",
+        "about": "Citate, notițe, săgeți și desene pe o pagină fără margini, lângă carte."
+      },
+      "save-web-articles": {
+        "title": "Salvează articole web și citește-le offline, ca EPUB · Readahead",
+        "description": "Lipește un link și păstrează articolul în bibliotecă, cu imagini și fără reclame. Citește-l fără internet, evidențiază sau ascultă-l. Open source, fără cont.",
+        "heading": "Salvează articole de pe web și citește-le ca pe cărți",
+        "lead": "Readahead este un cititor de cărți electronice open source care păstrează și articole de pe web. Lipește un link și articolul este în bibliotecă, ca o carte: curat, cu imaginile lui, și la îndemână fără internet.",
+        "alt": "O poveste NASA despre Apollo 13 deschisă în Readahead ca o carte, cu o fotografie a centrului de control",
+        "link": "Articole de pe web",
+        "about": "Lipește un link și citește articolul fără internet, ca pe o carte."
+      },
       "pdf-to-epub": {
-        "title": "Din PDF în EPUB cu OCR, gratuit și offline · Readahead",
-        "description": "Transformă un PDF într-un EPUB cu text care se așază pe ecran, chiar și o carte scanată. OCR în 11 limbi, pe dispozitivul tău: fără încărcare, fără limite, gratuit.",
+        "title": "Din PDF în EPUB cu OCR, open source și offline · Readahead",
+        "description": "Transformă un PDF într-un EPUB cu text care se așază pe ecran, chiar și o carte scanată. OCR în 11 limbi, pe dispozitivul tău: fără încărcare, fără limite, open source.",
         "heading": "Transformă un PDF în EPUB, chiar și scanat",
-        "lead": "Readahead este un cititor de cărți electronice gratuit, cu un convertor din PDF în EPUB. Ia textul din PDF așa cum este, citește paginile scanate prin recunoașterea textului și face totul pe dispozitivul tău.",
+        "lead": "Readahead este un cititor de cărți electronice open source, cu un convertor din PDF în EPUB. Ia textul din PDF așa cum este, citește paginile scanate prin recunoașterea textului și face totul pe dispozitivul tău.",
         "alt": "O pagină dintr-un PDF în Readahead și, alături, textul care ajunge în EPUB",
         "link": "Din PDF în EPUB, cu OCR",
         "about": "Fă dintr-un PDF sau dintr-o scanare o carte cu text care se așază pe ecran."
       },
       "read-aloud": {
         "title": "Cititor care îți citește cărțile cu voce tare · Readahead",
-        "description": "Ascultă cărțile EPUB, PDF, MOBI și FB2 cu voci naturale care merg fără internet. Viteză până la 4x, temporizator de somn, fiecare propoziție marcată. Gratuit.",
+        "description": "Ascultă cărțile EPUB, PDF, MOBI și FB2 cu voci naturale care merg fără internet. Viteză până la 4x, temporizator de somn, fiecare propoziție marcată. Open source.",
         "heading": "Un cititor care îți citește cărțile cu voce tare",
-        "lead": "Readahead este un cititor de cărți electronice gratuit, cu sinteză vocală. Citește cu voce tare cărți EPUB, PDF și altele și marchează fiecare propoziție pe pagină: poți asculta, poți urmări textul sau amândouă.",
+        "lead": "Readahead este un cititor de cărți electronice open source, cu sinteză vocală. Citește cu voce tare cărți EPUB, PDF și altele și marchează fiecare propoziție pe pagină: poți asculta, poți urmări textul sau amândouă.",
         "alt": "Readahead citește un roman cu voce tare: propoziția citită este marcată, iar playerul este dedesubt",
         "link": "Citire cu voce tare",
         "about": "Ascultă-ți cărțile cu voci naturale care merg fără internet."
       },
       "readahead-readest-calibre": {
         "title": "Readahead, Readest sau Calibre: o comparație cinstită",
-        "description": "Trei programe gratuite și open source pentru cărți: sisteme, prețuri, formate, citire cu voce tare, sincronizare, PDF. La ce e bun fiecare și unde rămânem în urmă.",
+        "description": "Trei programe open source pentru cărți: sisteme, prețuri, formate, citire cu voce tare, sincronizare, PDF. La ce e bun fiecare și unde rămânem în urmă.",
         "heading": "Readahead, Readest sau Calibre?",
-        "lead": "Trei programe gratuite pentru cărți electronice, la ce este cel mai bun fiecare și unde al nostru rămâne în urmă.",
+        "lead": "Trei programe open source pentru cărți electronice, la ce este cel mai bun fiecare și unde al nostru rămâne în urmă.",
         "alt": "",
         "link": "Readahead, Readest sau Calibre?",
         "about": "La ce este cel mai bun fiecare și unde al nostru rămâne în urmă."

@@ -1,16 +1,16 @@
 {
   "home": {
-    "title": "Readahead: free EPUB and PDF reader for Windows, Mac, Linux and Android",
-    "description": "Readahead is a free, open source ebook reader for Windows, Mac, Linux, Android, iPhone and iPad. Read EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT and Markdown with highlights, notes, bookmarks, themes and sync between devices.",
+    "title": "Readahead: open source EPUB and PDF reader for Windows, Mac, Linux and Android",
+    "description": "Readahead is an open source ebook reader for Windows, Mac, Linux, Android, iPhone and iPad. Read EPUB, PDF, MOBI, AZW3, FB2, DjVu, CBZ, CBR, TXT and Markdown with highlights, notes, bookmarks, themes and sync between devices.",
     "ogTitle": "Readahead :: Your way to read anything",
-    "ogDescription": "A free ebook reader for Windows, Mac, Linux, Android, iPhone and iPad: EPUB, PDF, MOBI and more, with highlights, bookmarks and sync.",
+    "ogDescription": "An open source ebook reader for Windows, Mac, Linux, Android, iPhone and iPad: EPUB, PDF, MOBI and more, with highlights, bookmarks and sync.",
     "ogImageAlt": "Readahead on two phones: a library of classic novels, and a page with highlights",
     "ld": [
       {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "Readahead",
-        "description": "A free, open source ebook reader for Windows, Mac, Linux, Android, iPhone and iPad that opens EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT and Markdown, with highlights, bookmarks, themes and sync between devices.",
+        "description": "An open source ebook reader for Windows, Mac, Linux, Android, iPhone and iPad that opens EPUB, PDF, MOBI, AZW3, FB2, DjVu, CBZ, CBR, TXT and Markdown, with highlights, bookmarks, themes and sync between devices.",
         "url": "{{site}}/",
         "image": "{{site}}/og.jpg",
         "applicationCategory": "ReferenceApplication",
@@ -30,10 +30,10 @@
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "Is Readahead free?",
+            "name": "Is Readahead open source?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. Readahead is free and open source, with no ads, no account and no subscription."
+              "text": "Yes. Readahead is open source, with no ads, no account and no subscription."
             }
           },
           {
@@ -41,7 +41,7 @@
             "name": "Which ebook formats can it open?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "EPUB, PDF, MOBI, AZW3, FB2, CBZ comics, plain text and Markdown, as well as Word documents, PowerPoint slides and spreadsheets. Books sold with copy protection (DRM), such as Kindle store books, can only be opened by the store's own app."
+              "text": "EPUB, PDF, MOBI, AZW3, FB2, DjVu, CBZ, CBR and CB7 comics, plain text and Markdown, as well as Word and RTF documents, PowerPoint slides and spreadsheets. Books sold with copy protection (DRM), such as Kindle store books, can only be opened by the store's own app."
             }
           },
           {
@@ -87,15 +87,17 @@
     "notes": "Notes",
     "sync": "Sync",
     "plugins": "Plugins",
+    "tools": "Tools",
+    "themes": "Themes",
     "faq": "FAQ",
     "get": "Download"
   },
   "languageLabel": "Language: English",
   "hero": {
     "title": "Your way to read anything",
-    "lead": "Readahead is a free ebook reader for Windows, Mac, Linux, Android, iPhone and iPad. It opens the EPUB, PDF and other books you already have, keeps your place, highlights and bookmarks, and follows you between devices. It starts quickly, stays out of the way and keeps your library on your own machine.",
+    "lead": "Readahead is an open source ebook reader for Windows, Mac, Linux, Android, iPhone and iPad. It opens the EPUB, PDF and other books you already have, keeps your place, highlights and bookmarks, and follows you between devices. It starts quickly, stays out of the way and keeps your library on your own machine.",
     "logoAlt": "Readahead logo: an open book with two watching eyes",
-    "note": "Free and open source. <a href=\"{{repo}}\">Source on GitHub</a>"
+    "note": "Open source. <a href=\"{{repo}}\">Source on GitHub</a>"
   },
   "download": {
     "all": "All downloads",
@@ -169,49 +171,68 @@
     "note": ""
   },
   "guides": {
+    "how": "How it works",
     "more": "More about Readahead",
     "pages": {
       "character-tracker": {
-        "title": "Character tracker for ebooks, free and offline · Readahead",
-        "description": "Forgot who someone is in the book? Select the name and see: your own note, their other names, their best lines. Free ebook reader, works offline, no spoilers.",
+        "title": "Character tracker for ebooks, open source and offline · Readahead",
+        "description": "Forgot who someone is in the book? Select the name and see: your own note, their other names, their best lines. Open source ebook reader, works offline, no spoilers.",
         "heading": "An ebook reader that remembers who is who",
-        "lead": "Readahead is a free ebook reader with a character tracker. Select a name and write who it is. When you meet it again 200 pages later, select it and see your note, without leaving the page.",
+        "lead": "Readahead is an open source ebook reader with a character tracker. Select a name and write who it is. When you meet it again 200 pages later, select it and see your note, without leaving the page.",
         "alt": "A novel open in Readahead, with the list of its characters beside the text",
         "link": "Keep track of characters",
         "about": "Select a name in a novel and see who it is."
       },
       "tabs-split-view": {
         "title": "Ebook reader with tabs and split view · Readahead",
-        "description": "Read two, three or four books side by side, or keep them in tabs, like in a web browser. EPUB beside PDF, text beside notes. Free, for computers and phones.",
+        "description": "Read two, three or four books side by side, or keep them in tabs, like in a web browser. EPUB beside PDF, text beside notes. Open source, for computers and phones.",
         "heading": "An ebook reader with tabs and split view",
-        "lead": "Readahead is a free ebook reader that keeps several books open. Put up to four side by side, and switch between the rest in tabs, as you do in a web browser.",
+        "lead": "Readahead is an open source ebook reader that keeps several books open. Put up to four side by side, and switch between the rest in tabs, as you do in a web browser.",
         "alt": "Two books side by side in Readahead, each part of the window with its own tabs",
         "link": "Tabs and split view",
         "about": "Up to four books on the screen, and more in tabs."
       },
+      "infinite-canvas": {
+        "title": "Ebook reader with an infinite canvas for notes · Readahead",
+        "description": "Map out a book on an endless canvas beside it: quotes, highlights, characters, sticky notes, arrows, drawings and math. Open source, for EPUB and PDF, offline.",
+        "heading": "An ebook reader with an infinite canvas",
+        "lead": "Readahead is an open source ebook reader with an endless canvas for every book. Lay out quotes, notes, characters and drawings, join them with arrows, and see the whole book at a glance.",
+        "alt": "Pride and Prejudice open in Readahead, and beside it a canvas with a quote, a sticky note, a checklist and four characters joined by lines",
+        "link": "Infinite canvas",
+        "about": "Quotes, notes, arrows and drawings on an endless page beside the book."
+      },
+      "save-web-articles": {
+        "title": "Save web articles to read offline, as EPUB books · Readahead",
+        "description": "Paste a link and keep the article in your library, with its pictures and without the adverts. Read it offline, highlight it or listen to it. Open source, no account.",
+        "heading": "Save web articles and read them like books",
+        "lead": "Readahead is an open source ebook reader that also keeps articles from the web. Paste a link, and the article is in your library as a book: clean, with its pictures, and there when you are offline.",
+        "alt": "A NASA story about Apollo 13 open in Readahead as a book, with a photo of Mission Control",
+        "link": "Articles from the web",
+        "about": "Paste a link and read the article offline, like a book."
+      },
       "pdf-to-epub": {
-        "title": "PDF to EPUB converter with OCR, free and offline · Readahead",
-        "description": "Turn a PDF into an EPUB with text that flows, scanned books too. Text recognition in 11 languages, on your own device: no upload, no page limit, free.",
+        "title": "PDF to EPUB converter with OCR, open source and offline · Readahead",
+        "description": "Turn a PDF into an EPUB with text that flows, scanned books too. Text recognition in 11 languages, on your own device: no upload, no page limit, open source.",
         "heading": "Turn a PDF into an EPUB, scanned books too",
-        "lead": "Readahead is a free ebook reader with a PDF to EPUB converter. It takes the text of a PDF as it is, reads scanned pages with text recognition, and does it all on your device.",
+        "lead": "Readahead is an open source ebook reader with a PDF to EPUB converter. It takes the text of a PDF as it is, reads scanned pages with text recognition, and does it all on your device.",
         "alt": "A page of a PDF in Readahead, and beside it the text it becomes in the EPUB",
         "link": "PDF to EPUB, with OCR",
         "about": "Make a PDF or a scan into a book with text that flows."
       },
       "read-aloud": {
-        "title": "Ebook reader that reads aloud, offline and free · Readahead",
-        "description": "Listen to your EPUB, PDF, MOBI and FB2 books with natural voices that work offline. Up to 4x speed, sleep timer, each sentence marked. Free, no account.",
+        "title": "Ebook reader that reads aloud, offline and open source · Readahead",
+        "description": "Listen to your EPUB, PDF, MOBI and FB2 books with natural voices that work offline. Up to 4x speed, sleep timer, each sentence marked. Open source, no account.",
         "heading": "An ebook reader that reads your books aloud",
-        "lead": "Readahead is a free ebook reader with text to speech. It reads EPUB, PDF and other books aloud and marks each sentence on the page, so you can listen, read along, or do both.",
+        "lead": "Readahead is an open source ebook reader with text to speech. It reads EPUB, PDF and other books aloud and marks each sentence on the page, so you can listen, read along, or do both.",
         "alt": "Readahead reading a novel aloud: the sentence being read is marked, with the player under it",
         "link": "Read aloud",
         "about": "Listen to your books, with natural voices that work offline."
       },
       "readahead-readest-calibre": {
         "title": "Readahead vs Readest vs Calibre: a fair comparison",
-        "description": "Three free, open source ebook programs compared: platforms, prices, formats, reading aloud, sync, PDF. What each is best at, and where Readahead is behind.",
+        "description": "Three open source ebook programs compared: platforms, prices, formats, reading aloud, sync, PDF. What each is best at, and where Readahead is behind.",
         "heading": "Readahead, Readest or Calibre?",
-        "lead": "Three free ebook programs, what each of them is best at, and where ours is behind.",
+        "lead": "Three open source ebook programs, what each of them is best at, and where ours is behind.",
         "alt": "",
         "link": "Readahead, Readest or Calibre?",
         "about": "What each is best at, and where ours is behind."

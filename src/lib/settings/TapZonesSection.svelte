@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '../i18n'
   import { isMobile } from '../platform/platform'
+  import { phoneFullscreen } from '../platform/fullscreen.svelte'
   import { MIDDLE, TAP_ACTIONS, TAP_PRESETS, presetOf, type TapAction } from '../reader/tapZones'
   import Icon, { type IconName } from '../ui/Icon.svelte'
   import { settings, updateSettings } from './settings.svelte'
@@ -10,8 +11,8 @@
     none: null, previous: 'back', next: 'chevron', controls: 'sliders', contents: 'toc', search: 'search', notes: 'notes',
     bookmark: 'bookmark', aloud: 'listen', auto: 'autoScroll', theme: 'palette', fullscreen: 'fullscreen',
   }
-  /** A phone has no full screen to go into. */
-  const actions = TAP_ACTIONS.filter((a) => !isMobile || a !== 'fullscreen')
+  /** The web version on a phone has no full screen to go into. */
+  const actions = TAP_ACTIONS.filter((a) => !isMobile || phoneFullscreen || a !== 'fullscreen')
   const zones = $derived(settings.tapZones)
   const preset = $derived(presetOf(zones))
   let picked = $state(5)

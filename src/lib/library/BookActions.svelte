@@ -25,6 +25,7 @@
     onTags,
     onShare,
     onMarkRead,
+    onDeleteNotes,
   }: {
     book: Book
     syncOn?: boolean
@@ -39,6 +40,8 @@
     onShare: (b: Book) => void
     /** Mark it read or unread. */
     onMarkRead: (b: Book, read: boolean) => void
+    /** Delete all its notes (a phone's Notes page, which has no room for a button). */
+    onDeleteNotes?: (b: Book) => void
   } = $props()
 
   const pinned = $derived(isPinned(book.id))
@@ -106,6 +109,11 @@
     {/each}
   {/if}
   <hr />
+  {#if onDeleteNotes}
+    <button role="menuitem" class="danger" onclick={act(() => onDeleteNotes(book))}>
+      <Icon name="notes" size={14} /> {t('notesPage.deleteBookNotes')}
+    </button>
+  {/if}
   <!-- Asks where from: this device only, or everywhere when the book is synced. -->
   <button role="menuitem" class="danger" onclick={act(() => onRemove(book))}>
     <Icon name="trash" size={14} /> {t('book.remove')}

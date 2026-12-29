@@ -1,0 +1,924 @@
+---
+// Full-viewport standalone Readahead Plugin Host shell + crawlable SEO content & JSON-LD structured data
+// for /tools/pdf-to-epub/, /tools/pdf-to-epub/<ocr-lang>/, /tools/translate-epub/, /tools/translate-epub/to-<lang>/,
+// /tools/pdf-tools/ and /tools/pdf-tools/<tool>/.
+import { LANGS, LANG_NAMES, ORIGIN, WEB_APP, type Lang } from '../lib/site'
+import { TOOL_STRINGS } from '../lib/tools'
+import {
+  OCR_LANGUAGES,
+  TRANSLATE_LANGUAGES,
+  buildEditSeo,
+  buildPdfSeo,
+  buildToolJsonLd,
+  buildTranslateSeo,
+  type OcrLanguage,
+  type TranslateLanguage,
+} from '../lib/toolLanguages'
+import { PDF_TOOLS, buildPdfToolsSeo, pdfToolsWords, type PdfTool } from '../lib/pdfTools'
+
+interface Props {
+  lang: Lang
+  /** Page path relative to `/<lang>/`, without `.html` (e.g. `tools/translate-epub` or `tools/translate-epub/to-spanish`). */
+  pagePath: string
+  /** `BookEditor` is no plugin: the page hands the file to the app's own editor (scripts/tools/editHost.ts). */
+  pluginId: 'PdfToEpub' | 'BookTranslator' | 'PdfTools' | 'BookEditor'
+  accept?: string
+  acceptExtensions?: string[]
+  showTranslateAction?: boolean
+  /** Pre-selected target language when rendering a `/tools/translate-epub/to-<slug>/` page. */
+  targetLanguage?: TranslateLanguage
+  /** Pre-selected OCR language when rendering a `/tools/pdf-to-epub/<slug>/` page. */
+  ocrLanguage?: OcrLanguage
+  /** The tool that a `/tools/pdf-tools/<slug>/` page is about. */
+  pdfTool?: PdfTool
+}
+
+const {
+  lang,
+  pagePath,
+  pluginId,
+  accept,
+  acceptExtensions = [],
+  showTranslateAction = false,
+  targetLanguage,
+  ocrLanguage,
+  pdfTool,
+} = Astro.props
+
+const allTools = TOOL_STRINGS[lang]
+const isEditor = pluginId === 'BookEditor'
+const isPdfTools = pluginId === 'PdfTools'
+const meta = isPdfTools ? allTools.pdfTools : isEditor ? allTools.editEpub : pluginId === 'PdfToEpub' ? allTools.pdfToEpub : allTools.translateEpub
+const nav = allTools.nav
+const common = allTools.common
+
+const seo = isEditor
+  ? buildEditSeo(lang)
+  : isPdfTools
+    ? buildPdfToolsSeo(lang, pdfTool, buildPdfSeo(lang))
+  : pluginId === 'BookTranslator'
+    ? buildTranslateSeo(lang, targetLanguage)
+    : buildPdfSeo(lang, ocrLanguage)
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/')
+const webApp = import.meta.env.PUBLIC_WEB_APP || WEB_APP
+const locales: Record<Lang, string> = { en: 'en_US', ru: 'ru_RU', ro: 'ro_RO', fr: 'fr_FR' }
+const hasFileUpload = acceptExtensions.length > 0
+
+// Depth-safe relative prefixes: `tools/translate-epub` -> depth 1 inside `[lang]/`, `tools/translate-epub/to-spanish` -> depth 2.
+const subDepth = pagePath.split('/').length - 1
+const toLangRoot = '../'.repeat(subDepth)
+const toSiteRoot = '../'.repeat(subDepth + 1)
+const toToolsDir = subDepth === 1 ? '' : '../'.repeat(subDepth - 1)
+
+const htmlFile = `${pagePath}.html`
+const url = (l: string) => `${ORIGIN}${l}/${htmlFile}`
+const cleanRootUrl = `${ORIGIN}${pagePath}/`
+
+const isPdf = pluginId === 'PdfToEpub'
+const isTranslator = pluginId === 'BookTranslator'
+const parentSlug = isPdfTools ? 'tools/pdf-tools' : isEditor ? 'tools/edit-epub' : isPdf ? 'tools/pdf-to-epub' : 'tools/translate-epub'
+const crossHref = isPdf || isEditor ? `${toToolsDir}translate-epub.html` : `${toToolsDir}pdf-to-epub.html`
+
+const breadcrumbs = [
+  { name: seo.breadcrumbHome, url: `${ORIGIN}${lang}/` },
+  { name: seo.breadcrumbTools, url: `${ORIGIN}${lang}/tools.html` },
+  ...(seo.breadcrumbParent ? [{ name: seo.breadcrumbParent, url: `${ORIGIN}${lang}/${parentSlug}.html` }] : []),
+  ...(isPdfTools && seo.breadcrumbParent ? [{ name: seo.breadcrumbParent, url: `${ORIGIN}${lang}/${parentSlug}.html` }] : []),
+  { name: seo.breadcrumbCurrent, url: url(lang) },
+]
+
+const jsonLd = buildToolJsonLd({
+  pageUrl: url(lang),
+  origin: ORIGIN,
+  lang,
+  seo,
+  breadcrumbs,
+  softwareName: seo.h1,
+})
+
+const defaultSettings: Record<string, string | number | boolean> | undefined = targetLanguage
+  ? { targetLanguage: targetLanguage.code }
+  : ocrLanguage
+    ? { language: ocrLanguage.ocrCode }
+    : undefined
+
+const payload = {
+  pluginId,
+  lang,
+  base,
+  webApp,
+  homeUrl: toLangRoot,
+  translateUrl: showTranslateAction ? `${toToolsDir}translate-epub.html` : null,
+  acceptExtensions,
+  defaultSettings,
+  tool: pdfTool ? { id: pdfTool.id, makes: 'makes' in pdfTool } : null,
+  strings: {
+    failed: common.failed,
+    dropTitle: meta.dropTitle,
+    dropHint: meta.dropHint,
+    fileAdded: common.fileAdded,
+    unsupportedFile: meta.unsupportedFile,
+    outputReady: common.outputReady,
+    downloadBtn: common.downloadBtn,
+    readBtn: common.readBtn,
+    translateBtn: common.translateBtn,
+    filesEmpty: common.filesEmpty,
+    filesTitle: common.filesTitle,
+    clearFilesBtn: common.clearFilesBtn,
+    deleteFileBtn: common.deleteFileBtn,
+    settingsTitle: common.settingsTitle,
+    closeBtn: common.closeBtn,
+    sampleLoading: common.sampleLoading,
+    sampleReady: common.sampleReady,
+    // The overlay's own words for when the online app can't take the file.
+    reader: meta.unavailable ? { ...common.reader, dropHint: meta.unavailable } : common.reader,
+  },
+}
+---
+<!doctype html>
+<html lang={lang}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{seo.title}</title>
+  <meta name="description" content={seo.description}>
+  <link rel="canonical" href={url(lang)}>
+  {LANGS.map((l) => <link rel="alternate" hreflang={l} href={url(l)}>)}
+  <link rel="alternate" hreflang="x-default" href={cleanRootUrl}>
+  <meta name="robots" content="index, follow">
+  <script is:inline>
+    // The theme (the saved one, or the system's) is set before anything is drawn: toolHost.ts comes too late, and a
+    // dark page would start out white at every load.
+    {
+      let theme
+      try {
+        theme = localStorage.getItem('ra-tools-theme-v1')
+      } catch {}
+      if (theme !== 'light' && theme !== 'dark') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+      document.documentElement.dataset.theme = theme
+    }
+  </script>
+  <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Readahead">
+  <meta property="og:title" content={seo.h1}>
+  <meta property="og:description" content={seo.description}>
+  <meta property="og:url" content={url(lang)}>
+  <meta property="og:image" content={`${ORIGIN}og.jpg`}>
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content={locales[lang]}>
+  {LANGS.filter((l) => l !== lang).map((l) => <meta property="og:locale:alternate" content={locales[l]}>)}
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content={seo.h1}>
+  <meta name="twitter:description" content={seo.description}>
+  <meta name="twitter:image" content={`${ORIGIN}og.jpg`}>
+  {jsonLd.map((data) => <script type="application/ld+json" set:html={JSON.stringify(data)} />)}
+  <link rel="icon" type="image/svg+xml" href={`${base}logo.svg`}>
+  <style is:global>
+    /* Matches Readahead's real plugin host tokens (`src/lib/plugins/frame/look.css`) so plugins render natively. */
+    :root {
+      --bg: #fbfaf7;
+      --fg: #1d1d1b;
+      --muted: #77756e;
+      --accent: #a4202a;
+      --danger: #e5484d;
+      color-scheme: light;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    }
+    html[data-theme='dark'] {
+      --bg: #141414;
+      --fg: #ececea;
+      --muted: #98968f;
+      --accent: #d8434f;
+      --danger: #f06064;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation: none !important; transition: none !important; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      background: var(--bg); color: var(--fg); font-size: 0.9rem; line-height: 1.45;
+      overflow-x: clip;
+    }
+    body.tool-reader-open { overflow: hidden; }
+    a { color: var(--accent); }
+    h1, h2, h3 { margin: 0; line-height: 1.3; }
+    h1 { font-size: 1.15rem; }
+    h2 { font-size: 1rem; }
+    h3 { font-size: 0.9rem; }
+    p { margin: 0; }
+
+    button {
+      font: inherit; color: inherit; background: transparent; cursor: pointer; user-select: none; -webkit-user-select: none;
+      border: 1px solid color-mix(in srgb, var(--muted) 60%, transparent); border-radius: 8px; padding: 0.4rem 0.85rem;
+    }
+    button:hover { border-color: var(--accent); color: var(--accent); }
+    button:disabled { opacity: 0.4; cursor: default; }
+    button.ghost { display: inline-flex; align-items: center; gap: 0.4rem; height: 30px; padding: 0 0.7rem; font-size: 0.85rem; border: none; }
+    button.ghost:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
+    button.ghost.nav { width: 36px; padding: 0; justify-content: center; }
+    button.ra-danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+    button.ra-danger:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+
+    input:not([type]), input[type='text'], input[type='search'], input[type='number'], input[type='url'], textarea, select {
+      width: 100%; padding: 0.5rem 0.65rem; border-radius: 10px; font: inherit; color: var(--fg);
+      background: color-mix(in srgb, var(--fg) 6%, transparent); border: 1px solid transparent; outline: none;
+    }
+    input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 5rem; }
+    ::placeholder { color: var(--muted); }
+    select option { background: var(--bg); color: var(--fg); }
+
+    input[type='checkbox'][role='switch'] {
+      --w: 2.5rem; --h: 1.4rem; --pad: 3px;
+      appearance: none; position: relative; flex-shrink: 0; width: var(--w); height: var(--h); margin: 0;
+      border: none; border-radius: 999px; background: color-mix(in srgb, var(--fg) 22%, transparent); cursor: pointer;
+      transition: background-color 180ms ease;
+    }
+    input[type='checkbox'][role='switch']::before {
+      content: ''; position: absolute; top: var(--pad); left: var(--pad);
+      width: calc(var(--h) - 2 * var(--pad)); height: calc(var(--h) - 2 * var(--pad)); border-radius: 50%;
+      background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.35); transition: transform 180ms ease;
+    }
+    input[type='checkbox'][role='switch']:checked { background: var(--accent); }
+    input[type='checkbox'][role='switch']:checked::before { transform: translateX(calc(var(--w) - var(--h))); }
+    input[type='range'] { width: 100%; accent-color: var(--accent); }
+
+    .ra-page {
+      height: 100%; overflow-y: auto; padding: 1.2rem max(1.2rem, calc(50% - 380px)) 3rem;
+      display: flex; flex-direction: column; gap: 1rem;
+    }
+    .ra-page > * { flex-shrink: 0; }
+    .ra-dialog > div { display: flex; flex-direction: column; gap: 0.8rem; }
+    [hidden] { display: none !important; }
+    .ra-buttons { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.3rem; flex-wrap: wrap; }
+    button.ra-main { border-color: transparent; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); font-weight: 600; }
+    button.ra-main:hover { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+    .ra-field { display: flex; flex-direction: column; gap: 0.3rem; }
+    .ra-field-label { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
+    .ra-row {
+      display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.55rem 0.7rem;
+      border: none; border-radius: 10px; text-align: left;
+    }
+    .ra-row:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); color: var(--fg); }
+    .ra-row > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .ra-chip {
+      display: inline-flex; align-items: center; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.75rem;
+      background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);
+    }
+    .ra-empty { margin: auto; padding: 2rem 1rem; text-align: center; color: var(--muted); }
+    .ra-quiet { color: var(--muted); font-size: 0.82rem; }
+
+    html.mobile body { font-size: 1rem; }
+    :where(html.mobile) button { min-height: 40px; }
+    html.mobile button.ghost { height: 40px; font-size: 0.95rem; }
+    html.mobile button.ghost.nav { width: 40px; }
+    html.mobile input[type='checkbox'][role='switch'] { --w: 3.1rem; --h: 1.75rem; }
+
+    /* ---- Full-viewport interactive tool workspace above the fold ---- */
+    .tw-workspace {
+      display: flex; flex-direction: column;
+      height: 100dvh; min-height: 540px;
+      border-bottom: 1px solid color-mix(in srgb, var(--fg) 11%, transparent);
+    }
+
+    /* ---- Host top workspace bar (`tw-*` prefix avoids any CSS collision with plugin styles) ---- */
+    .tw-bar {
+      flex-shrink: 0; z-index: 25;
+      display: flex; align-items: center; gap: 1rem;
+      min-height: 3.5rem; padding: 0.5rem 1.1rem;
+      background: color-mix(in srgb, var(--fg) 2.5%, var(--bg));
+      border-bottom: 1px solid color-mix(in srgb, var(--fg) 9%, transparent);
+      font-size: 0.85rem;
+    }
+    .tw-brand {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      font-size: 0.95rem; font-weight: 700; color: var(--fg); text-decoration: none; white-space: nowrap; flex-shrink: 0;
+    }
+    .tw-brand:hover { color: var(--accent); }
+    .tw-nav {
+      display: flex; align-items: center; gap: 0.6rem; min-width: 0; overflow-x: auto; scrollbar-width: none;
+      padding-left: 1rem; border-left: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
+    }
+    .tw-nav a {
+      padding: 0.3rem 0.75rem; border-radius: 8px; text-decoration: none; color: var(--muted);
+      white-space: nowrap; font-weight: 500; transition: background 120ms, color 120ms;
+    }
+    .tw-nav a:hover { color: var(--fg); }
+    .tw-tabs { display: flex; gap: 2px; padding: 3px; border-radius: 11px; background: color-mix(in srgb, var(--fg) 6%, transparent); }
+    .tw-tabs a[aria-current='page'] { background: #fff; color: var(--accent); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
+    html[data-theme='dark'] .tw-tabs a[aria-current='page'] { background: color-mix(in srgb, var(--fg) 12%, var(--bg)); box-shadow: 0 1px 3px rgb(0 0 0 / 0.4); }
+    .tw-actions {
+      margin-left: auto; display: flex; align-items: center; gap: 0.3rem; flex-shrink: 0;
+    }
+    .tw-sep { width: 1px; height: 1.3rem; margin: 0 0.45rem; background: color-mix(in srgb, var(--fg) 14%, transparent); }
+    .tw-btn-primary {
+      display: inline-flex; align-items: center; gap: 0.45rem; min-height: 34px; padding: 0 0.95rem;
+      background: var(--accent); color: #fff; border-color: transparent; font-weight: 600; border-radius: 10px; white-space: nowrap;
+    }
+    .tw-btn-primary:hover { background: color-mix(in srgb, var(--accent) 85%, #000); color: #fff; border-color: transparent; }
+    .tw-btn-quiet {
+      display: inline-flex; align-items: center; gap: 0.45rem; min-height: 34px; padding: 0 0.7rem;
+      border-color: transparent; border-radius: 10px; color: var(--muted); font-weight: 500; white-space: nowrap;
+    }
+    .tw-btn-quiet:hover, .tw-icon-btn:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); border-color: transparent; }
+    .tw-btn-subtle {
+      padding: 0.28rem 0.62rem; border-radius: 8px; white-space: nowrap; font-size: 0.82rem;
+      border-color: color-mix(in srgb, var(--fg) 18%, transparent); color: var(--fg);
+    }
+    .tw-badge {
+      display: inline-grid; place-items: center; min-width: 1.2rem; height: 1.2rem; padding: 0 0.32rem;
+      margin-left: 0.3rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+      background: var(--accent); color: #fff;
+    }
+    .tw-icon-btn {
+      width: 34px; height: 34px; padding: 0; display: inline-grid; place-items: center; flex-shrink: 0;
+      border-radius: 10px; border-color: transparent; color: var(--muted);
+    }
+    .tw-sun, html[data-theme='dark'] .tw-moon { display: none; }
+    html[data-theme='dark'] .tw-sun { display: block; }
+    .tw-lang { position: relative; }
+    .tw-lang summary {
+      display: inline-flex; align-items: center; gap: 0.35rem; min-height: 34px; padding: 0 0.6rem;
+      list-style: none; cursor: pointer; border-radius: 10px; color: var(--muted); font-weight: 600; font-size: 0.78rem;
+    }
+    .tw-lang summary::-webkit-details-marker { display: none; }
+    .tw-lang summary:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
+    .tw-lang-menu {
+      position: absolute; right: 0; top: calc(100% + 0.4rem); z-index: 40;
+      display: flex; flex-direction: column; min-width: 7.5rem; padding: 0.3rem 0;
+      border-radius: 10px; background: var(--bg);
+      border: 1px solid color-mix(in srgb, var(--fg) 15%, transparent);
+      box-shadow: 0 12px 30px rgb(0 0 0 / 0.28);
+    }
+    .tw-lang-menu a { padding: 0.32rem 0.75rem; text-decoration: none; color: var(--fg); }
+    .tw-lang-menu a:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }
+    .tw-get-link {
+      display: inline-flex; align-items: center; min-height: 34px; margin-left: 0.4rem; padding: 0 0.85rem;
+      border-radius: 10px; text-decoration: none; font-weight: 600; color: var(--fg); white-space: nowrap;
+      border: 1px solid color-mix(in srgb, var(--fg) 18%, transparent);
+    }
+    .tw-get-link:hover { border-color: var(--accent); color: var(--accent); }
+
+    @media (max-width: 1400px) { .tw-nav-all { display: none; } }
+    @media (max-width: 860px) { .tw-get-link, .tw-sample-btn, .tw-brand span { display: none; } .tw-bar { gap: 0.6rem; } .tw-nav { padding-left: 0.6rem; } }
+    @media (max-width: 720px) {
+      /* The word stays for screen readers. */
+      .tw-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    }
+    @media (max-width: 600px) {
+      .tw-bar { padding: 0.4rem 0.55rem; gap: 0.35rem; }
+      .tw-nav, .tw-sep { display: none; }
+    }
+
+    /* ---- Output-ready bar ---- */
+    .tw-output {
+      flex-shrink: 0; z-index: 20;
+      display: flex; align-items: center; flex-wrap: wrap; gap: 0.55rem;
+      padding: 0.55rem 0.9rem;
+      background: color-mix(in srgb, #2e8b57 14%, var(--bg));
+      border-bottom: 1px solid color-mix(in srgb, #2e8b57 32%, transparent);
+      font-size: 0.85rem;
+    }
+    .tw-output strong { margin-right: auto; }
+    .tw-output-link {
+      display: inline-flex; align-items: center; padding: 0.32rem 0.72rem; border-radius: 8px;
+      border: 1px solid color-mix(in srgb, var(--fg) 22%, transparent);
+      text-decoration: none; color: var(--fg); font-weight: 500;
+    }
+    .tw-output-link:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ---- Empty upload banner (shown on BookTranslator when local library has no books yet) ---- */
+    .tw-empty-drop {
+      flex-shrink: 0; margin: 1rem auto 0; max-width: 680px; width: calc(100% - 2rem);
+      padding: 1.2rem 1.35rem; border-radius: 14px;
+      border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+      background: color-mix(in srgb, var(--accent) 5%, var(--bg));
+      display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.55rem;
+    }
+    .tw-empty-drop h2 { font-size: 1.05rem; }
+    .tw-empty-drop p { color: var(--muted); font-size: 0.86rem; max-width: 32rem; }
+    .tw-empty-drop-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.55rem; margin-top: 0.25rem; }
+
+    /* The editor page's stage is only the place to give it a file. */
+    .tw-edit-drop { margin: auto; padding: 2.6rem 1.5rem; }
+    /* The page of one PDF tool asks for a PDF in the middle of the stage, which stays as large as it will be. */
+    .tw-workspace { position: relative; }
+    .tw-tool-drop { position: absolute; top: 50%; left: 50%; z-index: 2; margin: 0; padding: 2.6rem 1.5rem; translate: -50% -50%; }
+
+    /* ---- Main plugin stage ---- */
+    .tw-stage-wrap { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+    #tool-stage { width: 100%; height: 100%; }
+
+    /* ---- Crawlable SEO guide, language grid & FAQ below the interactive workspace ---- */
+    .tw-seo {
+      max-width: 58rem; margin: 0 auto; padding: 3rem 1.5rem 4.5rem;
+      font-size: 1rem; line-height: 1.62;
+    }
+    .tw-crumbs {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem;
+      margin: 0 0 1rem; padding: 0; list-style: none; font-size: 0.84rem; color: var(--muted);
+    }
+    .tw-crumbs a { color: var(--muted); text-decoration: none; }
+    .tw-crumbs a:hover { color: var(--accent); text-decoration: underline; }
+    .tw-crumbs li:not(:last-child)::after { content: '/'; margin-left: 0.4rem; opacity: 0.5; }
+    .tw-seo h1 {
+      font-size: clamp(1.75rem, 3.8vw, 2.5rem); line-height: 1.14; letter-spacing: -0.025em;
+      font-weight: 700; text-wrap: balance;
+    }
+    .tw-seo-lead {
+      margin: 0.9rem 0 0; font-size: 1.06rem; color: var(--muted); max-width: 46rem;
+    }
+    .tw-seo-block {
+      margin-top: 2.75rem; padding-top: 1.8rem;
+      border-top: 1px solid color-mix(in srgb, var(--fg) 11%, transparent);
+    }
+    .tw-seo-block h2 {
+      font-size: 1.35rem; letter-spacing: -0.015em; margin-bottom: 0.9rem;
+    }
+    .tw-seo-sub { color: var(--muted); margin: -0.45rem 0 1.15rem; font-size: 0.95rem; }
+
+    .tw-steps {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1.5rem;
+      margin: 0; padding: 0; list-style: none; counter-reset: tw-step;
+    }
+    .tw-steps li {
+      counter-increment: tw-step; padding-top: 0.9rem;
+      border-top: 1px solid color-mix(in srgb, var(--fg) 16%, transparent);
+    }
+    .tw-steps li::before {
+      content: counter(tw-step); display: block; margin-bottom: 0.45rem;
+      color: var(--accent); font-weight: 700; font-size: 1.3rem; line-height: 1;
+    }
+    .tw-steps h3 { font-size: 0.98rem; margin: 0 0 0.35rem; }
+    .tw-steps p { font-size: 0.9rem; color: var(--muted); }
+
+    .tw-features {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.15rem 1.8rem;
+    }
+    .tw-features h3 { font-size: 1rem; margin: 0 0 0.3rem; }
+    .tw-features p { font-size: 0.92rem; color: var(--muted); }
+
+    .tw-lang-grid {
+      display: flex; flex-wrap: wrap; gap: 0.5rem;
+    }
+    .tw-lang-pill {
+      display: inline-flex; align-items: baseline; gap: 0.4rem;
+      padding: 0.42rem 0.78rem; border-radius: 999px; text-decoration: none;
+      font-size: 0.88rem; color: var(--fg);
+      background: color-mix(in srgb, var(--fg) 4%, var(--bg));
+      border: 1px solid color-mix(in srgb, var(--fg) 12%, transparent);
+      transition: border-color 120ms, background 120ms;
+    }
+    .tw-lang-pill small { color: var(--muted); font-size: 0.78rem; }
+    .tw-lang-pill:hover { border-color: var(--accent); color: var(--accent); }
+    .tw-lang-pill[aria-current='page'] {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 14%, var(--bg));
+      color: var(--accent); font-weight: 600;
+    }
+
+    .tw-faq details { border-bottom: 1px solid color-mix(in srgb, var(--fg) 11%, transparent); }
+    .tw-faq details:first-child { border-top: 1px solid color-mix(in srgb, var(--fg) 11%, transparent); }
+    .tw-faq summary {
+      padding: 0.85rem 0; cursor: pointer; font-weight: 600; list-style: none;
+      display: flex; justify-content: space-between; gap: 1rem;
+    }
+    .tw-faq summary::-webkit-details-marker { display: none; }
+    .tw-faq summary::after { content: '+'; color: var(--muted); font-weight: 400; }
+    .tw-faq details[open] summary::after { content: '–'; }
+    .tw-faq details p { margin: 0 0 0.95rem; font-size: 0.94rem; color: var(--muted); }
+
+    .tw-cross {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;
+      padding: 1.35rem 1.5rem; border-radius: 16px;
+      background: color-mix(in srgb, var(--fg) 3.5%, var(--bg));
+      border: 1px solid color-mix(in srgb, var(--fg) 11%, transparent);
+    }
+    .tw-cross small { display: block; font-size: 0.78rem; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; }
+    .tw-cross h3 { font-size: 1.12rem; margin: 0.2rem 0 0.25rem; }
+    .tw-cross p { font-size: 0.92rem; color: var(--muted); max-width: 34rem; }
+    .tw-cta-btn {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.58rem 1rem; border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 0.9rem;
+      border: 1px solid color-mix(in srgb, var(--fg) 18%, transparent); color: var(--fg);
+      background: var(--bg); white-space: nowrap;
+    }
+    .tw-cta-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .tw-cta-btn-main { background: var(--accent); border-color: transparent; color: #fff; }
+    .tw-cta-btn-main:hover { background: color-mix(in srgb, var(--accent) 85%, #000); color: #fff; border-color: transparent; }
+
+    .tw-seo-cta {
+      margin-top: 1.35rem; padding: 1.45rem 1.5rem; border-radius: 16px;
+      background: color-mix(in srgb, var(--accent) 6%, var(--bg));
+      border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;
+    }
+    .tw-seo-cta h2 { font-size: 1.18rem; margin: 0 0 0.25rem; }
+    .tw-seo-cta p { font-size: 0.92rem; color: var(--muted); max-width: 34rem; }
+    .tw-seo-cta-actions { display: flex; flex-wrap: wrap; gap: 0.55rem; }
+
+    /* ---- Full-window drag & drop overlay ---- */
+    .tw-drop-overlay {
+      position: fixed; inset: 0; z-index: 70;
+      display: grid; place-items: center; padding: 1.5rem;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      pointer-events: none;
+    }
+    .tw-drop-card {
+      padding: 2.2rem 2.8rem; border-radius: 20px; text-align: center;
+      border: 2px dashed var(--accent); background: var(--bg);
+      box-shadow: 0 20px 60px rgb(0 0 0 / 0.25);
+      display: flex; flex-direction: column; gap: 0.45rem;
+    }
+    .tw-drop-card strong { font-size: 1.15rem; }
+    .tw-drop-card span { color: var(--muted); font-size: 0.9rem; }
+
+    /* ---- Toast notice ---- */
+    .tw-notice {
+      position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); z-index: 80;
+      padding: 0.52rem 1rem; border-radius: 12px; font-size: 0.85rem;
+      background: color-mix(in srgb, var(--fg) 92%, var(--bg)); color: var(--bg);
+      box-shadow: 0 10px 30px rgb(0 0 0 / 0.3); max-width: calc(100vw - 2rem); text-align: center;
+    }
+
+    /* ---- Plugin modal dialog (`api.openDialog` + Files + Settings) ---- */
+    .tw-modal-backdrop {
+      position: fixed; inset: 0; z-index: 55;
+      display: grid; place-items: center; padding: 1rem;
+      background: rgb(0 0 0 / 0.48); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    }
+    .tw-modal {
+      display: flex; flex-direction: column; max-height: calc(100vh - 2rem);
+      border-radius: 16px; background: var(--bg); color: var(--fg);
+      border: 1px solid color-mix(in srgb, var(--fg) 14%, transparent);
+      box-shadow: 0 24px 64px rgb(0 0 0 / 0.42); overflow: hidden;
+    }
+    .tw-modal-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+      padding: 0.85rem 1.15rem 0.65rem;
+      border-bottom: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);
+    }
+    .tw-modal-head h2 { font-size: 1rem; }
+    .tw-modal-body { overflow-y: auto; padding: 0.9rem 1.15rem 1.15rem; }
+
+    /* Files drawer & settings inside modal */
+    .tool-file-list { display: flex; flex-direction: column; gap: 0.5rem; max-height: 55vh; overflow-y: auto; }
+    .tool-file-row {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 0.65rem;
+      padding: 0.65rem 0.8rem; border-radius: 12px;
+      background: color-mix(in srgb, var(--fg) 4.5%, transparent);
+    }
+    .tool-file-meta { flex: 1 1 11rem; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+    .tool-file-meta strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tool-file-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem; }
+    .tool-file-actions button, .tool-file-link { padding: 0.28rem 0.62rem; font-size: 0.8rem; border-radius: 8px; }
+    .tool-file-link {
+      display: inline-flex; align-items: center; text-decoration: none; color: var(--fg);
+      border: 1px solid color-mix(in srgb, var(--muted) 60%, transparent);
+    }
+    .tool-file-link:hover { border-color: var(--accent); color: var(--accent); }
+    .tool-setting-toggle {
+      display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+      padding: 0.45rem 0;
+    }
+    .tool-setting-toggle strong { display: block; font-size: 0.9rem; }
+
+    /* ---- Full-screen "Read in Readahead" overlay (copies /cozy/'s embedded ordinary Readahead reader) ---- */
+    .tr-overlay {
+      position: fixed; inset: 0; z-index: 65; display: flex; flex-direction: column;
+      background: #121212; color: #ececea; animation: tr-fade 180ms ease-out;
+    }
+    @keyframes tr-fade { from { opacity: 0; } }
+    .tr-bar {
+      flex-shrink: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 0.65rem;
+      padding: 0.52rem 0.85rem; background: #171412;
+      border-bottom: 1px solid rgb(255 255 255 / 0.1); font-size: 0.84rem;
+    }
+    .tr-bar button { color: #ececea; border-color: rgb(255 255 255 / 0.18); padding: 0.32rem 0.7rem; }
+    .tr-bar button:hover { border-color: #d8434f; color: #fff; background: rgb(255 255 255 / 0.08); }
+    .tr-meta { display: flex; flex-direction: column; min-width: 0; flex: 1 1 9rem; line-height: 1.2; }
+    .tr-meta strong, .tr-meta small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tr-meta small { color: #a69c8e; font-size: 0.75rem; }
+    .tr-bar-actions { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+    .tr-ext {
+      padding: 0.34rem 0.72rem; border-radius: 8px; background: #d8434f; color: #fff;
+      text-decoration: none; font-size: 0.8rem; font-weight: 600; white-space: nowrap;
+    }
+    .tr-ext:hover { background: #b8303a; color: #fff; }
+    .tr-link-subtle {
+      padding: 0.32rem 0.65rem; border-radius: 8px; border: 1px solid rgb(255 255 255 / 0.2);
+      color: #ececea; text-decoration: none; font-size: 0.8rem; white-space: nowrap;
+    }
+    .tr-link-subtle:hover { border-color: #d8434f; color: #fff; }
+    .tr-web { flex: 1; min-height: 0; position: relative; background: #121212; }
+    .tr-web-hint {
+      position: absolute; inset: 0; z-index: 1; display: grid; place-items: center;
+      color: #a69c8e; font-size: 0.9rem; pointer-events: none;
+    }
+    .tr-web-iframe { position: relative; z-index: 2; display: block; width: 100%; height: 100%; border: 0; }
+    .tr-web-status {
+      position: absolute; bottom: 0.9rem; left: 50%; transform: translateX(-50%); z-index: 4;
+      padding: 0.52rem 0.95rem; border-radius: 12px; font-size: 0.83rem;
+      background: rgb(23 20 18 / 0.94); color: #efe8dc;
+      border: 1px solid rgb(255 255 255 / 0.16); max-width: min(36rem, calc(100vw - 2rem)); text-align: center;
+      box-shadow: 0 12px 30px rgb(0 0 0 / 0.45);
+    }
+  </style>
+</head>
+<body>
+  <div class="tw-workspace">
+    <header class="tw-bar">
+      <a class="tw-brand" href={toLangRoot}>
+        <img src={`${base}logo.svg`} alt="" width="22" height="22">
+        <span>{nav.home}</span>
+      </a>
+
+      <nav class="tw-nav" aria-label={nav.tools}>
+        <a class="tw-nav-all" href={`${toLangRoot}tools.html`}>{nav.tools}</a>
+        <div class="tw-tabs">
+          <a href={`${toToolsDir}pdf-to-epub.html`} aria-current={isPdf ? 'page' : undefined}>{nav.pdfToEpub}</a>
+          <a href={`${toToolsDir}translate-epub.html`} aria-current={isTranslator ? 'page' : undefined}>{nav.translateEpub}</a>
+          <a href={`${toToolsDir}edit-epub.html`} aria-current={isEditor ? 'page' : undefined}>{nav.editEpub}</a>
+          <a href={`${toToolsDir}pdf-tools.html`} aria-current={isPdfTools ? 'page' : undefined}>{nav.pdfTools}</a>
+        </div>
+      </nav>
+
+      <div class="tw-actions">
+        {hasFileUpload && (
+          <>
+            <input type="file" accept={accept} data-tool-file-input hidden>
+            <button type="button" class="tw-btn-quiet tw-sample-btn" data-tool-sample>{meta.sampleBtn}</button>
+            {!isEditor && (
+            <button type="button" class="tw-btn-quiet" data-tool-files title={nav.files}>
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h3.5l2 2.5H18a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg>
+              <span class="tw-label">{nav.files}</span><span class="tw-badge" data-tool-files-count hidden>0</span>
+            </button>
+            )}
+            <button type="button" class="tw-btn-primary" data-tool-upload>
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4.5M7.5 9 12 4.5 16.5 9M5 15v3a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18v-3"/></svg>
+              {meta.uploadBtn}
+            </button>
+            <span class="tw-sep"></span>
+          </>
+        )}
+        {!isEditor && (
+        <button type="button" class="tw-icon-btn" data-tool-settings title={nav.settings} aria-label={nav.settings}>
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+        </button>
+        )}
+        <button type="button" class="tw-icon-btn" data-tool-theme title={nav.theme} aria-label={nav.theme}>
+          <svg class="tw-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.500 4a8 8 0 1 0 10.5 10.500z"/></svg>
+          <svg class="tw-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M18.700 5.300l-1.400 1.400M6.700 17.300l-1.400 1.400"/></svg>
+        </button>
+        <details class="tw-lang">
+          <summary>
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c2.500 2.400 3.700 5.200 3.700 8.500s-1.200 6.100-3.700 8.500c-2.500-2.400-3.700-5.200-3.700-8.500S9.500 5.900 12 3.500z"/></svg>
+            {lang.toUpperCase()}
+          </summary>
+          <div class="tw-lang-menu">
+            {LANGS.map((l) => (
+              <a href={`${toSiteRoot}${l}/${htmlFile}`} hreflang={l} lang={l}>{LANG_NAMES[l]}</a>
+            ))}
+          </div>
+        </details>
+        <a class="tw-get-link" href={`${toLangRoot}#get`}>{nav.getApp}</a>
+      </div>
+    </header>
+
+    <div id="tool-output-bar" class="tw-output" role="status" aria-live="polite" hidden>
+      <strong data-output-title></strong>
+      <button type="button" class="tw-btn-primary" data-output-read>{common.readBtn}</button>
+      <button type="button" class="tw-btn-subtle" data-output-download>{common.downloadBtn}</button>
+      <a class="tw-output-link" data-output-translate href={`${toToolsDir}translate-epub.html`} hidden>{common.translateBtn} →</a>
+      <button type="button" class="ghost" data-output-close aria-label={common.closeBtn}>✕</button>
+    </div>
+
+    {(isTranslator || (pdfTool && !('makes' in pdfTool))) && (
+      <section id="tool-empty-drop" class:list={['tw-empty-drop', pdfTool && 'tw-tool-drop']} hidden={!pdfTool}>
+        <h2>{targetLanguage || pdfTool ? seo.h1 : meta.emptyTitle}</h2>
+        <p>{meta.emptyBody}</p>
+        <div class="tw-empty-drop-btns">
+          <button type="button" class="tw-btn-primary" data-empty-upload>{meta.uploadBtn}</button>
+          <button type="button" class="tw-btn-subtle" data-empty-sample>{meta.sampleBtn}</button>
+        </div>
+      </section>
+    )}
+
+    <div class="tw-stage-wrap">
+      <div id="tool-stage" class="ra-page" aria-label={seo.h1}>
+        {isEditor && (
+          <section class="tw-empty-drop tw-edit-drop">
+            <h2>{meta.emptyTitle}</h2>
+            <p>{meta.emptyBody}</p>
+            <div class="tw-empty-drop-btns">
+              <button type="button" class="tw-btn-primary" data-empty-upload>{meta.uploadBtn}</button>
+              <button type="button" class="tw-btn-subtle" data-empty-sample>{meta.sampleBtn}</button>
+            </div>
+            <p class="ra-quiet">{meta.dropHint}</p>
+          </section>
+        )}
+      </div>
+    </div>
+  </div>
+
+  <!-- Semantic, crawlable documentation, language links & FAQs below the interactive workspace -->
+  <main class="tw-seo">
+    <nav aria-label="Breadcrumb">
+      <ol class="tw-crumbs">
+        <li><a href={toLangRoot}>{seo.breadcrumbHome}</a></li>
+        <li><a href={`${toLangRoot}tools.html`}>{seo.breadcrumbTools}</a></li>
+        {seo.breadcrumbParent && (
+          <li><a href={`${toLangRoot}${parentSlug}.html`}>{seo.breadcrumbParent}</a></li>
+        )}
+        <li aria-current="page">{seo.breadcrumbCurrent}</li>
+      </ol>
+    </nav>
+
+    <h1>{seo.h1}</h1>
+    <p class="tw-seo-lead">{seo.lead}</p>
+
+    <section class="tw-seo-block">
+      <h2>{seo.howToTitle}</h2>
+      <ol class="tw-steps">
+        {seo.steps.map((step) => (
+          <li>
+            <h3>{step.title}</h3>
+            <p>{step.text}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section class="tw-seo-block">
+      <h2>{seo.featuresTitle}</h2>
+      <div class="tw-features">
+        {seo.features.map((f) => (
+          <article>
+            <h3>{f.title}</h3>
+            <p>{f.text}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    {!isEditor && (
+    <section class="tw-seo-block">
+      <h2>{seo.languagesTitle}</h2>
+      <p class="tw-seo-sub">{seo.languagesSub}</p>
+      <div class="tw-lang-grid">
+        {isPdfTools ? (
+          <>
+            <a class="tw-lang-pill" href={`${toToolsDir}pdf-tools.html`} aria-current={!pdfTool ? 'page' : undefined}>
+              {seo.allLanguagesLabel}
+            </a>
+            {PDF_TOOLS.map((tool) => (
+              <a class="tw-lang-pill" href={`${toToolsDir}pdf-tools/${tool.slug}.html`} aria-current={pdfTool?.slug === tool.slug ? 'page' : undefined}>
+                <span>{pdfToolsWords(lang).tools[tool.slug].name}</span>
+              </a>
+            ))}
+          </>
+        ) : isTranslator ? (
+          <>
+            <a class="tw-lang-pill" href={`${toToolsDir}translate-epub.html`} aria-current={!targetLanguage ? 'page' : undefined}>
+              {seo.allLanguagesLabel}
+            </a>
+            {TRANSLATE_LANGUAGES.map((l) => (
+              <a
+                class="tw-lang-pill"
+                href={`${toToolsDir}translate-epub/to-${l.slug}.html`}
+                aria-current={targetLanguage?.code === l.code ? 'page' : undefined}
+              >
+                <span>{l.name[lang]}</span>
+                {l.native !== l.name[lang] && <small>{l.native}</small>}
+              </a>
+            ))}
+          </>
+        ) : (
+          <>
+            <a class="tw-lang-pill" href={`${toToolsDir}pdf-to-epub.html`} aria-current={!ocrLanguage ? 'page' : undefined}>
+              {seo.allLanguagesLabel}
+            </a>
+            {OCR_LANGUAGES.map((l) => (
+              <a
+                class="tw-lang-pill"
+                href={`${toToolsDir}pdf-to-epub/${l.slug}.html`}
+                aria-current={ocrLanguage?.ocrCode === l.ocrCode ? 'page' : undefined}
+              >
+                <span>{l.name[lang]}</span>
+                {l.native !== l.name[lang] && <small>{l.native}</small>}
+              </a>
+            ))}
+          </>
+        )}
+      </div>
+    </section>
+    )}
+
+    <section class="tw-seo-block">
+      <h2>{seo.faqTitle}</h2>
+      <div class="tw-faq">
+        {seo.faqs.map((item) => (
+          <details>
+            <summary>{item.q}</summary>
+            <p>{item.a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <section class="tw-seo-block">
+      <div class="tw-cross">
+        <div>
+          <small>{seo.crossToolLabel}</small>
+          <h3>{seo.crossToolTitle}</h3>
+          <p>{seo.crossToolText}</p>
+        </div>
+        <a class="tw-cta-btn" href={crossHref}>{seo.crossToolCta} →</a>
+      </div>
+
+      <div class="tw-seo-cta">
+        <div>
+          <h2>{seo.ctaTitle}</h2>
+          <p>{seo.ctaBody}</p>
+        </div>
+        <div class="tw-seo-cta-actions">
+          <a class="tw-cta-btn tw-cta-btn-main" href={webApp}>{seo.ctaWeb}</a>
+          <a class="tw-cta-btn" href={`${toLangRoot}#get`}>{seo.ctaDownload}</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  {hasFileUpload && (
+    <div id="tool-drop-overlay" class="tw-drop-overlay" hidden>
+      <div class="tw-drop-card">
+        <strong>{meta.dropTitle}</strong>
+        <span>{meta.dropHint}</span>
+      </div>
+    </div>
+  )}
+
+  <div id="tool-notice" class="tw-notice" role="status" aria-live="polite" hidden></div>
+
+  <div id="tool-modal" class="tw-modal-backdrop" role="dialog" aria-modal="true" hidden>
+    <div class="tw-modal" data-modal-box>
+      <div class="tw-modal-head">
+        <h2 data-modal-title></h2>
+        <button type="button" class="tw-icon-btn" data-modal-close aria-label={common.closeBtn}>✕</button>
+      </div>
+      <div class="tw-modal-body ra-dialog" data-modal-body></div>
+    </div>
+  </div>
+
+  <!-- Full-screen "Read in Readahead" overlay (copies /cozy/'s embedded ordinary Readahead reader) -->
+  <section id="tool-reader" class="tr-overlay" role="dialog" aria-modal="true" aria-label={common.readBtn} hidden>
+    <header class="tr-bar">
+      <button type="button" data-reader-back>← {common.reader.backToTool}</button>
+      <div class="tr-meta">
+        <strong data-reader-title></strong>
+        <small data-reader-author></small>
+      </div>
+      <div class="tr-bar-actions">
+        <button type="button" data-reader-download>{common.reader.downloadFile}</button>
+        <a class="tr-link-subtle" data-reader-translate href={`${toToolsDir}translate-epub.html`} hidden>{common.reader.translateBook}</a>
+        <a class="tr-ext" data-reader-external href={webApp} target="_blank" rel="noopener noreferrer">{common.reader.openFullApp} ↗</a>
+      </div>
+    </header>
+
+    <div class="tr-web">
+      <div class="tr-web-hint">{common.reader.loadingBook}</div>
+      <div class="tr-web-status" data-web-status hidden></div>
+      <div data-web-frame-host style="position:absolute;inset:0"></div>
+    </div>
+  </section>
+
+  <script id="tool-host-config" type="application/json" set:html={JSON.stringify(payload)} />
+  <script>
+    import { mountEditor } from '../scripts/tools/editHost'
+    import { mountToolPlugin } from '../scripts/tools/toolHost'
+    for (const a of document.querySelectorAll<HTMLAnchorElement>('.tw-lang-menu a')) {
+      a.addEventListener('click', () => {
+        try {
+          localStorage.setItem('lang', a.hreflang)
+        } catch {}
+      })
+    }
+    document.addEventListener('click', (e) => {
+      const open = document.querySelector<HTMLDetailsElement>('.tw-lang[open]')
+      if (open && !open.contains(e.target as Node)) open.open = false
+    })
+    // On a narrow window the tabs scroll: the one of this page is in sight.
+    const tabs = document.querySelector<HTMLElement>('.tw-nav')
+    const tab = tabs?.querySelector<HTMLElement>('[aria-current]')
+    if (tabs && tab) tabs.scrollLeft = tab.offsetLeft + tab.offsetWidth - tabs.offsetLeft - tabs.clientWidth + 8
+    const config = JSON.parse(document.getElementById('tool-host-config')!.textContent!)
+    if (config.pluginId === 'BookEditor') mountEditor(config)
+    else mountToolPlugin(document.getElementById('tool-stage')!, config)
+  </script>
+</body>
+</html>

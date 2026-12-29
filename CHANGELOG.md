@@ -11,7 +11,94 @@ each with a list.
 
 ### New
 
+- Import a whole folder: Add → Import a folder finds the books in it and in the folders inside, on Android, on computers and
+  in the web version. Pick the file types, and keep the folders, only the outer ones, or none. On a computer you can also
+  drop a folder on the library.
+- Spanish.
+- Widgets can close the gaps between them by themselves: right-click beside them and turn on Close gaps automatically.
+- A plugin such as PDF Tools can sit in a tab beside the book you are reading, and what you change there is shown in the
+  book at once. Readahead asks first and keeps the original file.
+- Check a folder for new books: a folder you imported stays in the Add menu, and one press finds what was added to it since.
+- Pages that curl like paper as you turn them, and follow your finger: choose Page curl under Animation in Settings.
+- Choose what the line above the page shows, as for the one under it: the chapter, the book's title, the page, the time left
+  or the clock. A line with nothing in it leaves its room to the page. In Settings → Pages.
+- Three more widgets for Android's home screen: Streak, Reading time and Heatmap.
+- In a PDF, small pictures of the pages stand on the progress line, the biggest where you are. Press one to go there.
+- On a computer, drag a box around books in the library to select them. Hold Ctrl to go on from what is selected already.
+- Drag one of several selected books and they all come along in a pile: into a folder, onto a book to make a folder of them,
+  into the bin, or to mark them read.
+- When a book does not open, a button copies the error message, to send it to us.
+
+### Improved
+
+- On Android, iPhone and iPad, a book has the whole screen: the device's own bars are hidden while you read, and a tap for
+  the controls brings them back. Settings → Screen → Full screen turns this off.
+- Dragging the progress line shows the pages as you go, not only when you let go.
+- PDFs with several pages on the screen turn much faster, and on a phone held upright the pages are bigger.
+- Selecting books in a library of thousands no longer lags.
+- The library always has a Plugins button, with the way to the plugin store in it, and it is there at once when the app
+  starts.
+- A big import can be stopped, goes on while you read, and picks up the titles and covers it had not got to after a restart.
+
+### Fixed
+
+- On a phone, the red button that confirms a deletion shows its words again.
+- PDFs open again on computers and phones whose web engine is not the newest, as on some Windows 10 computers. They showed
+  "toHex is not a function" instead.
+- Reading aloud no longer stops in the middle of a sentence where the book's file happens to have a line break.
+- On Android, reading aloud with the screen off goes on to the next chapter, where it used to stop at the end of one.
+- A long footnote at the foot of a page scrolls under your finger. Before, it could not be read to its end on a phone.
+- Footnotes at the foot of a page: a long one is no longer cut off when its line fits on the next page, and in books made
+  from Wikipedia they no longer begin with stray numbers or show a piece of the chapter as a note.
+
+## 0.20.0 — 2026-12-27
+
+### New
+
+- Online catalogs with a password: read from your own server, such as Jellyfin (with its OPDS plugin), Calibre-Web or
+  Komga. Add its address and your username under Add → Online catalogs. The password stays on your device.
+- Reading statistics: a heatmap of your year and of the hours you read, streaks, your pace, and where in each book the time
+  went. The button is in the library. They sync, save as JSON or CSV, and can be hidden, deleted or turned off.
+- A book's page shows its own statistics, with about how long is left to read.
+- Widgets at the top of the library: today's reading, your streak, a heatmap, a passage you highlighted, a book you haven't
+  started. Drag them where you like, resize them by the corner, add and hide them there, together with the ones plugins add.
+- Read articles from the web: Add → Article from a link keeps a page in your library as a book, with its pictures, so you can
+  read it offline, highlight it or listen to it. A link to a PDF or another book works too.
+- Your own fonts: Settings → Text → Add font takes TTF, OTF, WOFF and WOFF2 files. They stay on the device you add them on.
+- Share your statistics as a picture or a short animated video, in the same styles and sizes as quote cards.
+- On a phone, hold a picture from a book, a cover or a card you are making to save or share it.
+- Plugin pages can open in tabs, like books, so you can keep one beside the book you are reading.
+- The library's tags take one line, which you can scroll. Press the tag icon in front of them to have them on several lines,
+  or collapsed behind one button.
+- Pinch the library to make the covers larger or smaller. On a computer, pinch on the trackpad, or hold Ctrl and turn the mouse
+  wheel.
+- Alt+click a tab to open it in split view, beside the book you are reading.
+- A new app icon: the same book with two eyes, drawn cleaner.
+
+### Fixed
+
+- Look around the book while it is read aloud: the page no longer jumps back at every sentence, and "Back to the narration"
+  in the player takes you to the line being read, also from another chapter.
+- Reading aloud on a phone could go on to the next page without turning to it.
+- Scrolling back in a PDF on a phone or tablet no longer adds or removes a bookmark.
+- The mouse's back and forward buttons now work over the page too: after following a link, they take you back to where you
+  were and forward again, like Alt+← and Alt+→.
+
+## 0.19.0 — 2026-12-26
+
+### New
+
+- Notes take Markdown and LaTeX math (`$x^2$`, or `$$…$$` on its own lines), shown formatted as you type, wherever
+  your notes are listed and in the PDF export.
+- A wavy underline, a third way to mark a passage besides highlighting and underlining it.
 - A search in Settings → Plugins, for the plugins you have and the ones in the store.
+- Press a book's sync icon to see what it means, and to sync the book or stop. Settings → Sync explains the icons, and
+  can leave new books on the device until you sync them.
+- Pick the app's icon in Settings → Appearance: black and white, minimal, red and more, or on a computer your own picture.
+
+### Fixed
+
+- The web version asks before closing or reloading a tab with unsaved changes in the book editor.
 
 ## 0.18.0 — 2026-12-25
 

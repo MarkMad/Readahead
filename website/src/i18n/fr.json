@@ -1,9 +1,9 @@
 {
   "home": {
-    "title": "Readahead : liseuse EPUB et PDF gratuite pour Windows, Mac, Linux et Android",
-    "description": "Readahead est une liseuse d'ebooks gratuite et open source pour Windows, Mac, Linux, Android, iPhone et iPad. Lisez des EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT et Markdown, avec surlignages, notes, signets, thèmes et synchronisation entre appareils.",
+    "title": "Readahead : liseuse EPUB et PDF open source pour Windows, Mac, Linux et Android",
+    "description": "Readahead est une liseuse d'ebooks open source pour Windows, Mac, Linux, Android, iPhone et iPad. Lisez des EPUB, PDF, MOBI, AZW3, FB2, DjVu, CBZ, CBR, TXT et Markdown, avec surlignages, notes, signets, thèmes et synchronisation entre appareils.",
     "ogTitle": "Readahead :: Lisez tout, à votre façon",
-    "ogDescription": "Une liseuse d'ebooks gratuite pour Windows, Mac, Linux, Android, iPhone et iPad : EPUB, PDF, MOBI et plus, avec surlignages, signets et synchronisation.",
+    "ogDescription": "Une liseuse d'ebooks open source pour Windows, Mac, Linux, Android, iPhone et iPad : EPUB, PDF, MOBI et plus, avec surlignages, signets et synchronisation.",
     "ogImageAlt": "Readahead sur deux téléphones : une bibliothèque de romans classiques et une page avec des surlignages",
     "ld": [
       {
@@ -11,7 +11,7 @@
         "@type": "SoftwareApplication",
         "name": "Readahead",
         "inLanguage": "fr",
-        "description": "Une liseuse d'ebooks gratuite et open source pour Windows, Mac, Linux, Android, iPhone et iPad qui ouvre EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT et Markdown, avec surlignages, signets, thèmes et synchronisation entre appareils.",
+        "description": "Une liseuse d'ebooks open source pour Windows, Mac, Linux, Android, iPhone et iPad qui ouvre EPUB, PDF, MOBI, AZW3, FB2, DjVu, CBZ, CBR, TXT et Markdown, avec surlignages, signets, thèmes et synchronisation entre appareils.",
         "url": "{{site}}/",
         "image": "{{site}}/og.jpg",
         "applicationCategory": "ReferenceApplication",
@@ -32,10 +32,10 @@
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "Readahead est-il gratuit ?",
+            "name": "Readahead est-il open source ?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Oui. Readahead est gratuit et open source, sans publicité, sans compte et sans abonnement."
+              "text": "Oui. Readahead est open source, sans publicité, sans compte et sans abonnement."
             }
           },
           {
@@ -43,7 +43,7 @@
             "name": "Quels formats peut-il ouvrir ?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "EPUB, PDF, MOBI, AZW3, FB2, bandes dessinées CBZ, texte brut et Markdown, ainsi que les documents Word, les présentations PowerPoint et les feuilles de calcul. Les livres vendus avec une protection contre la copie (DRM), comme ceux de la boutique Kindle, ne s'ouvrent que dans l'application de la boutique."
+              "text": "EPUB, PDF, MOBI, AZW3, FB2, DjVu, bandes dessinées CBZ, CBR et CB7, texte brut et Markdown, ainsi que les documents Word et RTF, les présentations PowerPoint et les feuilles de calcul. Les livres vendus avec une protection contre la copie (DRM), comme ceux de la boutique Kindle, ne s'ouvrent que dans l'application de la boutique."
             }
           },
           {
@@ -89,15 +89,17 @@
     "notes": "Notes",
     "sync": "Synchro",
     "plugins": "Extensions",
+    "tools": "Outils",
+    "themes": "Thèmes",
     "faq": "FAQ",
     "get": "Télécharger"
   },
   "languageLabel": "Langue: Français",
   "hero": {
     "title": "Lisez tout, à votre façon",
-    "lead": "Readahead est une liseuse d'ebooks gratuite pour Windows, Mac, Linux, Android, iPhone et iPad. Elle ouvre les EPUB, PDF et autres livres que vous avez déjà, retient votre page, garde vos surlignages et vos signets, et vous suit d'un appareil à l'autre. Elle démarre vite, sait se faire oublier et garde votre bibliothèque chez vous.",
+    "lead": "Readahead est une liseuse d'ebooks open source pour Windows, Mac, Linux, Android, iPhone et iPad. Elle ouvre les EPUB, PDF et autres livres que vous avez déjà, retient votre page, garde vos surlignages et vos signets, et vous suit d'un appareil à l'autre. Elle démarre vite, sait se faire oublier et garde votre bibliothèque chez vous.",
     "logoAlt": "Logo de Readahead : un livre ouvert avec deux yeux",
-    "note": "Gratuit et open source. <a href=\"{{repo}}\">Code source sur GitHub</a>"
+    "note": "Open source. <a href=\"{{repo}}\">Code source sur GitHub</a>"
   },
   "download": {
     "all": "Tous les téléchargements",
@@ -171,49 +173,68 @@
     "note": "La liste des changements est pour l’instant en anglais seulement."
   },
   "guides": {
+    "how": "Comment ça marche",
     "more": "En savoir plus sur Readahead",
     "pages": {
       "character-tracker": {
-        "title": "Suivi des personnages dans vos ebooks, gratuit · Readahead",
-        "description": "Vous ne savez plus qui est ce personnage ? Sélectionnez son nom : votre note, ses autres noms, ses répliques. Liseuse gratuite, hors ligne, sans spoilers.",
+        "title": "Suivi des personnages dans vos ebooks, open source · Readahead",
+        "description": "Vous ne savez plus qui est ce personnage ? Sélectionnez son nom : votre note, ses autres noms, ses répliques. Liseuse open source, hors ligne, sans spoilers.",
         "heading": "Une liseuse qui se souvient de qui est qui",
-        "lead": "Readahead est une liseuse d'ebooks gratuite qui suit les personnages. Sélectionnez un nom et écrivez qui c'est. Quand il revient 200 pages plus loin, sélectionnez-le : votre note s'affiche, sans quitter la page.",
+        "lead": "Readahead est une liseuse d'ebooks open source qui suit les personnages. Sélectionnez un nom et écrivez qui c'est. Quand il revient 200 pages plus loin, sélectionnez-le : votre note s'affiche, sans quitter la page.",
         "alt": "Un roman ouvert dans Readahead, avec la liste de ses personnages à côté du texte",
         "link": "Suivre les personnages",
         "about": "Sélectionnez un nom dans un roman et voyez qui c'est."
       },
       "tabs-split-view": {
         "title": "Liseuse d'ebooks avec onglets et vue partagée · Readahead",
-        "description": "Lisez deux, trois ou quatre livres côte à côte, ou gardez-les dans des onglets, comme dans un navigateur. Un EPUB à côté d'un PDF. Gratuit, sur ordinateur et téléphone.",
+        "description": "Lisez deux, trois ou quatre livres côte à côte, ou gardez-les dans des onglets, comme dans un navigateur. Un EPUB à côté d'un PDF. Open source, sur ordinateur et téléphone.",
         "heading": "Une liseuse avec des onglets et une vue partagée",
-        "lead": "Readahead est une liseuse d'ebooks gratuite qui garde plusieurs livres ouverts. Affichez-en jusqu'à quatre côte à côte et passez aux autres par des onglets, comme dans un navigateur.",
+        "lead": "Readahead est une liseuse d'ebooks open source qui garde plusieurs livres ouverts. Affichez-en jusqu'à quatre côte à côte et passez aux autres par des onglets, comme dans un navigateur.",
         "alt": "Deux livres côte à côte dans Readahead, chaque partie de la fenêtre avec ses propres onglets",
         "link": "Onglets et vue partagée",
         "about": "Jusqu'à quatre livres à l'écran, et d'autres dans des onglets."
       },
+      "infinite-canvas": {
+        "title": "Liseuse d'ebooks avec toile infinie pour vos notes · Readahead",
+        "description": "Étalez un livre sur une toile sans bords, juste à côté : citations, surlignages, personnages, notes, flèches, dessins et formules. Open source, EPUB et PDF, hors ligne.",
+        "heading": "Une liseuse avec une toile infinie",
+        "lead": "Readahead est une liseuse d'ebooks open source avec une toile sans bords pour chaque livre. Posez-y citations, notes, personnages et dessins, reliez-les par des flèches, et voyez tout le livre d'un coup d'œil.",
+        "alt": "Orgueil et Préjugés ouvert dans Readahead, et à côté une toile avec une citation, une note, une liste et quatre personnages reliés par des lignes",
+        "link": "Toile infinie",
+        "about": "Citations, notes, flèches et dessins sur une page sans bords, à côté du livre."
+      },
+      "save-web-articles": {
+        "title": "Enregistrer des articles web à lire hors ligne, en EPUB · Readahead",
+        "description": "Collez un lien et gardez l'article dans votre bibliothèque, avec ses images et sans publicité. Lisez-le hors ligne, surlignez-le ou écoutez-le. Open source, sans compte.",
+        "heading": "Gardez des articles du web et lisez-les comme des livres",
+        "lead": "Readahead est une liseuse d'ebooks open source qui garde aussi des articles du web. Collez un lien, et l'article est dans votre bibliothèque comme un livre : propre, avec ses images, et disponible hors ligne.",
+        "alt": "Un récit de la NASA sur Apollo 13 ouvert dans Readahead comme un livre, avec une photo du centre de contrôle",
+        "link": "Articles du web",
+        "about": "Collez un lien et lisez l'article hors ligne, comme un livre."
+      },
       "pdf-to-epub": {
         "title": "Convertir un PDF en EPUB avec OCR, hors ligne · Readahead",
-        "description": "Transformez un PDF en EPUB dont le texte s'adapte à l'écran, même un livre scanné. OCR en 11 langues sur votre appareil : aucun envoi, aucune limite, gratuit.",
+        "description": "Transformez un PDF en EPUB dont le texte s'adapte à l'écran, même un livre scanné. OCR en 11 langues sur votre appareil : aucun envoi, aucune limite, open source.",
         "heading": "Transformer un PDF en EPUB, même scanné",
-        "lead": "Readahead est une liseuse d'ebooks gratuite avec un convertisseur de PDF en EPUB. Il reprend le texte du PDF tel quel, lit les pages scannées par reconnaissance de texte, et fait tout sur votre appareil.",
+        "lead": "Readahead est une liseuse d'ebooks open source avec un convertisseur de PDF en EPUB. Il reprend le texte du PDF tel quel, lit les pages scannées par reconnaissance de texte, et fait tout sur votre appareil.",
         "alt": "Une page d'un PDF dans Readahead et, à côté, le texte qu'elle devient dans l'EPUB",
         "link": "PDF en EPUB, avec OCR",
         "about": "Faites d'un PDF ou d'un scan un livre dont le texte s'adapte à l'écran."
       },
       "read-aloud": {
-        "title": "Liseuse qui lit vos ebooks à voix haute, gratuite · Readahead",
-        "description": "Écoutez vos livres EPUB, PDF, MOBI et FB2 avec des voix naturelles, hors ligne. Jusqu'à 4x, minuterie de sommeil, chaque phrase surlignée. Gratuit, sans compte.",
+        "title": "Liseuse qui lit vos ebooks à voix haute, open source · Readahead",
+        "description": "Écoutez vos livres EPUB, PDF, MOBI et FB2 avec des voix naturelles, hors ligne. Jusqu'à 4x, minuterie de sommeil, chaque phrase surlignée. Open source, sans compte.",
         "heading": "Une liseuse qui lit vos livres à voix haute",
-        "lead": "Readahead est une liseuse d'ebooks gratuite avec synthèse vocale. Elle lit à voix haute les EPUB, les PDF et d'autres livres, et surligne chaque phrase sur la page : écoutez, suivez le texte, ou les deux.",
+        "lead": "Readahead est une liseuse d'ebooks open source avec synthèse vocale. Elle lit à voix haute les EPUB, les PDF et d'autres livres, et surligne chaque phrase sur la page : écoutez, suivez le texte, ou les deux.",
         "alt": "Readahead lit un roman à voix haute : la phrase lue est surlignée, avec le lecteur en dessous",
         "link": "Lecture à voix haute",
         "about": "Écoutez vos livres avec des voix naturelles, hors ligne."
       },
       "readahead-readest-calibre": {
         "title": "Readahead, Readest ou Calibre : comparaison honnête",
-        "description": "Trois logiciels d'ebooks libres et gratuits comparés : systèmes, prix, formats, lecture à voix haute, synchro, PDF. Les points forts de chacun, et nos retards.",
+        "description": "Trois logiciels d'ebooks open source comparés : systèmes, prix, formats, lecture à voix haute, synchro, PDF. Les points forts de chacun, et nos retards.",
         "heading": "Readahead, Readest ou Calibre ?",
-        "lead": "Trois logiciels d'ebooks gratuits, ce que chacun fait le mieux, et ce que le nôtre fait moins bien.",
+        "lead": "Trois logiciels d'ebooks open source, ce que chacun fait le mieux, et ce que le nôtre fait moins bien.",
         "alt": "",
         "link": "Readahead, Readest ou Calibre ?",
         "about": "Ce que chacun fait le mieux, et ce que le nôtre fait moins bien."

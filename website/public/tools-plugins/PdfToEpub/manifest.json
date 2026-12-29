@@ -1,0 +1,45 @@
+{
+  "id": "PdfToEpub",
+  "name": "PDF to EPUB",
+  "version": "1.2.0",
+  "author": "Readahead",
+  "authorUrl": "https://readaheadnow.com/",
+  "permissions": ["library:read", "library:files", "library:add"],
+  "settings": [
+    {
+      "key": "language",
+      "name": "Language of scanned pages",
+      "description": "Only for pages that are pictures of text. It is found by itself unless you pick one.",
+      "type": "select",
+      "default": "auto",
+      "options": [
+        { "value": "auto", "name": "Found by itself" },
+        { "value": "eng", "name": "English" },
+        { "value": "fra", "name": "Français" },
+        { "value": "deu", "name": "Deutsch" },
+        { "value": "spa", "name": "Español" },
+        { "value": "ita", "name": "Italiano" },
+        { "value": "por", "name": "Português" },
+        { "value": "nld", "name": "Nederlands" },
+        { "value": "pol", "name": "Polski" },
+        { "value": "ron", "name": "Română" },
+        { "value": "rus", "name": "Русский" },
+        { "value": "ukr", "name": "Українська" }
+      ]
+    },
+    {
+      "key": "pictures",
+      "name": "Pictures",
+      "description": "How sharp pictures are in the book. Sharper ones make a larger file.",
+      "type": "select",
+      "default": "standard",
+      "options": [
+        { "value": "small", "name": "Small" },
+        { "value": "standard", "name": "Standard" },
+        { "value": "sharp", "name": "Sharp" }
+      ]
+    },
+    { "key": "headers", "name": "Leave out page headers and numbers", "type": "toggle", "default": true },
+    { "key": "cover", "name": "First page as the cover", "type": "toggle", "default": true }
+  ]
+}

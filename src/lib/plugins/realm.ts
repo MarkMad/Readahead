@@ -41,6 +41,8 @@ export function openRealm(opts: {
   /** Something in it went wrong; it goes on. */
   onError(message: string): void
   onKey(key: KeyboardEventInit): void
+  /** It was pressed somewhere, which the window around it does not see. */
+  onPress(): void
 }): Realm {
   const frame = document.createElement('iframe')
   frame.setAttribute('sandbox', 'allow-scripts allow-forms')
@@ -101,6 +103,7 @@ export function openRealm(opts: {
     } else if (data.broken) opts.onBroken(text(data.broken))
     else if (data.failed) opts.onError(text(data.failed))
     else if (data.key) opts.onKey(data.key)
+    else if (data.press) opts.onPress()
   }
   opts.parent.append(frame)
 

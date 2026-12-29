@@ -5,15 +5,15 @@
 import { GOOGLE_SITE_VERIFICATION, LANGS, LANG_NAMES, ORIGIN, file, type Page } from '../lib/site'
 
 interface Props {
-  page: Page
-  /** Relative prefix back to the site root: `""` at root, `"../"` inside a clean folder like `/cozy/index.html`. */
+  page: Page | string
+  /** Relative prefix back to the site root: `""` at root, `"../"` inside `/tools/`, `"../../../"` inside `/tools/translate-epub/to-spanish/`. */
   prefix?: string
   title?: string
   description?: string
   social?: { title: string; description: string; imageAlt?: string }
 }
 const { page, prefix = '', title = 'Readahead', description, social } = Astro.props
-const target = file(page)
+const target = page === 'index' ? '' : `${page}.html`
 ---
 <!doctype html>
 <html lang="en">
@@ -41,7 +41,7 @@ const target = file(page)
     </>
   )}
   {LANGS.map((l) => <link rel="alternate" hreflang={l} href={`${ORIGIN}${l}/${target}`}>)}
-  <link rel="alternate" hreflang="x-default" href={`${ORIGIN}${page === 'index' ? '' : target}`}>
+  <link rel="alternate" hreflang="x-default" href={`${ORIGIN}${page === 'index' ? '' : prefix ? `${page}/` : target}`}>
   <link rel="icon" type="image/svg+xml" href={`${prefix}logo.svg`}>
   <script is:inline src={`${prefix}go.js`} data-prefix={prefix} data-target={target}></script>
   <noscript><meta http-equiv="refresh" content={`0; url=${prefix}en/${target}`}></noscript>

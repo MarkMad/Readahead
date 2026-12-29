@@ -205,7 +205,7 @@
   .tile:global(.drop-over) .box { transform: none; scale: 1.06; }
   .mini {
     display: block; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 4px; box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
-    background: linear-gradient(160deg, hsl(var(--h) 45% 46%), hsl(calc(var(--h) + 40) 50% 30%));
+    background: linear-gradient(160deg, hsl(var(--h) 45% 46%), hsl(calc(var(--h) + 12) 48% 30%));
   }
   .tiles.list .mini { border-radius: 2px; }
   .mini img { display: block; width: 100%; height: 100%; object-fit: cover; }

@@ -1,0 +1,21 @@
+---
+// Clean root folder redirects for every EPUB translation target language (/tools/translate-epub/to-spanish/).
+import Redirect from '../../../../components/Redirect.astro'
+import { TRANSLATE_LANGUAGES, buildTranslateSeo, type TranslateLanguage } from '../../../../lib/toolLanguages'
+
+export const getStaticPaths = () =>
+  TRANSLATE_LANGUAGES.map((targetLanguage) => ({
+    params: { slug: `to-${targetLanguage.slug}` },
+    props: { targetLanguage },
+  }))
+
+const { targetLanguage } = Astro.props as { targetLanguage: TranslateLanguage }
+const seo = buildTranslateSeo('en', targetLanguage)
+---
+<Redirect
+  page={`tools/translate-epub/to-${targetLanguage.slug}`}
+  prefix="../../../"
+  title={seo.title}
+  description={seo.description}
+  social={{ title: seo.h1, description: seo.description }}
+/>

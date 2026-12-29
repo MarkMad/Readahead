@@ -133,8 +133,14 @@ export const progressSaved = () => Promise.allSettled([...saving])
 export const coverUrl = (book: Book) =>
   book.coverPath ? convertFileSrc(book.coverPath) : null
 
-/** The hue of the made-up cover of a book that has none: the same for a title every time. */
-export const titleHue = (title: string) => [...title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)
+/** The hue of the made-up cover of a book that has none: one of a few, and the same for a title every time. */
+const COVER_HUES = [8, 30, 155, 215, 260]
+export const titleHue = (title: string) =>
+  // FNV-1a, and its high bits: they spread over a few choices better than a sum of the letters does.
+  COVER_HUES[([...title].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 0x811c9dc5) >>> 16) % COVER_HUES.length]
+
+/** A title as a made-up cover shows it: a file name with no spaces may wrap after its `_`, `.` and `-`. */
+export const coverTitle = (title: string) => title.replace(/[_.-](?=\S)/g, '$&\u200b')
 
 /**
  * Import a file: Rust copies it into the library, which is quick. The book is in the library from then on;
@@ -201,9 +207,43 @@ function queued(work: () => Promise<unknown>): Promise<void> {
   return run
 }
 
+// Reading hundreds of books takes minutes, and the app may be closed before it is through: the books still waiting are
+// kept, for the next start. Until then they go by their file names.
+// One is off the list when its turn comes: a book that brings the app down must not do so at every start.
+const WAITING = 'rh.unreadMetadata'
+const waiting = new Set<string>()
+const leftOver = localStorage.getItem(WAITING)
+function keepWaiting() {
+  try {
+    localStorage.setItem(WAITING, JSON.stringify([...waiting]))
+  } catch (e) {
+    console.warn(e)
+  }
+}
+
+let resumed = false
+/** Once per start: read the books that the last run did not get to. */
+export function resumeMetadata(books: Book[], onRead: () => void) {
+  if (resumed) return
+  resumed = true
+  let ids: unknown = []
+  try {
+    ids = JSON.parse(leftOver ?? '[]')
+  } catch {
+    // Written badly: there is nothing to go on.
+  }
+  if (!Array.isArray(ids)) return
+  const left = new Set(ids)
+  for (const book of books) if (left.has(book.id) && !waiting.has(book.id)) readMetadata(book).then(onRead, console.error)
+}
+
 export function readMetadata(book: Book): Promise<void> {
   coverTried.add(book.id)
+  waiting.add(book.id)
+  keepWaiting()
   return queued(async () => {
+    waiting.delete(book.id)
+    keepWaiting()
     const parsed = await parseBook(book)
     try {
       const title = usableTitle(formatLanguageMap(parsed.metadata?.title)) || book.title
@@ -242,14 +282,25 @@ export async function parseBook(book: Book): Promise<ParsedBook> {
   return (file instanceof File ? await makeBook(file) : file) as unknown as ParsedBook
 }
 
-async function saveCover(book: Book, parsed: ParsedBook): Promise<boolean> {
+async function saveCover(book: Book, parsed: ParsedBook, renews = false): Promise<boolean> {
   const cover = await parsed.getCover?.()
   if (!cover?.size) return false
   await invoke<string>('save_cover', await cover.arrayBuffer(), {
-    headers: { 'x-book-id': book.id, 'content-type': cover.type || 'image/jpeg' },
+    headers: { 'x-book-id': book.id, 'content-type': cover.type || 'image/jpeg', ...(renews && { 'x-cover-renew': '1' }) },
   })
   return true
 }
+
+/** The cover again, after the book's file changed. One that the reader picked stays. */
+export const refreshCover = (book: Book) =>
+  queued(async () => {
+    const parsed = await parseBook(book)
+    try {
+      await saveCover(book, parsed, true)
+    } finally {
+      parsed.destroy?.()
+    }
+  })
 
 /** The title, author and details as the book's file gives them: what the edit form starts from, or goes back to. */
 export async function detailsFromFile(book: Book): Promise<{ title: string; author: string; details: BookDetails }> {

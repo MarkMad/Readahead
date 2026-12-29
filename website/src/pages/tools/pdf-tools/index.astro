@@ -1,0 +1,6 @@
+---
+import Redirect from '../../../components/Redirect.astro'
+import { pdfToolsWords } from '../../../lib/pdfTools'
+const { all } = pdfToolsWords('en')
+---
+<Redirect page="tools/pdf-tools" prefix="../../" title={all.title} description={all.description} social={{ title: all.h1, description: all.description }} />

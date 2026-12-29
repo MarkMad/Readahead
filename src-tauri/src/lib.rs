@@ -1,4 +1,8 @@
+#[cfg(desktop)]
+mod app_icon;
+mod articles;
 mod awake;
+mod bars;
 #[cfg(desktop)]
 mod book_window;
 mod characters;
@@ -16,6 +20,7 @@ mod plugins;
 mod portable;
 #[cfg(desktop)]
 mod ru_g2p;
+mod stats;
 mod sync;
 mod updater;
 #[cfg(desktop)]
@@ -108,6 +113,10 @@ pub fn run() {
             if portable::on() {
                 app.asset_protocol_scope().allow_directory(root.join("covers"), false)?;
             }
+            #[cfg(target_os = "ios")]
+            for window in app.webview_windows().values() {
+                bars::fill_screen(window)?;
+            }
             migrate_old_data(&root);
             app.manage(library::Library::open(root)?);
             #[cfg(desktop)]
@@ -115,7 +124,10 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            #[cfg(desktop)]
+            app_icon::set_app_icon,
             awake::keep_screen_on,
+            bars::show_bars,
             export::export_text,
             export::export_sound,
             export::export_book,
@@ -125,15 +137,19 @@ pub fn run() {
             #[cfg(desktop)]
             book_window::show_library,
             library::import_book,
+            library::scan::scan_folder,
             opened::take_opened_files,
             opened::take_asks,
             jumplist::set_recent_books,
+            articles::article_fetch,
             opds::list_catalogs,
             opds::add_catalog,
             opds::remove_catalog,
             opds::opds_fetch,
             opds::opds_download,
             opds::opds_cover,
+            opds::opds_picture,
+            opds::set_catalog_sign_in,
             library::import_book_uri,
             library::import_book_bytes,
             library::list_books,
@@ -167,6 +183,12 @@ pub fn run() {
             characters::list_characters,
             characters::save_character,
             characters::delete_character,
+            stats::list_sessions,
+            stats::save_session,
+            stats::delete_sessions,
+            stats::clear_sessions,
+            stats::stats_syncs,
+            stats::set_stats_sync,
             organize::list_folders,
             organize::create_folder,
             organize::rename_folder,
@@ -206,6 +228,7 @@ pub fn run() {
             sync::sync_connect_webdav,
             sync::sync_disconnect,
             sync::sync_set_paused,
+            sync::sync_set_new,
             sync::sync_cancel_sign_in,
             sync::sync_restore_excluded,
             sync::sync_now,

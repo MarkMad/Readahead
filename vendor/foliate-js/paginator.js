@@ -1,3 +1,5 @@
+import { canPicture, curlInPlace, goesOn, tiltAt, turnedBy, TAP_TILT } from './page-curl.js'
+
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 const debounce = (f, wait, immediate) => {
@@ -579,10 +581,12 @@ export class Paginator extends HTMLElement {
         this.addEventListener('touchstart', this.#onTouchStart.bind(this), opts)
         this.addEventListener('touchmove', this.#onTouchMove.bind(this), opts)
         this.addEventListener('touchend', this.#onTouchEnd.bind(this))
+        this.addEventListener('touchcancel', () => this.#dropCurl(true))
         this.addEventListener('load', ({ detail: { doc } }) => {
             doc.addEventListener('touchstart', this.#onTouchStart.bind(this), opts)
             doc.addEventListener('touchmove', this.#onTouchMove.bind(this), opts)
             doc.addEventListener('touchend', this.#onTouchEnd.bind(this))
+            doc.addEventListener('touchcancel', () => this.#dropCurl(true))
         })
 
         this.addEventListener('relocate', ({ detail }) => {
@@ -676,15 +680,26 @@ export class Paginator extends HTMLElement {
                     `break-${x}: ${y ?? ''}column`))
         })
     }
+    // Readahead patch: while true, a chapter stays on screen until the one that takes its place is laid out, in place of an
+    // empty page meanwhile (dragging the progress line goes through many).
+    keepUntilReady = false
+    #leaving = null
+    #dropLeaving() {
+        this.#leaving?.remove()
+        this.#leaving = null
+    }
     #createView() {
+        this.#dropLeaving()
         if (this.#view) {
             this.#view.destroy()
-            this.#container.removeChild(this.#view.element)
+            if (this.keepUntilReady) this.#leaving = this.#view.element
+            else this.#container.removeChild(this.#view.element)
         }
         this.#view = new View({
             container: this,
             onExpand: () => this.#scrollToAnchor(this.#anchor),
         })
+        if (this.#leaving) Object.assign(this.#view.element.style, { position: 'absolute', visibility: 'hidden' })
         this.#container.append(this.#view.element)
         return this.#view
     }
@@ -866,11 +881,23 @@ export class Paginator extends HTMLElement {
             t: e.timeStamp,
             vx: 0, xy: 0,
         }
+        // Readahead patch: where on the page the finger came down, for a page that curls under it.
+        if (!touch || !this.#curls) return
+        const frame = e.target.ownerDocument?.defaultView?.frameElement
+        const inFrame = frame && frame.ownerDocument === this.ownerDocument ? frame.getBoundingClientRect() : { left: 0, top: 0 }
+        const box = this.getBoundingClientRect()
+        const leaf = this.#leaf
+        this.#touchState.from = {
+            sx: touch.screenX, sy: touch.screenY,
+            x: touch.clientX + inFrame.left - box.left - leaf.x,
+            tilt: tiltAt((touch.clientY + inFrame.top - box.top - leaf.y) / leaf.h),
+        }
     }
     #onTouchMove(e) {
         const state = this.#touchState
         if (state.pinched) return
         state.pinched = globalThis.visualViewport.scale > 1
+        if (e.touches.length > 1) this.#dropCurl(true)
         if (this.scrolled || state.pinched) return
         if (e.touches.length > 1) {
             if (this.#touchScrolled) e.preventDefault()
@@ -887,11 +914,18 @@ export class Paginator extends HTMLElement {
         state.vx = dx / dt
         state.vy = dy / dt
         this.#touchScrolled = true
+        if (state.from) return this.#dragCurl(state)
         this.scrollBy(dx, dy)
     }
     #onTouchEnd() {
         this.#touchScrolled = false
         if (this.scrolled) return
+        if (this.#touchState?.from) {
+            if (this.#drag) return this.#dropCurl()
+            // The page did not move under the finger, so it has no speed to go on with.
+            this.#touchState.vx = this.#touchState.vy = 0
+            if (this.#locked) return
+        }
 
         // XXX: Firefox seems to report scale as 1... sometimes...?
         // at this point I'm basically throwing `requestAnimationFrame` at
@@ -900,6 +934,94 @@ export class Paginator extends HTMLElement {
             if (globalThis.visualViewport.scale === 1)
                 this.snap(this.#touchState.vx, this.#touchState.vy)
         })
+    }
+    // Readahead patch: a page turn may be a curl (`animation="curl"`, see page-curl.js), which follows the finger.
+    // `leafOf` and `paperOf` are set by the reader: where the paper is in this element, and its colour.
+    leafOf = null
+    paperOf = null
+    #curl = null // the one on screen
+    #drag = null // the one a finger holds: `{ dir, part, curl, letGo }`
+    get #curls() {
+        return this.hasAttribute('animated') && this.getAttribute('animation') === 'curl'
+            && !this.scrolled && !this.#vertical && !!this.#view && canPicture()
+    }
+    get #leaf() {
+        return this.leafOf?.() ?? { x: 0, y: 0, w: this.clientWidth, h: this.clientHeight }
+    }
+    get #curlMs() {
+        // Longer than a slide: there is more to see, and it starts and ends slowly.
+        return (Number(this.getAttribute('animation-duration')) || 300) * 1.6
+    }
+    async #startCurl(dir, tilt, swap) {
+        const curl = await curlInPlace(this.getRootNode().host, {
+            forward: dir > 0, tilt, swap,
+            leaf: this.#leaf,
+            flip: this.#rtl,
+            spine: (this.heads?.length ?? 1) > 1,
+            paper: this.paperOf?.() ?? '#fff',
+        })
+        this.#curl = curl
+        return curl
+    }
+    #dragCurl({ x, y, from }) {
+        const dx = x - from.sx
+        const drag = this.#drag
+        if (!drag) {
+            const dy = y - from.sy
+            if (from.missed || Math.hypot(dx, dy) < 8) return
+            const dir = (dx < 0) !== this.#rtl ? 1 : -1
+            // Up or down is not a turn, and a selection being dragged holds the page.
+            if (Math.abs(dy) > Math.abs(dx) || this.#pin || this.#locked || (dir > 0 ? this.atEnd : this.atStart)) {
+                from.missed = true
+                return
+            }
+            this.#locked = true
+            this.#drag = { dir, part: 0, curl: null, letGo: null }
+            this.#holdCurl(this.#drag, from.tilt).finally(() => {
+                this.#drag = null
+                this.#curl = null
+                this.#locked = false
+            })
+        }
+        const held = this.#drag
+        if (held.letGo) return
+        held.part = turnedBy({ from: from.x, dx, width: this.#leaf.w, toRight: (held.dir > 0) !== this.#rtl })
+        held.curl?.follow(held.dir > 0 ? held.part : 1 - held.part)
+    }
+    /** From the moment a finger takes the page until it lies still again. */
+    async #holdCurl(drag, tilt) {
+        const { dir } = drag
+        const element = this.#container
+        const { scrollProp, size } = this
+        const before = element[scrollProp]
+        const page = this.page + dir
+        const offset = size * (this.#rtl ? -page : page)
+        const released = new Promise(resolve => drag.release = resolve)
+        const curl = await this.#startCurl(dir, tilt, () => element[scrollProp] = offset)
+        drag.curl = curl
+        if (!drag.letGo) curl?.follow(dir > 0 ? drag.part : 1 - drag.part)
+        await released
+        const on = drag.letGo === 'on'
+        const left = on ? 1 - drag.part : drag.part
+        const turned = curl?.to(on === dir > 0 ? 1 : 0, this.#curlMs * Math.max(0.3, left) * 0.8, true)
+        if (on) {
+            this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
+            this.#afterScroll('snap')
+            // Past the chapter: the next one comes while the page is still turning.
+            const index = page <= 0 || page >= this.pages - 1 ? this.#adjacentIndex(dir) : null
+            if (index != null) await this.#goTo({ index, anchor: dir < 0 ? () => 1 : () => 0 })
+        }
+        await turned
+        if (!on) element[scrollProp] = before
+        curl?.end()
+    }
+    #dropCurl(cancelled) {
+        const drag = this.#drag
+        if (!drag || drag.letGo) return
+        const { vx } = this.#touchState
+        const speed = (drag.dir > 0) !== this.#rtl ? vx : -vx
+        drag.letGo = !cancelled && goesOn(drag.part, speed) ? 'on' : 'back'
+        drag.release()
     }
     // allows one to process rects as if they were LTR and horizontal
     #getRectMapper() {
@@ -950,6 +1072,15 @@ export class Paginator extends HTMLElement {
                 out.cancel()
                 element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: half })
             })
+        }
+        // Readahead patch: or a curl. It is not waited for here, so that the next chapter can load meanwhile (#turnPage).
+        if (smooth && this.#curls) {
+            const forward = Math.abs(offset) > this.start
+            const curl = await this.#startCurl(forward ? 1 : -1, TAP_TILT, () => element[scrollProp] = offset)
+            this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
+            this.#afterScroll(reason)
+            curl?.to(forward ? 1 : 0, this.#curlMs).then(() => curl.end())
+            return
         }
         // Readahead patch: the duration comes from the `animation-duration` attribute (ms).
         if ((reason === 'snap' || smooth) && this.hasAttribute('animated')) return animate(
@@ -1040,6 +1171,10 @@ export class Paginator extends HTMLElement {
             }
             const beforeRender = this.#beforeRender.bind(this)
             await view.load(src, afterLoad, beforeRender)
+            if (this.#leaving) {
+                this.#dropLeaving()
+                Object.assign(view.element.style, { position: '', visibility: '' })
+            }
             this.dispatchEvent(new CustomEvent('create-overlayer', {
                 detail: {
                     doc: view.document, index,
@@ -1112,7 +1247,16 @@ export class Paginator extends HTMLElement {
             if (this.sections[index]?.linear !== 'no') return index
     }
     async #turnPage(dir, distance) {
+        // Readahead patch: turning again before a page has come down lays it down at once.
+        if (this.#locked && this.#curl && !this.#drag) {
+            this.#curl.end()
+            await this.#turning
+        }
         if (this.#locked) return
+        return this.#turning = this.#turnOnce(dir, distance)
+    }
+    #turning = null
+    async #turnOnce(dir, distance) {
         this.#locked = true
         // Readahead patch: always release the lock. If loading the next
         // section throws, navigation used to stay locked until the book was reopened.
@@ -1125,8 +1269,10 @@ export class Paginator extends HTMLElement {
                 index,
                 anchor: prev ? () => 1 : () => 0,
             })
-            if (shouldGo || !this.hasAttribute('animated')) await wait(100)
+            if (this.#curl) await this.#curl.over
+            else if (shouldGo || !this.hasAttribute('animated')) await wait(100)
         } finally {
+            this.#curl = null
             this.#locked = false
         }
     }
@@ -1180,6 +1326,8 @@ export class Paginator extends HTMLElement {
         this.#view.document.defaultView.focus()
     }
     destroy() {
+        this.#curl?.end()
+        this.#drag?.release()
         // What is watched is the container. Left watched when it is gone, it is measured again in every frame.
         this.#observer.disconnect()
         this.#view.destroy()

@@ -1,12 +1,12 @@
 // The store images, from capture.mjs's screenshots: each laid out as a small HTML page (caption, screenshot, logo)
 // and taken at the exact size the store asks for, into docs/store/. Then flatten.py makes them plain RGB PNGs.
 //
-//   node scripts/store/compose.mjs [phone] [tablet] [desktop] [art] [readme]      all, or only those groups
+//   node scripts/store/compose.mjs [phone] [tablet] [desktop] [art] [readme] [share]      all, or only those groups
 //
 // The captions are here; the listing text and each store's rules are in docs/store/.
 import { spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
-import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, extname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { launch, wait } from './browser.mjs'
@@ -166,14 +166,14 @@ const devicesPage = () => `${readmeHead(1680, 960, `
   .base::after { content: ''; position: absolute; left: 50%; top: 0; width: 170px; height: 10px; translate: -50% 0; border-radius: 0 0 10px 10px; background: #7d7d7d; }
   .tablet { left: 1010px; top: 176px; width: 372px; padding: 16px; border-radius: 34px; }
   .tablet img { border-radius: 20px; }
-  .phone { left: 1330px; top: 322px; width: 272px; padding: 10px; border-radius: 40px; }
-  .phone img { border-radius: 31px; }
+  .phone { left: 1346px; top: 262px; width: 250px; padding: 9px; border-radius: 38px; }
+  .phone img { border-radius: 30px; }
   .on { position: absolute; left: 0; right: 0; bottom: 38px; text-align: center; font-size: 34px; }
   .on i { margin: 0 14px; font-style: normal; opacity: 0.55; }`)}
   <div class="card">
     <div class="device laptop"><img src="${web('desktop-library')}"></div><div class="base"></div>
     <div class="device tablet"><img src="${raw('tablet', 'characters')}"></div>
-    <div class="device phone"><img src="${raw('phone', 'themes')}"></div>
+    <div class="device phone"><img src="${raw('phone-tall', 'themes')}"></div>
     <p class="on">${['Windows', 'macOS', 'Linux', 'Android', 'iPhone and iPad', 'the web'].join('<i>·</i>')}</p>
   </div>`
 
@@ -205,6 +205,46 @@ const featuresPage = () => `${readmeHead(1680, 1580, `
       <h2>${title}</h2><p>${sub}</p><div class="pic" style="height: 340px"><img src="${src}" style="width: ${width}px; left: ${x}px; top: ${y}px"></div>
     </section>`).join('')}
   </div>`
+
+// ------------------------------------------------------------------------- the pictures shown with a shared link
+
+/** The app's name as it is written beside the logo (Wordmark.svelte), its capitals `size` pixels high. */
+function wordmark(size) {
+  const [, box, d] = readFileSync(join(ROOT, 'src', 'lib', 'ui', 'Wordmark.svelte'), 'utf8').match(/viewBox="([^"]*)"[^>]*><path d="([^"]*)"/)
+  const [, , w, h] = box.split(' ').map(Number)
+  return `<svg class="word" viewBox="${box}" width="${(w * size) / 681}" height="${(h * size) / 681}"><path fill="currentColor" d="${d}"/></svg>`
+}
+
+const shareHead = (css) => head(1200, 630, `
+  body { background: #18181a; color: #f3efe7; font-family: system-ui, sans-serif; }
+  .circle { position: absolute; border-radius: 50%; background: ${COLORS.accent}; }
+  .text { position: absolute; left: 80px; top: 0; bottom: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
+  .mark { width: 124px; margin: 0 0 14px -4px; }
+  .word { display: block; margin-left: -2px; }
+  .tag { margin-top: 22px; font-size: 37px; line-height: 1.35; color: #b9b5ad; }
+  .pill { display: inline-block; margin: 26px 12px 0 0; padding: 9px 23px; border-radius: 30px; background: ${COLORS.accent}; font-size: 25px; font-weight: 600; }
+  img.shot { position: absolute; outline: 9px solid #2b2b2e; box-shadow: 0 26px 60px rgb(0 0 0 / 0.5); }
+  ${css}`)
+
+/** The website's: two phones. */
+const sharePage = () => `${shareHead(`
+  .circle { left: 520px; top: -230px; width: 850px; height: 850px; }
+  img.shot { width: 262px; border-radius: 22px; }
+  .one { left: 672px; top: 66px; rotate: -6deg; }
+  .two { left: 922px; top: 112px; rotate: 6deg; }`)}
+  <div class="circle"></div>
+  <img class="shot one" src="${raw('phone', 'library')}"><img class="shot two" src="${raw('phone', 'reading')}">
+  <div class="text"><img class="mark" src="src/assets/logo.svg" alt="">${wordmark(62)}
+    <p class="tag">Your way to read anything<br>on computers and phones</p><span class="pill">Open source</span></div>`
+
+/** The online reader's: its library in a window. */
+const shareWebPage = () => `${shareHead(`
+  .circle { left: 640px; top: -190px; width: 900px; height: 900px; }
+  img.shot { left: 610px; top: 96px; width: 780px; border-radius: 12px; outline-width: 6px; }
+  .tag { font-size: 34px; }`)}
+  <div class="circle"></div><img class="shot" src="${raw('desktop', 'library-dark')}">
+  <div class="text"><img class="mark" src="src/assets/logo.svg" alt="">${wordmark(62)}
+    <p class="tag">${TAGLINE}<br>in your browser</p><span class="pill">Syncs with Google Drive</span></div>`
 
 // ------------------------------------------------------------------------------------------------- main
 
@@ -242,7 +282,7 @@ async function render(tab, html, width, height, file) {
   return file
 }
 
-const missing = [...PALETTE.map((t) => raw('desktop', `theme-${t}`)), ...PHONE.map(([n]) => raw('phone', n)), ...TABLET.map(([n]) => raw('tablet', n)), ...DESKTOP.map(([n]) => raw('desktop', n))]
+const missing = [raw('phone-tall', 'themes'), ...PALETTE.map((t) => raw('desktop', `theme-${t}`)), ...PHONE.map(([n]) => raw('phone', n)), ...TABLET.map(([n]) => raw('tablet', n)), ...DESKTOP.map(([n]) => raw('desktop', n))]
   .filter((f) => !existsSync(join(ROOT, f)))
 if (missing.length) throw new Error(`Run capture.mjs first; missing:\n${missing.join('\n')}`)
 
@@ -270,6 +310,12 @@ try {
   made.push(await render(tab, posterPage([...covers, ...covers, ...covers].slice(0, 28)), 1440, 2160, join(OUT, 'microsoft-store', 'poster-art.png')))
   made.push(await render(tab, logoPage(300, false), 300, 300, join(OUT, 'microsoft-store', 'tile-icon.png')))
   }
+  if (doing('share'))
+    for (const [html, file] of [[sharePage(), 'website/public/og.jpg'], [shareWebPage(), 'docs/assets/og-image.jpg']]) {
+      await render(tab, html, 1200, 630, join(HERE, '.cache', 'share.png'))
+      const { data } = await tab.send('Page.captureScreenshot', { format: 'jpeg', quality: 88 })
+      writeFileSync(join(ROOT, file), Buffer.from(data, 'base64'))
+    }
   if (doing('readme')) {
     await tab.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } })
     readme.push(await render(tab, devicesPage(), 1680, 960, join(HERE, '.cache', 'readme', 'devices.png')))
@@ -281,7 +327,7 @@ try {
 }
 
 // No alpha channel, as Google asks, and smaller files.
-const flat = spawnSync('python', [join(HERE, 'flatten.py'), ...made], { stdio: 'inherit' })
+const flat = !made.length ? { status: 0 } : spawnSync('python', [join(HERE, 'flatten.py'), ...made], { stdio: 'inherit' })
 // The README's keep it, for their corners.
-const webp = spawnSync('python', [join(HERE, 'webp.py'), join(ROOT, 'docs', 'readme'), ...readme], { stdio: 'inherit' })
+const webp = !readme.length ? { status: 0 } : spawnSync('python', [join(HERE, 'webp.py'), join(ROOT, 'docs', 'readme'), ...readme], { stdio: 'inherit' })
 if (flat.status !== 0 || webp.status !== 0) throw new Error('flatten.py or webp.py failed (they need Python with Pillow)')

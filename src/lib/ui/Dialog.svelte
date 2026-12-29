@@ -4,6 +4,7 @@
   import { cubicOut } from 'svelte/easing'
   import { fade } from 'svelte/transition'
   import Icon from './Icon.svelte'
+  import { bookMenu } from './menuState.svelte'
   import { animDuration, toBody } from './motion'
   import { settings } from '../settings/settings.svelte'
   import { isMobile } from '../platform/platform'
@@ -69,7 +70,7 @@
 
   let body: HTMLDivElement | null = null
   const keepInView = (e: FocusEvent) => {
-    if (!(e.target as Element).matches('input, textarea')) return
+    if (!(e.target as Element).matches('input, textarea, [contenteditable="true"]')) return
     setTimeout(() => {
       if (!body) return // closed meanwhile
       const field = (e.target as HTMLElement).getBoundingClientRect()
@@ -82,6 +83,7 @@
 
   function keydown(e: KeyboardEvent) {
     if (e.key === 'Escape') {
+      if (bookMenu.id) return // for the menu over it
       e.stopPropagation()
       if (onBack) onBack()
       else onClose()

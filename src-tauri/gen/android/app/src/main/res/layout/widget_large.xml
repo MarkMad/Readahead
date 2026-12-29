@@ -16,6 +16,7 @@
         android:adjustViewBounds="true"
         android:importantForAccessibility="no"
         android:maxWidth="110dp"
+        android:src="@drawable/widget_preview_cover"
         android:scaleType="fitCenter" />
 
     <LinearLayout
@@ -32,7 +33,7 @@
             android:ellipsize="end"
             android:fontFamily="serif"
             android:maxLines="2"
-            android:text="@string/widget_name"
+            android:text="Pride and Prejudice"
             android:textColor="@color/widget_text"
             android:textSize="17sp"
             android:textStyle="bold" />
@@ -44,6 +45,7 @@
             android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="1"
+            android:text="Jane Austen"
             android:textColor="@color/widget_muted"
             android:textSize="13sp" />
 
@@ -63,7 +65,7 @@
             android:layout_height="6dp"
             android:layout_weight="1"
             android:max="1000"
-            android:progress="0"
+            android:progress="340"
             android:progressDrawable="@drawable/widget_progress" />
         </LinearLayout>
 
@@ -81,6 +83,7 @@
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:maxLines="1"
+                android:text="34%"
                 android:textColor="@color/widget_muted"
                 android:textSize="12sp" />
 

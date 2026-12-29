@@ -2,6 +2,8 @@
 // vite.config.ts) instead of a path relative to this file, which a bundled build loses.
 const pdfjsPath = path => new URL(`/pdfjs/${path}`, location.origin).toString()
 
+// Readahead patch: pdf.js's "legacy" build (pdfjs-dist/legacy/build), which brings the newest functions along. The other
+// one opens no PDF in a webview that is some months old, as on Windows 10 ("toHex is not a function").
 import './vendor/pdfjs/pdf.mjs'
 const pdfjsLib = globalThis.pdfjsLib
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsPath('pdf.worker.mjs')
@@ -68,7 +70,8 @@ const needsDetail = (page, zoom, area) => viewportFor(page, zoom, area).viewport
 // Readahead patch: turning a page is instant. Pages are kept as pictures once drawn (the last few, at the size they
 // were drawn), and after a page is shown the ones after it (and the one before) are drawn in the background at the
 // same zoom, one at a time and only while no page on screen is being drawn. A turn then only copies a picture.
-const KEEP = PHONE ? 6 : 10
+const KEEP = PHONE ? 6 : 10 // as big as they come: of small ones, as in a grid of pages, as many as take the same room
+const KEEP_AT_MOST = 60
 const MAX_KEPT_PIXELS = WHOLE_PIXELS
 const AHEAD = [1, 2, 3, -1]
 const keyOf = (page, { viewport, x, y, width, height }) =>
@@ -85,8 +88,11 @@ const makePictures = pdf => {
         kept.get(key)?.close()
         kept.delete(key)
         kept.set(key, bitmap)
+        let pixels = 0
+        for (const b of kept.values()) pixels += b.width * b.height
         for (const [k, b] of kept) {
-            if (kept.size <= KEEP) break
+            if (kept.size <= KEEP || kept.size <= KEEP_AT_MOST && pixels <= KEEP * MAX_KEPT_PIXELS) break
+            pixels -= b.width * b.height
             b.close()
             kept.delete(k)
         }
@@ -139,12 +145,12 @@ const makePictures = pdf => {
             busy--
             setTimeout(next, 0)
         },
-        /** Page `number` is on screen at `zoom`: draw its neighbours. */
-        around(number, at, areasOf) {
+        /** Page `number` is on screen at `zoom`: draw its neighbours, or with many pages on screen those `ahead` (from 0). */
+        around(number, at, areasOf, ahead) {
             around = number
             areas = areasOf
             zoom = at
-            queue = AHEAD.map(d => number + d).filter(n => n >= 1 && n <= pdf.numPages)
+            queue = (ahead?.map(i => i + 1) ?? AHEAD.map(d => number + d)).filter(n => n >= 1 && n <= pdf.numPages)
             setTimeout(next, 0)
         },
         destroy() {
@@ -156,7 +162,15 @@ const makePictures = pdf => {
     }
 }
 
-const render = (page, doc, zoom, pictures, area, areas) => {
+// Readahead patch: with many pages on screen, their words are put in place one page after another, and not at all on those
+// turned away from by then. All at once, they held up the next turn.
+let words = Promise.resolve()
+const inTurn = (doc, job) => words = words.then(async () => {
+    await new Promise(resolve => setTimeout(resolve, 0))
+    if (doc.defaultView) await job()
+}).catch(e => console.warn(e))
+
+const render = (page, doc, zoom, pictures, area, areas, ahead) => {
     const root = doc.documentElement
     let state = pageState.get(doc)
     if (!state) pageState.set(doc, state = {
@@ -164,6 +178,7 @@ const render = (page, doc, zoom, pictures, area, areas) => {
         timer: 0, task: null, token: 0, layers: null, zoom: 0,
         detail: null, detailTask: null, scroller: null, scrollTimer: 0,
     })
+    state.ahead = ahead
     if (!state.scroller) watchScrolling(page, doc, state, pictures)
     const first = !doc.querySelector('#canvas canvas')
     // Laid out again (a turn to the other page of a spread, a window that did not change size): nothing to redraw.
@@ -218,12 +233,13 @@ const draw = async (page, doc, zoom, state, token, pictures) => {
     }
     if (!await drawn) return
     doc.documentElement.classList.remove('zooming')
-    pictures?.around(page.pageNumber, zoom, state.areas)
+    pictures?.around(page.pageNumber, zoom, state.areas, state.ahead)
     if (!sharp) {
         doc.querySelector('#canvas .detail')?.remove()
         state.detail = null
     }
-    await layers()
+    if (state.ahead) await inTurn(doc, layers)
+    else await layers()
     // Readahead patch: for the highlights drawn over the text (see fixed-layout.js).
     if (state.textReady) doc.dispatchEvent(new Event('readahead:text'))
     if (first && sharp && token === state.token) await drawDetail(page, doc, zoom, state, token, pictures)
@@ -504,7 +520,7 @@ const renderPage = async (page, getImageBlob, pictures) => {
         <div class="textLayer"></div>
         <div class="annotationLayer"></div>
     `], { type: 'text/html' }))
-    const onZoom = ({ doc, scale, area, areas }) => render(page, doc, scale, pictures, area, areas)
+    const onZoom = ({ doc, scale, area, areas, ahead }) => render(page, doc, scale, pictures, area, areas, ahead)
     return { src, onZoom }
 }
 

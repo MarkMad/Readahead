@@ -20,12 +20,18 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import android.view.KeyEvent
+import android.view.View
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import java.io.File
 import java.util.Locale
 import org.json.JSONArray
@@ -34,6 +40,9 @@ import org.json.JSONObject
 class MainActivity : TauriActivity() {
   private var page: WebView? = null
   private val speech by lazy { Speech(this) }
+  private val icon by lazy { AppIcon(applicationContext) }
+  private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folders.picked(it) }
+  private val folders: Folders by lazy { Folders(contentResolver, { folderPicker.launch(null) }, ::tell) }
 
   /** The reader wants the volume buttons for turning pages (set by the page, see `Keys`). */
   @Volatile var volumeTurnsPages = false
@@ -58,7 +67,9 @@ class MainActivity : TauriActivity() {
     page = webView
     PlayerService.app = this
     webView.addJavascriptInterface(Browser(this), "ReadaheadBrowser")
+    webView.addJavascriptInterface(icon, "ReadaheadIcon")
     webView.addJavascriptInterface(Files(this), "ReadaheadFiles")
+    webView.addJavascriptInterface(folders, "ReadaheadFolders")
     webView.addJavascriptInterface(Share(this), "ReadaheadShare")
     webView.addJavascriptInterface(Reminders(this), "ReadaheadReminder")
     webView.addJavascriptInterface(Keys(this), "ReadaheadKeys")
@@ -74,6 +85,43 @@ class MainActivity : TauriActivity() {
   /** Run a line of script in the page (from any thread). */
   fun tell(script: String) {
     runOnUiThread { page?.evaluateJavascript(script, null) }
+  }
+
+  /** In front, so the page is on screen and Android leaves it alone. */
+  private var inFront = false
+  private var woken = false
+  private val sleepAgain: Runnable = Runnable { pageAwake(false) }
+
+  /**
+   * A page out of sight is frozen by the web view after a while: it still answers the voice, but loads nothing, so no
+   * next chapter. Shown to it as being in sight, it goes on; and out of sight again, it has as long as before.
+   */
+  fun pageAwake(on: Boolean) {
+    runOnUiThread {
+      val web = page ?: return@runOnUiThread
+      web.removeCallbacks(sleepAgain)
+      if (on && !inFront) {
+        woken = true
+        web.onResume()
+        web.dispatchWindowVisibilityChanged(View.VISIBLE)
+        // Should the page never say it is done.
+        web.postDelayed(sleepAgain, 30_000)
+      } else if (!on && woken) {
+        woken = false
+        web.dispatchWindowVisibilityChanged(web.windowVisibility)
+        web.onPause()
+      }
+    }
+  }
+
+  override fun onPause() {
+    inFront = false
+    super.onPause()
+  }
+
+  override fun onStop() {
+    super.onStop()
+    icon.apply()
   }
 
   override fun onDestroy() {
@@ -103,6 +151,8 @@ class MainActivity : TauriActivity() {
 
   override fun onResume() {
     super.onResume()
+    inFront = true
+    woken = false
     // Back in front (Google's page sends the browser here when it is done): the sign-in service is not needed now.
     SignInService.stop(this)
   }
@@ -327,7 +377,7 @@ class Speech(private val activity: MainActivity) : TextToSpeech.OnInitListener {
   }
 }
 
-/** Keeps the screen from turning off while a book is read (the page decides when, see keepAwake.ts). */
+/** The screen while a book is read, as the page wants it: kept on (keepAwake.ts), its brightness, and without bars (fullscreen.svelte.ts). */
 class Screen(private val activity: Activity) {
   @JavascriptInterface
   fun keepOn(on: Boolean) {
@@ -346,12 +396,46 @@ class Screen(private val activity: Activity) {
       activity.window.attributes = attrs
     }
   }
+
+  /** The status bar and the navigation bar. Hidden, a swipe from the edge has them over the page for a moment. */
+  @JavascriptInterface
+  fun bars(show: Boolean) {
+    activity.runOnUiThread {
+      val bars = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+      bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+      if (show) bars.show(WindowInsetsCompat.Type.systemBars()) else bars.hide(WindowInsetsCompat.Type.systemBars())
+    }
+  }
+
+  /** What the bars take of each side, up or not, and the camera, in pixels of the page. Empty before the window is up. */
+  @JavascriptInterface
+  fun room(): String {
+    val insets = ViewCompat.getRootWindowInsets(activity.window.decorView) ?: return ""
+    val density = activity.resources.displayMetrics.density.toDouble()
+    val bars = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars())
+    val cutout = insets.displayCutout
+    val hole = cutout?.boundingRects?.firstOrNull { it.top == 0 && it.bottom <= cutout.safeInsetTop }
+    return JSONObject()
+      .put("top", maxOf(bars.top, cutout?.safeInsetTop ?: 0) / density)
+      .put("right", maxOf(bars.right, cutout?.safeInsetRight ?: 0) / density)
+      .put("bottom", maxOf(bars.bottom, cutout?.safeInsetBottom ?: 0) / density)
+      .put("left", maxOf(bars.left, cutout?.safeInsetLeft ?: 0) / density)
+      .put("cutLeft", (cutout?.safeInsetLeft ?: 0) / density)
+      .put("cutRight", (cutout?.safeInsetRight ?: 0) / density)
+      .put(
+        "hole",
+        if (hole == null) JSONObject.NULL
+        else JSONObject().put("from", hole.left / density).put("to", hole.right / density).put("height", hole.bottom / density),
+      )
+      .toString()
+  }
 }
 
 /** What the app icon's shortcuts asked for ("book:<id>" or "add"), until the page takes it (jumpList.ts). */
 object Asks {
   const val OPEN_BOOK = "dev.readahead.app.OPEN_BOOK"
   const val ADD_BOOKS = "dev.readahead.app.ADD_BOOKS"
+  const val STATS = "dev.readahead.app.STATS"
   private val waiting = mutableListOf<String>()
 
   @Synchronized
@@ -359,6 +443,7 @@ object Asks {
     val ask = when (intent?.action) {
       OPEN_BOOK -> intent.getStringExtra("book")?.let { "book:$it" }
       ADD_BOOKS -> "add"
+      STATS -> "stats"
       else -> null
     } ?: return false
     waiting.add(ask)

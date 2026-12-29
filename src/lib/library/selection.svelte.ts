@@ -1,4 +1,5 @@
-// Books picked in the library to act on together (Ctrl or Shift + click, the tick on a cover, or the Select button).
+// Books picked in the library to act on together (Ctrl or Shift + click, a box dragged around them, the tick on a cover,
+// or the Select button).
 // `active`: picking was started with the Select button, so a tap picks a book even before any is picked.
 export const selection = $state({ ids: [] as string[], anchor: null as string | null, active: false })
 
@@ -9,7 +10,9 @@ export function startSelecting() {
   selection.active = true
 }
 
-export const isSelected = (id: string) => selection.ids.includes(id)
+// A set: every book on the shelf asks when a book goes in or out, many times a second while a box is dragged.
+const chosen = $derived(new Set(selection.ids))
+export const isSelected = (id: string) => chosen.has(id)
 
 export function clearSelection() {
   selection.ids = []

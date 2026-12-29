@@ -3,8 +3,8 @@
   import type { Snippet } from 'svelte'
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import Icon from './Icon.svelte'
-  import logo from '../../assets/logo.png'
-  import { fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
+  import logo from '../../assets/logo.svg'
+  import { FULLSCREEN_KEYS, fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
   import { isMobile, isWeb } from '../platform/platform'
   import { bar } from './barHeight.svelte'
 
@@ -83,7 +83,7 @@
     {/if}
     <div class="actions">{@render actions?.()}</div>
     {#if fullscreenButton && (custom || !isMobile)}
-      <button class="ghost nav" onclick={toggleFullscreen} title="{fullscreen.on ? t('ui.exitFullScreen') : t('ui.fullScreen')} (F11)" aria-label={t('ui.fullScreen')}>
+      <button class="ghost nav" onclick={toggleFullscreen} title="{fullscreen.on ? t('ui.exitFullScreen') : t('ui.fullScreen')} ({FULLSCREEN_KEYS})" aria-label={t('ui.fullScreen')}>
         <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} />
       </button>
     {/if}
@@ -112,6 +112,7 @@
     padding-top: env(safe-area-inset-top);
     transform: translateY(-100%); transition: transform 160ms ease;
   }
+  :global(html.full) .shell.overlay { padding: var(--bar-top) var(--bar-right) 0 var(--bar-left); }
   .shell.overlay.reveal { transform: none; box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); }
   /* With a mouse, resting on the bar keeps it up. */
   @media (hover: hover) { .shell.overlay:hover { transform: none; box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); } }

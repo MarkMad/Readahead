@@ -25,7 +25,13 @@ const commands: Record<string, Handler> = {
       // The server holds the Google client, so signing in needs no setup.
       gdriveBuiltin: true,
       excluded: c.db.one<{ n: number }>('SELECT COUNT(*) AS n FROM excluded')?.n ?? 0,
+      syncNew: metaGet(c.db, 'sync.new') !== '0',
     }
+  },
+
+  /** Sync books added from now on, or leave them on this device until asked. */
+  sync_set_new(c, { on }: { on: boolean }) {
+    metaSet(c.db, 'sync.new', on ? null : '0')
   },
 
   /** Turn syncing off for now, or on again. Unlike disconnecting, the sign-in is kept. */

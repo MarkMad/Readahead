@@ -39,3 +39,6 @@ src-tauri/gen/apple
 
 # Notes for Claude Code about this machine
 CLAUDE.local.md
+
+# PDF Tools for the website, copied from the plugin store when it is built (website/scripts/sync-plugins.mjs)
+/website/public/tools-plugins/PdfTools/

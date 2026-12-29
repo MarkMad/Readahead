@@ -67,6 +67,9 @@ own machine unless you turn sync on.
   contents, search inside the book, footnotes in a popup, auto-scroll, taps that do what you choose, and full screen.
 - **Notes:** highlights and underlines in several colours, named bookmarks, and one page with the highlights from all books.
   Comics, and scans without text, can be bookmarked but not highlighted.
+- **Whole folders:** import a folder with everything inside it, keep its folders or not, and check it for new books later.
+- **Articles from the web:** paste a link, and the article is kept in the library as a book, with its pictures
+  ([more](https://readaheadnow.com/en/save-web-articles.html); in the web version now, in the apps from 0.20).
 - **Phones:** swipe to turn pages, pinch to zoom, pull a page down to bookmark it, and share a book to a messenger.
 - **Sync:** Google Drive, a WebDAV server (Nextcloud, a NAS...), or any folder that is already kept in sync; several at once if you like.
 
@@ -108,6 +111,7 @@ Plugins are small programs that add to Readahead. Settings → Plugins lists the
 
 | Plugin | What it does |
 | --- | --- |
+| [Infinite canvas](https://plugins.readaheadnow.com/InfiniteCanvas/) | An endless canvas for each book, for quotes, notes, arrows, drawings and math ([more](https://readaheadnow.com/en/infinite-canvas.html)). |
 | [Dictionary](https://plugins.readaheadnow.com/Dictionary/) | Looks up a word while you read, and keeps the ones worth remembering. |
 | [FixationReader](https://plugins.readaheadnow.com/FixationReader/) | Bolds the first letters of every word, like bionic reading. |
 | [Voice notes](https://plugins.readaheadnow.com/VoiceNotes/) | Records a voice note on a sentence, and plays it back where you left it. |
@@ -158,7 +162,8 @@ tab only; a second tab is told so. `src/lib/backend/web/commands.ts` is where th
 are added as they are made to work.
 
 Online catalogs (OPDS) are read through [ReadaheadServer](https://github.com/TimurCravtov/ReadaheadServer), which only
-goes to the public internet. Syncing is the desktop app's engine in TypeScript (`src/lib/backend/web/store/sync`): the same
+goes to the public internet, so a catalog on a home network opens in the apps only. A catalog's username and password are
+kept in the browser and pass through that server without being stored. Syncing is the desktop app's engine in TypeScript (`src/lib/backend/web/store/sync`): the same
 document, the same merge rules, a "Readahead" folder in the person's own Google Drive. The server holds the Google sign-in
 and hands the page short-lived access tokens; the page calls the Drive API itself. A book and its notes can start on the
 desktop app and go on in the browser, and back.
@@ -191,7 +196,7 @@ Readahead ships these fonts, so text looks the same on every device. They are fr
 
 ## Support
 
-Readahead is free, with no ads and no account. If it is useful to you, you can support its development by
+Readahead is open source, with no ads and no account. If it is useful to you, you can support its development by
 [sponsoring it on GitHub](https://github.com/sponsors/TimurCravtov). Starring the repository and telling a friend help too.
 
 ## Contributing
@@ -201,7 +206,7 @@ Bug reports, ideas and pull requests are welcome: see [CONTRIBUTING](CONTRIBUTIN
 
 ## License
 
-Readahead is free software under the [GNU General Public License, version 3 or later](LICENSE): use, change and share
+Readahead is open source software under the [GNU General Public License, version 3 or later](LICENSE): use, change and share
 it freely, and share what you change under the same license. As the [NOTICE](NOTICE) file says, anything you distribute
 must keep the credit "Readahead by Timur Cravtov", with a link to this project, in its About screen and documentation,
 and a changed version must say it has been changed. The bundled libraries and fonts keep their own licenses.

@@ -7,8 +7,7 @@
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import {
     listBooks,
-    importBook,
-    readMetadata,
+    resumeMetadata,
     fillMissingCovers,
     shareBook,
     removeBook,
@@ -20,19 +19,24 @@
   import BarBack from '../ui/BarBack.svelte'
   import PluginButton, { IN_BAR } from '../plugins/PluginButton.svelte'
   import PluginMenu from '../plugins/PluginMenu.svelte'
-  import { chooseLibraryView, homeWidgets, libraryView, libraryViewNow, pagesHere, showLibraryView, tellPlugins } from '../plugins/plugins.svelte'
+  import { pluginsHere } from '../plugins/plugins'
+  import { chooseLibraryView, libraryView, libraryViewNow, pagesHere, showLibraryView, tellPlugins, iconOf, plugins, runSource } from '../plugins/plugins.svelte'
   import { setRemover, setShower } from '../plugins/reading'
   import { CONTINUE, showWidget } from '../plugins/widgets'
   import BookDrag from './BookDrag.svelte'
+  import DragSelect from './DragSelect.svelte'
   import BookPage from './BookPage.svelte'
   import { bookMenu, menuAction, toggleMenuAtButton } from '../ui/menuState.svelte'
   import AddSheet from './AddSheet.svelte'
+  import LinkDialog from '../articles/LinkDialog.svelte'
   import Menu from '../ui/Menu.svelte'
   import CatalogPage from '../catalogs/CatalogPage.svelte'
   import { catalogBack, catalogs } from '../catalogs/catalogs.svelte'
   import Icon from '../ui/Icon.svelte'
   import PageHeader from '../ui/PageHeader.svelte'
   import HomeWidgets from './HomeWidgets.svelte'
+  import { homeWidgets, loadWidgets } from './appWidgets.svelte'
+  import { CHANGED } from '../stats/stats.svelte'
   import { fold } from '../ui/motion'
   import { showRecentBooks } from '../platform/jumpList'
   import LibraryControls from './LibraryControls.svelte'
@@ -42,6 +46,7 @@
   import { isMobile } from '../platform/platform'
   import BookShelf from './BookShelf.svelte'
   import EmptyLibrary from './EmptyLibrary.svelte'
+  import { settingsAt } from '../settings/settingsAt.svelte'
   import SettingsPage from '../settings/SettingsPage.svelte'
   import { packs, packName } from '../reader/voices.svelte'
   import ConfirmDialog from '../ui/ConfirmDialog.svelte'
@@ -49,6 +54,8 @@
   import { closeExport, exporting } from './exportNotes.svelte'
   import SyncStatus from '../sync/SyncStatus.svelte'
   import NotesPage from './NotesPage.svelte'
+  import StatsPage, { showBook } from '../stats/StatsPage.svelte'
+  import { settings } from '../settings/settings.svelte'
   import { currentBook, isFinished, tileBooks, visibleBooks, type Sort, type Layout } from './libraryView'
   import { remindAbout } from '../settings/reminder'
   import { learn } from '../tabs/tabs.svelte'
@@ -68,7 +75,12 @@
   import MergeTagsDialog from './MergeTagsDialog.svelte'
   import { folderUp, libraryNav } from './libraryNav.svelte'
   import { zoomFolder } from './folderZoom'
-  import { failure, pickFiles, supported } from './pickFiles'
+  import { pickFiles, supported } from './pickFiles'
+  import ImportFolderDialog from './ImportFolderDialog.svelte'
+  import { canImportFolder, canReopen, lookIn, pickFolder } from './folderSource'
+  import { chosen, folderMaker, markOf, placeOf, together, type FoundFolder, type Options } from './importFolder'
+  import { importAll, importing, libraryChanged, stopImporting } from './importRun.svelte'
+  import { saveWatched, unwatch, watch, watched, type Watched } from './watchedFolders.svelte'
   import {
     listFolders,
     createFolder,
@@ -94,13 +106,15 @@
   let {
     onOpen,
     page = $bindable('library'),
-  }: { onOpen: (b: Book, at?: string) => void; page?: 'library' | 'notes' | 'settings' | 'book' | 'catalogs' } = $props()
+  }: { onOpen: (b: Book, at?: string) => void; page?: 'library' | 'notes' | 'settings' | 'book' | 'catalogs' | 'stats' } = $props()
 
   let books = $state<Book[]>([])
   let folders = $state<Folder[]>([])
   let pickedTags = $state<string[]>([])
   let dialog = $state<
     | { kind: 'add' }
+    | { kind: 'link' }
+    | { kind: 'folder'; found: FoundFolder; again?: Watched; into: string | null }
     | { kind: 'renameTag'; tag: string }
     | { kind: 'mergeTag'; tag: string }
     | { kind: 'new'; parent: string | null }
@@ -130,11 +144,30 @@
   /** The book whose page is open. */
   const viewed = $derived(books.find((b) => b.id === libraryNav.book))
   /** The page a book's page was opened from, where Back goes. */
-  let bookFrom: 'library' | 'notes' = 'library'
-  function view(book: Book, from: 'library' | 'notes' = 'library') {
+  let bookFrom: 'library' | 'notes' | 'stats' = 'library'
+  function view(book: Book, from: typeof bookFrom = 'library') {
     libraryNav.book = book.id
     bookFrom = from
+    if (from === 'stats') statsFrom = 'library' // back from there goes on to the library, not round in a circle
     page = 'book'
+  }
+  /** The widgets are being put in order, added and taken away. */
+  let arranging = $state(false)
+  // Also when another widget is turned on: it reads which ones are.
+  $effect(() => {
+    if (page === 'library') void loadWidgets()
+    else arranging = false
+  })
+  function openStats() {
+    statsFrom = 'library'
+    page = 'stats'
+  }
+  /** The statistics opened from a book's page go back to it. */
+  let statsFrom: 'library' | 'book' = 'library'
+  function bookStats(book: Book) {
+    showBook(book.id)
+    statsFrom = bookFrom === 'stats' ? 'library' : 'book'
+    page = 'stats'
   }
   // The pages share one scrolling area (.home). Each other page (a book's, notes, settings) opens at its top; the
   // library comes back scrolled to where it was left.
@@ -207,13 +240,15 @@
   /** Esc leaves the notes or settings page, unless it is for a dialog or a text field there. */
   function onEscape(e: KeyboardEvent) {
     if (e.key !== 'Escape' || page === 'library') return
-    if (bookMenu.id || document.querySelector('[aria-modal="true"], [role="listbox"]') || (e.target as Element).closest?.('input, textarea')) return
+    if (bookMenu.id || document.querySelector('[aria-modal="true"], [role="listbox"]') || (e.target as Element).closest?.('input, textarea, [contenteditable="true"]')) return
     goUp()
   }
   /** Up from the page that is open; inside a catalog, one catalog page at a time. */
   function goUp() {
     if (page === 'catalogs' && catalogBack()) return
-    page = page === 'book' ? bookFrom : 'library'
+    const to = page === 'book' ? bookFrom : page === 'stats' ? statsFrom : 'library'
+    statsFrom = 'library'
+    page = to
   }
   /** Phones get a sheet from the bottom; computers a menu under the button. */
   function addBooks(e?: MouseEvent) {
@@ -225,7 +260,8 @@
     catalogs.trail = []
     page = 'catalogs'
   }
-  let importing = $state(0)
+  /** Looking through a folder. */
+  let looking = $state(false)
   let toast = $state('')
   /** The message says something went through: it gets a tick. */
   let toastDone = $state(false)
@@ -244,6 +280,14 @@
   // A phone's search is in the title bar.
   /** The open books stay in reach here, as in the reader; a group can bring some back. */
   const barBrand = $derived(isMobile && page === 'library' && (books.length > 0 || folders.length > 0))
+  /** A phone has the statistics and the plugins beside the library's search. In the bar they would leave no room for the
+   *  app's name, or another page's title, so they are there only when there is no search. */
+  const allInBar = $derived(!isMobile || !!pluginView || (page === 'library' && !barBrand))
+  /** The settings, at the plugins that are there and those that can be added. */
+  function toPlugins() {
+    settingsAt.tab = 'plugins'
+    page = 'settings'
+  }
   const shown = $derived(
     visibleBooks(
       narrowed ? tagged : books.filter((b) => b.folderId === libraryNav.folder),
@@ -320,13 +364,14 @@
   }
 
   async function refresh() {
-    ;[books, folders] = await Promise.all([listBooks(), listFolders()])
+    ;[books, folders] = await Promise.all([listBooks(), listFolders(), loadWidgets()])
     learn(books)
     // The open folder may be gone (deleted here or on another device).
     if (!folders.some((f) => f.id === libraryNav.folder)) libraryNav.folder = null
     loaded = true
     remindAbout(currentBook(books))
     tellPlugins('library', null)
+    resumeMetadata(books, libraryChanged)
     fillMissingCovers(books, refresh)
   }
 
@@ -355,12 +400,18 @@
     await refresh()
   }
 
-  /** A book dragged onto a folder (or onto a step of the path above it). */
-  async function dropOnFolder(id: string, folder: string | null) {
-    const book = books.find((b) => b.id === id)
-    if (!book || book.folderId === folder) return
-    await organise(setBookFolder(id, folder))
-    say(t('home.moved', { title: book.title, where: placeName(folders.find((f) => f.id === folder)) }))
+  /** The books dragged with one: all that are picked, if it is. */
+  const draggedWith = (id: string) => (isSelected(id) ? [id, ...picked.map((b) => b.id).filter((x) => x !== id)] : [id])
+  const booksOf = (ids: string[]) => ids.flatMap((id) => books.find((b) => b.id === id) ?? [])
+
+  /** Books dragged onto a folder (or onto a step of the path above it). */
+  async function dropOnFolder(ids: string[], folder: string | null) {
+    const going = booksOf(ids).filter((b) => b.folderId !== folder)
+    if (!going.length) return
+    await organise(Promise.all(going.map((b) => setBookFolder(b.id, folder))))
+    if (ids.length > 1) clearSelection()
+    const where = placeName(folders.find((f) => f.id === folder))
+    say(going.length > 1 ? t('home.movedMany', { books: t('lib.books', { n: going.length }), where }) : t('home.moved', { title: going[0]!.title, where }))
   }
 
   /** Whether a folder can go into another (or to the top level) with the folders in it, as they only go so deep. */
@@ -381,8 +432,8 @@
     say(t('home.moved', { title: folder.name, where: placeName(folders.find((f) => f.id === into)) }))
   }
 
-  /** A book dragged onto another: ask what to call the folder that will hold both. */
-  function dropOnBook(id: string, other: string) {
+  /** Books dragged onto another: ask what to call the folder that will hold them all. */
+  function dropOnBook(ids: string[], other: string) {
     const target = books.find((b) => b.id === other)
     if (!target) return
     const parent = target.folderId
@@ -390,7 +441,7 @@
     const taken = new Set(childFolders(folders, parent).map((f) => f.name.toLowerCase()))
     let name = t('home.folder')
     for (let n = 2; taken.has(name.toLowerCase()); n++) name = t('home.folderN', { n })
-    dialog = { kind: 'group', books: [other, id], parent, name }
+    dialog = { kind: 'group', books: [other, ...ids], parent, name }
   }
 
   async function group(name: string, ids: string[], parent: string | null) {
@@ -399,16 +450,25 @@
         for (const id of ids) await setBookFolder(id, folder.id)
       }),
     )
+    if (ids.some(isSelected)) clearSelection()
   }
 
-  function dropOnRead(id: string) {
-    const book = books.find((b) => b.id === id)
-    if (book) void markRead(book, !isFinished(book))
+  async function dropOnRead(ids: string[]) {
+    const dropped = booksOf(ids)
+    const read = !dropped.every(isFinished)
+    if (dropped.length === 1) return markRead(dropped[0]!, read)
+    const changed = dropped.filter((b) => isFinished(b) !== read)
+    for (const b of changed) await setRead(b, read)
+    clearSelection()
+    await refresh()
+    say(t(read ? 'home.areRead' : 'home.areUnread', { books: t('lib.books', { n: changed.length }) }))
+    syncNow()
   }
 
-  function dropOnBin(id: string) {
-    const book = books.find((b) => b.id === id)
-    if (book) remove(book)
+  function dropOnBin(ids: string[]) {
+    const dropped = booksOf(ids)
+    if (dropped.length > 1) dialog = { kind: 'removeMany', books: dropped }
+    else if (dropped[0]) remove(dropped[0])
   }
 
   async function flattenFolder(folder: Folder) {
@@ -457,31 +517,86 @@
   async function importPaths(paths: string[]) {
     const files = supported(paths)
     if (!files.length) return say(t('home.noSupported'))
-    importing = files.length
     // New books land in the folder being looked at.
     const into = libraryNav.folder
-    let added = 0
-    let existing = 0
-    const failed: string[] = []
-    for (const path of files) {
-      try {
-        const { book, isNew } = await importBook(path)
-        isNew ? added++ : existing++
-        if (isNew && into) await setBookFolder(book.id, into)
-        // The book is in the library now; its title and cover follow when they have been read.
-        if (isNew) readMetadata(book).then(refresh, console.error)
-      } catch (e) {
-        console.error(e)
-        failed.push(failure(path, e))
-      }
-      importing--
-      await refresh()
+    await importAll(files.map((path) => ({ path, place: () => into })))
+  }
+
+  /** Files import at once; with a folder among them, what is in it is shown first. */
+  async function importDropped(paths: string[]) {
+    const files = supported(paths)
+    const others = paths.filter((p) => !files.includes(p))
+    looking = others.length > 0
+    // What is neither a book nor a folder is passed by.
+    const inside = (await Promise.all(others.map((p) => lookIn(p).catch(() => null)))).filter((f) => !!f)
+    looking = false
+    if (!inside.length) return importPaths(files)
+    const loose = files.map((path) => ({ path, name: path.split(/[\\/]/).pop() ?? path, dirs: [], size: 0 }))
+    showFound(together(inside, loose))
+  }
+
+  function showFound(found: FoundFolder) {
+    if (!found.files.length) return say(t('folder.none'))
+    page = 'library'
+    dialog = { kind: 'folder', found, into: libraryNav.folder }
+  }
+
+  async function addFolder() {
+    dialog = null
+    try {
+      const root = await pickFolder()
+      if (!root) return
+      looking = true
+      showFound(await lookIn(root))
+    } catch (e) {
+      say(e instanceof Error ? e.message : String(e))
+    } finally {
+      looking = false
     }
-    const parts = []
-    if (added) parts.push(t('home.added', { n: added }))
-    if (existing) parts.push(t('home.already', { n: existing }))
-    if (failed.length) parts.push(t('home.failed', { list: failed.join(', ') }))
-    say(parts.join(' · '))
+  }
+
+  /** Look for books that were not in a remembered folder the last time. */
+  async function checkFolder(folder: Watched) {
+    dialog = null
+    looking = true
+    // A folder that is gone, or not reachable now, can still be forgotten.
+    let found: FoundFolder = { root: folder.root, name: folder.name, files: [], more: false }
+    try {
+      found = await lookIn(folder.root)
+    } catch (e) {
+      say(e instanceof Error ? e.message : String(e))
+    }
+    looking = false
+    const seen = new Set(folder.seen)
+    const into = folders.some((f) => f.id === folder.into) ? folder.into : null
+    // The kinds of files left out the last time are not news.
+    const files = chosen(found.files, folder.options).filter((f) => !seen.has(markOf(f)))
+    dialog = { kind: 'folder', found: { ...found, files }, again: folder, into }
+  }
+
+  async function importFound(found: FoundFolder, into: string | null, options: Options, keep: boolean) {
+    dialog = null
+    const levels = MAX_DEPTH - folderPath(folders, into).length
+    const entry = keep ? watch({ root: found.root, name: found.name, into, options }) : null
+    const folderFor = folderMaker(await listFolders(), into, createFolder)
+    await importAll(
+      chosen(found.files, options).map((file) => ({
+        path: file.path,
+        place: () => folderFor(placeOf(file, found, options, levels)),
+        done: () => entry?.seen.push(markOf(file)),
+      })),
+    )
+    saveWatched()
+  }
+
+  /** What was at an address: into the folder being looked at, and opened if it is to be read now. */
+  async function linkAdded(book: Book, isNew: boolean, read: boolean) {
+    dialog = null
+    if (isNew && libraryNav.folder) await setBookFolder(book.id, libraryNav.folder)
+    await refresh()
+    const it = books.find((b) => b.id === book.id) ?? book
+    if (read) return onOpen(it)
+    say(t(isNew ? 'article.added' : 'article.already', { title: it.title }), isNew)
   }
 
   async function addFiles() {
@@ -494,7 +609,8 @@
   /** Picking books: started with the Select button, or by picking one. */
   const selecting = $derived(selection.active || picked.length > 0)
   $effect(() => {
-    const keep = page === 'library' ? selection.ids.filter((id) => shown.some((b) => b.id === id)) : []
+    const here = new Set(shown.map((b) => b.id))
+    const keep = page === 'library' ? selection.ids.filter((id) => here.has(id)) : []
     if (page !== 'library') selection.active = false
     if (keep.length !== untrack(() => selection.ids.length)) {
       selection.ids = keep
@@ -644,10 +760,12 @@
     }
   }
 
+  // Unread: a mark only for a book read to the end, which would count as read without one. Otherwise no mark, so
+  // reaching the end later makes it read.
+  const setRead = (book: Book, read: boolean) => setBookRead(book.id, read ? true : book.progress >= 0.995 ? false : null)
+
   async function markRead(book: Book, read: boolean) {
-    // Unread: a mark only for a book read to the end, which would count as read without one. Otherwise no mark, so
-    // reaching the end later makes it read.
-    await setBookRead(book.id, read ? true : book.progress >= 0.995 ? false : null)
+    await setRead(book, read)
     await refresh()
     say(read ? t('home.isRead', { title: book.title }) : t('home.isUnread', { title: book.title }))
     syncNow()
@@ -668,6 +786,15 @@
   $effect(() => {
     if (sync.changes) refresh()
   })
+  // So may an import, which goes on while a book is open.
+  $effect(() => {
+    if (importing.changed) refresh()
+  })
+  $effect(() => {
+    if (!importing.outcome) return
+    say(importing.outcome)
+    importing.outcome = ''
+  })
 
   onMount(() => {
     refresh()
@@ -679,7 +806,7 @@
       else if (p.type === 'leave') dragging = false
       else if (p.type === 'drop') {
         dragging = false
-        importPaths(p.paths)
+        importDropped(p.paths)
       }
     })
     // "Open a book…" from the taskbar's list (App).
@@ -689,10 +816,12 @@
     const offClosed = getCurrentWindow().listen('book-window-closed', () => refresh())
     // A plugin added a book.
     const offAdded = getCurrentWindow().listen('library-changed', () => refresh())
+    const offStats = getCurrentWindow().listen(CHANGED, () => loadWidgets())
     return () => {
       unlisten.then((f) => f())
       offClosed.then((f) => f())
       offAdded.then((f) => f())
+      offStats.then((f) => f())
       removeEventListener('readahead-add-books', pick)
     }
   })
@@ -714,6 +843,8 @@
       {t('home.book')}
     {:else if page === 'catalogs'}
       {catalogs.trail.at(-1)?.title ?? t('add.catalogs')}
+    {:else if page === 'stats'}
+      {t('stats.title')}
     {:else}
       {t('home.settings')}
     {/if}
@@ -737,11 +868,24 @@
     >
       <Icon name="notes" />
     </button>
+    {#if settings.statsShown && allInBar}
+      <button
+        class="ghost nav"
+        class:on={page === 'stats'}
+        aria-pressed={page === 'stats'}
+        aria-label={t('stats.title')}
+        title={t('stats.title')}
+        onclick={() => ((statsFrom = 'library'), (page = page === 'stats' ? 'library' : 'stats'))}
+      >
+        <Icon name="stats" />
+      </button>
+    {/if}
     <button class="add-outline" aria-haspopup="menu" onclick={addBooks} title={t('add.title')} aria-label={t('add.title')}>
       <Icon name="plus" size={18} />
     </button>
-    <!-- A phone has them beside the search where there is one; a computer has a button for each, unless there are many. -->
-    {#if isMobile ? !barBrand || pluginView : pagesHere().length > IN_BAR}<PluginMenu bar />{:else if !isMobile}<PluginButton pages />{/if}
+    <!-- A computer has a button for each page as well, unless there are many. -->
+    {#if !isMobile && pagesHere().length <= IN_BAR}<PluginButton pages />{/if}
+    {#if isMobile ? allInBar : pluginsHere}<PluginMenu bar onStore={pluginsHere ? toPlugins : undefined} />{/if}
     <SyncStatus />
     <button
       class="ghost nav"
@@ -784,6 +928,8 @@
         />
       {:else if page === 'settings'}
         <SettingsPage />
+      {:else if page === 'stats'}
+        <StatsPage {books} onView={(b) => view(b, 'stats')} {say} />
       {:else if page === 'book'}
         {#if viewed}
           {#key viewed.id}
@@ -800,6 +946,7 @@
           onMarkRead={markRead}
               canMerge={tagsOf(books).length > 1}
               onTag={tagAction}
+              onStats={bookStats}
             />
           {/key}
         {/if}
@@ -812,9 +959,9 @@
       {:else if loaded}
         <!-- A phone has the logo and name in the title bar, and the search here in their place. -->
         {#snippet find()}<LibrarySearch {books} {folders} {onOpen} onView={view} />{/snippet}
-        {#if isMobile}<div class="find">{@render find()}<PluginMenu /></div>{:else}<PageHeader />{/if}
-        {#if homeWidgets(!!current).length && !narrowed}
-          <div transition:fold><HomeWidgets {books} {current} {onOpen} onHide={hideWidget} /></div>
+        {#if isMobile}<div class="find">{@render find()}{#if settings.statsShown}<button class="to-stats" aria-label={t('stats.title')} title={t('stats.title')} onclick={openStats}><Icon name="stats" size={20} /></button>{/if}<PluginMenu onStore={pluginsHere ? toPlugins : undefined} /></div>{:else}<PageHeader />{/if}
+        {#if (arranging || homeWidgets(books).length) && !narrowed}
+          <div transition:fold><HomeWidgets {books} go={{ open: onOpen, stats: openStats }} onHide={hideWidget} bind:arranging /></div>
         {/if}
         <LibraryControls
           search={isMobile ? undefined : find}
@@ -822,6 +969,9 @@
           bind:layout
           bind:folderTiles
           hasFolders={!narrowed && childFolders(folders, libraryNav.folder).length > 0}
+          hasTags={tagChoices.length > 0}
+          {arranging}
+          onArrange={narrowed ? undefined : () => (arranging = !arranging)}
           selecting={selecting}
           onSelect={selecting ? clearSelection : shown.length ? startSelecting : undefined}
           onNewFolder={!narrowed && folderPath(folders, libraryNav.folder).length < MAX_DEPTH
@@ -872,10 +1022,11 @@
 </div>
 
 {#if page === 'library'}<BookDrag
+    together={draggedWith}
     onFolder={dropOnFolder}
     onBook={dropOnBook}
     onRemove={dropOnBin}
-    isRead={(id) => books.some((b) => b.id === id && isFinished(b))}
+    isRead={(ids) => booksOf(ids).every(isFinished)}
     onRead={dropOnRead}
     onFolderInto={dropFolderOn}
     {folderFits}
@@ -885,6 +1036,7 @@
     }}
   />{/if}
 
+{#if page === 'library' && !pluginView && !isMobile}<DragSelect area={() => home} />{/if}
 
 {#if page === 'library' && (picked.length || selection.active)}
   <SelectionBar
@@ -906,7 +1058,20 @@
 {#if bookMenu.id === 'add'}
   <Menu>
     <button role="menuitem" onclick={menuAction(addFiles)}><Icon name="upload" size={14} /> {t('home.importFiles')}</button>
+    {#if canImportFolder}
+      <button role="menuitem" onclick={menuAction(addFolder)}><Icon name="folder" size={14} /> {t('add.folder')}…</button>
+      {#each watched.list as w (w.root)}
+        <button role="menuitem" title={w.root} onclick={menuAction(() => checkFolder(w))}><Icon name="refresh" size={14} /> {t('folder.check', { name: w.name })}</button>
+      {/each}
+    {/if}
+    <button role="menuitem" onclick={menuAction(() => (dialog = { kind: 'link' }))}><Icon name="link" size={14} /> {t('add.link')}…</button>
     <button role="menuitem" onclick={menuAction(openCatalogs)}><Icon name="globe" size={14} /> {t('add.catalogs')}</button>
+    {#if plugins.sources.length}
+      <hr />
+      {#each plugins.sources as s (`${s.plugin}/${s.id}`)}
+        <button role="menuitem" title={s.about || s.from} onclick={menuAction(() => runSource(s))}><Icon name={iconOf(s)} size={14} /> {s.name}</button>
+      {/each}
+    {/if}
   </Menu>
 {/if}
 
@@ -920,7 +1085,24 @@
       dialog = null
       addFiles()
     }}
+    onFolder={canImportFolder ? addFolder : undefined}
+    onCheck={checkFolder}
+    onLink={() => (dialog = { kind: 'link' })}
     onCatalogs={openCatalogs}
+    onClose={() => (dialog = null)}
+  />
+{:else if dialog?.kind === 'link'}
+  <LinkDialog onAdded={linkAdded} onClose={() => (dialog = null)} />
+{:else if dialog?.kind === 'folder'}
+  {@const d = dialog}
+  <ImportFolderDialog
+    folder={d.found}
+    again={d.again}
+    levels={MAX_DEPTH - folderPath(folders, d.into).length}
+    into={folders.find((f) => f.id === d.into)?.name}
+    canWatch={canReopen && !!d.found.root}
+    onImport={(options, keep) => importFound(d.found, d.into, options, keep)}
+    onForget={() => (unwatch(d.found.root), (dialog = null))}
     onClose={() => (dialog = null)}
   />
 {:else if dialog?.kind === 'group'}
@@ -1111,10 +1293,15 @@
   </div>
 {/if}
 
-{#if importing || toast || voiceDownload}
-  <div class="toast" class:done={toastDone && !importing} role="status">
-    {#if toastDone && !importing}<span class="tick"><Icon name="check" size={14} /></span>{/if}
-    {importing ? t('home.importing', { n: importing }) : toast || voiceDownload}
+{#if importing.left || looking || toast || voiceDownload}
+  {@const busy = importing.left > 0 || looking}
+  <div class="toast" class:done={toastDone && !busy} role="status">
+    {#if toastDone && !busy}<span class="tick"><Icon name="check" size={14} /></span>{/if}
+    {importing.left ? t('home.importing', { n: importing.left }) : looking ? t('folder.looking') : toast || voiceDownload}
+    {#if importing.total > 1}
+      <button onclick={stopImporting}>{t('folder.stop')}</button>
+      <progress max={importing.total} value={importing.total - importing.left} aria-hidden="true"></progress>
+    {/if}
   </div>
 {/if}
 
@@ -1131,6 +1318,13 @@
 
   :global(.ghost.nav.on) { color: var(--accent); }
   .find { position: relative; display: flex; gap: 0.6rem; margin-bottom: 1rem; }
+  /* As tall as the search. It gives way to it, as the word on the plugins' button does, while something is searched for. */
+  .to-stats {
+    display: grid; place-items: center; flex-shrink: 0; width: 46px; height: 46px; min-height: 0; padding: 0; overflow: hidden; border: none; border-radius: 999px;
+    color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent);
+    transition: width 240ms cubic-bezier(0.2, 0.8, 0.2, 1), margin 240ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 160ms ease;
+  }
+  .find:has(:global(input:focus), :global(input:not(:placeholder-shown))) .to-stats { width: 0; margin-left: -0.6rem; opacity: 0; pointer-events: none; }
   /* What the buttons leave for the name: on a small phone with many of them the mark stands alone (PageHeader.svelte). */
   .brand-room { flex: 1; min-width: 0; container-type: inline-size; }
 
@@ -1163,6 +1357,9 @@
     animation: toast-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .toast.done { padding-left: 0.7rem; }
+  .toast button { min-height: 0; height: auto; margin: -0.4rem -0.4rem -0.4rem 0.2rem; padding: 0.4rem; border: none; background: none; font-size: inherit; font-weight: 600; color: var(--accent); }
+  :global(html.mobile) .toast button { padding-block: 0.75rem; margin-block: -0.75rem; }
+  .toast progress { position: absolute; left: 1rem; right: 1rem; bottom: 0; width: calc(100% - 2rem); height: 2px; accent-color: var(--accent); }
   .tick { display: grid; flex-shrink: 0; color: var(--muted); }
   @keyframes toast-up { from { opacity: 0; translate: 0 12px; } }
   :global(html.mobile) .toast { bottom: calc(1.25rem + env(safe-area-inset-bottom)); font-size: 0.85rem; }

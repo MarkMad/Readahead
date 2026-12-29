@@ -135,7 +135,11 @@ export async function addBook(c: Ctx, bytes: Uint8Array, format: string, title: 
   }
   await c.blobs.write('books', bookFile(id, format), bytes)
   c.db.tx(() => {
-    c.db.run('INSERT INTO books (id, title, format, added_at) VALUES (?1, ?2, ?3, ?4)', id, title, format, now())
+    // Synced from the start, unless Settings → Sync says not to.
+    c.db.run(
+      "INSERT INTO books (id, title, format, added_at, sync_enabled) VALUES (?1, ?2, ?3, ?4, COALESCE((SELECT value FROM meta WHERE key = 'sync.new'), '1') <> '0')",
+      id, title, format, now(),
+    )
     // Imported again after being removed: it is wanted after all.
     c.db.run("DELETE FROM tombstones WHERE book_id = ?1 AND kind IN ('book', 'left')", id)
     c.db.run('DELETE FROM excluded WHERE book_id = ?1', id)
@@ -153,6 +157,8 @@ export async function removeBook(c: Ctx, id: string, why: Removal) {
     for (const table of ['highlights', 'bookmarks', 'characters', 'book_tags']) c.db.run(`DELETE FROM ${table} WHERE book_id = ?1`, id)
     // That it was taken out of sync is still to be told, or its copy would stay stored.
     c.db.run("DELETE FROM tombstones WHERE book_id = ?1 AND kind != 'left'", id)
+    // What was read stays in the statistics, and stays on this device if the book did.
+    c.db.run('UPDATE reading_sessions SET private = 1 WHERE book_id = ?1 AND ?1 IN (SELECT id FROM books WHERE sync_enabled = 0)', id)
     c.db.run('DELETE FROM books WHERE id = ?1', id)
     if (why === 'everywhere') c.db.run("INSERT INTO tombstones (book_id, kind, cfi, deleted_at) VALUES (?1, 'book', '', ?2)", id, now())
     if (why === 'this-device') c.db.run('INSERT OR IGNORE INTO excluded (book_id) VALUES (?1)', id)
@@ -294,6 +300,12 @@ const commands: Record<string, Handler> = {
     const ext = COVER_TYPES[header(raw, 'content-type') ?? ''] ?? 'jpg'
     // "x-cover-edit": the reader picked it, rather than it being read from the book. A new name, so the page shows
     // it at once rather than the old one it has kept.
+    // "x-cover-renew": the book's file changed. A cover that the reader picked stays.
+    if (header(raw, 'x-cover-renew') !== undefined) {
+      const was = c.db.one<{ cover: string | null; cover_at: number | null }>('SELECT cover, cover_at FROM books WHERE id = ?1', id)
+      if (was?.cover_at != null) return was.cover ? c.covers.url(was.cover) : ''
+      return keepCover(c, `${id}.${now()}.${ext}`, id, raw.body)
+    }
     if (header(raw, 'x-cover-edit') === undefined) return setCover(c, id, ext, raw.body)
     const at = now()
     const url = await keepCover(c, `${id}.${at}.${ext}`, id, raw.body)

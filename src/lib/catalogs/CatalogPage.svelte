@@ -3,9 +3,10 @@
   import { ask } from '@tauri-apps/plugin-dialog'
   import Icon from '../ui/Icon.svelte'
   import CatalogDialog from './CatalogDialog.svelte'
+  import CatalogPicture from './CatalogPicture.svelte'
   import Menu from '../ui/Menu.svelte'
   import { bookMenu, menuAction, openMenuAtPointer } from '../ui/menuState.svelte'
-  import { BUILTIN, catalogs, loadCatalogs, removeCatalog, type Catalog } from './catalogs.svelte'
+  import { BUILTIN, browsing, catalogs, loadCatalogs, reason, removeCatalog, wantsSignIn, type Catalog } from './catalogs.svelte'
   import { downloadBook, loadFeed, prepareSearch, saveCatalogCover, type CatalogBook, type Feed, type Field, type Searcher } from './opds'
   import { readMetadata, type Book } from '../library/library'
   import { setBookFolder } from '../library/folders'
@@ -24,7 +25,7 @@
   loadCatalogs().catch(console.error)
 
   let feed = $state<Feed | null>(null)
-  let failed = $state('')
+  let failed = $state<unknown>(null)
   let attempt = $state(0)
   let query = $state('')
   /** Searching by author, title and so on: open or not, and what the catalog allows (null: not asked yet). */
@@ -41,17 +42,18 @@
   let more = $state(false)
   /** The dialog for a new catalog (true) or for changing one of the reader's. */
   let editing = $state<Catalog | true | null>(null)
+  /** The reader's own catalog being browsed, and whether its dialog was opened to sign in to it. */
+  const own = $derived(catalogs.custom.find((c) => c.url === catalogs.trail[0]?.url))
+  let signingIn = $state(false)
   /** By file address: being downloaded, or the book it became. */
   let got = $state<Record<string, 'busy' | Book>>({})
   let unfolded = $state<CatalogBook | null>(null)
-
-  const reason = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
   $effect(() => {
     const url = at?.url
     attempt // "Try again" loads the same page once more
     feed = null
-    failed = ''
+    failed = null
     more = false
     unfolded = null
     advanced = false
@@ -61,7 +63,7 @@
     let stale = false
     loadFeed(url).then(
       (loaded) => stale || (feed = loaded),
-      (e) => stale || (failed = reason(e)),
+      (e) => stale || (failed = e),
     )
     return () => (stale = true)
   })
@@ -125,12 +127,14 @@
     got[file.url] = 'busy'
     // Into the folder the library was showing, like an imported file.
     const into = libraryNav.folder
+    // Kept for the cover, which comes after the book: the reader may have left the catalog by then.
+    const catalog = browsing()
     try {
-      const { book, isNew } = await downloadBook(file, b.title)
+      const { book, isNew } = await downloadBook(file, b.title, catalog)
       got[file.url] = book
       if (isNew && into) await setBookFolder(book.id, into)
       // Before the library hears of the book: reading its file next puts the file's own cover over this one.
-      if (isNew) await saveCatalogCover(book.id, b.cover).catch((e) => console.warn('No catalog cover', e))
+      if (isNew) await saveCatalogCover(book.id, b.cover, catalog).catch((e) => console.warn('No catalog cover', e))
       await onAdded()
       if (isNew) readMetadata(book).then(onAdded, console.error)
       say(isNew ? t('cat.added', { title: b.title }) : t('cat.already', { title: b.title }))
@@ -138,6 +142,16 @@
       delete got[file.url]
       say(reason(e))
     }
+  }
+
+  function done(saved?: string) {
+    editing = null
+    if (signingIn && saved) {
+      // At the page that was refused, unless the catalog is at another address now.
+      if (saved === catalogs.trail[0]?.url) attempt++
+      else catalogs.trail = [{ url: saved, title: catalogs.trail[0]?.title ?? '' }]
+    }
+    signingIn = false
   }
 
   async function forget(c: Catalog) {
@@ -180,8 +194,11 @@
     {/if}
     <h3>{t('cat.free')}</h3>
     <ul>{#each BUILTIN as c (c.url)}{@render catalog(c, false)}{/each}</ul>
-  {:else if failed}
-    <p class="note" role="alert">{failed}</p>
+  {:else if failed !== null}
+    <p class="note" role="alert">{reason(failed)}</p>
+    {#if own && wantsSignIn(failed)}
+      <button class="own" onclick={() => ((signingIn = true), (editing = own))}>{t('cat.signIn')}</button>
+    {/if}
     <button class="own" onclick={() => attempt++}>{t('cat.tryAgain')}</button>
   {:else if !feed}
     <p class="note">{t('cat.loading')}</p>
@@ -219,7 +236,7 @@
             <li class="book">
               <button class="row" aria-expanded={unfolded === b} onclick={() => (unfolded = unfolded === b ? null : b)}>
                 <span class="thumb">
-                  {#if b.image}<img src={b.image} alt="" loading="lazy" referrerpolicy="no-referrer" />{:else}<Icon name="book" size={18} />{/if}
+                  {#if b.image}<CatalogPicture url={b.image} catalog={own?.user ? own.url : null} />{:else}<Icon name="book" size={18} />{/if}
                 </span>
                 <span class="words">
                   <span class="name">{b.title}</span>
@@ -258,7 +275,10 @@
   {/if}
 </section>
 
-{#if editing}<CatalogDialog editing={editing === true ? undefined : editing} onDone={() => (editing = null)} />{/if}
+{#if editing}
+  <!-- A new one each time: opened again while it closes, it would still have what was typed before. -->
+  {#key editing}<CatalogDialog editing={editing === true ? undefined : editing} {signingIn} onDone={done} />{/key}
+{/if}
 
 <style>
   .catalogs { max-width: 760px; margin: 0 auto; }
@@ -278,7 +298,7 @@
   .name { font-weight: 600; font-size: 0.95rem; }
   .about { color: var(--muted); font-size: 0.8rem; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .thumb { flex-shrink: 0; display: grid; place-items: center; width: 44px; height: 64px; border-radius: 5px; overflow: hidden; color: var(--muted); background: color-mix(in srgb, var(--fg) 8%, transparent); }
-  .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .thumb :global(img) { width: 100%; height: 100%; object-fit: cover; }
   .summary { width: 100%; margin: 0; padding: 0 0.9rem 0.8rem; font-size: 0.88rem; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
   .get, .remove, .all { border: none; color: var(--accent); background: none; }
   .get { flex-shrink: 0; margin-right: 0.6rem; padding: 0.45rem 0.8rem; border-radius: 9px; font-weight: 600; background: color-mix(in srgb, var(--fg) 8%, transparent); }
@@ -289,6 +309,7 @@
     display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; padding: 0.75rem; border: none;
     border-radius: 12px; font-weight: 600; color: var(--fg); background: color-mix(in srgb, var(--fg) 9%, transparent);
   }
+  .own + .own { margin-top: 0.5rem; }
   .own:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 14%, transparent); }
   .own :global(svg) { color: var(--accent); }
   .note { color: var(--muted); text-align: center; overflow-wrap: anywhere; }

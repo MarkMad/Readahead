@@ -1,0 +1,501 @@
+/* ==========================================================================
+   Readahead — E-Ink Theme (Custom CSS → App)
+   Paste into Settings → Advanced → Custom CSS → App
+   (while reading: settings → Theme → Custom CSS → App).
+   Built for E-Ink displays (Boox, Bigme, Supernote, Daylight) and distraction-
+   free monochrome paper reading: crisp high-contrast ink, solid inverted active
+   states, hairline rules instead of gray fills, zero blur, zero animations.
+   Automatically supports daytime paper (light themes) and inverted night mode
+   (dark themes) via color-scheme + light-dark().
+   ========================================================================== */
+
+:root {
+  /* Monochrome E-Ink Carta paper & ink palette (light / inverted dark) */
+  --bg: light-dark(#f4f3ef, #0d0d0d) !important;
+  --fg: light-dark(#0a0a0a, #f2f1ec) !important;
+  --muted: light-dark(#4d4d49, #a8a7a0) !important;
+  --accent: light-dark(#0a0a0a, #f2f1ec) !important;
+  --danger: light-dark(#0a0a0a, #f2f1ec) !important;
+
+  /* E-Ink structural tokens */
+  --ei-rule: light-dark(#9a9992, #5c5b56);
+  --ei-rule-strong: var(--fg);
+  --ei-tint: light-dark(#e7e5df, #1e1e1c);
+  --ei-radius: 4px;
+  --ei-radius-lg: 8px;
+  /* Set to `none` if you use a color E-Ink screen (Kaleido 3) and want color covers */
+  --ei-cover-filter: grayscale(1) contrast(1.06);
+
+  font-family: 'Literata', 'Bookerly', Georgia, 'Iowan Old Style', 'Times New Roman', serif !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---- Kill all animations, transitions, blurs & soft shadows (prevents E-Ink ghosting) ---- */
+*,
+*::before,
+*::after {
+  animation: none !important;
+  transition: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  text-shadow: none !important;
+}
+::view-transition-group(*),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0ms !important;
+}
+
+/* Pure matte paper canvas (no gradients, no grain noise) */
+body,
+html[data-theme='book'] body {
+  background: var(--bg) !important;
+  background-image: none !important;
+  color: var(--fg) !important;
+}
+
+/* ---- Title bar & reader overlay bar ---- */
+.shell,
+.shell.overlay {
+  background: var(--bg) !important;
+  border-bottom: 1.5px solid var(--ei-rule-strong) !important;
+  box-shadow: none !important;
+}
+.shell .titlebar.divider,
+.shell .toolbar.divider {
+  border-bottom: none !important;
+}
+.shell .controls button {
+  border-radius: var(--ei-radius) !important;
+}
+.shell .controls button:hover,
+.shell .controls .close:hover {
+  background: var(--fg) !important;
+  color: var(--bg) !important;
+}
+
+/* ---- Tabs (sharp outlined tabs; active tab is solid inverted ink) ---- */
+.tabs > .strip > .tab {
+  border-radius: var(--ei-radius) !important;
+  background: var(--bg) !important;
+  color: var(--fg) !important;
+  border: 1px solid var(--ei-rule) !important;
+}
+.tabs > .strip > .tab:hover,
+.tabs > .strip > .tab.shown {
+  background: var(--ei-tint) !important;
+  border-color: var(--fg) !important;
+}
+.tabs > .strip > .tab.active {
+  background: var(--fg) !important;
+  color: var(--bg) !important;
+  border-color: var(--fg) !important;
+}
+.tabs > .strip > .tab.active .shut:hover {
+  background: var(--bg) !important;
+  color: var(--fg) !important;
+}
+.ghost-tab {
+  border-radius: var(--ei-radius) !important;
+  background: var(--bg) !important;
+  color: var(--fg) !important;
+  border: 1.5px solid var(--fg) !important;
+  box-shadow: 3px 3px 0 var(--fg) !important;
+}
+
+/* ---- Reader bottom controls bar ---- */
+.controls[role='toolbar'] {
+  background: var(--bg) !important;
+  border-top: 1.5px solid var(--ei-rule-strong) !important;
+  box-shadow: none !important;
+}
+.controls[role='toolbar'] .aa.active,
+.controls[role='toolbar'] .aa:hover,
+.controls[role='toolbar'] .hist button:hover:not(:disabled) {
+  background: var(--fg) !important;
+  color: var(--bg) !important;
+  border-radius: var(--ei-radius) !important;
+}
+.controls[role='toolbar'].slim .nums {
+  border-radius: var(--ei-radius) !important;
+  background: var(--bg) !important;
+  border: 1.5px solid var(--fg) !important;
+  box-shadow: none !important;
+}
+
+/* ---- Side panels, reader settings popup & footnote drawer ---- */
+aside.panel,
+aside[aria-label]:not(.panel),
+.panel:not(.page),
+.note[role='region'] {
+  background: var(--bg) !important;
+  border-color: var(--ei-rule-strong) !important;
+  box-shadow: none !important;
+}
+aside.panel.left {
+  border-right: 1.5px solid var(--ei-rule-strong) !important;
+}
+aside.panel.right,
+aside[aria-label]:not(.panel) {
+  border-left: 1.5px solid var(--ei-rule-strong) !important;
+}
+.note[role='region'] {
+  border-top: 1.5px solid var(--ei-rule-strong) !important;
+}
+.panel:not(.page) {
+  border-radius: var(--ei-radius-lg) !important;
+  border: 1.5px solid var(--ei-rule-strong) !important;
+  box-shadow: 4px 4px 0 var(--fg) !important;
+}
+html.mobile .panel:not(.page) {
+  border-radius: var(--ei-radius-lg) var(--ei-radius-lg) 0 0 !important;
+  border-width: 1.5px 0 0 !important;
+  box-shadow: none !important;
+}
+
+/* ---- Modal dialogs, plugin dialogs, command palette & bottom sheets ---- */
+.backdrop,
+.scrim {
+  background: light-dark(rgb(0 0 0 / 0.28), rgb(0 0 0 / 0.6)) !important;
+}
+.dialog[role='dialog'],
+.card[role='dialog'],
+.palette[role='dialog'] {
+  border-radius: var(--ei-radius-lg) !important;
+  background: var(--bg) !important;
+  color: var(--fg) !important;
+  border: 2px solid var(--ei-rule-strong) !important;
+  box-shadow: 5px 5px 0 var(--fg) !important;
+}
+html.mobile .dialog[role='dialog']:not(.compact) {
+  border-radius: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+html.mobile .dialog[role='dialog'].compact,
+.sheet[role='dialog'] {
+  border-radius: 14px 14px 0 0 !important;
+  background: var(--bg) !important;
+  border-top: 2px solid var(--ei-rule-strong) !important;
+  box-shadow: none !important;
+}
+.sheet .handle {
+  width: 44px !important;
+  height: 3px !important;
+  border-radius: 2px !important;
+  background: var(--fg) !important;
+}
+
+/* ---- Menus, dropdown lists & in-book search results ---- */
+.popover[role='menu'],
+.select .list[role='listbox'],
+.search > .list {
+  border-radius: var(--ei-radius-lg) !important;
+  background: var(--bg) !important;
+  border: 1.5px solid var(--ei-rule-strong) !important;
+  box-shadow: 4px 4px 0 var(--fg) !important;
+}
+.popover[role='menu'] button,
+.select .list[role='listbox'] button,
+.palette .list button {
+  border-radius: var(--ei-radius) !important;
+}
+.popover[role='menu'] hr {
+  border-top: 1px solid var(--ei-rule) !important;
+}
+@media (hover: hover) {
+  .popover[role='menu'] button:hover,
+  .select .list[role='listbox'] button:hover,
+  .palette .list button.at,
+  .search > .list .match:hover,
+  .search > .list .match.current {
+    background: var(--fg) !important;
+    color: var(--bg) !important;
+  }
+  .popover[role='menu'] button:hover svg,
+  .palette .list button.at svg,
+  .palette .list button.at .from {
+    color: var(--bg) !important;
+  }
+}
+.search > .list mark {
+  background: var(--fg) !important;
+  color: var(--bg) !important;
+  border-radius: 0 !important;
+  padding: 0 2px !important;
+}
+
+/* ---- Floating toolbars (highlight toolbar, Read Aloud pill, selection dock, toasts) ---- */
+.toolbar[role='toolbar'],
+.aloud .pill,
+.bar[role='toolbar'],
+.toast[role='status'],
+.notice[role='status'] {
+  border-radius: var(--ei-radius-lg) !important;
+  background: var(--bg) !important;
+  color: var(--fg) !important;
+  border: 1.5px solid var(--ei-rule-strong) !important;
+  box-shadow: 3px 3px 0 var(--fg) !important;
+}
+.aloud > *::before {
+  box-shadow: none !important;
+}
+.toolbar[role='toolbar'] .tool {
+  border-radius: var(--ei-radius) !important;
+  background: var(--bg) !important;
+  border: 1px solid var(--ei-rule) !important;
+}
+.toolbar[role='toolbar'] .tool:hover,
+.toolbar[role='toolbar'] .styles button.active {
+  background: var(--fg) !important;
+  color: var(--bg) !important;
+  border-color: var(--fg) !important;
+}
+.toolbar[role='toolbar'] .color {
+  box-shadow: inset 0 0 0 1.5px var(--fg) !important;
+}
+.toolbar[role='toolbar'] .color.current {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg) !important;
+}
+.toolbar[role='toolbar'] .who {
+  border-radius: var(--ei-radius) !important;
+  background: var(--ei-tint) !important;
+  border: 1px solid var(--ei-rule) !important;
+}
+
+/* ---- Library cards, Continue Reading chip, plugin widgets, folders & settings sections ---- */
+.chip,
+.folder,
+.panel.page .body section,
+.panel:not(.page) .body section {
+  border-radius: var(--ei-radius-lg) !important;
+  background: var(--bg) !important;
+  border: 1.5px solid var(--ei-rule) !important;
+  box-shadow: none !important;
+}
+.chip:has(button.open):hover,
+.folder:hover {
+  background: var(--ei-tint) !important;
+  border-color: var(--fg) !important;
+}
+.chip .track {
+  background: var(--bg) !important;
+  border: 1px solid var(--fg) !important;
+  height: 6px !important;
+}
+.chip .done {
+  background: var(--fg) !important;
+}
+.chip .play,
+.chip .act {
+  background: var(--fg) !important;
+  color: var(--bg) !important;
+  border-radius: 50% !important;
+}
+.chip .cover.icon {
+  background: var(--bg) !important;
+  color: var(--fg) !important;
+  border: 1.5px solid var(--fg) !important;
+}
+
+/* Book covers & folder cover tiles */
+article.card .cover,
+.tile .box,
+.chip .cover {
+  border-radius: var(--ei-radius) !important;
+  box-shadow: none !important;
+  border: 1.5px solid var(--ei-rule) !important;
+  background: var(--bg) !important;
+}
+article.card .cover img,
+.tile .mini img,
+.chip .cover img {
+  filter: var(--ei-cover-filter);
+}
+@media (hover: hover) {
+  article.card .cover:hover,
+  .tile .box:hover {
+    transform: none !important;
+    border-color: var(--fg) !important;
+    box-shadow: 3px 3px 0 var(--fg) !important;
+  }
+}
+article.card.list,
+.tiles.list .tile {
+  border-radius: var(--ei-radius) !important;
+  border: 1px solid transparent !important;
+}
+article.card.list:hover,
+.tiles.list .tile:hover {
+  background: var(--ei-tint) !important;
+  border-color: var(--fg) !important;
+}
+
+/* ---- Search boxes, tag chips, settings tabs & form inputs ---- */
+label.search,
+.search .field,
+.dialog .filled,
+.css textarea,
+.panel .address,
+.panel .pick select {
+  border-radius: var(--ei-radius) !important;
+  background: var(--bg) !important;
+  color: var(--fg) !important;
+  border: 1.5px solid var(--ei-rule) !important;
+  box-shadow: none !important;
+}
+label.search:focus-within,
+.search .field:focus-within,
+.dialog .filled:focus,
+.dialog .filled:focus-within,
+.css textarea:focus {
+  border-color: var(--fg) !important;
+  box-shadow: inset 0 0 0 1px var(--fg) !important;
+}
+
+.tags[role='group'] button {
+  border-radius: var(--ei-radius) !important;
+  background: var(--bg) !important;
+  color: var(--fg) !important;
+  border: 1px solid var(--ei-rule) !important;
+}
+.tags[role='group'] button:hover {
+  border-color: var(--fg) !important;
+  background: var(--ei-tint) !important;
+}
+.tags[role='group'] button.on,
+.tags[role='group'] button.on:hover {
+  background: var(--fg) !important;
+  color: var(--bg) !important;
+  border-color: var(--fg) !important;
+}
+
+/* Settings tabs & option chips */
+.panel.page .tabbar {
+  background: var(--bg) !important;
+  border-bottom: 1px solid var(--ei-rule) !important;
+}
+.panel.page .tabs button,
+.panel .font,
+.panel .align,
+.panel .layout,
+.panel .palette,
+.panel .fs {
+  border-radius: var(--ei-radius) !important;
+  background: var(--bg) !important;
+  color: var(--fg) !important;
+  border: 1px solid var(--ei-rule) !important;
+}
+.panel.page .tabs button.active,
+.panel .font.active,
+.panel .align.active,
+.panel .layout.active,
+.panel .palette.active,
+.panel .tabs button.active .ic {
+  background: var(--fg) !important;
+  color: var(--bg) !important;
+  border-color: var(--fg) !important;
+}
+.panel.page .tabs button.active svg {
+  color: var(--bg) !important;
+}
+
+/* ---- Buttons, primary actions, footnote pills & active toolbar buttons ---- */
+button {
+  border-radius: var(--ei-radius) !important;
+}
+button.ghost {
+  border-radius: var(--ei-radius) !important;
+}
+button.ghost:hover:not(:disabled) {
+  background: var(--ei-tint) !important;
+  box-shadow: inset 0 0 0 1px var(--fg) !important;
+}
+.ghost.nav.on,
+.ghost.nav.open,
+.fn-pill {
+  background: var(--fg) !important;
+  color: var(--bg) !important;
+  border: 1px solid var(--fg) !important;
+  border-radius: var(--ei-radius) !important;
+}
+.add-outline {
+  border-radius: var(--ei-radius) !important;
+  border: 1.5px solid var(--fg) !important;
+  color: var(--fg) !important;
+  background: var(--bg) !important;
+}
+.add-outline:hover {
+  background: var(--fg) !important;
+  color: var(--bg) !important;
+}
+.dialog .action,
+.aloud .pill button.main {
+  border-radius: var(--ei-radius) !important;
+  background: var(--fg) !important;
+  color: var(--bg) !important;
+  border: 1.5px solid var(--fg) !important;
+  box-shadow: none !important;
+}
+.dialog .action:hover:not(:disabled),
+.aloud .pill button.main:hover {
+  filter: none !important;
+  opacity: 0.88;
+}
+.dialog .cancel {
+  border-radius: var(--ei-radius) !important;
+  background: var(--bg) !important;
+  color: var(--fg) !important;
+  border: 1.5px solid var(--ei-rule) !important;
+}
+.dialog .cancel:hover {
+  border-color: var(--fg) !important;
+  background: var(--ei-tint) !important;
+}
+
+/* ---- Switches & sliders (crisp high-contrast ink) ---- */
+input[type='checkbox'][role='switch'] {
+  background: var(--bg) !important;
+  border: 1.5px solid var(--fg) !important;
+  box-shadow: none !important;
+}
+input[type='checkbox'][role='switch']::before {
+  background: var(--fg) !important;
+  box-shadow: none !important;
+  top: 2px !important;
+  left: 2px !important;
+}
+input[type='checkbox'][role='switch']:checked {
+  background: var(--fg) !important;
+}
+input[type='checkbox'][role='switch']:checked::before {
+  background: var(--bg) !important;
+}
+
+.panel input[type='range']::-webkit-slider-runnable-track,
+html.mobile input[type='range']::-webkit-slider-runnable-track {
+  background: var(--ei-rule) !important;
+  height: 3px !important;
+}
+.panel input[type='range']::-webkit-slider-thumb,
+html.mobile input[type='range']::-webkit-slider-thumb {
+  background: var(--fg) !important;
+  border: 2px solid var(--bg) !important;
+  box-shadow: 0 0 0 1.5px var(--fg) !important;
+}
+.panel input[type='range']::-moz-range-track,
+html.mobile input[type='range']::-moz-range-track {
+  background: var(--ei-rule) !important;
+  height: 3px !important;
+}
+.panel input[type='range']::-moz-range-thumb,
+html.mobile input[type='range']::-moz-range-thumb {
+  background: var(--fg) !important;
+  border: 2px solid var(--bg) !important;
+  box-shadow: 0 0 0 1.5px var(--fg) !important;
+}
+
+/* ---- Crisp monochrome scrollbars ---- */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--bg); border-left: 1px solid var(--ei-rule); }
+::-webkit-scrollbar-thumb { background: var(--fg); border: 2px solid var(--bg); border-radius: 0; }

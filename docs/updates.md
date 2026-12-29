@@ -201,6 +201,9 @@ That build differs from the APK on GitHub, as Play's rules ask:
 - It never looks for updates (`VITE_READAHEAD_STORE=play`): Play updates it.
 - It has no `USE_EXACT_ALARM` permission, which Play keeps for alarm and calendar apps. On Android 13 and later the
   reading reminder may then arrive late, by up to an hour.
+- Like the APK, its library is laid out for phones with memory pages of 16 KB (`src-tauri/build.rs`), without which Play
+  takes no updates from February 2027. `scripts/check-16kb.mjs` looks at every build, and stops one that is not.
+- It carries the native debug symbols, so crashes in the Play Console show function names. People don't download them.
 
 Reading aloud with the screen off uses a foreground service of the type **media playback** (`Player.kt`), which Play
 wants declared once, before the first release that has it: Play Console → Monitor and improve → App content → Foreground
@@ -214,9 +217,21 @@ letting it make a new one, or people with the GitHub APK cannot move to the Play
 ## Microsoft Store
 
 Pushing a `vX.Y.Z` tag also runs **Microsoft Store package** (`.github/workflows/msstore.yml`; it can be started by
-hand too). It runs `npm run msix` and leaves the unsigned `.msix` with the run, under **Artifacts**. Upload it in
-Partner Center (the app > a new submission > Packages): the Store signs it and updates people's apps. Nothing is sent
-to Microsoft by itself.
+hand too, and then takes the newest release, whatever branch it is started from). It runs `npm run msix`, leaves the
+unsigned `.msix` with the run, under **Artifacts**, and then submits the package to the Store, which certifies it,
+signs it and updates people's apps. The listing, its "What's new" included, stays as in the last published submission.
+A draft submission left open in Partner Center is deleted.
+
+Without the secrets nothing is sent: upload the package in Partner Center (the app > a new submission > Packages).
+To set it up, once:
+
+1. In Partner Center, under Account settings, associate a Microsoft Entra tenant with the account.
+2. In [Entra](https://entra.microsoft.com), register an app (App registrations) and make a client secret for it.
+3. In Partner Center, Account settings > User management > Microsoft Entra applications, add that app as **Manager**.
+4. Add the repository secrets `AZURE_AD_TENANT_ID`, `SELLER_ID` (Account settings > Identifiers),
+   `AZURE_AD_APPLICATION_CLIENT_ID` and `AZURE_AD_APPLICATION_SECRET`.
+
+The client secret expires; replace it when it does.
 
 That build differs from the installer on GitHub:
 

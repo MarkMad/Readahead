@@ -1,5 +1,4 @@
-// The characters of a book, as the reader describes them (src-tauri/src/characters.rs), and the online catalogs the
-// reader added (src-tauri/src/opds.rs, the list of them).
+// The characters of a book, as the reader describes them (src-tauri/src/characters.rs).
 
 import type { Handler } from './context'
 
@@ -70,21 +69,6 @@ const commands: Record<string, Handler> = {
       c.db.run("INSERT OR REPLACE INTO tombstones (book_id, kind, cfi, deleted_at) VALUES (?1, 'character', ?2, ?3)", bookId, id, now())
     })
   },
-
-  list_catalogs: (c) => c.db.all('SELECT url, name FROM catalogs WHERE removed = 0 ORDER BY lower(name), url'),
-
-  // The change time is always later than the one it replaces, so that it wins when synced.
-  add_catalog: (c, { url, name }: { url: string; name: string }) => saveCatalog(c.db, url, name, false),
-  remove_catalog: (c, { url }: { url: string }) => saveCatalog(c.db, url, '', true),
-}
-
-function saveCatalog(db: { run(sql: string, ...p: (string | number)[]): void }, url: string, name: string, removed: boolean) {
-  db.run(
-    `INSERT INTO catalogs (url, name, removed, updated_at) VALUES (?1, ?2, ?3, ?4)
-     ON CONFLICT(url) DO UPDATE SET name = excluded.name, removed = excluded.removed,
-         updated_at = MAX(excluded.updated_at, updated_at + 1)`,
-    url, name, Number(removed), now(),
-  )
 }
 
 export default commands

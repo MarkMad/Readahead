@@ -1,8 +1,9 @@
 <script lang="ts">
   import { t } from '../i18n'
   import Icon from '../ui/Icon.svelte'
-  import { FONTS, settings, type marginValues } from '../settings/settings.svelte'
-  import type { PageFootnote } from './pageFootnotes'
+  import { fontOf } from '../settings/ownFonts.svelte'
+  import { settings, type marginValues } from '../settings/settings.svelte'
+  import { refWidth, type PageFootnote } from './pageFootnotes'
 
   let {
     notes,
@@ -34,8 +35,9 @@
   style:--fn-max={settings.layout === 'double'
     ? `calc(${margins.maxInlineSize} * 2 - ${margins.gap})`
     : `calc(${margins.maxInlineSize} - ${margins.gap})`}
-  style:font-family={FONTS.find((f) => f.id === settings.font)?.stack ?? 'Georgia, serif'}
+  style:font-family={fontOf(settings.font)?.stack ?? 'Georgia, serif'}
   style:font-size="{notesFont}px"
+  style:--fn-ref={refWidth(notes)}
   aria-label={t('reader.footnote')}
 >
   <div class="page-notes-inner">
@@ -93,12 +95,16 @@
     padding: 0.12rem 0.25rem; margin: 0 -0.25rem; border: none; border-radius: 6px;
     background: none; font: inherit; line-height: 1.42; text-align: left; cursor: pointer;
   }
-  .page-notes .fn-item:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }
+  .page-notes .fn-item:active { background: color-mix(in srgb, var(--fg) 6%, transparent); }
+  /* Not on touch screens, where it would stay on after a press. */
+  @media (hover: hover) {
+    .page-notes .fn-item:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }
+    .page-notes .fn-item:hover .fn-ref { text-decoration: underline; text-underline-offset: 2px; }
+  }
   .page-notes .fn-ref {
-    flex-shrink: 0; font-size: 0.85em; font-weight: 600; font-variant-numeric: tabular-nums;
+    flex-shrink: 0; min-width: var(--fn-ref, 0); font-size: 0.85em; font-weight: 600; font-variant-numeric: tabular-nums;
     color: var(--accent);
   }
-  .page-notes .fn-item:hover .fn-ref { text-decoration: underline; text-underline-offset: 2px; }
   .page-notes .fn-text {
     min-width: 0; white-space: pre-line; overflow-wrap: anywhere;
     color: color-mix(in srgb, var(--fg) 84%, var(--bg));

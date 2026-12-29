@@ -9,7 +9,9 @@
   --line: rgb(29 29 27 / 0.12);
   --accent: #a4202a;
   --accent-hover: #8b1a23;
-  --radius: 10px;
+  --radius: 12px;
+  /* How a picture sits on the page: a hair line round it and a soft shadow under it. */
+  --lift: 0 0 0 1px var(--line), 0 30px 60px -36px rgb(0 0 0 / 0.55);
   --sans: system-ui, -apple-system, 'Segoe UI Variable Text', 'Segoe UI', Roboto, sans-serif;
   --display: system-ui, -apple-system, 'Segoe UI Variable Display', 'Segoe UI', Roboto, sans-serif;
   --wide: 1120px;
@@ -24,13 +26,13 @@
     --fg-2: #bdbcb7;
     --muted: #92908a;
     --line: rgb(255 255 255 / 0.12);
-    --accent: #e4606a;
+    --accent: #d8434f;
     --accent-hover: #b8303a;
   }
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; -webkit-text-size-adjust: 100%; }
+html { scroll-behavior: smooth; scroll-padding-top: 5rem; -webkit-text-size-adjust: 100%; }
 body {
   overflow-x: clip;
   margin: 0; background: var(--bg); color: var(--fg);
@@ -46,33 +48,68 @@ p { text-wrap: pretty; }
 
 /* ---- The bar at the top: plain words ---- */
 .top {
-  position: sticky; top: 0; z-index: 10; background: var(--bg);
+  position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 84%, transparent);
+  backdrop-filter: blur(14px) saturate(1.5); -webkit-backdrop-filter: blur(14px) saturate(1.5);
   border-bottom: 1px solid transparent; transition: border-color 200ms;
   font: 15px/1.4 var(--sans);
 }
 .top.scrolled { border-bottom-color: var(--line); }
-.top-in { display: flex; align-items: center; gap: 2.25rem; max-width: var(--wide); margin: 0 auto; padding: 0.95rem 1.5rem; }
-.brand { display: flex; align-items: center; gap: 0.5rem; font: 650 1.05rem/1 var(--display); letter-spacing: -0.01em; text-decoration: none; }
-.sections { display: flex; gap: 1.3rem; white-space: nowrap; }
-.sections a, .top-end a, .langs summary { color: var(--fg-2); text-decoration: none; }
-.sections a:hover, .top-end a:hover, .langs summary:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 4px; }
-.top-end { display: flex; align-items: center; gap: 1.4rem; margin-left: auto; }
-.top-end a { white-space: nowrap; display: inline-flex; align-items: center; gap: 0.35rem; }
-.top-web .icon { width: 0.8em; height: 0.8em; }
-.top-gh .icon { width: 1.05rem; height: 1.05rem; }
+.top-in { display: flex; align-items: center; gap: 1.25rem; max-width: 1280px; margin: 0 auto; padding: 0.4rem 1.5rem; min-height: 4rem; }
+/* The name is a tab too: the owl over the word. Its drawing fills only the middle of its square. */
+.brand { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 8px 5px; border-radius: 10px; font: 700 12.5px/1.2 var(--sans); text-decoration: none; }
+.brand img { width: 32px; height: 32px; margin-block: -6.5px; }
+.brand .word { font-size: 13.5px; margin-block: 2px; }
+.word { display: block; flex: none; width: 4.761em; height: 0.815em; fill: currentColor; overflow: visible; }
+.brand:hover { background: var(--hover); }
+/* Everything in the bar but the name is one kind of tab: an icon over its word. */
+.sections { display: flex; gap: 0.1rem; white-space: nowrap; }
+.top-end { display: flex; align-items: center; gap: 0.1rem; margin-left: auto; }
+.sections a, .top-end > a {
+  display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 8px 5px; border-radius: 10px;
+  font-size: 12.5px; line-height: 1.2; white-space: nowrap; color: var(--fg-2); text-decoration: none; transition: background 120ms, color 120ms;
+}
+.sections .icon, .top-end .icon { width: 19px; height: 19px; color: var(--muted); }
+.sections a:hover, .sections a[aria-current], .top-end > a:hover, .top-end > a[aria-current] { color: var(--fg); background: var(--hover); }
+.sections a:hover .icon, .top-end > a:hover .icon { color: var(--fg); }
+.sections a[aria-current] .icon, .top-end > a[aria-current] .icon { color: var(--accent); }
+/* Download is its icon alone, as tall as the tabs beside it. */
+.top-end > a.top-get { align-self: stretch; justify-content: center; padding-inline: 12px; }
+.top-end > a.top-get .icon, .top-end > a.top-get:hover .icon { width: 22px; height: 22px; color: var(--accent); }
 .langs { position: relative; }
-.langs summary { white-space: nowrap; list-style: none; cursor: pointer; user-select: none; }
+/* The language is a setting, not a tab: a word with a small arrow. */
+.langs { margin-left: 0.6rem; }
+.langs summary { list-style: none; cursor: pointer; user-select: none; white-space: nowrap; font-size: 14px; color: var(--fg-2); }
+.langs summary:hover, .langs[open] summary { color: var(--fg); }
+.langs summary::after { content: ' ▾'; font-size: 0.75em; color: var(--muted); }
+.lang-code { display: none; }
 .langs summary::-webkit-details-marker { display: none; }
-.langs summary::after { content: ' ▾'; font-size: 0.7em; color: var(--muted); }
 .langs div {
   position: absolute; right: 0; top: calc(100% + 0.6rem); display: flex; flex-direction: column; min-width: 9rem;
   padding: 0.35rem 0; background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 12px 30px -12px rgb(0 0 0 / 0.3);
 }
-.langs a { padding: 0.35rem 0.9rem; }
+.langs div a { padding: 0.35rem 0.9rem; font-size: 14px; color: var(--fg-2); text-decoration: none; }
+.langs div a:hover { color: var(--fg); background: var(--hover); }
 .langs a[aria-current] { color: var(--fg); font-weight: 600; }
-@media (max-width: 1180px) { .top-in { gap: 1.5rem; } .sections { gap: 1rem; } }
-@media (max-width: 1060px) { .sections { display: none; } }
-@media (max-width: 520px) { .top-end .top-web { display: none; } .top-gh span { display: none; } .top-end { gap: 1rem; } }
+/* Too narrow for one row: the tabs take a second one of their own, which scrolls sideways. */
+@media (max-width: 1180px) {
+  html { scroll-padding-top: 7.5rem; }
+  .top-in { flex-wrap: wrap; row-gap: 0.15rem; padding-inline: 1rem; }
+  .sections { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .sections a { flex: 1 0 auto; }
+}
+/* Russian words are longer: its row gives way sooner. */
+@media (max-width: 640px) { .top-end > a.top-web, .top-end > a.top-gh { display: none; } }
+@media (max-width: 380px) { .lang-name { display: none; } .lang-code { display: inline; } .langs { margin-left: 0.2rem; } .top-end > a.top-get { padding-inline: 8px; } .top-in { gap: 0.5rem; padding-inline: 0.75rem; } }
+
+/* A phone has no room for the tabs of the page: they are a line of words under the headline instead. */
+.hero-sections { display: none; }
+@media (max-width: 640px) {
+  html { scroll-padding-top: 5rem; }
+  .sections { display: none; }
+  .hero-sections { display: flex; flex-wrap: wrap; gap: 0 0.45rem; margin-top: 1rem; font: 14.5px/2 var(--sans); }
+  .hero-sections a { color: var(--fg-2); text-decoration: none; }
+  .hero-sections a:not(:last-child)::after { content: '·'; margin-left: 0.45rem; color: var(--muted); }
+}
 
 /* ---- Page ---- */
 main { max-width: var(--wide); margin: 0 auto; padding: 0 1.5rem 3rem; }
@@ -87,13 +124,18 @@ main a:hover { color: var(--accent); }
 .edition { margin: 0 0 1.25rem; font-size: 0.9rem; line-height: 1.4; color: var(--muted); }
 .edition a { color: var(--accent); text-decoration: none; font-weight: 600; margin-right: 0.6rem; }
 .edition a:hover { text-decoration: underline; }
-h1 { margin: 0; font-size: clamp(2.5rem, 5.5vw, 3.8rem); line-height: 1.06; letter-spacing: -0.03em; font-weight: 700; }
+h1 { margin: 0; font-size: clamp(2.6rem, 6vw, 4.2rem); line-height: 1.06; letter-spacing: -0.03em; font-weight: 700; }
 .lead { margin: 1.4rem 0 0; font-size: 1.15rem; line-height: 1.6; color: var(--fg-2); }
 .note { margin: 1.1rem 0 0; font: 14px/1.5 var(--sans); color: var(--muted); }
 
 /* ---- Buttons ---- */
-.get-actions .break { flex-basis: 100%; height: 0; }
-.get-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 2.2rem; font-family: var(--sans); }
+/* One column: the web version across it, and under it the system's downloads in equal halves (one of them fills it). */
+.get-actions { display: flex; flex-direction: column; gap: 0.6rem; width: min(100%, 33rem); margin-top: 2.2rem; font-family: var(--sans); }
+.get-actions ~ .note { width: min(100%, 33rem); text-align: center; }
+.get-actions .btn { justify-content: center; }
+.get-actions .btn-main { text-align: center; }
+.get-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.6rem; }
+.get-actions .all { align-self: center; }
 .btn {
   display: inline-flex; align-items: center; gap: 0.7rem; padding: 0.7rem 1.05rem; border: 1px solid var(--line);
   border-radius: var(--radius); text-decoration: none; color: var(--fg); background: var(--raised); transition: background 120ms, border-color 120ms;
@@ -105,9 +147,9 @@ main .btn { text-decoration: none; }
 .btn strong { font-size: 15px; font-weight: 600; }
 .btn small { font-size: 12.5px; color: var(--muted); }
 .btn .icon { width: 1.15rem; height: 1.15rem; }
-/* White on red reads in both themes: the dark one's lighter red is for words, not for this. */
+/* The app's own red in each theme, with white on it, as on the app's buttons. */
 .btn-main, .btn-main:hover { color: #fff; }
-.btn-main { background: #a4202a; border-color: transparent; }
+.btn-main { background: var(--accent); border-color: transparent; }
 .btn-main small { color: rgb(255 255 255 / 0.82); }
 .btn-main:hover { background: var(--accent-hover); }
 /* Only the visitor's own system; all of them are in the list at the end of the front page. */
@@ -116,7 +158,7 @@ html:not(.on-android, .on-ios, .on-mac, .on-linux) [data-for='windows'], .on-and
 .on-mac [data-for='mac'], .on-linux [data-for='linux'] { display: inline-flex; }
 .all { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.7rem 0.4rem; font-size: 15px; color: var(--fg-2); text-decoration: none; }
 .all .icon { width: 1rem; height: 1rem; }
-@media (max-width: 560px) { .btn { width: 100%; } }
+@media (max-width: 560px) { .btn { width: 100%; } .get-row { grid-auto-flow: row; } }
 
 /* ---- Screenshots: the phone beside the opening, the desktop under it ---- */
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 4rem; align-items: center; }
@@ -124,7 +166,7 @@ html:not(.on-android, .on-ios, .on-mac, .on-linux) [data-for='windows'], .on-and
 picture { display: contents; }
 source { display: none; }
 .shot { margin: 5rem 0 0; }
-.shot img { width: 100%; border: 1px solid var(--line); border-radius: 12px; }
+.shot img { width: 100%; border-radius: 16px; box-shadow: var(--lift); }
 @media (max-width: 860px) { .hero { grid-template-columns: 1fr; } .hero-phone { display: none; } }
 
 /* ---- Sections: a heading in the margin, the text beside it ---- */
@@ -132,9 +174,9 @@ main > section:not(.hero) {
   display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 1rem 4rem;
   margin-top: 6rem; padding-top: 1.6rem; border-top: 1px solid var(--line);
 }
-.sec-head h2 { margin: 0; font-size: 1.6rem; line-height: 1.2; letter-spacing: -0.02em; }
+.sec-head h2 { margin: 0; font-size: 1.75rem; line-height: 1.2; letter-spacing: -0.02em; }
 .sec-head .sub { font-size: 0.95rem; color: var(--muted); }
-.sec-head { align-self: start; position: sticky; top: 5rem; }
+.sec-head { align-self: start; position: sticky; top: 5.5rem; }
 @media (max-width: 820px) {
   main > section:not(.hero) { grid-template-columns: 1fr; margin-top: 4rem; }
   .sec-head { position: static; }
@@ -146,14 +188,34 @@ main > section:not(.hero) {
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 1.75rem 2.5rem; }
 article h3 { margin: 0 0 0.3rem; font-size: 1rem; line-height: 1.35; }
 article p { margin: 0; color: var(--fg-2); font-size: 0.95rem; line-height: 1.6; }
+/* Each point of a section stands under its own line. */
+section:not(.plugins) .grid > article { padding-top: 0.95rem; border-top: 1px solid var(--line); }
+
+/* ---- Rows: a picture and its words side by side, changing sides from row to row ---- */
+.pair { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 2rem 3.5rem; align-items: center; margin-top: 5.5rem; }
+.pair:nth-of-type(even) .pair-pic { order: 1; }
+.pair-pic { display: block; border-radius: 16px; overflow: hidden; box-shadow: var(--lift); transition: transform 220ms; }
+.pair-pic:hover { transform: translateY(-3px); }
+.pair-pic img { width: 100%; }
+.pair-text h2 { margin: 0; font-size: 1.9rem; line-height: 1.15; letter-spacing: -0.025em; }
+.pair-text p { margin: 0.7rem 0 0; color: var(--fg-2); font-size: 1rem; line-height: 1.6; }
+.pair-text .btn { margin-top: 1.4rem; font-family: var(--sans); }
+.tour-more { margin: 3.5rem 0 0; color: var(--muted); font: 14.5px/1.6 var(--sans); }
+.tour-more a { color: var(--fg); font-weight: 600; margin-right: 0.4rem; }
+@media (max-width: 820px) {
+  .pair { grid-template-columns: 1fr; margin-top: 4rem; }
+  .pair:nth-of-type(even) .pair-pic { order: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .pair-pic { transition: none; } .pair-pic:hover { transform: none; } }
 
 /* ---- Plugins: a picture over each ---- */
 .plugins .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 1.75rem 1.5rem; }
 .plugins article { position: relative; }
-.plugins img { width: 100%; margin-bottom: 0.9rem; border: 1px solid var(--line); border-radius: var(--radius); }
+.plugins img { width: 100%; margin-bottom: 0.9rem; border-radius: 14px; box-shadow: var(--lift); }
 .plugins h3 a { text-decoration: none; }
 .plugins h3 a::after { content: ''; position: absolute; inset: 0; }
-.plugins article:hover img { border-color: color-mix(in srgb, var(--fg) 40%, transparent); }
+.plugins img { transition: transform 220ms; }
+.plugins article:hover img { transform: translateY(-3px); }
 
 /* ---- What's new ---- */
 .versions summary { display: flex; align-items: baseline; gap: 0.9rem; padding: 0.55rem 0; cursor: pointer; list-style: none; }
@@ -176,6 +238,11 @@ article p { margin: 0; color: var(--fg-2); font-size: 0.95rem; line-height: 1.6;
 .faq summary::after { content: '+'; font-family: var(--sans); font-weight: 400; color: var(--muted); }
 .faq details[open] summary::after { content: '–'; }
 .faq details p { margin: 0 0 1rem; color: var(--fg-2); font-size: 0.95rem; }
+/* While shutting, the sign already says shut. */
+.faq details.closing summary::after { content: '+'; }
+.versions details.closing summary::before { transform: none; }
+.faq details > p, .version-body { transition: opacity 260ms; }
+details.closing > p, details.closing > .version-body { opacity: 0; }
 
 .get .sub { margin-top: 0; }
 .downloads { display: flex; flex-direction: column; margin: 1.5rem 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); font-family: var(--sans); }

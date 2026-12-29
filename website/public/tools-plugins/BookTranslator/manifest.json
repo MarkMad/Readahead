@@ -1,0 +1,77 @@
+{
+  "id": "BookTranslator",
+  "name": "Book Translator",
+  "version": "1.0.0",
+  "author": "Readahead",
+  "authorUrl": "https://readaheadnow.com/",
+  "minAppVersion": "0.18.0",
+  "onDemand": true,
+  "permissions": [
+    "library:read",
+    "library:files",
+    "library:add",
+    "network:firefox-settings-attachments.cdn.mozilla.net"
+  ],
+  "settings": [
+    {
+      "key": "targetLanguage",
+      "name": "Default target language",
+      "description": "Pre-selected language when translating a book.",
+      "type": "select",
+      "default": "en",
+      "options": [
+        { "value": "en", "name": "English" },
+        { "value": "ru", "name": "Русский" },
+        { "value": "de", "name": "Deutsch" },
+        { "value": "fr", "name": "Français" },
+        { "value": "ro", "name": "Română" },
+        { "value": "es", "name": "Español" },
+        { "value": "it", "name": "Italiano" },
+        { "value": "pt", "name": "Português" },
+        { "value": "uk", "name": "Українська" },
+        { "value": "pl", "name": "Polski" },
+        { "value": "nl", "name": "Nederlands" },
+        { "value": "cs", "name": "Čeština" },
+        { "value": "tr", "name": "Türkçe" },
+        { "value": "bg", "name": "Български" },
+        { "value": "hu", "name": "Magyar" },
+        { "value": "el", "name": "Ελληνικά" },
+        { "value": "sv", "name": "Svenska" },
+        { "value": "fi", "name": "Suomi" },
+        { "value": "da", "name": "Dansk" },
+        { "value": "sk", "name": "Slovenčina" },
+        { "value": "sl", "name": "Slovenščina" },
+        { "value": "hr", "name": "Hrvatski" }
+      ]
+    },
+    {
+      "key": "quality",
+      "name": "Model size",
+      "description": "Fast models are ~17–21 MB per direction and run quicker on phones. Higher quality models are ~31–35 MB where available.",
+      "type": "select",
+      "default": "fast",
+      "options": [
+        { "value": "fast", "name": "Fast (compact)" },
+        { "value": "quality", "name": "Higher quality" }
+      ]
+    },
+    {
+      "key": "beam",
+      "name": "Decoding accuracy",
+      "description": "Beam 2 improves phrasing slightly at about 1.4× the time.",
+      "type": "select",
+      "default": "1",
+      "options": [
+        { "value": "1", "name": "Fast (greedy)" },
+        { "value": "2", "name": "Balanced (beam 2)" }
+      ]
+    },
+    {
+      "key": "bilingual",
+      "name": "Bilingual by default",
+      "description": "Keep each original paragraph above its translation.",
+      "type": "toggle",
+      "default": false
+    }
+  ]
+}

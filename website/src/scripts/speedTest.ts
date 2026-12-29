@@ -48,7 +48,7 @@ const PASSAGES: Passage[] = [
 ]
 
 const PREVIEW_TEXT =
-  'Readahead bolds the opening letters of every word so your eye has an anchor to land on—locally, offline, and free in every book you own.'
+  'Readahead bolds the opening letters of every word so your eye has an anchor to land on—locally and offline, in every book you own.'
 
 const wordCount = (p: Passage) =>
   p.paragraphs.join(' ').trim().split(/\s+/).filter(Boolean).length
@@ -143,7 +143,7 @@ function renderScoreCardCanvas(opts: {
   ctx.font = '500 21px system-ui, -apple-system, sans-serif'
   ctx.fillText('readaheadnow.com/speed-test', 84, 554)
   ctx.textAlign = 'right'
-  ctx.fillText('Free & open-source ebook reader · FixationReader plugin', w - 84, 554)
+  ctx.fillText('Open source ebook reader · FixationReader plugin', w - 84, 554)
 
   return canvas
 }

@@ -20,6 +20,8 @@ const EXTENSIONS: Record<string, string> = {
   'image/svg+xml': 'svg',
   'image/avif': 'avif',
   'image/bmp': 'bmp',
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
 }
 
 /** Text as base64 of its UTF-8 bytes: request headers carry ASCII only. */
@@ -29,7 +31,7 @@ const sharer = (window as unknown as { ReadaheadShare?: { file(path: string, tex
 export const canSharePicture = !!sharer
 
 function fileName(name: string, type: string): { file: string; ext: string } {
-  const ext = EXTENSIONS[type] ?? 'png'
+  const ext = EXTENSIONS[type.split(';')[0]!] ?? 'png'
   const file = `${name.replace(/[<>:"/\\|?*]+/g, ' ').trim() || 'Picture'}.${ext}`
   return { file, ext }
 }
@@ -42,7 +44,7 @@ export async function savePictureBlob(blob: Blob, name: string): Promise<string 
   const { file, ext } = fileName(name, blob.type)
   let headers: Record<string, string> = { 'x-name': ascii(file) }
   if (!isMobile) {
-    const path = await save({ defaultPath: file, filters: [{ name: 'Picture', extensions: [ext] }] })
+    const path = await save({ defaultPath: file, filters: [{ name: blob.type.startsWith('video/') ? 'Video' : 'Picture', extensions: [ext] }] })
     if (!path) return null
     headers = { 'x-path': ascii(path) }
   }
@@ -55,6 +57,11 @@ export async function savePictureBlob(blob: Blob, name: string): Promise<string 
 export async function savePicture(src: string, name: string): Promise<string | null> {
   const blob = await (await fetch(src)).blob()
   return savePictureBlob(blob, name)
+}
+
+/** Share a picture from a URL. */
+export async function sharePicture(src: string, name: string): Promise<void> {
+  return sharePictureBlob(await (await fetch(src)).blob(), name)
 }
 
 /** Share a picture blob through Android's native share sheet. */

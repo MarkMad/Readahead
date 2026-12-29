@@ -53,6 +53,18 @@ const SIGN_REACH = 14
  * What a passage has besides its colour, at the end of its last line: a dot for a written note, and the picture of what a
  * plugin has there, which can be pressed. Without a `shape` the passage itself is not marked.
  */
+/** A wavy underline, smoother than the overlayer's own zigzag. */
+export function wave(rects: DOMRect[], { color }: { color: string }) {
+  const group = svg('g', { fill: 'none', stroke: color, 'stroke-width': 1.6, 'stroke-linecap': 'round' })
+  for (const { left, bottom, width } of rects) {
+    const humps = Math.max(1, Math.round(width / 4.5))
+    const hump = width / humps
+    // One curve up, and each `t` after it mirrors the one before: down, up, down.
+    group.append(svg('path', { d: `M${left} ${bottom - 2}q${hump / 2} -4 ${hump} 0${`t${hump} 0`.repeat(humps - 1)}` }))
+  }
+  return group
+}
+
 export const withMarks =
   (shape: Shape | null, { noted, sign }: { noted?: boolean; sign?: IconName }) =>
   (rects: DOMRect[], options: { color: string }) => {

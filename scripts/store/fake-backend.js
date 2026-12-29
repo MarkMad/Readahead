@@ -55,6 +55,8 @@
       excluded: 0,
     }),
     sync_now: () => ({ booksUpdated: 0, booksDownloaded: 0, booksUploaded: 0, booksRemoved: 0, uploaded: false, at: Date.now() }),
+    list_sessions: () => demo.sessions ?? [],
+    stats_syncs: () => true,
     list_catalogs: () => [],
     plugins_list: () => [],
     plugins_elsewhere: () => [],

@@ -160,6 +160,15 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       svelte(),
+      {
+        // KaTeX lists each of its fonts three times. Every webview the app runs in reads woff2: the other two are left out.
+        name: 'katex-woff2-only',
+        enforce: 'pre' as const,
+        transform(code: string, id: string) {
+          if (!/katex(\.min)?\.css/.test(id)) return
+          return code.replace(/,url\([^)]*\.(?:woff|ttf)\) format\("(?:woff|truetype)"\)/g, '')
+        },
+      },
       ...(web ? [webScriptPolicy(), webPreview(), pluginPages()] : []),
       {
         name: 'pdfjs-static',

@@ -1,8 +1,11 @@
 <script lang="ts">
   import { t } from '../i18n'
-  import { coverUrl, isPaged, titleHue, type Book } from './library'
+  import { coverTitle, coverUrl, isPaged, titleHue, type Book } from './library'
   import { bookSyncInfo, isFinished } from './libraryView'
+  import { isMobile } from '../platform/platform'
   import Icon from '../ui/Icon.svelte'
+  import ConfirmDialog from '../ui/ConfirmDialog.svelte'
+  import { placeNames } from '../sync/sync.svelte'
   import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from '../ui/menuState.svelte'
   import BookActions from './BookActions.svelte'
   import { isPinned } from './pins.svelte'
@@ -45,8 +48,11 @@
   const picking = $derived(isPicking())
 
   // With Ctrl (⌘) or Shift, or while some are picked, a click picks the book instead of opening its page.
+  // A press on the sync icon (on the cover, or in the list's row, with words on a computer) says what it means.
+  let explaining = $state(false)
   function click(e: MouseEvent) {
     if (e.ctrlKey || e.metaKey || e.shiftKey || picking) onPick(book, e.shiftKey)
+    else if ((e.target as Element).closest('.badge, .syncstate')) explaining = true
     else onView(book)
   }
   // Shift + click would select the text between the two books.
@@ -75,7 +81,8 @@
       <img src={cover} alt="" loading="lazy" class:page={isPaged(book.format)} />
     {:else}
       <div class="placeholder" style="--h: {hue}">
-        <span>{book.title}</span>
+        <span>{coverTitle(book.title)}</span>
+        {#if book.author}<small>{book.author}</small>{/if}
       </div>
     {/if}
     {#if pinned}
@@ -94,11 +101,6 @@
   <div class="meta">
     <button class="title" onclick={click} onmousedown={noTextPick}>{book.title}</button>
     <div class="author">{book.author || t('card.unknownAuthor')}</div>
-    {#if book.tags.length}
-      <div class="tags" title={book.tags.join(', ')}>
-        {#each book.tags as tag (tag)}<span>{tag}</span>{/each}
-      </div>
-    {/if}
     <div class="row">
       <span class="status" class:done={status === 'finished'} class:new={status === 'new'}>
         {#if status === 'finished'}<Icon name="check" size={12} />{/if}
@@ -108,7 +110,7 @@
         <span class="pages">{book.page}/{book.totalPages}</span>
       {/if}
       {#if layout === 'list' && syncOn}
-        <span class="syncstate" class:off={!book.syncEnabled}><Icon name={sync.icon} size={12} /> {sync.short}</span>
+        <button class="syncstate" class:off={!book.syncEnabled} aria-label={sync.short} onclick={click}><Icon name={sync.icon} size={isMobile ? 15 : 12} />{#if !isMobile} {sync.short}{/if}</button>
       {/if}
       <span class="format">{book.format.toUpperCase()}</span>
       <div class="menu">
@@ -117,11 +119,30 @@
         </button>
       </div>
     </div>
+    {#if book.tags.length}
+      <div class="tags" title={book.tags.join(', ')}>
+        {#each book.tags as tag (tag)}<span>{tag}</span>{/each}
+      </div>
+    {/if}
   </div>
   <button class="tick" onclick={() => onPick(book, false)} aria-label={picked ? t('card.unselect', { title: book.title }) : t('card.select', { title: book.title })} aria-pressed={picked}>
     <Icon name="check" size={layout === 'grid' ? 14 : 11} />
   </button>
 </article>
+
+{#if explaining}
+  <ConfirmDialog
+    title={sync.short}
+    message={`${sync.about(placeNames())}${book.syncedAt && book.syncEnabled ? ` ${sync.long}.` : ''}`}
+    confirmLabel={book.syncEnabled ? t('book.stopSync') : t('book.sync')}
+    danger={false}
+    onConfirm={() => {
+      explaining = false
+      onSync(book, !book.syncEnabled)
+    }}
+    onCancel={() => (explaining = false)}
+  />
+{/if}
 
 {#if open}
   <BookActions {book} {syncOn} {onOpen} {onRemove} {onSync} {onMove} {onTags} {onShare} {onMarkRead} />
@@ -162,12 +183,14 @@
   .cover img.page { object-fit: contain; background: #fff; }
 
   .placeholder {
-    width: 100%; height: 100%; display: grid; place-items: center; padding: 12%;
-    background: linear-gradient(160deg, hsl(var(--h) 45% 46%), hsl(calc(var(--h) + 40) 50% 30%));
+    width: 100%; height: 100%; display: grid; place-items: center; align-content: center; gap: 0.5em; padding: 12%;
+    grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere;
+    background: linear-gradient(160deg, hsl(var(--h) 45% 46%), hsl(calc(var(--h) + 12) 48% 30%));
     color: #fff; text-align: center; font-family: Georgia, 'Times New Roman', serif;
     font-size: 0.95rem; line-height: 1.25;
   }
   .list .placeholder { font-size: 0; }
+  .placeholder small { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 0.75em; opacity: 0.8; }
   .placeholder span { display: -webkit-box; -webkit-line-clamp: 5; line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 
   .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgb(0 0 0 / 0.25); }
@@ -199,10 +222,13 @@
 
   /* The pin in the cover's top left corner (the top right one is for picking), the sync status at its foot,
      just above the progress line. */
+  /* A larger target than it looks, for a finger. */
+  .badge::after { content: ''; position: absolute; inset: -8px; }
+  .badge:hover { background: rgb(0 0 0 / 0.75); }
   .badge {
     position: absolute; left: 6px; bottom: 10px; display: grid; place-items: center;
     width: 24px; height: 24px; border-radius: 50%;
-    background: rgb(0 0 0 / 0.55); color: #fff; backdrop-filter: blur(4px);
+    background: rgb(0 0 0 / 0.6); color: #fff; /* no blur of what is behind: in a library of thousands, each pick took half a second */
   }
   .list .badge { left: 3px; bottom: 6px; width: 18px; height: 18px; }
   .badge.off { background: rgb(0 0 0 / 0.4); color: rgb(255 255 255 / 0.75); }
@@ -237,7 +263,11 @@
   .list .cover { outline-width: 2px; }
   .card.list.picked { background: color-mix(in srgb, var(--accent) 10%, transparent); }
   .card.picking .cover:hover { transform: none; }
-  .syncstate { display: inline-flex; align-items: center; gap: 0.25rem; }
+  .syncstate { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0; border: none; background: none; color: inherit; font: inherit; }
+  .syncstate:hover { color: var(--accent); }
+  /* Only an icon: a larger target than it looks. */
+  :global(html.mobile) .syncstate { position: relative; min-height: 0; }
+  :global(html.mobile) .syncstate::after { content: ''; position: absolute; inset: -12px -8px; }
 
   /* Another book held over this one makes a folder of the two (BookDrag.svelte): the cover turns into the folder, a
      tinted box, and its picture shrinks into the left of it, leaving the right for the book about to come in. */

@@ -6,18 +6,22 @@ import { selection } from '../library/selection.svelte'
 import { lang, t } from '../i18n'
 import { isIos, isMobile, isWeb } from '../platform/platform'
 import { isDark, settings } from '../settings/settings.svelte'
-import { ownBook } from '../platform/bookWindows'
+import { opensInWindows, ownBook } from '../platform/bookWindows'
+import { keepPage, pageOf, pageTabId, pageTabs } from '../tabs/pageTabs.svelte'
+import { openIn } from '../tabs/tabList'
+import { activate, closeTab, openPageTab, tabbed, tabs } from '../tabs/tabs.svelte'
 import { answer, bookFor, EVENTS, here, pressed, type AddedKind, type Host, type Where } from './calls'
 import { addDecoration, decorationCss, refreshDecoration, removeDecoration } from './decorations'
 import { hasIcon, type IconName } from '../ui/Icon.svelte'
 import { listElsewhere, listPlugins, framePages, codeOf, foldersHere, fromStore, itemsStamp, missing, pluginsHere, pluginStamp, savePluginSettings, setBusy, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
 import { STORE } from './github'
+import { CHANGED } from '../stats/stats.svelte'
 import { onReading, reading, type Kind } from './reading'
 import { openRealm, type Realm } from './realm'
 import { dropRecording, endRecording, recorder } from './recorder.svelte'
 import { keeper } from './kept'
 import { keepSigns, keepSignsOf, keptSigns, type Sign } from './signs'
-import { CONTINUE, inOrder, isShown, keepWidgets, keepWidgetsOf, keptWidgets, widgetKey, type WidgetView } from './widgets'
+import { keepWidgets, keepWidgetsOf, keptWidgets, widgetKey, type WidgetView } from './widgets'
 
 /** Something a plugin added (calls.ts, AddedKind). */
 export interface Added {
@@ -31,6 +35,8 @@ export interface Added {
   where: Where
   /** For a line in a book's menu: only for books of these. */
   formats?: string[]
+  /** What it is for, in a few words: under its name in the + menu. */
+  about?: string
   /** From the last start: the plugin has not added it yet this time. */
   old?: boolean
 }
@@ -58,6 +64,8 @@ export const plugins = $state({
   commands: [] as Added[],
   actions: [] as Added[],
   bookActions: [] as Added[],
+  /** Lines in the menu of the + button. */
+  sources: [] as Added[],
   panels: [] as Added[],
   pages: [] as Added[],
   /** Other ways to show the library than the app's own shelf (libraryView). */
@@ -78,11 +86,13 @@ export const plugins = $state({
   notice: null as { from: string; message: string } | null,
   /** A link a plugin wants opened, until the reader says yes or no. */
   link: null as { from: string; url: string } | null,
+  /** A book a plugin wants to change, until the reader says yes or no. */
+  change: null as { from: string; title: string; answer: (may: boolean) => void } | null,
   /** The CSS plugins give the book's pages, by plugin. */
   css: {} as Record<string, string>,
 })
 
-const KINDS = { command: 'commands', action: 'actions', bookAction: 'bookActions', panel: 'panels', page: 'pages', libraryView: 'libraryViews', widget: 'widgets', sign: 'signs' } as const satisfies Record<AddedKind, string>
+const KINDS = { command: 'commands', action: 'actions', bookAction: 'bookActions', source: 'sources', panel: 'panels', page: 'pages', libraryView: 'libraryViews', widget: 'widgets', sign: 'signs' } as const satisfies Record<AddedKind, string>
 
 // ---- The library, shown a plugin's way
 
@@ -143,8 +153,10 @@ const NO_SIGNS: ReadonlyMap<string, SignAt[]> = new Map()
 export const signsIn = (bookId: string): ReadonlyMap<string, SignAt[]> => signsByBook.get(bookId) ?? NO_SIGNS
 
 const isHere = (x: Added) => !x.where || (x.where === 'book') === bookOpen.now
+/** Whether a page of the library's can be opened while reading: in a tab beside the book. */
+const isBeside = (x: Added) => x.where === 'library' && bookOpen.now && tabbed() && !opensInWindows()
 /** The pages, panels and commands that can be used now. */
-export const usable = () => [...plugins.pages, ...plugins.panels, ...plugins.commands].filter(isHere)
+export const usable = () => [...plugins.pages.filter((x) => isHere(x) || isBeside(x)), ...[...plugins.panels, ...plugins.commands].filter(isHere)]
 export const pagesHere = () => plugins.pages.filter(isHere)
 /** The panels and commands that need the other place: in the library, a book to be open. */
 export const notHere = () => [...plugins.panels, ...plugins.commands].filter((x) => !isHere(x))
@@ -233,6 +245,22 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
       if (on) openPage(page, given)
       else if (plugins.page?.plugin === p.id && plugins.page.id === id) closePage()
     },
+    openTab(id, { key: name, title, given, beside }) {
+      const page = find('page', id)
+      if (!page) throw new Error(`There is no page called ${id}`)
+      if (!tabbed() || opensInWindows()) return false
+      inTab(page, { key: name, title, given, beside })
+      return true
+    },
+    renameTab(id, name, title) {
+      const tab = pageTabId(p.id, id, name)
+      const was = pageOf(tab)
+      if (was && was.title !== title) keepPage(tab, { ...was, title })
+    },
+    closeTab(id, name) {
+      const tab = pageTabId(p.id, id, name)
+      if (openIn(tabs.now).includes(tab)) closeTab(tab)
+    },
     drawWidget(id, view) {
       const widget = find('widget', id)
       if (!widget) throw new Error(`There is no widget called ${id}`)
@@ -280,11 +308,31 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
     },
     notice: (message) => notify(from, message),
     openLink: (url) => (plugins.link = { from, url }),
+    mayChange(book) {
+      if (changes.has(key(book.id))) return Promise.resolve(true)
+      if (plugins.change) return Promise.resolve(false)
+      return new Promise((done) => {
+        plugins.change = {
+          from,
+          title: book.title,
+          answer(may) {
+            plugins.change = null
+            if (may) changes.add(key(book.id))
+            done(may)
+          },
+        }
+      })
+    },
   }
 }
+/** The books that plugins may change, as "plugin/book", until the app is closed. */
+const changes = new Set<string>()
 
-/** Whether something of a plugin's is on screen: its dialog, panel or page. */
-const isShowing = (id: string) => [plugins.dialog, plugins.panel, plugins.page].some((x) => x?.plugin === id)
+/** Whether something of a plugin's is on screen: its dialog, panel or page, or a tab. */
+const isShowing = (id: string) => !!pageTabs.held[id] || [plugins.dialog, plugins.panel, plugins.page].some((x) => x?.plugin === id)
+
+/** Whether its frame is over the app now, and not in a tab. */
+const isOver = (id: string) => [plugins.dialog, plugins.panel, plugins.page].some((x) => x?.plugin === id)
 
 function dropView(key: string) {
   delete plugins.views[key]
@@ -375,6 +423,10 @@ function start(p: Plugin, key: string) {
       const e = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true })
       window.dispatchEvent(e)
     },
+    onPress() {
+      const tab = pageTabs.held[id]
+      if (tab && !isOver(id)) activate(tab)
+    },
   })
   const host = hostFor(p, () => realm)
   runs.set(id, { key, plugin: p, realm, waiting: [] })
@@ -403,7 +455,12 @@ const resting = new Map<string, string>()
 /** A plugin being written always runs, so its author sees what is wrong with it. */
 const canRest = (p: Plugin) => !!p.manifest!.onDemand && !p.devPath
 /** Its names are in the app's language, and the app may have a newer version of it. */
-const thingsKey = (key: string) => [key, lang, version].join()
+const thingsKey = (key: string) => [...(JSON.parse(key) as unknown[]).slice(0, -1), lang, version].join()
+/** Its files are other ones: what it adds may be too. The count starts anew with the app, so it is not kept with the things. */
+function filesChanged(id: string) {
+  files.set(id, (files.get(id) ?? 0) + 1)
+  lastThings.change((all) => delete all[id])
+}
 
 function keepThings(id: string, key: string) {
   const things: ReturnType<typeof lastThings.read>[string]['things'] = {}
@@ -522,9 +579,19 @@ export function setSetting(p: Plugin, key: string, value: SettingValue) {
   void savePluginSettings(p.id, $state.snapshot(p.settings)).catch(console.error)
 }
 
+/** Show a page in a tab of its own. */
+function inTab(page: Added, { key: name, title, given, beside }: { key: string; title: string; given: unknown; beside: boolean }) {
+  if (plugins.dialog?.plugin === page.plugin) closeDialog()
+  closePage()
+  const tab = pageTabId(page.plugin, page.id, name)
+  keepPage(tab, { plugin: page.plugin, page: page.id, key: name, title, icon: page.icon, given })
+  openPageTab(tab, beside)
+}
+
 export function runCommand(c: Added) {
   plugins.palette = false
-  if (plugins.pages.includes(c)) openPage(c)
+  if (plugins.pages.includes(c) && isBeside(c)) inTab(c, { key: '', title: c.name, given: null, beside: true })
+  else if (plugins.pages.includes(c)) openPage(c)
   else if (plugins.panels.includes(c)) openPanel(c)
   else tell(c.plugin, 'command', c.id)
 }
@@ -543,12 +610,9 @@ export function runBookAction(a: Added, book: Book) {
   tell(a.plugin, 'bookAction', a.id, bookFor(book))
 }
 
-/** Every widget there is for the library's page, in the reader's order; without a `widget`, the app's own. */
-export const allWidgets = (): { key: string; widget?: Added }[] =>
-  inOrder([{ key: CONTINUE }, ...plugins.widgets.map((widget) => ({ key: widgetKey(widget), widget }))], (w) => w.key)
-
-/** The ones to show now. `current`: there is a book to continue. */
-export const homeWidgets = (current: boolean) => allWidgets().filter((w) => isShown(w.key) && (w.widget ? plugins.views[w.key] : current))
+export function runSource(s: Added) {
+  tell(s.plugin, 'source', s.id)
+}
 
 export function runWidget(w: Added, at: number) {
   tell(w.plugin, 'widget', w.id, at)
@@ -602,6 +666,33 @@ export function closePage() {
   if (was) tell(was.plugin, 'closeView')
 }
 
+/** Lay each plugin's frame over one of its tabs on screen: the one in use, or the one it was over, or the first. While the
+ *  plugin has a panel or a page of its own open, that is what the frame is for. */
+function holdTabs() {
+  const busy = (id: string) => plugins.page?.plugin === id || plugins.panel?.plugin === id
+  const wanted: Record<string, string> = {}
+  const { held } = pageTabs
+  for (const id of Object.keys(pageTabs.places)) {
+    const page = pageOf(id)
+    if (!page || busy(page.plugin) || !plugins.pages.some((x) => x.plugin === page.plugin && x.id === page.page)) continue
+    const other = wanted[page.plugin]
+    if (!other || id === tabs.now.active || (id === untrack(() => held[page.plugin]) && other !== tabs.now.active)) wanted[page.plugin] = id
+  }
+  untrack(() => {
+    for (const [plugin, id] of Object.entries(held)) {
+      if (wanted[plugin] === id) continue
+      delete held[plugin]
+      if (!wanted[plugin] && !busy(plugin)) tell(plugin, 'closeView')
+    }
+    for (const [plugin, id] of Object.entries(wanted)) {
+      if (held[plugin] === id) continue
+      held[plugin] = id
+      const { page, given, key } = pageOf(id)!
+      tell(plugin, 'openPage', page, given ?? null, key)
+    }
+  })
+}
+
 /** The frame a plugin runs in, among all of them. */
 export const frameOf = (plugin: string) => runs.get(plugin)?.realm.frame
 
@@ -638,7 +729,7 @@ export function runPlugins(into: HTMLElement): () => void {
 
   keep(
     listen<{ id: string; files: boolean }>('plugins-changed', ({ payload }) => {
-      if (payload.files) files.set(payload.id, (files.get(payload.id) ?? 0) + 1)
+      if (payload.files) filesChanged(payload.id)
       void load().catch(console.error)
     }),
   )
@@ -647,6 +738,9 @@ export function runPlugins(into: HTMLElement): () => void {
     if (reading()?.book.id === payload.bookId) reading()!.changed(payload.kind)
     else tellPlugins(payload.kind, { bookId: payload.bookId })
   }))
+
+  // What was read was added to the statistics, or some of them were deleted.
+  keep(listen(CHANGED, () => tellPlugins('stats', null)))
 
   // The same plugin in another window kept something: what this one holds is old.
   keep(listen<{ id: string; from: string }>('plugin-data', ({ payload }) => {
@@ -663,6 +757,7 @@ export function runPlugins(into: HTMLElement): () => void {
   keep(listen('plugins-synced', () => {
     void load().catch(console.error)
     for (const run of runs.values()) run.realm.tell('items')
+    tellPlugins('stats', null)
   }))
 
   offs.push(
@@ -683,7 +778,7 @@ export function runPlugins(into: HTMLElement): () => void {
       const old = seen.get(p.id)
       seen.set(p.id, stamp)
       if (stamp && old && stamp !== old) {
-        files.set(p.id, (files.get(p.id) ?? 0) + 1)
+        filesChanged(p.id)
         await load().catch(console.error)
       }
     }
@@ -691,6 +786,7 @@ export function runPlugins(into: HTMLElement): () => void {
 
   offs.push(
     $effect.root(() => {
+      $effect(holdTabs)
       $effect(() => {
         void settings.pluginDeveloper
         untrack(reconcile)

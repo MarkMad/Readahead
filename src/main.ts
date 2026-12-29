@@ -4,6 +4,7 @@ import './lib/i18n' // the language, first: everything after uses its words
 import './lib/platform/platform'
 import './lib/settings/fonts' // the bundled fonts, for the font list's previews
 import './lib/settings/settings.svelte' // applies the saved theme
+import './lib/appIcon/appIcon.svelte' // the icon picked in Settings
 import './lib/platform/fullscreen.svelte'
 import './lib/platform/touchSliders' // phones: a scroll that starts on a slider does not change it
 import App from './App.svelte'

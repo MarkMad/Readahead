@@ -16,7 +16,8 @@
 
 <style>
   .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-bottom: 1.1rem; }
-  .find { display: flex; flex: 1 1 0; min-width: 0; margin-right: auto; }
+  /* With no room for this much of it beside the buttons, it takes a line of its own. */
+  .find { display: flex; flex: 1 1 0; min-width: min(100%, 170px); margin-right: auto; }
   .row { display: contents; }
   .tools { display: flex; gap: 0.15rem; }
   :global(html.mobile) .controls { margin-bottom: 0.85rem; }

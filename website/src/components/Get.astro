@@ -18,7 +18,7 @@ const kind = (label: string) => (label === 'setup' || label === 'portable' ? t.d
   <a class="btn btn-main" href={WEB_APP}>
     <span><strong>{t.web.label}</strong><small>{t.web.note}</small></span>
   </a>
-  <span class="break"></span>
+  <div class="get-row">
   {SYSTEMS.map(({ id, store, files: [file] }) => (
     <>
       {store && (
@@ -40,6 +40,7 @@ const kind = (label: string) => (label === 'setup' || label === 'portable' ? t.d
       )}
     </>
   ))}
+  </div>
   <a class="all" href={home ? '#get' : './#get'}>{t.download.all}<Icon name="arrow-right" /></a>
 </div>
 

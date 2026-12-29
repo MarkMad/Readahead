@@ -1,4 +1,5 @@
-# Builds the Microsoft Store package (.msix) and keeps it with the run (Artifacts) to upload by hand in Partner Center.
+# Builds the Microsoft Store package (.msix), keeps it with the run (Artifacts) and submits it to the Store: on a
+# version tag, or started by hand, for the newest release.
 # See "Microsoft Store" in docs/updates.md for how this build differs from the installer on GitHub.
 name: Microsoft Store package
 
@@ -16,7 +17,23 @@ jobs:
     name: Build MSIX
     runs-on: windows-latest
     steps:
+      - name: Pick the release
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          else
+            tag=$GITHUB_REF_NAME
+          fi
+          echo "Building $tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.release.outputs.tag }}
 
       - uses: actions/setup-node@v4
         with:
@@ -59,3 +76,42 @@ jobs:
           name: readahead-msix
           path: src-tauri/target/msix/*.msix
           if-no-files-found: error
+
+  # Sends the package to Partner Center and submits it for certification. Without the four secrets it
+  # only says so, and the package is uploaded by hand.
+  publish:
+    name: Publish to the Microsoft Store
+    needs: build-msix
+    runs-on: windows-latest
+    env:
+      PRODUCT_ID: 9P5XVC570V1F
+      TENANT_ID: ${{ secrets.AZURE_AD_TENANT_ID }}
+      SELLER_ID: ${{ secrets.SELLER_ID }}
+      CLIENT_ID: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+      CLIENT_SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+    steps:
+      - name: Check the Partner Center secrets
+        id: secrets
+        shell: bash
+        run: |
+          if [ -n "$TENANT_ID" ] && [ -n "$SELLER_ID" ] && [ -n "$CLIENT_ID" ] && [ -n "$CLIENT_SECRET" ]; then
+            echo "set=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Partner Center secrets are not set: nothing was sent to the Store (see docs/updates.md)."
+          fi
+
+      - uses: actions/download-artifact@v4
+        if: steps.secrets.outputs.set == 'true'
+        with:
+          name: readahead-msix
+          path: msix
+
+      - uses: microsoft/microsoft-store-apppublisher@v1.1
+        if: steps.secrets.outputs.set == 'true'
+
+      - name: Submit to the Store
+        if: steps.secrets.outputs.set == 'true'
+        shell: bash
+        run: |
+          msstore reconfigure --tenantId "$TENANT_ID" --sellerId "$SELLER_ID" --clientId "$CLIENT_ID" --clientSecret "$CLIENT_SECRET"
+          msstore publish "$(ls msix/*.msix)" -id "$PRODUCT_ID"

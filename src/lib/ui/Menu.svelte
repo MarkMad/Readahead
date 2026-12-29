@@ -1,7 +1,8 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte'
+  import { sineInOut } from 'svelte/easing'
   import { bookMenu, closeBookMenu } from './menuState.svelte'
-  import { pop } from './motion'
+  import { animDuration, pop } from './motion'
 
   let { children }: { children: Snippet } = $props()
 
@@ -31,7 +32,10 @@
   // It grows from the corner nearest to what opened it (a "more" button is at its right end).
   const origin = $derived(`${spot.fromButton || left < spot.x ? 'right' : 'left'} ${top < spot.y ? 'bottom' : 'top'}`)
 
-  const popIn = pop(0.85, 150)
+  const quick = pop(0.85, 150)
+  const gentle = { duration: animDuration(280), easing: sineInOut, css: (t: number) => `opacity: ${t}; transform: scale(${0.92 + 0.08 * t})` }
+  /** It comes and goes quickly, but slowly fades away from a book that is picked up. */
+  const popIn = (node: Element) => ({ direction }: { direction: 'in' | 'out' } = { direction: 'in' }) => (direction === 'out' && bookMenu.gently ? gentle : quick(node))
 
   const outside = (e: Event) => !menuEl?.contains(e.target as Node)
 
@@ -97,14 +101,14 @@
 
   /* A phone's own menus: no line around them but a surface a little lighter than the page, and rows from side to side. */
   :global(html.mobile) .popover {
-    min-width: 200px; padding: 8px 0; border: none; border-radius: 20px; background: color-mix(in srgb, var(--fg) 10%, var(--bg));
+    min-width: 200px; padding: 6px 0; border: none; border-radius: 18px; background: color-mix(in srgb, var(--fg) 10%, var(--bg));
     box-shadow: 0 2px 6px rgb(0 0 0 / 0.2), 0 10px 32px rgb(0 0 0 / 0.3);
   }
-  :global(html.mobile) .popover :global(button) { gap: 0.9rem; font-size: 1rem; }
-  :global(html.mobile) .popover :global(svg) { width: 21px; height: 21px; }
-  :global(html.mobile) .popover > :global(button) { min-height: 48px; padding: 0.4rem 1.15rem; border-radius: 0; }
-  :global(html.mobile) .popover > :global(hr) { margin: 8px 0; border-top-color: color-mix(in srgb, var(--fg) 10%, transparent); }
-  :global(html.mobile) .popover > :global(.title) { padding: 0.35rem 1.15rem 0.3rem; font-size: 0.82rem; }
+  :global(html.mobile) .popover :global(button) { gap: 0.8rem; font-size: 0.95rem; }
+  :global(html.mobile) .popover :global(svg) { width: 19px; height: 19px; }
+  :global(html.mobile) .popover > :global(button) { min-height: 41px; padding: 0.3rem 1rem; border-radius: 0; }
+  :global(html.mobile) .popover > :global(hr) { margin: 5px 0; border-top-color: color-mix(in srgb, var(--fg) 10%, transparent); }
+  :global(html.mobile) .popover > :global(.title) { padding: 0.35rem 1rem 0.3rem; font-size: 0.82rem; }
   /* What is not a plain row (books to put in order, the layouts) keeps clear of the round corners. */
   :global(html.mobile) .popover > :global(:not(button, hr, .title)) { margin: 0 8px; }
 </style>

@@ -1,0 +1,26 @@
+---
+// Dedicated SEO landing page + pre-configured BookTranslator workspace for each of the 22 target languages
+// (e.g. /en/tools/translate-epub/to-spanish.html, /ru/tools/translate-epub/to-spanish.html).
+import ToolWorkspace from '../../../../components/ToolWorkspace.astro'
+import { langPaths, type Lang } from '../../../../lib/site'
+import { TRANSLATE_LANGUAGES, type TranslateLanguage } from '../../../../lib/toolLanguages'
+
+export const getStaticPaths = () =>
+  langPaths().flatMap(({ params }) =>
+    TRANSLATE_LANGUAGES.map((targetLanguage) => ({
+      params: { ...params, slug: `to-${targetLanguage.slug}` },
+      props: { targetLanguage },
+    })),
+  )
+
+const lang = Astro.params.lang as Lang
+const { targetLanguage } = Astro.props as { targetLanguage: TranslateLanguage }
+---
+<ToolWorkspace
+  lang={lang}
+  pagePath={`tools/translate-epub/to-${targetLanguage.slug}`}
+  pluginId="BookTranslator"
+  accept=".epub,.fb2,.fbz,.txt,.md,.markdown,application/epub+zip"
+  acceptExtensions={['epub', 'fb2', 'fbz', 'txt', 'md', 'markdown']}
+  targetLanguage={targetLanguage}
+/>

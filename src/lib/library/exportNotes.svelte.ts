@@ -7,6 +7,8 @@ import { colorValue, listHighlights, type Highlight } from '../reader/highlights
 import { listBookmarks, type Bookmark } from '../reader/bookmarks'
 import { byAppearance, listCharacters, quotesOf, type Character } from '../characters/characters'
 import { isMobile } from '../platform/platform'
+import { loadRenderer } from '../notes/load'
+import { forMarkdownExport } from '../notes/syntax'
 
 export type ExportFormat = 'md' | 'pdf'
 export interface ExportParts { highlights: boolean; bookmarks: boolean; characters: boolean }
@@ -96,7 +98,7 @@ function byChapter(n: BookNotes): { chapter: string; highlights: Highlight[] }[]
 /** A book's words, with what Markdown would read as formatting taken literally. */
 function literal(text: string): string {
   return text
-    .replace(/[\\`*[\]<>]/g, '\\$&')
+    .replace(/[\\`*[\]<>$]/g, '\\$&')
     // An underscore inside a word (snake_case, file names) is never formatting.
     .replace(/(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu, '\\_')
     .replace(/^(\s*)([#>+-]|\d+\.)(?=\s)/gm, '$1\\$2')
@@ -110,7 +112,8 @@ const quoted = (text: string) => text.trim().split(/\r?\n/).map((l) => (l.trim()
  */
 export function toMarkdown(list: BookNotes[], parts: ExportParts): string {
   const one = list.length === 1
-  const h = (level: number) => '#'.repeat(Math.min(6, level + (one ? 0 : 1))) + ' '
+  const depth = (level: number) => level + (one ? 0 : 1)
+  const h = (level: number) => '#'.repeat(Math.min(6, depth(level))) + ' '
   const out: string[] = []
   if (one) {
     const { book } = list[0]!
@@ -130,7 +133,7 @@ export function toMarkdown(list: BookNotes[], parts: ExportParts): string {
         if (g.chapter) out.push(`${h(3)}${literal(g.chapter)}`)
         for (const x of g.highlights) {
           out.push(quoted(literal(x.text)))
-          if (x.note?.trim()) out.push(x.note.trim())
+          if (x.note?.trim()) out.push(forMarkdownExport(x.note.trim(), depth(g.chapter ? 3 : 2)))
           out.push(`*${[percent(x.progress), day(x.createdAt)].filter(Boolean).join(' · ')}*`)
         }
       }
@@ -153,7 +156,7 @@ export function toMarkdown(list: BookNotes[], parts: ExportParts): string {
         out.push(`${h(3)}${literal(c.name)}`)
         const aliases = aliasesOf(c)
         if (aliases.length) out.push(`*${t('notes.alsoCalled')}* ${aliases.map(literal).join(', ')}`)
-        if (c.about.trim()) out.push(c.about.trim())
+        if (c.about.trim()) out.push(forMarkdownExport(c.about.trim(), depth(3)))
         for (const q of quotesOf(c)) {
           out.push(quoted(literal(q.text)))
           if (q.progress != null) out.push(`*${percent(q.progress)}*`)
@@ -191,9 +194,10 @@ function bookHtml(n: BookNotes, parts: ExportParts, one: boolean): string {
       for (const x of g.highlights) {
         const where = [percent(x.progress), dayLong(x.createdAt)].filter(Boolean).join('  ·  ')
         out.push(
-          `<figure class="hl${x.style === 'underline' ? ' underline' : ''}" style="--c:${shade(x)}">` +
+          `<figure class="hl${x.style === 'underline' ? ' underline' : x.style === 'squiggly' ? ' underline wavy' : ''}" style="--c:${shade(x)}">` +
             `<blockquote>${lines(x.text)}</blockquote>` +
-            (x.note?.trim() ? `<p class="note"><span>${esc(t('notes.note'))}</span>${lines(x.note)}</p>` : '') +
+            // Its Markdown and math are rendered once in the page (layOut).
+            (x.note?.trim() ? `<div class="note"><span>${esc(t('notes.note'))}</span><div class="md" data-note>${esc(x.note.trim())}</div></div>` : '') +
             `<figcaption>${esc(where)}</figcaption></figure>`,
         )
       }
@@ -305,10 +309,20 @@ const PRINT_CSS = `
   background: color-mix(in srgb, var(--c) 16%, #fff); border-left: 2.5pt solid var(--c); }
 #export-print .hl.underline { background: #faf9f6; }
 #export-print .hl.underline blockquote { text-decoration: underline 1.3pt var(--c); text-underline-offset: 3pt; text-decoration-skip-ink: none; }
+#export-print .hl.wavy blockquote { text-decoration-style: wavy; text-decoration-thickness: 1pt; }
 #export-print .hl blockquote { font-size: 11pt; line-height: 1.6; }
 #export-print .note { margin-top: 7pt; padding-top: 6pt; border-top: 0.6pt solid color-mix(in srgb, var(--c) 45%, #fff);
   font: 9.5pt/1.5 var(--sans); color: #33302b; }
-#export-print .note span { margin-right: 6pt; font-weight: 600; font-size: 7pt; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); }
+#export-print .note > span { display: block; margin-bottom: 2pt; font-weight: 600; font-size: 7pt; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); }
+/* A note's own headings, not the document's: those are the quiet labels and italic chapters above. */
+#export-print .note :is(h1, h2, h3, h4, h5, h6) { display: block; margin: 6pt 0 3pt; font: 700 10.5pt/1.35 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink); }
+#export-print .note h1 { font-size: 13pt; }
+#export-print .note h2 { font-size: 11.5pt; }
+#export-print .note h2::after { content: none; }
+#export-print .note :is(ul, ol) { padding-left: 16pt; }
+#export-print .note :is(p, ul, ol, blockquote, pre, table) { margin: 3pt 0; }
+#export-print .note blockquote { padding-left: 8pt; font: inherit; }
+#export-print .note .md table { display: table; }
 #export-print figcaption { margin-top: 5pt; font: 7.5pt/1.3 var(--sans); color: var(--faint); text-align: right; }
 
 /* Bookmarks: a list with where each is. */
@@ -353,12 +367,8 @@ export function fileName(title: string, ext: ExportFormat): string {
 /** Save Markdown where the reader picks. Returns where it went ('' on a phone), or null if they cancelled. */
 export const saveMarkdown = (name: string, text: string) => invoke<string | null>('export_text', { name, text })
 
-/**
- * Make a PDF of the page laid out by `toHtml`. A computer saves it where the reader picks (Windows prints the page to the
- * file itself; elsewhere the system's print dialog does it). A phone opens its print dialog, where Save as PDF is.
- * Returns where it went, '' when the system's dialog took over, or null if the reader cancelled.
- */
-export async function savePdf(name: string, html: string): Promise<string | null> {
+/** Put the page `toHtml` laid out into the app's own, where it is only seen on paper, with its notes' math drawn. */
+export async function layOut(html: string): Promise<HTMLElement> {
   if (!document.getElementById('export-print-css')) {
     const style = document.head.appendChild(document.createElement('style'))
     style.id = 'export-print-css'
@@ -368,6 +378,25 @@ export async function savePdf(name: string, html: string): Promise<string | null
   const root = document.body.appendChild(document.createElement('div'))
   root.id = 'export-print'
   root.innerHTML = html
+  const notes = root.querySelectorAll<HTMLElement>('[data-note]')
+  if (notes.length) {
+    const { renderNote } = await loadRenderer()
+    for (const el of notes) el.replaceChildren(renderNote(el.textContent ?? ''))
+    // The math fonts are fetched when first drawn, which on a page only printed would be too late.
+    if (root.querySelector('.katex')) {
+      await Promise.all([...document.fonts].filter((f) => f.family.includes('KaTeX')).map((f) => f.load().catch(() => {})))
+    }
+  }
+  return root
+}
+
+/**
+ * Make a PDF of the page laid out by `toHtml`. A computer saves it where the reader picks (Windows prints the page to the
+ * file itself; elsewhere the system's print dialog does it). A phone opens its print dialog, where Save as PDF is.
+ * Returns where it went, '' when the system's dialog took over, or null if the reader cancelled.
+ */
+export async function savePdf(name: string, html: string): Promise<string | null> {
+  const root = await layOut(html)
   document.documentElement.classList.add('printing')
   await document.fonts.ready
   if (isMobile) {

@@ -3,15 +3,16 @@
   import { onMount } from 'svelte'
   import Icon from '../ui/Icon.svelte'
   import { bookDrag } from './bookDrag'
-  import { closeBookMenu } from '../ui/menuState.svelte'
+  import { letMenuGo } from '../ui/menuState.svelte'
   import { settings } from '../settings/settings.svelte'
 
   // Dragging a book in the library: onto a folder, onto another book, into the bin's corner, bottom right, or into the
   // corner that marks it read (or unread, if it is read), bottom left. A folder is dragged the same way: into another
-  // folder, or into the bin.
+  // folder, or into the bin. One of several picked books takes them all along, in a pile.
   // With a mouse, press and move; with a finger, hold and then move (holding still opens the book's menu).
   // Not the browser's own drag and drop, which a phone lacks and which Tauri takes over for dropped files.
   let {
+    together,
     onFolder,
     onBook,
     onRemove,
@@ -21,13 +22,16 @@
     folderFits,
     onRemoveFolder,
   }: {
+    /** The books that go along with one that is dragged, itself first. */
+    together: (book: string) => string[]
     /** `folder` is null for the top level of the library. */
-    onFolder: (book: string, folder: string | null) => void
-    onBook: (book: string, other: string) => void
-    onRemove: (book: string) => void
-    isRead: (book: string) => boolean
-    /** Mark it read, or unread when it is read. */
-    onRead: (book: string) => void
+    onFolder: (books: string[], folder: string | null) => void
+    onBook: (books: string[], other: string) => void
+    onRemove: (books: string[]) => void
+    /** Whether all of them are read. */
+    isRead: (books: string[]) => boolean
+    /** Mark them read, or unread when they all are. */
+    onRead: (books: string[]) => void
     /** `into` is null for the top level of the library. Also asked when it does not fit, to say why. */
     onFolderInto: (folder: string, into: string | null) => void
     /** Whether the folder can go there, with the folders in it. */
@@ -39,6 +43,10 @@
   const HOLD_MS = 350
   /** Movement that is still a click, a tap or a hold. */
   const SLOP = 8
+  /** How the covers under the first lie in a pile. The rest are only counted. */
+  const UNDER = ['rotate(8deg) translate(5%, -1%)', 'rotate(-6deg) translate(-5%, 1%)', 'rotate(15deg) translate(8%, 1%)']
+  /** This many covers fly to the pile and back. */
+  const FLYING = 24
 
   let dragging = $state(false)
   let overBin = $state(false)
@@ -47,10 +55,15 @@
   let read = $state(false)
   /** Whether what is dragged is a folder: it cannot be marked read. */
   let isFolder = $state(false)
+  /** How many books are dragged. */
+  let count = $state(1)
 
   onMount(() => {
     /** The book or folder that is held. */
     let card: HTMLElement | null = null
+    /** The books dragged, the held one first, and their cards. */
+    let ids: string[] = []
+    let cards: HTMLElement[] = []
     let ghost: HTMLElement | null = null
     let over: HTMLElement | null = null
     let scroller: HTMLElement | null = null
@@ -58,6 +71,8 @@
     let frame = 0
     let start = { x: 0, y: 0 }
     let last = { x: 0, y: 0 }
+    /** Ends the way back of the thing let go last, if it is still on it. */
+    let arrive: (() => void) | null = null
 
     const itemAt = (target: EventTarget | null) => {
       const el = target as Element | null
@@ -66,41 +81,92 @@
     /** Whether the held thing can go where it is. */
     const fits = (target: HTMLElement) =>
       !isFolder || target.dataset.dropFolder === undefined || folderFits(card!.dataset.folder!, target.dataset.dropFolder || null)
+    /** What is held of a card: a folder's tile by its box of covers, a book by its cover, a folder's chip whole. */
+    const isChip = (el: HTMLElement) => el.dataset.folder !== undefined && !el.hasAttribute('data-folder-tile')
+    const heldPart = (el: HTMLElement) =>
+      isChip(el) ? el : el.querySelector<HTMLElement>(el.dataset.folder !== undefined ? '.box' : '.cover')
+    const inSight = (el: HTMLElement) => {
+      const { top, bottom } = el.getBoundingClientRect()
+      return bottom > 0 && top < innerHeight
+    }
     const moved = () => Math.hypot(last.x - start.x, last.y - start.y) > SLOP
 
     function begin(target: HTMLElement, x: number, y: number) {
+      arrive?.()
       card = target
       start = last = { x, y }
     }
 
     function lift() {
       isFolder = card!.dataset.folder !== undefined
-      // A folder's tile is held by its box of covers, as a book by its cover. A folder's chip is held whole.
-      const chip = isFolder && !card!.hasAttribute('data-folder-tile')
-      const held = chip ? card! : card!.querySelector<HTMLElement>(isFolder ? '.box' : '.cover')!
+      const chip = isChip(card!)
+      const held = heldPart(card!)!
       const size = held.getBoundingClientRect()
-      ghost = held.cloneNode(true) as HTMLElement
+      ids = isFolder ? [] : together(card!.dataset.book!)
+      count = ids.length
+      const shown = new Map(count > 1 ? [...document.querySelectorAll<HTMLElement>('article[data-book]')].map((el) => [el.dataset.book!, el]) : [])
+      cards = count > 1 ? ids.flatMap((id) => shown.get(id) ?? []) : [card!]
+      if (count > 1) cards = [card!, ...cards.filter((el) => el !== card && inSight(el)), ...cards.filter((el) => el !== card && !inSight(el))]
+      ghost = count > 1 ? pile() : (held.cloneNode(true) as HTMLElement)
       ghost.classList.add('drag-ghost')
       ghost.classList.toggle('chip', chip)
       ghost.style.width = `${size.width * (chip ? 1 : 0.85)}px`
       ghost.style.height = `${size.height * (chip ? 1 : 0.85)}px`
       ghost.style.borderRadius = getComputedStyle(held).borderRadius
       document.body.append(ghost)
-      card!.classList.add('dragged')
+      for (const el of cards) el.classList.add('dragged')
       scroller = card!.parentElement
       while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
-      read = !isFolder && isRead(card!.dataset.book!)
+      read = !isFolder && isRead(ids)
       dragging = true
-      closeBookMenu()
+      letMenuGo()
       move()
+      if (count > 1) gather(ghost)
       frame = requestAnimationFrame(scroll)
+    }
+
+    /** The picked books on top of each other, the held one uppermost, with how many they are. */
+    function pile() {
+      const box = document.createElement('div')
+      box.classList.add('pile')
+      const covers = cards.slice(0, FLYING).filter((el, i) => i <= UNDER.length || inSight(el)).map((el, i) => {
+        const cover = heldPart(el)!.cloneNode(true) as HTMLElement
+        cover.classList.add('leaf')
+        if (i) cover.style.transform = UNDER[(i - 1) % UNDER.length]!
+        // Under all the others there is nothing to see of it.
+        if (i > UNDER.length) cover.style.opacity = '0'
+        return cover
+      })
+      const number = document.createElement('span')
+      number.className = 'count'
+      number.textContent = String(ids.length)
+      box.append(...covers.reverse(), number)
+      return box
+    }
+    /** The covers of a pile, the uppermost first: in the order of `cards`. */
+    const leavesOf = (pile: HTMLElement) => [...pile.querySelectorAll<HTMLElement>('.leaf')].reverse()
+
+    /** Each cover comes to the pile from its own place, wherever the pile is taken meanwhile. */
+    function gather(pile: HTMLElement) {
+      if (!settings.animations) return
+      const [w, h] = [pile.offsetWidth, pile.offsetHeight]
+      const undo = new DOMMatrix(getComputedStyle(pile).transform).inverse()
+      const easing = 'cubic-bezier(0.25, 0.8, 0.3, 1)'
+      leavesOf(pile).forEach((leaf, i) => {
+        const from = heldPart(cards[i]!)!.getBoundingClientRect()
+        const place = new DOMMatrix().translate(from.left + from.width / 2 - w / 2, from.top + from.height / 2 - h / 2).scale(from.width / w)
+        const timing = { duration: 300, delay: Math.min(i * 14, 110), easing, fill: 'backwards' as const }
+        leaf.animate([{ transform: undo.multiply(place).toString() }, { transform: leaf.style.transform || 'none' }], timing)
+        if (leaf.style.opacity) leaf.animate([{ opacity: 1 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { ...timing, easing: 'linear' })
+      })
+      pile.querySelector('.count')!.animate([{ scale: '0' }, { scale: '1' }], { duration: 180, delay: 160, easing: 'cubic-bezier(0.3, 1.5, 0.45, 1)', fill: 'backwards' })
     }
 
     function move() {
       if (!ghost) return
       const places = `[data-drop-bin], [data-drop-read], [data-drop-folder]${isFolder ? '' : ', article[data-book]'}`
       let hit = document.elementFromPoint(last.x, last.y)?.closest<HTMLElement>(places) ?? null
-      if (hit === card) hit = null
+      if (hit && cards.includes(hit)) hit = null
       if (hit !== over) {
         over?.classList.remove('drop-over')
         if (hit && fits(hit)) hit.classList.add('drop-over')
@@ -120,6 +186,7 @@
      * folder chip, which then gives a little bump. `done` runs once it is in.
      */
     function land(ghost: HTMLElement, target: HTMLElement, done: () => void) {
+      ghost.querySelector('.count')?.remove()
       const intoBook = !!target.dataset.book
       const tile = target.hasAttribute('data-folder-tile')
       const box = (
@@ -153,6 +220,67 @@
       })
     }
 
+    /** What was held goes back, each book of a pile to its own place. */
+    function goBack(ghost: HTMLElement, from: HTMLElement[]) {
+      const leaves = leavesOf(ghost)
+      if (!leaves.length) return flyHome([[ghost, from[0]!]], from)
+      flyHome(
+        leaves.map((leaf, i) => {
+          // It may still have been on its way to the pile.
+          const now = getComputedStyle(leaf).transform
+          for (const a of leaf.getAnimations()) a.cancel()
+          leaf.classList.remove('leaf')
+          leaf.classList.add('drag-ghost')
+          Object.assign(leaf.style, {
+            width: ghost.style.width, height: ghost.style.height, borderRadius: ghost.style.borderRadius, zIndex: String(200 - i), opacity: '',
+            transform: `${ghost.style.transform} ${now === 'none' ? '' : now}`,
+          })
+          document.body.append(leaf)
+          return [leaf, from[i]!]
+        }),
+        from,
+      )
+      ghost.remove()
+    }
+
+    /** The places stay pale until all are there. */
+    function flyHome(flights: [ghost: HTMLElement, from: HTMLElement][], cards: HTMLElement[]) {
+      const flying = flights.map(([ghost, from]) => flight(ghost, from)).filter((f) => !!f)
+      if (!flying.length) return
+      for (const el of cards) el.classList.add('dragged')
+      const done = () => {
+        if (arrive !== done) return
+        arrive = null
+        for (const el of cards) el.classList.remove('dragged')
+        for (const { ghost } of flying) ghost.remove()
+      }
+      arrive = done
+      Promise.allSettled(flying.map((f) => f.way.finished)).then(done)
+    }
+
+    function flight(ghost: HTMLElement, from: HTMLElement) {
+      const box = from.isConnected ? heldPart(from)?.getBoundingClientRect() : undefined
+      if (!settings.animations || !box?.width) return void ghost.remove()
+      const now = ghost.getBoundingClientRect()
+      const x = box.left + box.width / 2
+      const y = box.top + box.height / 2
+      const far = Math.hypot(x - now.left - now.width / 2, y - now.top - now.height / 2)
+      const duration = Math.min(300, 180 + far * 0.2)
+      ghost.style.setProperty('--back', `${duration}ms`)
+      ghost.classList.add('back')
+      const way = ghost.animate(
+        [
+          { transform: ghost.style.transform, opacity: 0.92 },
+          {
+            transform: `translate(${x - ghost.offsetWidth / 2}px, ${y - ghost.offsetHeight / 2}px) rotate(0deg) scale(${box.width / ghost.offsetWidth})`,
+            opacity: 1,
+          },
+        ],
+        { duration, easing: 'cubic-bezier(0.25, 0.8, 0.3, 1)', fill: 'forwards' },
+      )
+      return { ghost, way }
+    }
+
     /** Scroll the library when the book is held near its top or bottom. */
     function scroll() {
       if (scroller) {
@@ -168,12 +296,16 @@
     function end(drop: boolean) {
       clearTimeout(timer)
       const folder = card?.dataset.folder
-      const id = folder ?? card?.dataset.book
       const target = over
       const room = !!target && !!card && fits(target)
       const was = dragging
       const held = ghost
-      card?.classList.remove('dragged', 'held')
+      const from = cards
+      const books = ids
+      card?.classList.remove('held')
+      for (const el of cards) el.classList.remove('dragged')
+      cards = []
+      ids = []
       cancelAnimationFrame(frame)
       card = ghost = over = null
       dragging = overBin = overRead = false
@@ -187,13 +319,15 @@
       window.addEventListener('click', swallow, true)
       setTimeout(() => window.removeEventListener('click', swallow, true), 100)
       const intoFolder = target?.dataset.dropFolder !== undefined || !!target?.dataset.book
-      if (!drop || !id || !target || !held || !intoFolder || !room) {
-        held?.remove()
+      if (!drop || !target || !held || !intoFolder || !room) {
         target?.classList.remove('drop-over')
-        if (!drop || !id || !target) return
-        if (!room) onFolderInto(id, target.dataset.dropFolder || null)
-        else if (target.hasAttribute('data-drop-bin')) folder ? onRemoveFolder(folder) : onRemove(id)
-        else if (target.hasAttribute('data-drop-read')) onRead(id)
+        // Into the bin it does not come back.
+        if (held && !(drop && target?.hasAttribute('data-drop-bin'))) goBack(held, from)
+        else held?.remove()
+        if (!drop || !target) return
+        if (!room) onFolderInto(folder!, target.dataset.dropFolder || null)
+        else if (target.hasAttribute('data-drop-bin')) folder ? onRemoveFolder(folder) : onRemove(books)
+        else if (target.hasAttribute('data-drop-read')) onRead(books)
         return
       }
       // A book under it stays a folder until the held one is in; a folder's ring goes now.
@@ -201,8 +335,8 @@
       land(held, target, () => {
         target.classList.remove('drop-over')
         if (folder) onFolderInto(folder, target.dataset.dropFolder || null)
-        else if (target.dataset.dropFolder !== undefined) onFolder(id, target.dataset.dropFolder || null)
-        else onBook(id, target.dataset.book!)
+        else if (target.dataset.dropFolder !== undefined) onFolder(books, target.dataset.dropFolder || null)
+        else onBook(books, target.dataset.book!)
       })
     }
 
@@ -275,6 +409,7 @@
     for (const [type, listener, options] of listeners) window.addEventListener(type, listener, options)
     return () => {
       end(false)
+      arrive?.()
       for (const [type, listener, options] of listeners) window.removeEventListener(type, listener, options)
     }
   })
@@ -286,7 +421,7 @@
       <Icon name={read ? 'undo' : 'check'} size={28} />
     </div>
   {/if}
-  <div class="bin" class:over={overBin} data-drop-bin aria-label={t(isFolder ? 'lib.deleteFolder' : 'drag.bin')}><Icon name="trash" size={28} /></div>
+  <div class="bin" class:over={overBin} data-drop-bin aria-label={t(isFolder ? 'lib.deleteFolder' : count > 1 ? 'pick.remove' : 'drag.bin')}><Icon name="trash" size={28} /></div>
 {/if}
 
 <style>
@@ -319,8 +454,21 @@
     position: fixed !important; left: 0; top: 0; z-index: 200; margin: 0; transition: none !important; opacity: 0.92;
     box-shadow: 0 14px 34px rgb(0 0 0 / 0.35) !important;
   }
+  /* On its way back it comes down to the page. */
+  :global(.drag-ghost.back) { box-shadow: none !important; transition: box-shadow var(--back) ease !important; }
   /* A chip's own colour lets the page through. */
   :global(.drag-ghost.chip) { background: color-mix(in srgb, var(--fg) 12%, var(--bg)) !important; }
+  /* Several books: each cover has the shadow, not the pile. */
+  :global(.drag-ghost.pile) { box-shadow: none !important; opacity: 1; }
+  :global(.drag-ghost > .leaf) {
+    position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; margin: 0; border-radius: inherit !important;
+    transition: none !important; box-shadow: 0 1px 3px rgb(0 0 0 / 0.3), 0 8px 22px rgb(0 0 0 / 0.3) !important;
+  }
+  :global(.drag-ghost > .count) {
+    position: absolute; top: -12px; right: -12px; box-sizing: border-box; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 15px;
+    background: var(--accent); color: #fff; font-size: 0.9rem; font-weight: 650; line-height: 30px; text-align: center; font-variant-numeric: tabular-nums;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+  }
   :global(.drag-ghost), :global(.drag-ghost *) { pointer-events: none !important; }
   /* A book under the held one turns into a folder instead (BookCard.svelte). */
   :global([data-drop-folder].drop-over) { outline: 3px solid var(--accent); outline-offset: 2px; }

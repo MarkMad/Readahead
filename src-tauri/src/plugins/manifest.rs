@@ -22,6 +22,7 @@ pub const PERMISSIONS: &[&str] = &[
     "bookmarks:write",
     "characters:read",
     "characters:write",
+    "stats:read",
     "fs:folder",
     "microphone",
 ];

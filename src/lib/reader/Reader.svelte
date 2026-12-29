@@ -7,9 +7,12 @@
   import '../../../vendor/foliate-js/view.js'
   import { Overlayer } from '../../../vendor/foliate-js/overlayer.js'
   import type { FoliateView, FoliateRelocate, PageInfo, TocItem } from '../formats/foliate'
-  import { ScreenPages, pageInfoFrom } from './pageinfo'
+  import { ScreenPages, pageInfoFrom, scrolls } from './pageinfo'
   import { createReadingLeft } from './readingLeft.svelte'
+  import { emptyLine } from './footerItems'
+  import BookError from './BookError.svelte'
   import PageFooter from './PageFooter.svelte'
+  import PageHeader from './PageHeader.svelte'
   import { onText, sleep, toWindowPoint } from './domGeom'
   import { computeTicks, computeTocPages, placeToc, type TocPlace } from './tocMetrics'
   import { createPanGesture } from './panGesture'
@@ -19,7 +22,7 @@
   import { createBookmarkController } from './bookmarkController.svelte'
   import { joinCopies, type Notes } from './copies'
   import { createCharacterController } from '../characters/characterController.svelte'
-  import { createHighlightController, hasTextLayer, withMarks } from './highlightController.svelte'
+  import { createHighlightController, hasTextLayer, wave, withMarks } from './highlightController.svelte'
   import { createZoomController } from './zoomController.svelte'
   import { createSelectionController } from './selectionController.svelte'
   import { createFootnoteLayout } from './footnoteLayout.svelte'
@@ -36,12 +39,16 @@
   import { pictureAt } from './pictures'
   import type { Picture } from '../ui/picture'
   import { baseLanguage, searchEngines, searchWith, translate } from '../lookup/lookup'
+  import { fontOf } from '../settings/ownFonts.svelte'
   import { remindAbout } from '../settings/reminder'
   import { keepScreenOn, userActive } from '../platform/keepAwake'
+  import { createTracker } from '../stats/tracker'
+  import { saveSession } from '../stats/stats.svelte'
   import { screenBrightness } from '../platform/brightness'
   import { bookShown } from './openBook'
   import { bar } from '../ui/barHeight.svelte'
   import { bookMenu, closeBookMenu } from '../ui/menuState.svelte'
+  import SplitButton from '../tabs/SplitButton.svelte'
   import { movedTo, savePlace, tabbed, tabs, takeBarUp } from '../tabs/tabs.svelte'
   import BarButtons from './BarButtons.svelte'
   import { readerBar } from './readerBar.svelte'
@@ -60,7 +67,7 @@
   import CharacterDialog from '../characters/CharacterDialog.svelte'
   import { newCharacter, withAlias } from '../characters/characters'
   import { colorValue, type HighlightStyle } from './highlights'
-  import { exitFullscreen, fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
+  import { camera, escapeLeaves, exitFullscreen, fullscreen, leaveKeysToMenu, readingControls, readingStarts, toggleFullscreen } from '../platform/fullscreen.svelte'
   import { zoneAt, type TapAction } from './tapZones'
   import { createAutoScroll } from './autoScroll.svelte'
   import AutoScrollPill from './AutoScrollPill.svelte'
@@ -179,8 +186,8 @@
   // Pull the page down with one finger to bookmark it, or to remove its bookmark (phones).
   const pullMark = createPullBookmark({
     canPull(doc: Document): boolean {
-      const r = view?.renderer
-      if (!r || r.scrolled || selCtrl.handles || drawer || tocOpen || zoomCtrl.isZoomed) return false
+      // Where the book scrolls, pulling down is scrolling back.
+      if (!view || scrolls(view) || selCtrl.handles || drawer || tocOpen || zoomCtrl.isZoomed) return false
       if (doc.getSelection()?.isCollapsed === false || (globalThis.visualViewport?.scale ?? 1) > 1) return false
       // In vertical writing, pages turn with a vertical swipe.
       return !doc.body || !getComputedStyle(doc.body).writingMode.startsWith('vertical')
@@ -232,6 +239,29 @@
     if (aloud) left.interrupt()
     else left.stopListening()
   })
+  // The reading statistics: the book is read while it is on show and the one in use, or is read aloud.
+  const tracker = untrack(() => createTracker({ book, save: saveSession }))
+  /** The place the tracker knows of: `settle` may still find a better number for its page. */
+  let tracked: FoliateRelocate | null = null
+  /** The book is up. */
+  let up = $state(false)
+  let hidden = $state(document.hidden)
+  $effect(() => {
+    const how = !up || !settings.stats ? null : aloud ? 'listen' : active && shown && !hidden ? 'read' : null
+    untrack(() => (how ? tracker.resume(how) : tracker.pause()))
+  })
+  onMount(() => {
+    const beat = setInterval(tracker.beat, 30_000)
+    return () => {
+      clearInterval(beat)
+      tracker.pause()
+    }
+  })
+  /** The voice is about to say something. */
+  const onPlace: typeof left.listen = (...said) => {
+    left.listen(...said)
+    tracker.here()
+  }
   /** A narrated book (EPUB 3 media overlays): read it with the synthetic voice instead of its recording. */
   let synthetic = $state(false)
   /** Where the player starts when it opens from selected text; else at the page. */
@@ -698,6 +728,11 @@
   $effect(() => {
     if (active) readerBar.up = titleUp
   })
+  // A phone's own bars go while the book is read, and come with the controls.
+  $effect(() => (active ? readingStarts() : undefined))
+  $effect(() => {
+    if (active) readingControls(titleUp || settingsOpen)
+  })
 
   /** The page the line points at while dragging and until the book is there, in the same shape as `page`. */
   const previewPage = $derived.by((): PageInfo | null => {
@@ -714,7 +749,13 @@
     const before = relocates
     sought = f
     try {
-      await jumpAlong(f)
+      const p = await endPreview()
+      if (p === 'again') return
+      // Back returns to where the dragging began, not to a page it went by.
+      if (p) view?.history.replaceState(p.start)
+      await jumpAlong(f, p?.start)
+      // A PDF that is at the page already does not say so again.
+      if (p?.seen && relocates === before && view?.isFixedLayout) arrived(p.seen)
       // The new place can be told a moment after the jump; on the same page, never.
       for (let i = 0; i < 10 && relocates === before; i++) await sleep(30)
     } finally {
@@ -722,7 +763,88 @@
     }
   }
 
-  async function jumpAlong(f: number) {
+  /** The progress line is being dragged, and the book goes along. Until it is let go, that is no reading: nothing of it is
+   *  saved, counted or told. */
+  interface Preview {
+    /** Where the book was. */
+    start: string
+    /** The place it told of last. */
+    seen: FoliateRelocate | null
+    /** The page shown, so that the same one is not asked for twice. */
+    at: number
+    busy: Promise<void> | null
+    /** Let go: the last page asked for may still be on its way. */
+    over: boolean
+  }
+  let preview: Preview | null = null
+  let aimed: number | null = null
+
+  function onScrub(f: number | null) {
+    scrub = f
+    const v = view
+    // Let go, `seek` follows at once. If it does not, the drag was taken away (a call, a gesture): back to where it was.
+    if (f === null) return void queueMicrotask(() => preview && !preview.over && void dropPreview())
+    // What moves the book by itself would pull it back.
+    if (!v || !page || aloud || auto.on || !v.lastLocation?.cfi) return
+    if (!preview) {
+      preview = { start: v.lastLocation.cfi, seen: null, at: page.current, busy: null, over: false }
+      settleToken++ // the page counted last is not the one on screen any more
+      v.renderer.keepUntilReady = true
+      hlCtrl.closeToolbar()
+    }
+    preview.over = false
+    aimed = f
+    preview.busy ??= follow(preview, v)
+  }
+
+  /** One page after another, always the one under the finger by then: those it went over meanwhile are left out. */
+  async function follow(p: Preview, v: FoliateView) {
+    await null
+    while (aimed !== null && view === v) {
+      const f = aimed
+      // A PDF's page is slow to draw, and the small ones over the line come first: it waits for the finger to rest.
+      if (pdfFile) {
+        for (let i = 0; i < 4 && aimed === f; i++) await sleep(30)
+        if (aimed !== f) continue
+      }
+      aimed = null
+      const target = Math.round(f * Math.max(0, (page?.total ?? 1) - 1))
+      if (target === p.at) continue
+      p.at = target
+      try {
+        const where = v.isFixedLayout ? { index: target, fraction: undefined } : screens?.locate(target)
+        const shown = v.renderer.scrolled && !v.isFixedLayout ? v.showFraction(f) : where && v.renderer.goTo({ index: where.index, anchor: where.fraction })
+        // A chapter that another took the place of meanwhile (a page turned by a key) never tells that it is there.
+        await Promise.race([shown, sleep(1500)])
+      } catch (e) {
+        console.warn(e)
+      }
+      await new Promise(requestAnimationFrame) // on screen, before the next one
+    }
+    p.busy = null
+  }
+
+  /** The line was let go. "again": it was taken up anew before the last page was there. */
+  async function endPreview(): Promise<Preview | 'again' | null> {
+    const p = preview
+    if (!p) return null
+    p.over = true
+    aimed = null
+    await p.busy
+    if (!p.over) return 'again'
+    preview = null
+    if (view) view.renderer.keepUntilReady = false
+    return p
+  }
+
+  async function dropPreview() {
+    const p = await endPreview()
+    const back = p && p !== 'again' && p.seen ? view?.resolveNavigation(p.start) : null
+    if (back) await view?.renderer.goTo(back as { index: number })
+  }
+
+  /** `start`: where the book was, if it has gone along with the line since. */
+  async function jumpAlong(f: number, start?: string) {
     const v = view
     if (!v || !page) return
     const target = Math.round(f * Math.max(0, page.total - 1))
@@ -736,7 +858,7 @@
     }
     const where = screens?.locate(target)
     if (!where) return
-    const from = v.lastLocation?.cfi
+    const from = start ?? v.lastLocation?.cfi
     await v.renderer.goTo({ index: where.index, anchor: where.fraction })
     // Unlike goTo(), the renderer doesn't record the jump, so Back could not return from it.
     // The history entry for where you were is already kept up to date by page turns; add the new place.
@@ -749,11 +871,33 @@
 
   let lastDetail: FoliateRelocate | null = null
   let settleToken = 0
+  let relocatedAt = ''
+
+  /** The book is at a place, and stays there to be read. */
+  function arrived(detail: FoliateRelocate) {
+    relocates++
+    // A tap on a phone reports the same page again (it snaps into place): only a real move closes things.
+    const moved = detail.cfi !== relocatedAt
+    if (moved) {
+      if (noteOpen) notePopup?.close() // the page moved on
+      hlCtrl.closeToolbar()
+    }
+    relocatedAt = detail.cfi
+    if (active) userActive() // the book's own frame does not pass touches up to the page
+    settle(detail)
+    if (moved && isReading()) tellPlugins('page', whereNow())
+    if (!aloud) left.turned(detail)
+    if (moved) tracker.moved({ ...left.spot(detail), page: page?.current ?? null, flows: !view?.isFixedLayout, progress: detail.fraction ?? 0 })
+    tracked = detail
+    fnLayout.arrangePage()
+    if (selCtrl.handles) selCtrl.placeHandles()
+  }
 
   function update(detail: FoliateRelocate) {
     const v = view
     if (!v) return
     page = pageInfoFrom(detail, v.isFixedLayout, v.renderer, screens)
+    if (tracked === detail) tracker.renumbered(page?.current ?? null)
     chapter = detail.tocItem?.label ?? ''
     tocHref = detail.tocItem?.href ?? ''
     here = { cfi: detail.cfi }
@@ -793,7 +937,7 @@
   // smaller screen, and once more afterwards, loses the reader's place.
   let held = $state<{ height: number; window: number; width: number } | null>(null)
   const typingIn = (el: EventTarget | Element | null) =>
-    !!(el as Element | null)?.matches?.('textarea, input:not([type="range"], [type="checkbox"], [type="color"])')
+    !!(el as Element | null)?.matches?.('textarea, [contenteditable="true"], input:not([type="range"], [type="checkbox"], [type="color"])')
 
   function holdPage(e: FocusEvent) {
     if (isMobile && !held && typingIn(e.target)) held = { height: bookArea.offsetHeight, window: innerHeight, width: innerWidth }
@@ -822,6 +966,20 @@
     'theme' | 'font' | 'fontSize' | 'layout' | 'margins' | 'lineHeight' | 'paragraphSpacing' | 'indent' | 'align' | 'pageTurn' | 'turnStyle' | 'animations' | 'bookCss'
   >
 
+  /** For a page that curls as it turns (vendor/foliate-js/page-curl.js): the colour of its back. */
+  function paperColor() {
+    if (fixedLayout) return isPaged(book.format) && pdfNow.pdfInvert ? '#1b1b1b' : '#fff'
+    return getComputedStyle(host).getPropertyValue('--bg').trim() || '#fff'
+  }
+  /** And where its paper is: the Book theme's sheet (.host.sheet), or the whole window. */
+  function leafBox() {
+    const all = { x: 0, y: 0, w: host.clientWidth, h: host.clientHeight }
+    if (!onSheet) return all
+    const sheet = getComputedStyle(host, '::before')
+    const [y, w, h] = [sheet.top, sheet.width, sheet.height].map(parseFloat)
+    return y! >= 0 && w! > 0 && h! > 0 ? { x: (all.w - w!) / 2, y: y!, w: w!, h: h! } : all
+  }
+
   /** Push the theme, font and layout settings into the open book. */
   function applySettings(s: LayoutSettings) {
     const r = view?.renderer
@@ -832,6 +990,8 @@
       r.setAttribute('animated', '')
       r.setAttribute('animation-duration', String(ms))
       r.setAttribute('animation', s.turnStyle)
+      r.paperOf = paperColor
+      r.leafOf = leafBox
     } else {
       r.removeAttribute('animated')
     }
@@ -864,6 +1024,8 @@
   // Re-apply whenever a setting changes (the settings panel, or the saved
   // preferences on first load). The book's page counts are stale after that.
   $effect(() => {
+    // A font the reader added comes a moment after the settings, or gets another file.
+    void fontOf(settings.font)?.css
     const s = {
       theme: settings.theme,
       font: settings.font,
@@ -989,25 +1151,12 @@
       canGoBack = v.history.canGoBack
       canGoForward = v.history.canGoForward
     })
-    let relocatedAt = ''
     v.addEventListener('relocate', (e) => {
       const detail = (e as CustomEvent<FoliateRelocate>).detail
       // Readest also skips late relocates that carry no location.
       if (!detail.location && !v.isFixedLayout) return
-      relocates++
-      // A tap on a phone reports the same page again (it snaps into place): only a real move closes things.
-      const moved = detail.cfi !== relocatedAt
-      if (moved) {
-        if (noteOpen) notePopup?.close() // the page moved on
-        hlCtrl.closeToolbar()
-      }
-      relocatedAt = detail.cfi
-      if (active) userActive() // the book's own frame does not pass touches up to the page
-      settle(detail)
-      if (moved && isReading()) tellPlugins('page', whereNow())
-      if (!aloud) left.turned(detail)
-      fnLayout.arrangePage()
-      if (selCtrl.handles) selCtrl.placeHandles()
+      if (preview) preview.seen = detail
+      else arrived(detail)
     })
     // Foliate asks us to draw each stored highlight once its chapter is on screen.
     v.addEventListener('create-overlay', (e) => {
@@ -1026,7 +1175,7 @@
       const color = colorValue(annotation.color)
       const underline = annotation.style === 'underline'
       // Without a style it is not highlighted: a plugin has something there.
-      const shape = !annotation.style ? null : underline ? Overlayer.underline : Overlayer.highlight
+      const shape = !annotation.style ? null : underline ? Overlayer.underline : annotation.style === 'squiggly' ? wave : Overlayer.highlight
       paint(withMarks(shape, annotation), underline ? { color, width: 2 } : { color })
     })
     v.addEventListener('show-annotation', (e) => {
@@ -1045,13 +1194,14 @@
     v.addEventListener('load', (e) => {
       const { doc, index } = (e as CustomEvent<{ doc: Document; index: number }>).detail
       left.loaded(doc, index)
+      leaveKeysToMenu(doc)
       doc.addEventListener('keydown', onKey)
       doc.addEventListener('keydown', pluginKey)
       if (active) {
         decoratePage(doc)
         tellPlugins('section', { section: index })
       }
-      doc.addEventListener('pointerdown', () => onActivate?.(), true)
+      doc.addEventListener('pointerdown', () => (onActivate?.(), tracker.here()), true)
       for (const type of ['pointerdown', 'touchstart']) doc.addEventListener(type, auto.grab, { passive: true })
       for (const type of ['pointerup', 'touchend', 'touchcancel', 'wheel']) doc.addEventListener(type, auto.release, { passive: true })
       darkenPage(doc, pdfNow.pdfInvert)
@@ -1082,6 +1232,7 @@
         // offer the bar here.
         if (settings.layout === 'scroll' || v.isFixedLayout) setTimeout(() => hlCtrl.offer(doc, index), 0)
       })
+      doc.addEventListener('mouseup', onSideButton)
       // Offer to highlight when a selection is finished with the mouse or the keyboard.
       doc.addEventListener('mouseup', (ev) => {
         selCtrl.endDrag()
@@ -1158,6 +1309,7 @@
     await v.init({ lastLocation: where, showTextStart: !where })
     bookShown() // the cover that grew over the screen can go
     onShown?.()
+    up = true
     hlCtrl.backfillProgress(v)
     if (v.isConnected) letPluginsIn(v) // unless it was closed while opening
   }
@@ -1194,6 +1346,23 @@
     const r = stage.getBoundingClientRect()
     place = { top: r.top, width: r.width, height: r.height }
   }
+  /** In a phone's full screen the chapter's name is beside the camera, where the status bar was, and the clock on its other side. */
+  const head = $derived.by(() => {
+    const hole = fullscreen.on && place.top < 1 ? camera.hole : null
+    if (!hole) return { height: undefined, left: undefined, right: undefined, clock: undefined }
+    const height = `${Math.max(28, hole.height)}px`
+    const middle = (hole.from + hole.to) / 2 / place.width
+    const beside = place.width - hole.from + 8
+    // The ribbon of a bookmarked page has the corner.
+    const clock = middle > 2 / 3 ? beside : bookmarkCtrl.bookmarked ? 38 : 14
+    if (middle < 1 / 3) return { height, left: `${hole.to + 8}px`, right: undefined, clock: `${clock}px` }
+    return { height, left: undefined, right: `${middle > 2 / 3 ? beside + 120 : beside}px`, clock: `${clock}px` }
+  })
+  /** The full screen clock is in the line above the page. */
+  const clockShown = $derived(fullscreen.on && settings.fullscreenInfo && clock)
+  /** Nothing was chosen for the line above the page, or under it: the page has its room. Not under the camera, though. */
+  const noHead = $derived(!split && !clockShown && !head.height && emptyLine(settings.headerLeft, isMobile ? 'none' : settings.headerMiddle, settings.headerRight))
+  const noFoot = $derived(!aloud && !auto.on && emptyLine(settings.footerLeft, isMobile ? 'none' : settings.footerMiddle, settings.footerRight))
   // The bars change height with the window (the controls take two rows in a narrow one).
   $effect(() => {
     if (!controlsEl || !host) return
@@ -1204,11 +1373,11 @@
     return () => watch.disconnect()
   })
 
-  // The phone's volume buttons, when wanted, turn pages; with a panel or the search open they set the volume again.
+  // The phone's volume buttons, when wanted, turn pages; with the controls, a panel or the search open they set the volume again.
   const volumeKeys = (window as unknown as { ReadaheadKeys?: { volumeTurnsPages(on: boolean): void } }).ReadaheadKeys
   $effect(() => {
     if (!active) return
-    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !settingsOpen && !tocOpen && !drawer && !searchCtrl.open && !hlCtrl.noting && !looking && !charCtrl.picking && !charCtrl.editing && !viewing && !quoting && !cropping)
+    volumeKeys?.volumeTurnsPages(settings.volumeKeys && !controlsVisible && !settingsOpen && !tocOpen && !drawer && !searchCtrl.open && !hlCtrl.noting && !looking && !charCtrl.picking && !charCtrl.editing && !viewing && !quoting && !cropping)
     return () => volumeKeys?.volumeTurnsPages(false)
   })
   const onVolume = (e: Event) => void (active && ((e as CustomEvent<number>).detail > 0 ? view?.next() : view?.prev()))
@@ -1216,6 +1385,14 @@
     window.addEventListener('readahead-volume', onVolume)
     return () => window.removeEventListener('readahead-volume', onVolume)
   })
+
+  /** The mouse's side buttons (3 = back, 4 = forward) go through where you have jumped from, like Alt+Left / Alt+Right. */
+  function onSideButton(e: MouseEvent) {
+    if (!active || (e.button !== 3 && e.button !== 4)) return
+    e.preventDefault() // the browser's own back would leave the book
+    if (e.button === 3) view?.history.back()
+    else view?.history.forward()
+  }
 
   function onKey(e: KeyboardEvent) {
     // A key is for one book, and not for the page under a question about the tabs.
@@ -1230,7 +1407,7 @@
     }
     // Ctrl+D: bookmark this page (or remove its bookmark).
     if ((e.ctrlKey || e.metaKey) && !e.altKey && isLetter(e, 'd')) {
-      if ((e.target as Element | null)?.closest?.('input, textarea')) return
+      if ((e.target as Element | null)?.closest?.('input, textarea, [contenteditable="true"]')) return
       e.preventDefault()
       bookmarkCtrl.toggle()
       return
@@ -1253,7 +1430,7 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return
     // Let the settings panel's own controls (text size slider, buttons) keep their keys.
     const target = e.target as Element | null
-    if (target?.closest?.('input, select, textarea')) return
+    if (target?.closest?.('input, select, textarea, [contenteditable="true"]')) return
     if (e.key === ' ' && target?.closest?.('button')) return
     if (e.key === 'Escape') {
       if (bookMenu.id) closeBookMenu()
@@ -1271,7 +1448,7 @@
       else if (drawer) drawer = null
       else if (searchCtrl.listOpen) searchCtrl.listOpen = false
       else if (searchCtrl.open) searchCtrl.close()
-      else if (fullscreen.on) exitFullscreen()
+      else if (escapeLeaves()) exitFullscreen()
       else if (noteOpen) notePopup?.close()
       else if (fnLayout.pageNotes.length && !fnLayout.collapsed && !fnLayout.notesInPage) fnLayout.collapsed = true
       else if (settingsOpen) closeSettings()
@@ -1292,8 +1469,7 @@
   }
 </script>
 
-<svelte:document onvisibilitychange={() => left.interrupt()} />
-<!-- Mouse side buttons (3 = back, 4 = forward) navigate like Alt+Left / Alt+Right. -->
+<svelte:document onvisibilitychange={() => (left.interrupt(), (hidden = document.hidden))} />
 <svelte:window
   onkeydown={onKey}
   onfocusin={holdPage}
@@ -1315,11 +1491,7 @@
   onmouseup={(e) => {
     if (e.button === 2) panGesture.end()
     selCtrl.endDrag() // a selection drag that ended outside the book
-    if (active && (e.button === 3 || e.button === 4)) {
-      e.preventDefault()
-      if (e.button === 3) view?.history.back()
-      else view?.history.forward()
-    }
+    onSideButton(e)
   }}
 />
 
@@ -1378,6 +1550,7 @@
       <!-- The tabs beside it do not move as a book without zoom takes over from one with it. -->
       <div class="no-zoom"></div>
     {/if}
+    <SplitButton bar />
     {#if searchCtrl.open}
       {@render searchLine()}
     {:else}
@@ -1445,14 +1618,27 @@
   class="stage"
   style:--bar-room="{Math.max(0, bar.height - place.top) + bar.strip}px"
   style:--stage-height="{place.height}px"
+  style:--head-h={noHead ? '0px' : (head.height ?? '28px')}
+  style:--footer-h={noFoot ? (settings.footerLine === 'off' ? '0px' : '3px') : undefined}
+  style:--clock-right={head.clock}
   role="presentation"
   bind:this={stage}
   onpointermove={onStageMove}
 >
   <!-- Clicks on the page margins reach us here; clicks on the text arrive via the iframe handler. -->
-  <!-- The running head: the chapter being read, above the page. -->
-  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (keys have their own) -->
-  <header class="chapter" class:beside-clock={fullscreen.on && settings.fullscreenInfo && clock} onpointerdown={() => (headPressedAt = performance.now())} onclick={onHeadTap}>{#if split}<b>{book.title}</b>{chapter ? ` · ${chapter}` : ''}{:else}{chapter}{/if}</header>
+  <!-- The running head: the chapter being read, or what else was chosen for it, above the page. -->
+  <PageHeader
+    {page}
+    {left}
+    {chapter}
+    title={book.title}
+    named={split}
+    besideClock={clockShown}
+    padLeft={head.left}
+    padRight={head.right}
+    onpointerdown={() => (headPressedAt = performance.now())}
+    onclick={onHeadTap}
+  />
   <!-- "corner": as at the bookmark's, the mouse resting here does not bring the title bar over it. -->
   <button class="corner theme-corner" aria-label={t('reader.lightDark')} title={t('reader.lightOrDark')} onclick={toggleTheme}></button>
   <div class="pull" class:ready={pullMark.ready} class:settling={!pullMark.pulling} style:height="{pullMark.pull}px" aria-hidden="true">
@@ -1508,8 +1694,8 @@
       onCollapse={() => (fnLayout.collapsed = true)}
     />
   {/if}
-  {#if error}<p class="error">{error}</p>{/if}
-  {#if fullscreen.on && settings.fullscreenInfo && clock}<StatusClock />{/if}
+  {#if error}<BookError {error} />{/if}
+  {#if clockShown}<StatusClock />{/if}
 
   {#if tocOpen}
     <TocPanel
@@ -1558,7 +1744,7 @@
           startAt={aloudFrom}
           onClose={() => ((aloud = false), (aloudFrom = null))}
           onSwitch={(from) => ((aloudFrom = from), (synthetic = true))}
-          onPlace={left.listen} wordsAt={left.wordsAt}
+          {onPlace} wordsAt={left.wordsAt}
         />
       {:else}
         <ReadAloud
@@ -1570,7 +1756,7 @@
           startAt={aloudFrom}
           onClose={() => ((aloud = false), (aloudFrom = null))}
           onSwitch={view.mediaOverlay ? (from) => ((aloudFrom = from), (synthetic = false)) : undefined}
-          onPlace={left.listen} wordsAt={left.wordsAt}
+          {onPlace} wordsAt={left.wordsAt}
         />
       {/if}
     </div>
@@ -1594,7 +1780,7 @@
       </button>
     {/if}
   {/snippet}
-  <PageFooter {page} {left} faded={controlsVisible} lead={foldedNotes} />
+  <PageFooter {page} {left} {chapter} title={book.title} faded={controlsVisible} bare={noFoot} lead={foldedNotes} />
 
   <ReaderControls
     {book}
@@ -1612,10 +1798,12 @@
     {page}
     {previewPage}
     {fixedLayout}
+    pdf={pdfFile}
+    invert={pdfNow.pdfInvert}
     bind:el={controlsEl}
     onBackHistory={() => view?.history.back()}
     onForwardHistory={() => view?.history.forward()}
-    onScrub={(v) => (scrub = v)}
+    {onScrub}
     onSeek={seek}
     onToggleSettings={() => {
       settingsOpen = !settingsOpen
@@ -1739,23 +1927,17 @@
     .zoom :global(.ghost.nav) { width: 28px; padding: 0; }
     .zoom .pct { min-width: 2.6rem; padding: 0; font-size: 0.75rem; }
   }
-  /* The chapter name above the page and the status line under it each take --footer-h, so the margin above the text and
+  /* With something in them, the line above the page and the one under it each take --footer-h, so the margin above the text and
      below it come out equal. */
-  .stage { --footer-h: 28px; flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
+  .stage { --footer-h: calc(28px + var(--foot-room, 0px)); flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
   .reader { flex: 1; min-height: 0; position: relative; }
-  /* Padded clear of the bookmark ribbon in the corner, and of the full screen clock when that is shown. */
-  header.chapter {
-    height: var(--footer-h); line-height: var(--footer-h); flex-shrink: 0; padding: 0 2.75rem 0 1rem;
-    font-size: 0.8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    user-select: none; -webkit-user-select: none; /* holding it must not select the chapter's name */
-  }
-  header.chapter.beside-clock { padding-right: 9.5rem; }
-  header.chapter b { font-weight: 600; color: var(--fg); }
   .theme-corner, .theme-corner:hover {
     position: absolute; top: 0; left: 0; z-index: 7; width: 96px; height: 52px; padding: 0; border: none;
     background: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
-  .host { position: absolute; inset: 0; }
+  /* `contain`: as a page begins to curl, the browser shows a picture of this. A chapter is as wide as all its pages, and
+     on Android that picture was all of it, drawn over the window as white stripes for two frames. */
+  .host { position: absolute; inset: 0; contain: paint; }
   /* The Book theme: the page is a sheet of grained paper lying on a gray desk, with the edges of the leaves showing, and
      in two-page layout a shadow down the spine. The book's own frames are see-through then (reader/bookStyles.ts), so the
      sheet is drawn here, sized like the paginator sizes its text column. */
@@ -1800,7 +1982,7 @@
   .fn-pill:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
   /* What a pull down on the page will do, in the space it opens above the page. */
   .pull {
-    position: absolute; top: var(--footer-h); left: 0; right: 0; z-index: 2; overflow: hidden;
+    position: absolute; top: var(--head-h); left: 0; right: 0; z-index: 2; overflow: hidden;
     display: flex; align-items: center; justify-content: center; gap: 0.4rem;
     color: var(--muted); font-size: 0.8rem; pointer-events: none;
   }
@@ -1808,7 +1990,6 @@
   .pull.ready { color: var(--accent); }
   .pull-tag { display: flex; transition: transform 0.15s; }
   .pull.ready .pull-tag { transform: scale(1.2); }
-  .error { position: absolute; top: 0.5rem; left: 1rem; right: 1rem; z-index: 5; margin: 0; color: var(--danger); }
   /* The read aloud player floats above the page numbers, and hides while the bottom bar is up. */
   .aloud-slot { position: absolute; left: 0; right: 0; bottom: calc(var(--footer-h) - 4px); z-index: 30; pointer-events: none; transition: opacity 160ms ease; }
   .aloud-slot.hidden { opacity: 0; }

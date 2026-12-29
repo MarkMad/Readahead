@@ -11,6 +11,7 @@ registerHooks({ resolve: (name, context, next) => next(/^\.{1,2}\//.test(name) &
 const { migrate } = await import('../src/lib/backend/web/store/schema.ts')
 const { default: commands, removeBook, startSync } = await import('../src/lib/backend/web/store/library.ts')
 const { run: sync } = await import('../src/lib/backend/web/store/sync/engine.ts')
+const { default: syncCommands } = await import('../src/lib/backend/web/store/sync/commands.ts')
 const { emptyBook, hasLeft, isRemoved, mergeBook } = await import('../src/lib/backend/web/store/sync/state.ts')
 
 const bytes = (text) => new TextEncoder().encode(text)
@@ -158,4 +159,20 @@ test('two copies of a book that left are merged as the desktop app does it', () 
   assert.deepEqual([hasLeft(again), again.leftAt, again.highlights.length], [false, 0, 1])
   const removed = mergeBook({ ...full, removedAt: 7 }, left, 1000)
   assert.deepEqual([isRemoved(removed), hasLeft(removed)], [true, false])
+})
+
+test('new books can be left out of sync until asked', async () => {
+  const [a, place] = [device(), cloud()]
+  const make = (name) => commands.import_book_bytes(a, {}, { body: bytes(name), headers: { 'x-book-name': `${name}.txt` } })
+  const set = (on) => syncCommands.sync_set_new(a, { on })
+  set(false)
+  const { book } = await make('mine')
+  await sync(a, place)
+  assert.equal(place.names('books').length, 0)
+
+  startSync(a.db, book.id)
+  set(true)
+  await make('shared')
+  await sync(a, place)
+  assert.equal(place.names('books').length, 2)
 })

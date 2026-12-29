@@ -1,0 +1,26 @@
+---
+// A row for each page about one thing that has a screenshot: the picture and a few words, changing sides row by row.
+import Shot from './Shot.astro'
+import { GUIDES, file, strings, type Lang } from '../lib/site'
+
+interface Props {
+  lang: Lang
+}
+const { lang } = Astro.props
+const t = strings(lang).guides
+---
+<div class="tour">
+  {GUIDES.filter((g) => g.shot).map(({ id, shot }) => (
+    <article class="pair">
+      <a class="pair-pic" href={file(id)} tabindex="-1" aria-hidden="true">
+        <Shot name={id} alt="" width={shot![0]} height={shot![1]} />
+      </a>
+      <div class="pair-text">
+        <h2>{t.pages[id].link}</h2>
+        <p>{t.pages[id].about}</p>
+        <a class="btn" href={file(id)} aria-label={`${t.how}: ${t.pages[id].link}`}><strong>{t.how}</strong></a>
+      </div>
+    </article>
+  ))}
+  <p class="tour-more"><a href={file('readahead-readest-calibre')}>{t.pages['readahead-readest-calibre'].link}</a> {t.pages['readahead-readest-calibre'].about}</p>
+</div>

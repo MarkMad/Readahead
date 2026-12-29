@@ -65,12 +65,44 @@ A frame that is moved in the page starts again. So the frames all stay in one pl
 over the panel, the page or the dialog, whose edges and title are the app's own: a plugin cannot pass its window off as
 one of the app's. A plugin has one frame, so it shows one of them at a time, with a dialog over the other two.
 
+A page can be in tabs as well, among the books (`openTab`; `tabs/pageTabs.svelte.ts`, `PageTab.svelte`). The frame is laid
+over the tab in use, or over one that is on screen; a second tab of the same plugin beside it waits until it is pressed.
+
+A page meant for the library can also be opened while reading, if books open in tabs: the app puts it in a tab beside the
+book, with an empty key.
+
+## Changing a book
+
+`api.library.replace` puts another file in a book's place (`library/changeFile.ts`). It needs `library:add`, and the app asks
+in its own dialog before a plugin changes a book for the first time since the app was started. The file the book came with
+is kept beside it, as for the app's own editor, and `api.library.restore` gives it back. Notes, bookmarks and the place in
+the book stay as they are.
+
+Where the book is open, `TabView.svelte` opens it again behind the reader on screen, at the same page, and puts it in front
+once that page is drawn, so nothing flashes. The cover is made anew, unless the reader picked one.
+
 ## Widgets
 
 A plugin says what is on its widget at the top of the library, and the app draws it (`WidgetCard.svelte`). A frame there
 would take a moment to appear and move the books down at every start. This way what was on it last is kept
-(`widgets.ts`) and is there at once. The reader puts widgets in order and hides them in the settings, the app's own
-Continue reading with them.
+(`widgets.ts`) and is there at once.
+
+The app's own widgets (`library/appWidgets.svelte.ts`) are in the same list and drawn by the same card: Continue reading,
+today, streak, the last 12 months, a highlight, and a book not started. The last four wait to be added; a plugin's is there
+until it is hidden. On the library's page (`HomeWidgets.svelte`) the reader drags them into order, resizes them by the corner
+or from the menu of each (right click, or hold), hides them, and adds others from the button beside the search. The settings have a list too
+(`WidgetList.svelte`). A widget has columns and rows (`sizeOf`): with more than one row its chart, text and cover are larger,
+and a narrow one leaves out its chart and buttons. A plugin does not choose or know the size.
+
+## The + menu
+
+`addSource` puts a line in the menu of the library's + button (`AddSheet.svelte` on a phone, a menu in `Home.svelte` on a
+computer), after the app's own. All it does is call the plugin: the plugin asks what is wanted in a dialog or page of its
+own, gets it with `api.fetch` from the websites it was allowed, and adds the book with `api.library.add`. So the line needs
+no permission, and adding a book needs the usual one.
+
+"Article from a link" is the app's own (`src/lib/articles`), and a plugin cannot use it for an address it chose: the app may
+go to any website, so an address made by a plugin could carry off what the plugin knows.
 
 ## Signs
 

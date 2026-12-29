@@ -2,12 +2,17 @@ import { t } from '../i18n'
 // Android's widgets (ContinueWidget.kt): Continue reading shows the book read last, its cover and how far you are;
 // A book shows one picked from the whole library, which is sent along without covers (the widget reads their files).
 import { coverUrl, type Book } from '../library/library'
+import { settings } from '../settings/settings.svelte'
+import { DAY, daysOf, timeOf } from '../stats/compute'
+import { listSessions, shownSessions } from '../stats/stats.svelte'
 
 interface AndroidWidget {
   /** {id, title, author, progress, status, cover} with the cover as base64 PNG, or {} for no book. */
   set(json: string): void
   /** Every book, newest first: [{id, title, author, progress, status, cover as a file path}]. */
   books(json: string): void
+  /** How long was read on each day: [[day since 1970, seconds]], for the statistics' widgets (StatsWidgets.kt). */
+  days?(json: string): void
 }
 const bridge = (window as unknown as { ReadaheadWidget?: AndroidWidget }).ReadaheadWidget
 let last = ''
@@ -88,6 +93,17 @@ export function listForWidgets(books: Book[]) {
   if (now === lastList) return
   lastList = now
   bridge.books(now)
+}
+
+let lastDays = ''
+/** The statistics for the Streak, Reading time and Heatmap widgets, which work out the rest. None if the reader hides them. */
+export async function daysForWidgets() {
+  if (!bridge?.days) return
+  const days = settings.statsShown ? daysOf(shownSessions(await listSessions())) : new Map()
+  const now = JSON.stringify([...days.values()].map((d) => [timeOf(d.day) / DAY, Math.round(d.seconds)]))
+  if (now === lastDays) return
+  lastDays = now
+  bridge.days(now)
 }
 
 /** Show this book on the widget (none: the "Open a book" state). Only sent when something shown changed. */

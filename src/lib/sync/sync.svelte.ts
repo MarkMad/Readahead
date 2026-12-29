@@ -25,6 +25,8 @@ export interface SyncStatus {
   gdriveBuiltin: boolean
   /** Books deleted from this device only, which syncing skips. */
   excluded: number
+  /** Whether a book added here is synced from the start. */
+  syncNew: boolean
 }
 
 export interface SyncReport {
@@ -188,6 +190,13 @@ export async function setSyncPaused(id: string, paused: boolean) {
     await loadSyncStatus()
   })
   if (!paused && !sync.error) await syncNow()
+}
+
+export async function setSyncNew(on: boolean) {
+  await guarded(async () => {
+    await invoke('sync_set_new', { on })
+    await loadSyncStatus()
+  })
 }
 
 export const disconnectSync = (id: string) =>

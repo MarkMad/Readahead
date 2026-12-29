@@ -7,4 +7,5 @@
     <color name="widget_track">#E4DDCF</color>
     <color name="widget_accent">#A4202A</color>
     <color name="widget_ring">#B9B0A0</color>
+    <color name="widget_chart_text">#8C857A</color>
 </resources>

@@ -9,7 +9,8 @@
   // Everything the plugins offer behind one button with an arrow: their pages, then their panels and commands. The ones
   // for a book are there in the library too, saying so: left out, a plugin seems to have none.
   // `bar`: in a title bar, where it is only an icon.
-  let { bar = false }: { bar?: boolean } = $props()
+  // `onStore`: the way to the plugins that can be added, so that it is there before there are any.
+  let { bar = false, onStore }: { bar?: boolean; onStore?: () => void } = $props()
   const pages = $derived(pagesHere())
   const commands = $derived(usable().filter((x) => !pages.includes(x)))
 </script>
@@ -22,7 +23,7 @@
   </button>
 {/snippet}
 
-{#if usable().length}
+{#if usable().length || onStore}
   <button class={bar ? 'ghost bar' : 'named'} aria-haspopup="menu" aria-expanded={bookMenu.id === 'plugins'} aria-label={t('plug.tab')} title={t('plug.tab')} onclick={(e) => toggleMenuAtButton('plugins', e)}>
     <Icon name="puzzle" size={bar ? 20 : 18} />{#if !bar}<span class="word"><span>{t('plug.tab')}</span></span>{/if}<Icon name="chevronDown" size={13} />
   </button>
@@ -36,6 +37,10 @@
       <span class="title">{t('plug.commands')}</span>
       {#each commands as x (`${x.plugin}/${kindOf(x)}/${x.id}`)}{@render item(x)}{/each}
       {#each notHere() as x (`${x.plugin}/${kindOf(x)}/${x.id}`)}{@render item(x, true)}{/each}
+    {/if}
+    {#if onStore}
+      {#if usable().length || notHere().length}<hr />{/if}
+      <button role="menuitem" onclick={menuAction(onStore)}><Icon name="plus" /><span class="name">{t('plug.store')}</span></button>
     {/if}
   </Menu>
 {/if}
@@ -56,9 +61,11 @@
   kbd { flex-shrink: 0; color: var(--muted); font: inherit; font-size: 0.75rem; }
   /* Beside the library's search (SearchBox), and as tall. */
   :global(html.mobile) .named { height: 46px; font-size: 0.95rem; }
-  /* While something is searched for, its word folds away and the search has the room. */
+  /* While something is searched for, its word folds away and the search has the room; on a narrow phone it always is, with
+     the button of the statistics beside it. */
   .word { display: grid; grid-template-columns: 1fr; transition: grid-template-columns 240ms cubic-bezier(0.2, 0.8, 0.2, 1), margin 240ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 160ms ease; }
   .word > span { min-width: 0; overflow: hidden; white-space: nowrap; }
   :global(html.mobile .find:has(input:focus, input:not(:placeholder-shown))) .word { grid-template-columns: 0fr; margin-left: -0.45rem; opacity: 0; }
+  @media (max-width: 480px) { :global(html.mobile .find:has(.to-stats)) .word { grid-template-columns: 0fr; margin-left: -0.45rem; opacity: 0; } }
   :global(html.no-motion) .word { transition: none; }
 </style>

@@ -22,6 +22,8 @@
   let offer = $state<{ source: Source; what: Offer } | null>(null)
   let agreeing = $state<Plugin | null>(null)
   let removing = $state<Plugin | null>(null)
+  /** Developer mode is about to be turned on: first what that can do. */
+  let warning = $state(false)
   /** Why the last one could not be added. */
   let error = $state('')
   let link = $state('')
@@ -29,6 +31,12 @@
   let query = $state('')
   const found = $derived(findPlugins(plugins.list, query, (p) => ({ name: p.manifest?.name ?? p.id, author: p.manifest?.author ?? '', readme: p.readme })))
   let getting = $state(false)
+
+  function setDeveloper(box: HTMLInputElement) {
+    if (!box.checked) return updateSettings({ pluginDeveloper: false })
+    box.checked = false // until it is agreed to
+    warning = true
+  }
 
   async function look(source: Source) {
     error = ''
@@ -121,7 +129,7 @@
 <section>
   <label class="switch">
     <h3>{t('plug.dev')}</h3>
-    <input type="checkbox" role="switch" checked={settings.pluginDeveloper} onchange={(e) => updateSettings({ pluginDeveloper: e.currentTarget.checked })} />
+    <input type="checkbox" role="switch" checked={settings.pluginDeveloper} onchange={(e) => setDeveloper(e.currentTarget)} />
   </label>
   <p class="note">{t('plug.devNote')}</p>
   {#if settings.pluginDeveloper}
@@ -144,6 +152,16 @@
 {/if}
 {#if agreeing?.manifest}
   <PluginDialog kind="agree" manifest={agreeing.manifest} readme={agreeing.readme} granted={agreeing.granted} store={fromStore(agreeing)} {error} onAccept={agree} onClose={() => ((agreeing = null), (error = ''))} />
+{/if}
+{#if warning}
+  <ConfirmDialog
+    title={t('plug.devTitle')}
+    message={t('plug.devWarning')}
+    confirmLabel={t('plug.devOn')}
+    wait={10}
+    onConfirm={() => ((warning = false), updateSettings({ pluginDeveloper: true }))}
+    onCancel={() => (warning = false)}
+  />
 {/if}
 {#if removing}
   {@const p = removing}

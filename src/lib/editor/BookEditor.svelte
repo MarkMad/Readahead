@@ -1590,7 +1590,7 @@
   })
 </script>
 
-<svelte:window onkeydown={keydown} onclick={windowClick} />
+<svelte:window onkeydown={keydown} onclick={windowClick} onbeforeunload={(e) => { if (hasUnsaved) e.preventDefault() }} />
 
 <!-- A window over the app: a phone's back comes here as Esc (see App), and leaves picking, then the editor. -->
 <div class="editor" class:phone={isMobile} role="dialog" aria-modal="true" aria-label={t('editor.heading', { title: book.title })}>

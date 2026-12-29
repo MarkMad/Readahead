@@ -71,6 +71,12 @@ class Player(private val activity: MainActivity) {
   fun hide() {
     activity.runOnUiThread { PlayerService.hide(activity) }
   }
+
+  /** The page has a chapter to load, or is done with it: with the screen off it may be frozen (MainActivity.kt). */
+  @JavascriptInterface
+  fun awake(on: Boolean) {
+    activity.pageAwake(on)
+  }
 }
 
 /**

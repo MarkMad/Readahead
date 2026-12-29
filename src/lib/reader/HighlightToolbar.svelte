@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '../i18n'
   import Icon from '../ui/Icon.svelte'
+  import NoteView from '../notes/NoteView.svelte'
   import { isMobile } from '../platform/platform'
   import { HIGHLIGHT_COLORS, colorValue, type HighlightColor, type HighlightStyle } from './highlights'
   import { iconOf, plugins, type Added } from '../plugins/plugins.svelte'
@@ -123,6 +124,15 @@
     >
       <Icon name="underline" size={17} />
     </button>
+    <button
+      class:active={style === 'squiggly'}
+      aria-pressed={style === 'squiggly'}
+      title={t('hl.squiggly')}
+      aria-label={t('hl.squiggly')}
+      onclick={() => onStyle('squiggly')}
+    >
+      <Icon name="squiggly" size={17} />
+    </button>
   </div>
 
   <span class="divider"></span>
@@ -183,7 +193,7 @@
       <span><strong>{who.name}</strong>{#if who.about}{' · '}{who.about}{/if}</span>
     </button>
   {/if}
-  {#if note}<button class="written" onclick={onNote}>{note}</button>{/if}
+  {#if note}<button class="written" onclick={onNote}><NoteView text={note} /></button>{/if}
   <Signs {...words} onOpen={onSign} --room="2px" />
   {#if open}
     <div class="list" role="group" aria-label={t('plug.tab')} style="max-height: {room}px" bind:clientHeight={listHeight}>
@@ -239,7 +249,7 @@
   /* The note is no wider than the buttons above it. */
   .written {
     width: 0; min-width: 100%; max-height: 7.5em; overflow-y: auto; padding: 0.4rem 0.3rem 0.2rem; margin-top: 4px; text-align: left;
-    font-size: 0.85rem; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; background: transparent; color: var(--fg);
+    font-size: 0.85rem; line-height: 1.4; overflow-wrap: anywhere; background: transparent; color: var(--fg);
     border-radius: 0; border-top: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
   }
   /* Who the selected name is, as wide as the buttons above. */

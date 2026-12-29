@@ -1,0 +1,27 @@
+---
+// Dedicated SEO landing page + pre-configured PdfToEpub workspace for each of the 11 offline OCR languages
+// (e.g. /en/tools/pdf-to-epub/russian.html, /ru/tools/pdf-to-epub/russian.html).
+import ToolWorkspace from '../../../../components/ToolWorkspace.astro'
+import { langPaths, type Lang } from '../../../../lib/site'
+import { OCR_LANGUAGES, type OcrLanguage } from '../../../../lib/toolLanguages'
+
+export const getStaticPaths = () =>
+  langPaths().flatMap(({ params }) =>
+    OCR_LANGUAGES.map((ocrLanguage) => ({
+      params: { ...params, slug: ocrLanguage.slug },
+      props: { ocrLanguage },
+    })),
+  )
+
+const lang = Astro.params.lang as Lang
+const { ocrLanguage } = Astro.props as { ocrLanguage: OcrLanguage }
+---
+<ToolWorkspace
+  lang={lang}
+  pagePath={`tools/pdf-to-epub/${ocrLanguage.slug}`}
+  pluginId="PdfToEpub"
+  accept=".pdf,application/pdf"
+  acceptExtensions={['pdf']}
+  showTranslateAction
+  ocrLanguage={ocrLanguage}
+/>

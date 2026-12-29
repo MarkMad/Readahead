@@ -16,9 +16,11 @@
   import { coverUrl, type Book } from './library'
   import Icon from '../ui/Icon.svelte'
   import Signs from '../plugins/Signs.svelte'
+  import NoteView from '../notes/NoteView.svelte'
   import { ControlsRow, IconButton, PillSelect, SearchBox } from '../ui'
   import { exportNotes } from './exportNotes.svelte'
   import BookActions from './BookActions.svelte'
+  import { isMobile } from '../platform/platform'
   import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from '../ui/menuState.svelte'
 
   let {
@@ -73,6 +75,7 @@
   /** What the confirmation is asking about, or null when it is closed. */
   let pending = $state<{ kind: 'note'; note: NoteEntry } | { kind: 'book'; book: Book; count: number } | null>(null)
   let quoting = $state<QuoteCardData | null>(null)
+  const askDeleteAll = (g: { book: Book; notes: NoteEntry[] }) => (pending = { kind: 'book', book: g.book, count: g.notes.length })
 
   async function confirmDelete() {
     const p = pending
@@ -126,8 +129,8 @@
   <li>
     <div class="entry">
     <button class="note" onclick={() => onOpen(b, n.cfi)}>
-      <span class="quote" class:underline={n.style === 'underline'} style="--c: {colorValue(n.color)}">{n.text}</span>
-      {#if n.note}<span class="written">{n.note}</span>{/if}
+      <span class="quote" class:underline={n.style === 'underline' || n.style === 'squiggly'} class:wavy={n.style === 'squiggly'} style="--c: {colorValue(n.color)}">{n.text}</span>
+      {#if n.note}<span class="written"><NoteView text={n.note} /></span>{/if}
       <span class="meta">
         {#if showBook}<span class="where">{b.title}</span>{/if}
         {#if percent(n)}<span>{percent(n)}</span>{/if}
@@ -191,11 +194,14 @@
               </span>
             </button>
             <button class="count" aria-expanded={open} title={open ? t('notesPage.hide') : t('notesPage.show')} onclick={() => toggle(g.book.id)}>{g.notes.length}</button>
-            <IconButton icon="play" size={15} label={t('notesPage.openBook')} onclick={() => onOpen(g.book)} />
-            <IconButton icon="trash" size={16} danger label={t('notesPage.deleteBookNotes')} onclick={() => (pending = { kind: 'book', book: g.book, count: g.notes.length })} />
+            <!-- A phone has these two in the menu: beside the title they left no room for it. -->
+            {#if !isMobile}
+              <IconButton icon="play" size={15} label={t('notesPage.openBook')} onclick={() => onOpen(g.book)} />
+              <IconButton icon="trash" size={16} danger label={t('notesPage.deleteBookNotes')} onclick={() => askDeleteAll(g)} />
+            {/if}
             <span class="more"><IconButton icon="more" size={16} label={t('card.more')} onclick={(e) => toggleMenuAtButton(g.book.id, e)} /></span>
             {#if bookMenu.id === g.book.id}
-              <BookActions book={g.book} {syncOn} selectable={false} {onOpen} {onRemove} {onSync} {onMove} {onTags} {onShare} {onMarkRead} />
+              <BookActions book={g.book} {syncOn} selectable={false} {onOpen} {onRemove} {onSync} {onMove} {onTags} {onShare} {onMarkRead} onDeleteNotes={isMobile ? () => askDeleteAll(g) : undefined} />
             {/if}
           </div>
           {#if open}
@@ -264,14 +270,17 @@
   }
   .note:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); color: var(--fg); }
   /* The passage is marked the way it is in the book. */
-  .written { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; padding-left: 0.6rem; border-left: 2px solid var(--accent); }
+  .written { overflow-wrap: anywhere; line-height: 1.45; padding-left: 0.6rem; border-left: 2px solid var(--accent); }
   .quote { line-height: 1.45; padding: 0.05rem 0.25rem; border-radius: 3px; width: fit-content; max-width: 100%; }
   .quote:not(.underline) { background: color-mix(in srgb, var(--c) 32%, transparent); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   .quote.underline { text-decoration: underline; text-decoration-color: var(--c); text-decoration-thickness: 2px; text-underline-offset: 3px; padding-left: 0; }
+  .quote.wavy { text-decoration-style: wavy; text-decoration-thickness: 1.5px; }
   .meta { display: flex; flex-wrap: wrap; gap: 0.2rem 0.8rem; font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   .where { font-weight: 600; }
   .empty { margin: 3rem 1rem; text-align: center; color: var(--muted); line-height: 1.5; }
 
+  /* A long title takes two lines. */
+  :global(html.mobile) .title { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
   :global(html.mobile) .note { padding: 0.8rem; font-size: 1rem; }
   :global(html.mobile) li .del { opacity: 1; }
   :global(html.mobile) .meta { font-size: 0.85rem; }

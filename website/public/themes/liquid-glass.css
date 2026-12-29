@@ -1,0 +1,507 @@
+/* ==========================================================================
+   Readahead — Liquid Glass Theme (Custom CSS → App)
+   Paste into Settings → Advanced → Custom CSS → App
+   (while reading: settings → Theme → Custom CSS → App).
+   Controls float as clear glass capsules with bright lens rims over a soft
+   wash of colour. Follows every Readahead theme (Light, Dark, Sepia, Midnight,
+   Custom…): its colours, plus the accent, tint the wash and the glass.
+   ========================================================================== */
+
+:root {
+  --lg-blur: blur(22px) saturate(190%);
+  --lg-blur-heavy: blur(34px) saturate(200%);
+
+  /* The wash behind everything: the accent with three companion hues. Glass needs colour to bend. */
+  --lg-hue-1: light-dark(color-mix(in srgb, var(--accent) 34%, transparent), color-mix(in srgb, var(--accent) 36%, transparent));
+  --lg-hue-2: light-dark(rgb(80 156 255 / 0.36), rgb(52 104 236 / 0.34));
+  --lg-hue-3: light-dark(rgb(178 128 255 / 0.3), rgb(132 74 224 / 0.28));
+  --lg-hue-4: light-dark(rgb(255 180 92 / 0.34), rgb(18 150 158 / 0.24));
+
+  /* Clear glass for controls over the wash, and a denser one where text lies underneath. */
+  --lg-fill: light-dark(rgb(255 255 255 / 0.42), rgb(255 255 255 / 0.07));
+  --lg-fill-hover: light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.14));
+  --lg-fill-strong: light-dark(
+    color-mix(in srgb, var(--bg) 66%, rgb(255 255 255 / 0.35)),
+    color-mix(in srgb, var(--bg) 64%, rgb(120 130 160 / 0.22))
+  );
+  --lg-fill-sheet: color-mix(in srgb, var(--bg) 82%, transparent);
+  --lg-fill-active: light-dark(
+    color-mix(in srgb, var(--accent) 17%, rgb(255 255 255 / 0.66)),
+    color-mix(in srgb, var(--accent) 34%, rgb(255 255 255 / 0.08))
+  );
+
+  /* The lens rim: light caught on the top left edge and again, fainter, on the bottom right. */
+  --lg-rim:
+    inset 0 0 0 0.5px light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.12)),
+    inset 1.5px 1.5px 1px -1px light-dark(rgb(255 255 255 / 1), rgb(255 255 255 / 0.5)),
+    inset -1.5px -1.5px 1px -1px light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.26)),
+    inset 0 0 16px light-dark(rgb(255 255 255 / 0.36), rgb(255 255 255 / 0.05));
+  --lg-drop:
+    0 10px 34px light-dark(rgb(40 50 120 / 0.14), rgb(0 0 0 / 0.46)),
+    0 2px 6px light-dark(rgb(40 50 90 / 0.08), rgb(0 0 0 / 0.3)),
+    0 0 0 0.5px light-dark(rgb(30 40 80 / 0.07), rgb(0 0 0 / 0.4));
+  --lg-drop-soft:
+    0 4px 16px light-dark(rgb(40 50 120 / 0.1), rgb(0 0 0 / 0.3)),
+    0 0 0 0.5px light-dark(rgb(30 40 80 / 0.06), rgb(0 0 0 / 0.3));
+  --lg-glass: var(--lg-rim), var(--lg-drop);
+  --lg-glass-soft: var(--lg-rim), var(--lg-drop-soft);
+  --lg-sheen: linear-gradient(
+    135deg,
+    light-dark(rgb(255 255 255 / 0.42), rgb(255 255 255 / 0.1)) 0%,
+    transparent 38%,
+    transparent 68%,
+    light-dark(rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.04)) 100%
+  );
+  /* Springy, as liquid: a slight overshoot. */
+  --lg-spring: cubic-bezier(0.3, 1.45, 0.5, 1);
+
+  --muted: color-mix(in srgb, var(--fg) 64%, var(--bg)) !important;
+}
+
+/* ---- The wash ---- */
+html:not([data-theme='book']) body {
+  background-color: var(--bg) !important;
+  background-image:
+    radial-gradient(46% 52% at 8% 4%, var(--lg-hue-1), transparent 72%),
+    radial-gradient(44% 56% at 92% 10%, var(--lg-hue-2), transparent 72%),
+    radial-gradient(52% 58% at 74% 96%, var(--lg-hue-3), transparent 74%),
+    radial-gradient(46% 50% at 14% 90%, var(--lg-hue-4), transparent 74%),
+    radial-gradient(30% 34% at 48% 40%, light-dark(rgb(255 255 255 / 0.5), rgb(120 140 255 / 0.08)), transparent 75%) !important;
+  background-attachment: fixed !important;
+}
+
+/* ---- Title bar: no strip, only capsules floating ---- */
+.shell,
+.shell.overlay,
+.shell.overlay.reveal {
+  background: transparent !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+.shell .divider {
+  border-color: transparent !important;
+}
+.shell .titlebar .leading:not(:empty),
+.shell .titlebar .actions:not(:empty),
+.shell .titlebar .title:not(:empty),
+.shell .titlebar > button.ghost {
+  border-radius: 999px !important;
+  background: var(--lg-fill-strong) !important;
+  background-image: var(--lg-sheen) !important;
+  backdrop-filter: var(--lg-blur) !important;
+  -webkit-backdrop-filter: var(--lg-blur) !important;
+  box-shadow: var(--lg-glass-soft) !important;
+}
+.shell .titlebar .leading:not(:empty),
+.shell .titlebar .actions:not(:empty) {
+  padding-inline: 4px !important;
+  margin-block: 4px !important;
+}
+.shell .titlebar .title:not(:empty) {
+  flex: 0 1 auto !important;
+  padding: 4px 16px !important;
+  margin-inline: auto !important;
+}
+
+/* ---- Tabs ---- */
+.tabs > .strip > .tab {
+  border-radius: 999px !important;
+  border: 0 !important;
+  background: var(--lg-fill) !important;
+  box-shadow: var(--lg-glass-soft) !important;
+  backdrop-filter: var(--lg-blur) !important;
+  -webkit-backdrop-filter: var(--lg-blur) !important;
+  transition: background 200ms ease, transform 260ms var(--lg-spring) !important;
+}
+.tabs > .strip > .tab:hover,
+.tabs > .strip > .tab.shown {
+  background: var(--lg-fill-hover) !important;
+}
+.tabs > .strip > .tab.active {
+  background: var(--lg-fill-active) !important;
+}
+.ghost-tab {
+  border-radius: 999px !important;
+  background: var(--lg-fill-strong) !important;
+  border: 0 !important;
+  backdrop-filter: var(--lg-blur) !important;
+  -webkit-backdrop-filter: var(--lg-blur) !important;
+  box-shadow: var(--lg-glass) !important;
+}
+
+/* ---- Reader bottom bar: a floating capsule ----
+   Its glass is a layer of its own: a blur on the bar itself would stop the settings sheet, which opens from inside
+   it, from blurring the page behind. */
+.controls[role='toolbar'] {
+  margin: 0 12px 10px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.controls[role='toolbar']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: var(--lg-fill-strong);
+  background-image: var(--lg-sheen);
+  backdrop-filter: var(--lg-blur-heavy);
+  -webkit-backdrop-filter: var(--lg-blur-heavy);
+  box-shadow: var(--lg-glass);
+}
+html.mobile .controls[role='toolbar'] {
+  border-radius: 28px !important;
+  margin-inline: 8px !important;
+}
+.controls[role='toolbar'].slim::before {
+  content: none;
+}
+.controls[role='toolbar'].slim .nums {
+  border-radius: 999px !important;
+  background: var(--lg-fill-strong) !important;
+  backdrop-filter: var(--lg-blur) !important;
+  -webkit-backdrop-filter: var(--lg-blur) !important;
+  box-shadow: var(--lg-glass-soft) !important;
+}
+
+/* ---- Side panels & the reader's settings: floating sheets of glass ---- */
+aside.panel,
+aside[aria-label]:not(.panel),
+.panel:not(.page),
+.note[role='region'] {
+  border: 0 !important;
+  border-radius: 26px !important;
+  background: var(--lg-fill-sheet) !important;
+  background-image: var(--lg-sheen) !important;
+  backdrop-filter: var(--lg-blur-heavy) !important;
+  -webkit-backdrop-filter: var(--lg-blur-heavy) !important;
+  box-shadow: var(--lg-glass) !important;
+}
+html:not(.mobile) aside.panel {
+  margin: 8px !important;
+}
+html.mobile .panel:not(.page) {
+  border-radius: 30px 30px 0 0 !important;
+}
+.panel:not(.page) .tabbar,
+aside.panel .tabbar {
+  background: transparent !important;
+}
+/* Inside a sheet of glass, sections are only a faint pane, never glass on glass. */
+.panel:not(.page) .body section {
+  border: 0 !important;
+  border-radius: 18px !important;
+  background: light-dark(rgb(255 255 255 / 0.36), rgb(255 255 255 / 0.05)) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+/* ---- Settings page: a glass sidebar and glass cards over the wash ---- */
+.panel.page .tabbar {
+  background: transparent !important;
+}
+html:not(.mobile) .panel.page .tabs {
+  border-radius: 24px !important;
+  padding: 8px !important;
+  background: var(--lg-fill) !important;
+  background-image: var(--lg-sheen) !important;
+  backdrop-filter: var(--lg-blur) !important;
+  -webkit-backdrop-filter: var(--lg-blur) !important;
+  box-shadow: var(--lg-glass-soft) !important;
+}
+.panel.page .tabs button {
+  border: 0 !important;
+  border-radius: 999px !important;
+  transition: background 200ms ease, transform 260ms var(--lg-spring) !important;
+}
+.panel.page .tabs button.active {
+  background: var(--lg-fill-active) !important;
+  box-shadow: var(--lg-glass-soft) !important;
+}
+.panel.page .body section {
+  border: 0 !important;
+  border-radius: 24px !important;
+  background: var(--lg-fill) !important;
+  background-image: var(--lg-sheen) !important;
+  backdrop-filter: var(--lg-blur) !important;
+  -webkit-backdrop-filter: var(--lg-blur) !important;
+  box-shadow: var(--lg-glass-soft) !important;
+}
+
+/* ---- Dialogs, the command palette & bottom sheets ---- */
+.backdrop,
+.scrim {
+  background: light-dark(rgb(30 40 80 / 0.18), rgb(0 0 0 / 0.46)) !important;
+  backdrop-filter: blur(6px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(6px) saturate(140%) !important;
+}
+.dialog[role='dialog'],
+.card[role='dialog'],
+.palette[role='dialog'],
+.sheet[role='dialog'] {
+  border: 0 !important;
+  border-radius: 30px !important;
+  background: var(--lg-fill-strong) !important;
+  background-image: var(--lg-sheen) !important;
+  backdrop-filter: var(--lg-blur-heavy) !important;
+  -webkit-backdrop-filter: var(--lg-blur-heavy) !important;
+  box-shadow: var(--lg-glass) !important;
+}
+html.mobile .dialog[role='dialog']:not(.compact) {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+html.mobile .dialog[role='dialog'].compact,
+html.mobile .sheet[role='dialog'] {
+  border-radius: 34px 34px 0 0 !important;
+}
+.sheet .handle {
+  width: 40px !important;
+  height: 5px !important;
+  border-radius: 999px !important;
+  background: color-mix(in srgb, var(--fg) 28%, transparent) !important;
+}
+
+/* ---- Menus, dropdowns & search results ---- */
+.popover[role='menu'],
+.select .list[role='listbox'],
+.search > .list {
+  border: 0 !important;
+  border-radius: 22px !important;
+  padding: 6px !important;
+  background: var(--lg-fill-strong) !important;
+  background-image: var(--lg-sheen) !important;
+  backdrop-filter: var(--lg-blur-heavy) !important;
+  -webkit-backdrop-filter: var(--lg-blur-heavy) !important;
+  box-shadow: var(--lg-glass) !important;
+}
+.popover[role='menu'] button,
+.select .list[role='listbox'] button,
+.palette .list button {
+  border-radius: 16px !important;
+  transition: background 160ms ease, color 160ms ease !important;
+}
+.select .list[role='listbox'] .group {
+  background: transparent !important;
+}
+@media (hover: hover) {
+  .popover[role='menu'] button:hover,
+  .select .list[role='listbox'] button:hover {
+    background: var(--lg-fill-hover) !important;
+    box-shadow: var(--lg-rim) !important;
+  }
+}
+
+/* ---- Floating toolbars: highlight bubble, read-aloud pill, selection bar, toasts ---- */
+.toolbar[role='toolbar'],
+.aloud .pill,
+.bar[role='toolbar'],
+.toast[role='status'],
+.notice[role='status'] {
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: var(--lg-fill-strong) !important;
+  background-image: var(--lg-sheen) !important;
+  backdrop-filter: var(--lg-blur-heavy) !important;
+  -webkit-backdrop-filter: var(--lg-blur-heavy) !important;
+  box-shadow: var(--lg-glass) !important;
+}
+.toolbar[role='toolbar'] {
+  border-radius: 28px !important;
+  padding: 6px !important;
+}
+@media (max-width: 640px) {
+  .bar[role='toolbar'] {
+    border-radius: 26px !important;
+  }
+}
+.toolbar[role='toolbar'] .tool {
+  background: var(--lg-fill) !important;
+  box-shadow: var(--lg-rim) !important;
+}
+.toolbar[role='toolbar'] .tool:hover {
+  background: var(--lg-fill-hover) !important;
+}
+.toolbar[role='toolbar'] .color {
+  box-shadow: inset 0 2px 3px rgb(255 255 255 / 0.65), inset 0 -2px 3px rgb(0 0 0 / 0.14), 0 3px 8px rgb(0 0 0 / 0.2) !important;
+}
+
+/* ---- Library: the continue card, folders, books ---- */
+.chip,
+.folder,
+.tile .box {
+  border: 0 !important;
+  border-radius: 26px !important;
+  background: var(--lg-fill) !important;
+  background-image: var(--lg-sheen) !important;
+  backdrop-filter: var(--lg-blur) !important;
+  -webkit-backdrop-filter: var(--lg-blur) !important;
+  box-shadow: var(--lg-glass-soft) !important;
+  transition: background 200ms ease, box-shadow 200ms ease, transform 300ms var(--lg-spring) !important;
+}
+.folder {
+  border-radius: 999px !important;
+}
+.tile .box {
+  border-radius: 20px !important;
+}
+@media (hover: hover) {
+  .chip:has(button.open):hover,
+  .folder:hover {
+    background: var(--lg-fill-hover) !important;
+    box-shadow: var(--lg-glass) !important;
+    transform: translateY(-2px);
+  }
+}
+.chip .play,
+.chip .act {
+  border: 0 !important;
+  background: var(--lg-fill-active) !important;
+  box-shadow: var(--lg-glass-soft) !important;
+}
+article.card .cover {
+  border-radius: 18px !important;
+  box-shadow:
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.35),
+    inset 1px 1px 1px rgb(255 255 255 / 0.55),
+    0 8px 22px light-dark(rgb(40 50 120 / 0.2), rgb(0 0 0 / 0.5)) !important;
+  transition: transform 340ms var(--lg-spring), box-shadow 240ms ease !important;
+}
+@media (hover: hover) {
+  article.card .cover:hover {
+    transform: translateY(-5px) scale(1.03) !important;
+    box-shadow:
+      inset 0 0 0 0.5px rgb(255 255 255 / 0.45),
+      inset 1px 1px 1px rgb(255 255 255 / 0.7),
+      0 18px 40px light-dark(rgb(40 50 120 / 0.26), rgb(0 0 0 / 0.6)) !important;
+  }
+}
+article.card.list,
+.tiles.list .tile {
+  border: 0 !important;
+  border-radius: 22px !important;
+  transition: background 200ms ease, box-shadow 200ms ease !important;
+}
+article.card.list:hover,
+.tiles.list .tile:hover {
+  background: var(--lg-fill) !important;
+  box-shadow: var(--lg-glass-soft) !important;
+}
+
+/* ---- Search, tags & buttons ---- */
+label.search,
+.search .field {
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: var(--lg-fill) !important;
+  background-image: var(--lg-sheen) !important;
+  box-shadow: var(--lg-glass-soft) !important;
+  backdrop-filter: var(--lg-blur) !important;
+  -webkit-backdrop-filter: var(--lg-blur) !important;
+}
+label.search:focus-within,
+.search .field:focus-within {
+  background: var(--lg-fill-hover) !important;
+  box-shadow: var(--lg-glass-soft), 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent) !important;
+}
+.tags[role='group'] button {
+  border: 0 !important;
+  background: var(--lg-fill) !important;
+  box-shadow: var(--lg-glass-soft) !important;
+  backdrop-filter: var(--lg-blur) !important;
+  -webkit-backdrop-filter: var(--lg-blur) !important;
+}
+.tags[role='group'] button.on {
+  background: var(--accent) !important;
+  color: #fff !important;
+}
+button.ghost {
+  border-radius: 999px !important;
+  transition: background 180ms ease, box-shadow 180ms ease, transform 280ms var(--lg-spring) !important;
+}
+button.ghost:hover:not(:disabled) {
+  background: var(--lg-fill-hover) !important;
+  box-shadow: var(--lg-glass-soft) !important;
+}
+button.ghost:active:not(:disabled) {
+  transform: scale(0.9);
+}
+.add-outline {
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: var(--lg-fill-active) !important;
+  box-shadow: var(--lg-glass-soft) !important;
+}
+.add-outline:hover {
+  background: var(--accent) !important;
+}
+.dialog .action,
+.aloud .pill button.main {
+  border-radius: 999px !important;
+  color: #fff !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 82%, #fff), var(--accent)) !important;
+  box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.55), 0 6px 18px color-mix(in srgb, var(--accent) 42%, transparent) !important;
+}
+.fn-pill,
+.ghost.nav.open {
+  border: 0 !important;
+  background: var(--lg-fill-active) !important;
+  box-shadow: var(--lg-glass-soft) !important;
+}
+.dialog .cancel,
+.dialog .filled,
+.css textarea,
+.panel .address,
+.panel .pick select {
+  border: 0 !important;
+  border-radius: 16px !important;
+  background: var(--lg-fill) !important;
+  box-shadow: var(--lg-glass-soft) !important;
+}
+.dialog .cancel {
+  border-radius: 999px !important;
+}
+
+/* ---- Switches: a clear bead in a glass groove ---- */
+input[type='checkbox'][role='switch'] {
+  background: color-mix(in srgb, var(--fg) 17%, transparent) !important;
+  box-shadow: inset 0 1px 4px rgb(0 0 0 / 0.2), 0 1px 0 light-dark(rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.14)) !important;
+}
+input[type='checkbox'][role='switch']::before {
+  background: linear-gradient(180deg, #fff, #eef1f8) !important;
+  box-shadow: 0 2px 7px rgb(0 0 0 / 0.3), inset 0 1px 0 #fff !important;
+}
+input[type='checkbox'][role='switch']:checked {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 80%, #fff), var(--accent)) !important;
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.22), 0 0 12px color-mix(in srgb, var(--accent) 45%, transparent) !important;
+}
+
+/* ---- Scrollbars ---- */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background: color-mix(in srgb, var(--fg) 20%, transparent);
+  background-clip: content-box;
+}
+
+/* Less transparency, when the system asks for it. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --lg-blur: none;
+    --lg-blur-heavy: none;
+    --lg-fill: color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --lg-fill-strong: var(--bg);
+    --lg-fill-sheet: var(--bg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { --lg-spring: ease; }
+}

@@ -36,11 +36,17 @@ const getAlphabet = el => {
     return x ? x : el.parentElement ? getAlphabet(el.parentElement) : null
 }
 
-const getSegmenter = (lang = 'en', granularity = 'word') => {
+// Readahead patch: a line break in the book's file is only a space on the page, but the segmenter ends a sentence at each.
+// As many characters as before, for the places in the text to stay right. In <pre> an empty line still ends one.
+const LINE_BREAK = /[\r\n\u0085\u2028\u2029]/g
+const LONE_LINE_BREAK = /(?<!\n[ \t\r]*)\r?\n(?![ \t\r]*\n)/g
+const joinLines = (str, pre) => str.replace(pre ? LONE_LINE_BREAK : LINE_BREAK, x => ' '.repeat(x.length))
+
+export const getSegmenter = (lang = 'en', granularity = 'word', pre = false) => {
     const segmenter = new Intl.Segmenter(lang || 'en', { granularity })
     const granularityIsWord = granularity === 'word'
     return function* (strs, makeRange) {
-        const str = strs.join('')
+        const str = joinLines(strs.join(''), pre)
         let name = 0
         let strIndex = -1
         let sum = 0
@@ -120,7 +126,9 @@ const getFragmentWithMarks = (range, textWalker, granularity, fallbackLang) => {
     const lang = getLang(range.commonAncestorContainer) || fallbackLang || 'en'
     const alphabet = getAlphabet(range.commonAncestorContainer)
 
-    const segmenter = getSegmenter(lang, granularity)
+    const start = range.startContainer
+    const pre = !!(start.nodeType === 1 ? start : start.parentElement)?.closest('pre')
+    const segmenter = getSegmenter(lang, granularity, pre)
     const fragment = range.cloneContents()
 
     // we need ranges on both the original document (for highlighting)

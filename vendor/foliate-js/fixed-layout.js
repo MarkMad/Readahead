@@ -1,3 +1,5 @@
+import { PageCurl, goesOn, tiltAt, turnedBy, TAP_TILT } from './page-curl.js'
+
 const parseViewport = str => str
     ?.split(/[,;\s]/) // NOTE: technically, only the comma is valid
     ?.filter(x => x)
@@ -57,7 +59,10 @@ export class FixedLayout extends HTMLElement {
     #observer = new ResizeObserver(entries => {
         this.#viewWidth = entries.at(-1).contentRect.width
         if (this.#scroll) this.#layoutScroll(true)
-        else this.#render()
+        else {
+            this.#render()
+            if (this.#grid && this.hasAttribute('grid')) this.#arrange() // as many beside each other as suits it now
+        }
     })
     #spreads
     #index = -1
@@ -70,9 +75,10 @@ export class FixedLayout extends HTMLElement {
     #side
     #zoom
     #turn = 0
+    #dropped = new WeakMap() // of a frame still loading: what to call if it is taken away
     #scroll = false
     // Readahead patch: how the pages are arranged (see setLayout). `across`: the pages in a row when scrolling, or on
-    // the screen when turning (more than two make a grid of two rows). `cover`: with more than one, the first page is
+    // the screen when turning (more than two make a grid, see #gridColumns). `cover`: with more than one, the first page is
     // alone. `gap`, `rowGap`: px between pages and between rows. `sides`: percent of the width left at each side.
     // `crop`: which part of each page is shown (src/lib/formats/pdfCrop.ts, PageCrop), or null for all of it.
     #options = { across: 1, cover: true, gap: 0, rowGap: GAP, sides: 0, crop: null }
@@ -173,7 +179,10 @@ export class FixedLayout extends HTMLElement {
         ;(into ?? this.#root).append(element)
         if (!src) return { blank: true, element, iframe }
         return new Promise(resolve => {
+            // A frame taken away before it has loaded never does: whoever waits for it goes on without it (see #showSpread).
+            this.#dropped.set(element, () => resolve({ blank: true, element, iframe }))
             iframe.addEventListener('load', () => {
+                this.#dropped.delete(element)
                 const doc = iframe.contentDocument
                 this.dispatchEvent(new CustomEvent('load', { detail: { doc, index } }))
                 this.#listenSwipe(doc)
@@ -207,7 +216,10 @@ export class FixedLayout extends HTMLElement {
         const { across, gap, rowGap } = this.#options
         const grid = !this.#scroll && !!this.#grid
         this.toggleAttribute('grid', grid)
-        const columns = this.#scroll ? across : grid ? across / 2 : 0
+        const columns = this.#scroll ? across : grid ? this.#gridColumns() : 0
+        // The pages are there in the order they are read, which in some books goes from the right.
+        if (grid) this.#grid.forEach(({ element }, i) =>
+            element.style.order = this.rtl ? i - i % columns + columns - 1 - i % columns : i)
         this.style.gridTemplateColumns = columns ? `repeat(${columns}, max-content)` : ''
         this.style.columnGap = `${gap}px`
         this.style.rowGap = grid ? `${rowGap}px` : '0px'
@@ -223,7 +235,7 @@ export class FixedLayout extends HTMLElement {
     }
     /** The page in its box. Cropped, it keeps its size and is moved, so that all that is measured on it stays right. */
     #place({ iframe, pageWidth, pageHeight, area, onZoom }, scale) {
-        if (onZoom) onZoom({ doc: iframe.contentDocument, scale, area, areas: this.#options.crop?.of })
+        if (onZoom) onZoom({ doc: iframe.contentDocument, scale, area, areas: this.#options.crop?.of, ahead: this.#gridAhead() })
         const k = onZoom ? scale : 1
         Object.assign(iframe.style, {
             width: `${pageWidth * k}px`,
@@ -248,16 +260,43 @@ export class FixedLayout extends HTMLElement {
             marginBlock: 'auto',
         })
     }
+    /** The biggest page of a grid. */
+    #gridPage() {
+        const usual = this.#usual
+        return {
+            widest: usual?.width ?? Math.max(1, ...this.#grid.map(frame => frame.width || 0)),
+            tallest: usual?.height ?? Math.max(1, ...this.#grid.map(frame => frame.height || 0)),
+        }
+    }
+    #gridFit(columns, { widest, tallest }) {
+        const rows = this.#grid.length / columns
+        const room = this.#room(columns, rows)
+        return Math.min(room.width / (columns * widest), room.height / (rows * tallest))
+    }
+    /** How many pages to put beside each other for them to be as big as they can: two rows in a wide window, more in a tall one. */
+    #gridColumns() {
+        const count = this.#grid.length
+        const page = this.#gridPage()
+        let best = count / 2
+        for (let columns = 1; columns <= count; columns++)
+            if (count % columns === 0 && this.#gridFit(columns, page) > this.#gridFit(best, page) * 1.01) best = columns
+        return best
+    }
+    /** With a grid on screen: the pages of the next one, and of the one before, to be drawn before they are turned to. */
+    #gridAhead() {
+        if (!this.#grid) return null
+        return [1, -1].flatMap(by => this.#spreads[this.#index + by]?.pages ?? []).filter(unit => !unit.blank).map(unit => unit.index)
+    }
     #renderGrid() {
         const frames = this.#grid
-        const columns = frames.length / 2
-        const usual = this.#usual
-        const widest = usual?.width ?? Math.max(1, ...frames.map(frame => frame.width || 0))
-        const tallest = usual?.height ?? Math.max(1, ...frames.map(frame => frame.height || 0))
-        const room = this.#room(columns, 2)
-        this.#fit = Math.min(room.width / (columns * widest), room.height / (2 * tallest)) || 1
+        const page = this.#gridPage()
+        const { widest, tallest } = page
+        const columns = this.#gridColumns()
+        const room = this.#room(columns, frames.length / columns)
+        this.#fit = this.#gridFit(columns, page) || 1
         const scale = typeof this.#zoom === 'number' && !isNaN(this.#zoom) ? this.#zoom
-            : this.#zoom === 'fit-width' ? room.width / (columns * widest) : this.#fit
+            // Two rows as wide as the window may go on below it; more than two are there to be seen all at once.
+            : this.#zoom === 'fit-width' && frames.length / columns <= 2 ? room.width / (columns * widest) : this.#fit
         this.#shown = scale
         for (const frame of frames) this.#sizeFrame(frame, scale * this.#shrunk(frame, true), widest, tallest)
     }
@@ -323,7 +362,8 @@ export class FixedLayout extends HTMLElement {
             transform(right)
         }
     }
-    // Readahead patch: a page turn is a slide, or a cross-fade (`animation="fade"`), while `animated` is set.
+    // Readahead patch: a page turn is a slide, a cross-fade (`animation="fade"`) or a curl (`animation="curl"`), while
+    // `animated` is set.
     get #turnMs() {
         return this.hasAttribute('animated') && !document.hidden
             ? Number(this.getAttribute('animation-duration')) || 300 : 0
@@ -352,13 +392,80 @@ export class FixedLayout extends HTMLElement {
     }
     /** End a turn's animation at once. */
     #settle() {
+        this.#curl?.end()
+        this.#curl = null
         for (const element of [...this.#root.children]) {
             for (const run of element.getAnimations()) run.cancel()
             if (element.dataset.gone !== undefined) this.#putAway(element)
         }
         this.style.overflow = ''
     }
+    // Readahead patch: the curl (see page-curl.js). Set by the reader: the colour of the paper.
+    paperOf = null
+    #curl = null
+    get #curls() {
+        return this.getAttribute('animation') === 'curl' && this.#turnMs > 0
+    }
+    /** Curl the pages `top` over the pages `under`; `blank` says which of them are not there yet. */
+    #makeCurl({ top, under, forward, tilt, blank }) {
+        const host = this.getRootNode().host.parentElement
+        const outer = host.getBoundingClientRect()
+        const places = new Map([...top, ...under].map(element => {
+            const { left, top: up, width, height } = element.getBoundingClientRect()
+            return [element, { x: left - outer.left, y: up - outer.top, w: width, h: height }]
+        }))
+        // The paper is where the pages are: a spread, and a single page after it, both have their room in it.
+        const boxes = [...places.values()].filter(({ w }) => w)
+        const x = Math.min(...boxes.map(box => box.x))
+        const y = Math.min(...boxes.map(box => box.y))
+        const w = Math.max(...boxes.map(box => box.x + box.w)) - x
+        const h = Math.max(...boxes.map(box => box.y + box.h)) - y
+        const cut = (elements, path) => {
+            for (const element of elements) {
+                const place = places.get(element)
+                element.style.clipPath = path(place.x, place.y)
+            }
+        }
+        for (const element of top) element.style.zIndex = '2'
+        const curl = new PageCurl({
+            host, tilt, blank,
+            leaf: { x, y, w, h },
+            flip: this.rtl,
+            spine: Math.max(top.length, under.length) > 1,
+            paper: this.paperOf?.() ?? '#fff',
+            clip: paths => {
+                cut(top, paths.top)
+                cut(under, paths.under)
+            },
+            end: () => {
+                for (const element of places.keys()) element.style.clipPath = element.style.zIndex = ''
+            },
+        }, forward ? 0 : 1)
+        host.append(curl.canvas)
+        return curl
+    }
+    #curlOver(leaving, entering, fromRight, ms) {
+        const forward = fromRight !== this.rtl
+        const swiped = this.#swiped
+        this.#swiped = null
+        const { t = forward ? 0 : 1, tilt = TAP_TILT } = swiped ?? {}
+        swiped?.end()
+        this.style.overflow = 'hidden'
+        for (const element of entering) element.style.transform = ''
+        const curl = this.#curl = this.#makeCurl({
+            top: forward ? leaving : entering, under: forward ? entering : leaving, forward, tilt,
+        })
+        curl.set(t)
+        const part = forward ? 1 - t : t
+        curl.to(forward ? 1 : 0, ms * 1.6 * (swiped ? Math.max(0.3, part) * 0.8 : 1), !!swiped).then(() => curl.end())
+        curl.over.then(() => {
+            if (this.#curl === curl) this.#curl = null
+            for (const element of leaving) if (element.dataset.gone !== undefined) this.#putAway(element)
+            if (!this.#root.querySelector('[data-gone]')) this.style.overflow = ''
+        })
+    }
     #animate(leaving, entering, fromRight, ms) {
+        if (this.#curls) return this.#curlOver(leaving, entering, fromRight, ms)
         const fade = this.getAttribute('animation') === 'fade'
         const x = fromRight ? this.clientWidth : -this.clientWidth
         const slide = (from, to) => [{ transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }]
@@ -392,6 +499,7 @@ export class FixedLayout extends HTMLElement {
     // Readahead patch: turning by swiping, the pages following the finger. Not while scrolling, zoomed in (the finger
     // moves the page then) or choosing text.
     #swipe = null
+    #swiped = null // the curl under a finger, until the turn that follows takes over from it
     #dragged = 0 // how far the pages were swiped, for the turn that follows to carry on from
     #listenSwipe(target) {
         target.addEventListener('touchstart', event => this.#swipeStart(event), { passive: true })
@@ -404,8 +512,16 @@ export class FixedLayout extends HTMLElement {
         this.#swipe = null
         if (this.#scroll || this.scrollWidth > this.clientWidth + 2 || (globalThis.visualViewport?.scale ?? 1) > 1
             || event.target.ownerDocument?.getSelection()?.isCollapsed === false) return
-        const { screenX: x, screenY: y } = event.touches[0]
-        this.#swipe = { x, y, start: event.timeStamp, last: event.timeStamp, dx: 0, speed: 0, on: false }
+        const { screenX: x, screenY: y, clientX, clientY } = event.touches[0]
+        const frame = event.target.ownerDocument?.defaultView?.frameElement
+        const inFrame = frame && frame.ownerDocument === this.ownerDocument ? frame : null
+        const at = inFrame?.getBoundingClientRect() ?? { left: 0, top: 0, width: 1, height: 1 }
+        // A frame may be drawn at another scale than its page is laid out in.
+        const scale = inFrame ? at.width / (inFrame.clientWidth || at.width) : 1
+        const box = this.getBoundingClientRect()
+        const from = at.left + clientX * scale - box.left
+        const tilt = tiltAt((at.top + clientY * scale - box.top) / box.height)
+        this.#swipe = { x, y, from, tilt, start: event.timeStamp, last: event.timeStamp, dx: 0, speed: 0, on: false }
     }
     #swipeMove(event) {
         const swipe = this.#swipe
@@ -423,23 +539,68 @@ export class FixedLayout extends HTMLElement {
             swipe.on = true
             this.#settle()
             this.style.overflow = 'hidden'
+            if (this.#curls) this.#swipeCurl(swipe, dx < 0)
         }
         event.preventDefault()
         swipe.speed = (dx - swipe.dx) / Math.max(1, event.timeStamp - swipe.last)
         swipe.dx = dx
         swipe.last = event.timeStamp
+        if (swipe.curls) {
+            const part = this.#swipedPart(swipe)
+            this.#swiped?.follow(swipe.forward ? part : 1 - part)
+            return
+        }
         for (const element of this.#root.children) element.style.transform = `translateX(${dx}px)`
+    }
+    /** What is on the right (or the left) of the pages on show: whether there is any, and if it is their other half. */
+    #beside(toRight) {
+        const forward = toRight !== this.rtl
+        const other = toRight ? this.#right : this.#left
+        const half = this.#portrait && !this.#center && !other?.blank && other?.element?.style.display === 'none'
+        return { forward, there: half || (forward ? this.#index < this.#spreads.length - 1 : this.#index > 0) }
+    }
+    /** A finger takes the page: it curls, over or under blank paper until the next one is there. */
+    #swipeCurl(swipe, toRight) {
+        const { forward, there } = this.#beside(toRight)
+        Object.assign(swipe, { curls: true, forward, toRight })
+        this.#swiped?.end()
+        this.#swiped = null
+        const shown = [...this.#root.children].filter(element => element.getBoundingClientRect().width)
+        if (!there || !shown.length) return
+        this.#swiped = this.#makeCurl({
+            top: forward ? shown : [], under: forward ? [] : shown,
+            forward, tilt: swipe.tilt, blank: forward ? 'under' : 'top',
+        })
+        this.#swiped.tilt = swipe.tilt
+    }
+    #swipedPart({ from, dx, toRight }) {
+        return turnedBy({ from, dx, width: this.clientWidth, toRight })
+    }
+    #swipeCurlEnd(swipe, cancelled) {
+        const curl = this.#swiped
+        const { forward, toRight, speed } = swipe
+        if (!curl) return void (this.style.overflow = '')
+        const part = this.#swipedPart(swipe)
+        const back = () => curl.to(forward ? 0 : 1, 200, true).then(() => {
+            curl.end()
+            if (this.#swiped === curl) this.#swiped = null
+            if (!this.#root.querySelector('[data-gone]')) this.style.overflow = ''
+        })
+        if (cancelled || !goesOn(part, toRight ? -speed : speed)) return back()
+        curl.set(forward ? part : 1 - part)
+        // The turn takes it over once the page is drawn; if there was none, the page falls back.
+        Promise.resolve(forward ? this.next() : this.prev()).finally(() => {
+            if (this.#swiped === curl) back()
+        })
     }
     #swipeEnd(cancelled) {
         const swipe = this.#swipe
         this.#swipe = null
         if (!swipe?.on) return
+        if (swipe.curls) return this.#swipeCurlEnd(swipe, cancelled)
         const { dx, speed } = swipe
         const toRight = dx < 0 // the finger went left: what is on the right comes on
-        const forward = toRight !== this.rtl
-        const other = toRight ? this.#right : this.#left
-        const half = this.#portrait && !this.#center && !other?.blank && other?.element?.style.display === 'none'
-        const there = half || (forward ? this.#index < this.#spreads.length - 1 : this.#index > 0)
+        const { forward, there } = this.#beside(toRight)
         const far = Math.abs(dx) > this.clientWidth * 0.2 || Math.abs(speed) > 0.3 && Math.sign(speed) === Math.sign(dx)
         if (cancelled || !there || !far) {
             for (const element of this.#root.children) {
@@ -469,7 +630,10 @@ export class FixedLayout extends HTMLElement {
         const turn = ++this.#turn
         this.#settle()
         for (const element of [...this.#root.children])
-            if ('next' in element.dataset) element.remove() // from a turn that never finished
+            if ('next' in element.dataset) { // from a turn that never finished
+                element.remove()
+                this.#dropped.get(element)?.()
+            }
         const old = [...this.#root.children]
         for (const element of old) element.dataset.leaving = ''
         const wasGrid = !!this.#grid
@@ -478,8 +642,7 @@ export class FixedLayout extends HTMLElement {
         this.#center = null
         this.#grid = null
         if (grid) {
-            const frames = []
-            for (const page of grid) frames.push(await this.#createFrame(page))
+            const frames = await Promise.all(grid.map(page => this.#createFrame(page)))
             if (turn !== this.#turn) return false
             this.#grid = frames
             this.#side = 'grid'
@@ -487,13 +650,19 @@ export class FixedLayout extends HTMLElement {
             if (!wasGrid) this.#refit()
             this.#render()
         } else if (center) {
-            this.#center = await this.#createFrame(center)
+            const frame = await this.#createFrame(center)
+            if (turn !== this.#turn) return false
+            this.#center = frame
             this.#side = 'center'
             if (wasGrid) this.#refit()
             this.#render()
         } else {
-            this.#left = await this.#createFrame(left)
-            this.#right = await this.#createFrame(right)
+            const first = await this.#createFrame(left)
+            if (turn !== this.#turn) return false
+            const second = await this.#createFrame(right)
+            if (turn !== this.#turn) return false
+            this.#left = first
+            this.#right = second
             this.#side = this.#left.blank ? 'right'
                 : this.#right.blank ? 'left' : side
             // The page's other area is drawn once this one is there.
@@ -580,14 +749,11 @@ export class FixedLayout extends HTMLElement {
         else if (rendition?.spread === 'none')
             this.#spreads = units.map(unit => ({ center: unit }))
         else if (across > 2) {
-            // Readahead patch: a screen of two rows. `pages` is in reading order, `grid` as they sit, row by row.
-            const columns = across / 2
+            // Readahead patch: a screen of a few rows. `pages` are its pages, `grid` its places, both in reading order.
             this.#spreads = cover && units.length ? [{ center: units[0] }] : []
             for (let i = this.#spreads.length; i < units.length; i += across) {
                 const pages = units.slice(i, i + across)
-                const cells = Array.from({ length: across }, (_, j) => pages[j] ?? null)
-                const rows = [cells.slice(0, columns), cells.slice(columns)]
-                this.#spreads.push({ pages, grid: rows.flatMap(row => rtl ? row.reverse() : row) })
+                this.#spreads.push({ pages, grid: Array.from({ length: across }, (_, j) => pages[j] ?? null) })
             }
         }
         else this.#spreads = units.reduce((arr, section, i) => {
@@ -1075,15 +1241,17 @@ export class FixedLayout extends HTMLElement {
         this.#index = index
         const spread = this.#spreads[index]
         if (spread.grid) {
-            const grid = []
-            for (const unit of spread.grid) grid.push(await this.#load(unit))
+            const grid = await Promise.all(spread.grid.map(unit => this.#load(unit)))
+            if (index !== this.#index) return // turned on meanwhile
             if (!await this.#showSpread({ grid, fromRight })) return
         } else if (spread.center) {
             const center = await this.#load(spread.center)
+            if (index !== this.#index) return
             if (!await this.#showSpread({ center, fromRight })) return
         } else {
             const left = await this.#load(spread.left)
             const right = await this.#load(spread.right)
+            if (index !== this.#index) return
             if (!await this.#showSpread({ left, right, side, fromRight, turns: spread.turns })) return
         }
         this.#reportLocation(reason)

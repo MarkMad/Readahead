@@ -121,6 +121,26 @@ CREATE TABLE IF NOT EXISTS plugin_devices (
     updated_at INTEGER NOT NULL,
     PRIMARY KEY (plugin, device)
 );
+-- Reading statistics, a row for each sitting (stats.rs). `private`: of a book that was removed and did not sync, so this
+-- does not either. Deleted ones stay, marked and emptied, for syncing.
+CREATE TABLE IF NOT EXISTS reading_sessions (
+    id         TEXT PRIMARY KEY,
+    book_id    TEXT NOT NULL,
+    title      TEXT NOT NULL DEFAULT '',
+    author     TEXT NOT NULL DEFAULT '',
+    mode       TEXT NOT NULL DEFAULT 'read',
+    started_at INTEGER NOT NULL,
+    ended_at   INTEGER NOT NULL,
+    seconds    INTEGER NOT NULL,
+    words      INTEGER NOT NULL DEFAULT 0,
+    pages      INTEGER NOT NULL DEFAULT 0,
+    from_at    REAL NOT NULL DEFAULT 0,
+    to_at      REAL NOT NULL DEFAULT 0,
+    utc_offset INTEGER NOT NULL DEFAULT 0,
+    private    INTEGER NOT NULL DEFAULT 0,
+    deleted    INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+);
 ";
 
 /// Add a column to an existing table if it isn't there yet.

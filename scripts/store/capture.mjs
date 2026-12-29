@@ -51,6 +51,26 @@ function demoLibrary() {
   }))
 }
 
+/** Reading on most days of the last year, the same every time, for the statistics and their widgets. */
+function demoSessions(books) {
+  let seed = 7
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const sessions = []
+  for (let day = 0; day < 365; day++) {
+    if (day > 11 && random() < 0.3) continue
+    const book = books[Math.floor(day / 45) % books.length]
+    const seconds = Math.round(600 + random() * 4200)
+    const endedAt = now - day * DAY - 3_600_000
+    const words = Math.round((seconds / 60) * (225 + random() * 50))
+    sessions.push({
+      id: `demo-session-${day}`, bookId: book.id, title: book.title, author: book.author, mode: 'read',
+      startedAt: endedAt - seconds * 1000, endedAt, seconds, words, pages: Math.round(words / 280), from: 0.1, to: 0.12,
+      offset: -new Date(endedAt).getTimezoneOffset(),
+    })
+  }
+  return sessions
+}
+
 /** Serve the demo books and covers to the page. */
 function serveBooks() {
   const types = { '.epub': 'application/epub+zip', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml' }
@@ -71,6 +91,8 @@ const ANDROID_UA =
 /** Google Play wants 9:16 (or 16:9) shots at least 1080 wide; Microsoft's desktop shots are 16:9. */
 const DEVICES = {
   phone: { width: 432, height: 768, deviceScaleFactor: 2.5, mobile: true },
+  // As tall as phones are, for the README, where it is shown as one.
+  'phone-tall': { width: 412, height: 916, deviceScaleFactor: 2.5, mobile: true },
   // Upright: on Android the reader has one column of text, which a tablet held sideways stretches too wide.
   tablet: { width: 720, height: 1280, deviceScaleFactor: 1.5, mobile: true },
   desktop: { width: 1280, height: 720, deviceScaleFactor: 1.5, mobile: false },
@@ -99,7 +121,8 @@ async function start(tab, device, { settings = {}, extra = {} } = {}) {
   await wait(100)
   await tab.send('Storage.clearDataForOrigin', { origin: APP.slice(0, -1), storageTypes: 'local_storage' })
   settings = { ...DEVICES[device].settings, ...settings }
-  const demo = { version: VERSION, books: demoLibrary(), characters: extra.characters ?? {} }
+  const books = demoLibrary()
+  const demo = { version: VERSION, books, sessions: demoSessions(books), characters: extra.characters ?? {} }
   const setup = `
     if (location.href.startsWith(${JSON.stringify(APP)}) && !localStorage.getItem('demo.started')) {
       localStorage.setItem('demo.started', '1')
@@ -314,9 +337,9 @@ async function showBars(tab, device) {
   await wait(500)
 }
 
-async function library(tab, device, theme) {
+async function library(tab, device, theme, name = 'library') {
   await start(tab, device, { settings: { theme } })
-  await tab.shoot(shot(device, 'library'))
+  await tab.shoot(shot(device, name))
 }
 
 /** Reading with highlights; the menu over a selection; the menu over a known name; the characters; the notes. */
@@ -385,12 +408,15 @@ const SCENES = {
   'phone-library': (tab) => library(tab, 'phone', 'dark'),
   'phone-reading': (tab) => reading(tab, 'phone', 'sepia'),
   'phone-themes': (tab) => themes(tab, 'phone', 'nord'),
+  'phone-tall-themes': (tab) => themes(tab, 'phone-tall', 'nord'),
   'phone-picture': (tab) => picture(tab, 'phone'),
   'phone-sync': (tab) => sync(tab, 'phone', 'dark'),
   'tablet-library': (tab) => library(tab, 'tablet', 'light'),
   'tablet-reading': (tab) => reading(tab, 'tablet', 'sepia'),
   'tablet-themes': (tab) => themes(tab, 'tablet', 'dark'),
   'desktop-library': (tab) => library(tab, 'desktop', 'light'),
+  // For the online reader's share image.
+  'desktop-library-dark': (tab) => library(tab, 'desktop', 'dark', 'library-dark'),
   'desktop-reading': (tab) => reading(tab, 'desktop', 'sepia'),
   'desktop-themes': (tab) => themes(tab, 'desktop', 'nord'),
   'desktop-palette': (tab) => palette(tab, 'desktop'),

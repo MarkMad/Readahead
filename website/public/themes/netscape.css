@@ -1,0 +1,689 @@
+/* ==========================================================================
+   Readahead — Netscape Navigator Theme (Custom CSS → App)
+   Paste into Settings → Advanced → Custom CSS → App
+   (while reading: settings → Theme → Custom CSS → App).
+   Classic Netscape Communicator 4.x / Windows 95 chrome: battleship gray
+   toolbars, chiseled 3D outset/inset bevels, zero rounded corners, navy &
+   Netscape-teal active bars, sunken white wells, and chunky beveled sliders
+   and scrollbars. Adapts to dark themes too via light-dark().
+   ========================================================================== */
+
+:root {
+  /* Classic Netscape / Win95 palette (Light = authentic 1997, Dark = CRT night) */
+  --bg: light-dark(#c0c0c0, #2c2f33) !important;
+  --fg: light-dark(#000000, #e6e6e6) !important;
+  --muted: light-dark(#444444, #a0a4aa) !important;
+  --accent: light-dark(#000080, #2e8b8b) !important;
+  --danger: light-dark(#a80000, #e05252) !important;
+
+  /* Structural Netscape tokens */
+  --ns-face: light-dark(#c0c0c0, #2c2f33);
+  --ns-face-alt: light-dark(#d4d0c8, #35393f);
+  --ns-well: light-dark(#ffffff, #17191c);
+  --ns-hi: light-dark(#ffffff, #545961);
+  --ns-hi-soft: light-dark(#dfdfdf, #3d4148);
+  --ns-lo: light-dark(#808080, #1a1c1f);
+  --ns-lo-deep: light-dark(#000000, #090a0b);
+  --ns-navy: light-dark(#000080, #134e4e);
+  --ns-teal: light-dark(#008080, #2a9d8f);
+  --ns-title-grad: linear-gradient(
+    90deg,
+    light-dark(#000080, #0e3b43) 0%,
+    light-dark(#1084d0, #1f6f78) 65%,
+    light-dark(#008080, #2a8f8f) 100%
+  );
+  --ns-link: light-dark(#0000ee, #7ab7ff);
+
+  /* Classic 3D chiseled bevels */
+  --ns-outset:
+    inset 1px 1px 0 var(--ns-hi),
+    inset -1px -1px 0 var(--ns-lo-deep),
+    inset 2px 2px 0 var(--ns-hi-soft),
+    inset -2px -2px 0 var(--ns-lo);
+  --ns-outset-thin:
+    inset 1px 1px 0 var(--ns-hi),
+    inset -1px -1px 0 var(--ns-lo);
+  --ns-inset:
+    inset 1px 1px 0 var(--ns-lo),
+    inset -1px -1px 0 var(--ns-hi),
+    inset 2px 2px 0 var(--ns-lo-deep),
+    inset -2px -2px 0 var(--ns-hi-soft);
+  --ns-inset-thin:
+    inset 1px 1px 0 var(--ns-lo),
+    inset -1px -1px 0 var(--ns-hi);
+  --ns-pressed:
+    inset 1px 1px 0 var(--ns-lo-deep),
+    inset -1px -1px 0 var(--ns-hi),
+    inset 2px 2px 0 var(--ns-lo),
+    inset -2px -2px 0 var(--ns-hi-soft);
+  --ns-groove:
+    inset 1px 1px 0 var(--ns-lo),
+    inset -1px -1px 0 var(--ns-hi),
+    1px 1px 0 var(--ns-hi),
+    -1px -1px 0 var(--ns-lo);
+
+  font-family: 'MS Sans Serif', Tahoma, 'Segoe UI', Geneva, Verdana, sans-serif !important;
+}
+
+/* ---- Snappy 90s UI: no blur, no modern spring transitions ---- */
+*,
+*::before,
+*::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition-duration: 0ms !important;
+}
+::view-transition-group(*),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0ms !important;
+}
+
+/* Classic dotted keyboard focus rectangle */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 1px dotted var(--fg) !important;
+  outline-offset: -3px !important;
+}
+
+/* Flat desktop gray canvas */
+body,
+html[data-theme='book'] body {
+  background: var(--ns-face) !important;
+  background-image: none !important;
+  color: var(--fg) !important;
+}
+
+/* ---- Top title bar & reader overlay toolbar (beveled Navigator chrome) ---- */
+.shell,
+.shell.overlay {
+  background: var(--ns-face) !important;
+  border-bottom: 2px solid var(--ns-lo-deep) !important;
+  box-shadow:
+    inset 0 1px 0 var(--ns-hi),
+    inset 0 -1px 0 var(--ns-lo) !important;
+}
+.shell .titlebar.divider,
+.shell .toolbar.divider {
+  border-bottom: 1px solid var(--ns-lo) !important;
+  box-shadow: 0 1px 0 var(--ns-hi) !important;
+}
+.shell .controls button {
+  border-radius: 0 !important;
+  background: var(--ns-face) !important;
+  color: var(--fg) !important;
+  border: none !important;
+  box-shadow: var(--ns-outset-thin) !important;
+}
+.shell .controls button:hover {
+  background: var(--ns-face-alt) !important;
+}
+.shell .controls button:active {
+  box-shadow: var(--ns-pressed) !important;
+}
+.shell .controls .close:hover {
+  background: var(--danger) !important;
+  color: #ffffff !important;
+}
+
+/* ---- Classic Win95 / Netscape folder tabs ---- */
+.tabs > .strip > .tab {
+  border-radius: 0 !important;
+  background: var(--ns-face) !important;
+  color: var(--fg) !important;
+  border: none !important;
+  box-shadow:
+    inset 1px 1px 0 var(--ns-hi),
+    inset -1px 0 0 var(--ns-lo-deep),
+    inset -2px 0 0 var(--ns-lo) !important;
+}
+.tabs > .strip > .tab:hover,
+.tabs > .strip > .tab.shown {
+  background: var(--ns-face-alt) !important;
+}
+.tabs > .strip > .tab.active {
+  background: var(--ns-title-grad) !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  box-shadow:
+    inset 1px 1px 0 var(--ns-hi),
+    inset -1px -1px 0 var(--ns-lo-deep) !important;
+}
+.tabs > .strip > .tab.active .shut {
+  color: #ffffff !important;
+}
+.tabs > .strip > .tab.active .shut:hover {
+  background: var(--ns-face) !important;
+  color: var(--fg) !important;
+  box-shadow: var(--ns-outset-thin) !important;
+}
+.ghost-tab {
+  border-radius: 0 !important;
+  background: var(--ns-face) !important;
+  color: var(--fg) !important;
+  border: 1px solid var(--ns-lo-deep) !important;
+  box-shadow: var(--ns-outset), 3px 3px 0 rgb(0 0 0 / 0.35) !important;
+}
+
+/* ---- Reader bottom status / controls bar (sunken Netscape status bar) ---- */
+.controls[role='toolbar'] {
+  background: var(--ns-face) !important;
+  border-top: 1px solid var(--ns-hi) !important;
+  box-shadow: inset 0 1px 0 var(--ns-hi) !important;
+}
+.controls[role='toolbar'] .aa,
+.controls[role='toolbar'] .hist button {
+  border-radius: 0 !important;
+  background: var(--ns-face) !important;
+  box-shadow: var(--ns-outset-thin) !important;
+}
+.controls[role='toolbar'] .aa:hover,
+.controls[role='toolbar'] .hist button:hover:not(:disabled) {
+  background: var(--ns-face-alt) !important;
+  color: var(--fg) !important;
+}
+.controls[role='toolbar'] .aa.active {
+  background: var(--ns-face-alt) !important;
+  color: var(--ns-navy) !important;
+  box-shadow: var(--ns-pressed) !important;
+}
+.controls[role='toolbar'].slim .nums {
+  border-radius: 0 !important;
+  background: var(--ns-face) !important;
+  border: none !important;
+  box-shadow: var(--ns-inset-thin) !important;
+}
+
+/* ---- Side panels, reader settings popup & footnote drawer ---- */
+aside.panel,
+aside[aria-label]:not(.panel),
+.panel:not(.page),
+.note[role='region'] {
+  border-radius: 0 !important;
+  background: var(--ns-face) !important;
+  color: var(--fg) !important;
+  border: none !important;
+  box-shadow: var(--ns-outset) !important;
+}
+aside.panel.left {
+  border-right: 2px solid var(--ns-lo-deep) !important;
+}
+aside.panel.right,
+aside[aria-label]:not(.panel) {
+  border-left: 2px solid var(--ns-hi) !important;
+}
+.note[role='region'] {
+  border-top: 2px solid var(--ns-hi) !important;
+}
+.panel:not(.page) {
+  box-shadow: var(--ns-outset), 4px 4px 0 rgb(0 0 0 / 0.32) !important;
+}
+html.mobile .panel:not(.page) {
+  border-radius: 0 !important;
+  box-shadow: var(--ns-outset) !important;
+}
+
+/* ---- Modal dialogs, plugin dialogs, command palette & bottom sheets ---- */
+.backdrop,
+.scrim {
+  background: rgb(0 0 0 / 0.35) !important;
+}
+.dialog[role='dialog'],
+.card[role='dialog'],
+.palette[role='dialog'] {
+  border-radius: 0 !important;
+  background: var(--ns-face) !important;
+  color: var(--fg) !important;
+  border: none !important;
+  box-shadow: var(--ns-outset), 6px 6px 0 rgb(0 0 0 / 0.38) !important;
+}
+.dialog[role='dialog'] > header,
+.dialog[role='dialog'] > .head,
+.card[role='dialog'] > header {
+  background: var(--ns-title-grad) !important;
+  color: #ffffff !important;
+}
+.dialog[role='dialog'] > header *,
+.dialog[role='dialog'] > .head *,
+.card[role='dialog'] > header * {
+  color: #ffffff !important;
+}
+html.mobile .dialog[role='dialog'].compact,
+.sheet[role='dialog'] {
+  border-radius: 0 !important;
+  background: var(--ns-face) !important;
+  border-top: 2px solid var(--ns-hi) !important;
+  box-shadow: var(--ns-outset) !important;
+}
+.sheet .handle {
+  width: 48px !important;
+  height: 4px !important;
+  border-radius: 0 !important;
+  background: var(--ns-face) !important;
+  box-shadow: var(--ns-inset-thin) !important;
+}
+
+/* ---- Menus, dropdown lists & in-book search results ---- */
+.popover[role='menu'],
+.select .list[role='listbox'],
+.search > .list {
+  border-radius: 0 !important;
+  background: var(--ns-face) !important;
+  color: var(--fg) !important;
+  border: none !important;
+  padding: 3px !important;
+  box-shadow: var(--ns-outset), 3px 3px 0 rgb(0 0 0 / 0.32) !important;
+}
+.popover[role='menu'] button,
+.select .list[role='listbox'] button,
+.palette .list button {
+  border-radius: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+.popover[role='menu'] hr {
+  border: none !important;
+  height: 2px !important;
+  background: transparent !important;
+  box-shadow: inset 0 1px 0 var(--ns-lo), inset 0 -1px 0 var(--ns-hi) !important;
+}
+@media (hover: hover) {
+  .popover[role='menu'] button:hover,
+  .select .list[role='listbox'] button:hover,
+  .palette .list button.at,
+  .search > .list .match:hover,
+  .search > .list .match.current {
+    background: var(--ns-navy) !important;
+    color: #ffffff !important;
+  }
+  .popover[role='menu'] button:hover svg,
+  .palette .list button.at svg,
+  .palette .list button.at .from {
+    color: #ffffff !important;
+  }
+}
+.search > .list {
+  background: var(--ns-well) !important;
+  box-shadow: var(--ns-inset), 3px 3px 0 rgb(0 0 0 / 0.3) !important;
+}
+.search > .list mark {
+  background: #ffff00 !important;
+  color: #000000 !important;
+  border-radius: 0 !important;
+}
+
+/* ---- Floating toolbars (highlight toolbar, Read Aloud pill, selection dock, toasts) ---- */
+.toolbar[role='toolbar'],
+.aloud .pill,
+.bar[role='toolbar'],
+.toast[role='status'],
+.notice[role='status'] {
+  border-radius: 0 !important;
+  background: var(--ns-face) !important;
+  color: var(--fg) !important;
+  border: none !important;
+  box-shadow: var(--ns-outset), 3px 3px 0 rgb(0 0 0 / 0.32) !important;
+}
+.aloud > *::before {
+  display: none !important;
+}
+.toolbar[role='toolbar'] .tool {
+  border-radius: 0 !important;
+  background: var(--ns-face) !important;
+  border: none !important;
+  box-shadow: var(--ns-outset-thin) !important;
+}
+.toolbar[role='toolbar'] .tool:hover {
+  background: var(--ns-face-alt) !important;
+}
+.toolbar[role='toolbar'] .tool:active,
+.toolbar[role='toolbar'] .styles button.active {
+  background: var(--ns-face-alt) !important;
+  color: var(--ns-navy) !important;
+  box-shadow: var(--ns-pressed) !important;
+}
+.toolbar[role='toolbar'] .color {
+  border-radius: 0 !important;
+  box-shadow: var(--ns-inset-thin) !important;
+}
+.toolbar[role='toolbar'] .color.current {
+  box-shadow: 0 0 0 2px var(--ns-face), 0 0 0 3px var(--ns-lo-deep) !important;
+}
+.toolbar[role='toolbar'] .who {
+  border-radius: 0 !important;
+  background: var(--ns-well) !important;
+  box-shadow: var(--ns-inset-thin) !important;
+}
+
+/* ---- Library cards, Continue Reading chip, plugin widgets, folders & settings groupboxes ---- */
+.chip,
+.folder,
+.panel.page .body section,
+.panel:not(.page) .body section {
+  border-radius: 0 !important;
+  background: var(--ns-face) !important;
+  border: 1px solid var(--ns-lo) !important;
+  box-shadow:
+    inset 1px 1px 0 var(--ns-hi),
+    1px 1px 0 var(--ns-hi) !important;
+}
+.panel.page .body section h3,
+.panel:not(.page) .body section h3 {
+  color: var(--ns-navy) !important;
+  font-weight: 700 !important;
+}
+.chip:has(button.open):hover,
+.folder:hover {
+  background: var(--ns-face-alt) !important;
+}
+/* Classic segmented navy progress bar */
+.chip .track {
+  border-radius: 0 !important;
+  background: var(--ns-well) !important;
+  border: none !important;
+  box-shadow: var(--ns-inset-thin) !important;
+  height: 10px !important;
+  padding: 2px !important;
+}
+.chip .done {
+  border-radius: 0 !important;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--ns-navy) 0 8px,
+    transparent 8px 10px
+  ) !important;
+}
+.chip .play,
+.chip .act {
+  border-radius: 0 !important;
+  background: var(--ns-face) !important;
+  color: var(--fg) !important;
+  box-shadow: var(--ns-outset) !important;
+}
+.chip .play:active,
+.chip .act:active {
+  box-shadow: var(--ns-pressed) !important;
+}
+.chip .cover.icon {
+  border-radius: 0 !important;
+  background: var(--ns-teal) !important;
+  color: #ffffff !important;
+  box-shadow: var(--ns-inset-thin) !important;
+}
+
+/* Book covers & folder cover tiles (framed like Netscape image thumbnails) */
+article.card .cover,
+.tile .box,
+.chip .cover {
+  border-radius: 0 !important;
+  background: var(--ns-well) !important;
+  border: none !important;
+  box-shadow: var(--ns-inset) !important;
+  padding: 2px !important;
+}
+@media (hover: hover) {
+  article.card .cover:hover,
+  .tile .box:hover {
+    transform: none !important;
+    box-shadow:
+      inset 1px 1px 0 var(--ns-navy),
+      inset -1px -1px 0 var(--ns-navy),
+      0 0 0 1px var(--ns-navy) !important;
+  }
+}
+article.card.list,
+.tiles.list .tile {
+  border-radius: 0 !important;
+  background: var(--ns-well) !important;
+  border-bottom: 1px solid var(--ns-face) !important;
+}
+article.card.list:hover,
+.tiles.list .tile:hover {
+  background: var(--ns-navy) !important;
+  color: #ffffff !important;
+}
+article.card.list:hover *,
+.tiles.list .tile:hover * {
+  color: #ffffff !important;
+}
+
+/* ---- Search boxes, tag chips, settings tabs & sunken white form inputs ---- */
+label.search,
+.search .field,
+.dialog .filled,
+.css textarea,
+.panel .address,
+.panel .pick select {
+  border-radius: 0 !important;
+  background: var(--ns-well) !important;
+  color: var(--fg) !important;
+  border: none !important;
+  box-shadow: var(--ns-inset) !important;
+}
+label.search:focus-within,
+.search .field:focus-within,
+.dialog .filled:focus,
+.dialog .filled:focus-within,
+.css textarea:focus {
+  outline: 1px dotted var(--fg) !important;
+  outline-offset: -3px !important;
+}
+
+.tags[role='group'] button {
+  border-radius: 0 !important;
+  background: var(--ns-face) !important;
+  color: var(--fg) !important;
+  border: none !important;
+  box-shadow: var(--ns-outset-thin) !important;
+}
+.tags[role='group'] button:hover {
+  background: var(--ns-face-alt) !important;
+}
+.tags[role='group'] button.on,
+.tags[role='group'] button.on:hover {
+  background: var(--ns-navy) !important;
+  color: #ffffff !important;
+  box-shadow: var(--ns-pressed) !important;
+}
+
+/* Settings tabs & option buttons */
+.panel.page .tabbar {
+  background: var(--ns-face) !important;
+  border-bottom: 2px solid var(--ns-lo) !important;
+}
+.panel.page .tabs button,
+.panel .font,
+.panel .align,
+.panel .layout,
+.panel .palette,
+.panel .fs {
+  border-radius: 0 !important;
+  background: var(--ns-face) !important;
+  color: var(--fg) !important;
+  border: none !important;
+  box-shadow: var(--ns-outset-thin) !important;
+}
+.panel.page .tabs button:hover,
+.panel .font:hover,
+.panel .align:hover,
+.panel .layout:hover,
+.panel .palette:hover,
+.panel .fs:hover {
+  background: var(--ns-face-alt) !important;
+  color: var(--ns-link) !important;
+}
+.panel.page .tabs button.active,
+.panel .font.active,
+.panel .align.active,
+.panel .layout.active,
+.panel .palette.active {
+  background: var(--ns-navy) !important;
+  color: #ffffff !important;
+  box-shadow: var(--ns-pressed) !important;
+}
+.panel .tabs button.active .ic {
+  border-radius: 0 !important;
+  background: var(--ns-navy) !important;
+  color: #ffffff !important;
+  box-shadow: var(--ns-pressed) !important;
+}
+.panel.page .tabs button.active svg {
+  color: #ffffff !important;
+}
+.panel .swatch {
+  border-radius: 0 !important;
+  box-shadow: var(--ns-inset-thin) !important;
+}
+
+/* ---- Buttons, primary actions, footnote pills & active toolbar buttons ---- */
+button {
+  border-radius: 0 !important;
+}
+button:not(.ghost):not(.tab):not(.shut):not(.dot):not(.color) {
+  background: var(--ns-face) !important;
+  color: var(--fg) !important;
+  border: none !important;
+  box-shadow: var(--ns-outset) !important;
+}
+button:not(.ghost):not(.tab):not(.shut):not(.dot):not(.color):active:not(:disabled) {
+  box-shadow: var(--ns-pressed) !important;
+}
+button.ghost {
+  border-radius: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+button.ghost:hover:not(:disabled) {
+  background: var(--ns-face) !important;
+  color: var(--fg) !important;
+  box-shadow: var(--ns-outset-thin) !important;
+}
+button.ghost:active:not(:disabled) {
+  box-shadow: var(--ns-inset-thin) !important;
+}
+.ghost.nav.on,
+.ghost.nav.open,
+.fn-pill {
+  background: var(--ns-navy) !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: var(--ns-pressed) !important;
+}
+.add-outline {
+  border-radius: 0 !important;
+  background: var(--ns-face) !important;
+  color: var(--fg) !important;
+  border: none !important;
+  box-shadow: var(--ns-outset) !important;
+}
+.add-outline:active {
+  box-shadow: var(--ns-pressed) !important;
+}
+.dialog .action,
+.aloud .pill button.main {
+  border-radius: 0 !important;
+  background: var(--ns-face) !important;
+  color: var(--fg) !important;
+  font-weight: 700 !important;
+  border: 1px solid var(--ns-lo-deep) !important;
+  box-shadow: var(--ns-outset) !important;
+}
+.dialog .action:hover:not(:disabled),
+.aloud .pill button.main:hover {
+  background: var(--ns-face-alt) !important;
+}
+.dialog .action:active:not(:disabled),
+.aloud .pill button.main:active {
+  box-shadow: var(--ns-pressed) !important;
+}
+.dialog .cancel {
+  border-radius: 0 !important;
+  background: var(--ns-face) !important;
+  color: var(--fg) !important;
+  border: none !important;
+  box-shadow: var(--ns-outset) !important;
+}
+
+/* ---- Square beveled toggles & chunky Win95/Netscape sliders ---- */
+input[type='checkbox'][role='switch'] {
+  border-radius: 0 !important;
+  background: var(--ns-well) !important;
+  border: none !important;
+  box-shadow: var(--ns-inset) !important;
+}
+input[type='checkbox'][role='switch']::before {
+  border-radius: 0 !important;
+  background: var(--ns-face) !important;
+  box-shadow: var(--ns-outset-thin) !important;
+}
+input[type='checkbox'][role='switch']:checked {
+  background: var(--ns-teal) !important;
+  box-shadow: var(--ns-inset) !important;
+}
+input[type='checkbox'][role='switch']:checked::before {
+  background: var(--ns-face) !important;
+  box-shadow: var(--ns-outset-thin) !important;
+}
+
+.panel input[type='range']::-webkit-slider-runnable-track,
+html.mobile input[type='range']::-webkit-slider-runnable-track {
+  height: 6px !important;
+  border-radius: 0 !important;
+  background: var(--ns-well) !important;
+  box-shadow: var(--ns-inset-thin) !important;
+}
+.panel input[type='range']::-webkit-slider-thumb,
+html.mobile input[type='range']::-webkit-slider-thumb {
+  width: 13px !important;
+  height: 22px !important;
+  margin-top: -8px !important;
+  border-radius: 0 !important;
+  background: var(--ns-face) !important;
+  border: none !important;
+  box-shadow: var(--ns-outset) !important;
+}
+.panel input[type='range']::-moz-range-track,
+html.mobile input[type='range']::-moz-range-track {
+  height: 6px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: var(--ns-well) !important;
+  box-shadow: var(--ns-inset-thin) !important;
+}
+.panel input[type='range']::-moz-range-thumb,
+html.mobile input[type='range']::-moz-range-thumb {
+  width: 13px !important;
+  height: 22px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: var(--ns-face) !important;
+  box-shadow: var(--ns-outset) !important;
+}
+
+/* ---- Classic Win95 / Netscape dithered scrollbars ---- */
+::-webkit-scrollbar {
+  width: 16px;
+  height: 16px;
+}
+::-webkit-scrollbar-track {
+  background-color: var(--ns-face);
+  background-image:
+    linear-gradient(45deg, var(--ns-hi-soft) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--ns-hi-soft) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--ns-hi-soft) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--ns-hi-soft) 75%);
+  background-size: 4px 4px;
+  background-position: 0 0, 0 2px, 2px -2px, -2px 0;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--ns-face);
+  border-radius: 0;
+  box-shadow: var(--ns-outset);
+}
+::-webkit-scrollbar-corner {
+  background: var(--ns-face);
+}

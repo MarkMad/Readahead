@@ -2,9 +2,11 @@
   import { t } from '../i18n'
   import Icon from '../ui/Icon.svelte'
   import Sheet from '../ui/Sheet.svelte'
+  import { iconOf, plugins, runSource } from '../plugins/plugins.svelte'
+  import { watched, type Watched } from './watchedFolders.svelte'
 
   // Phones: the ways to add books, in a sheet that comes up from the bottom (ui/Sheet.svelte).
-  let { onFiles, onCatalogs, onClose }: { onFiles: () => void; onCatalogs: () => void; onClose: () => void } = $props()
+  let { onFiles, onFolder, onCheck, onLink, onCatalogs, onClose }: { onFiles: () => void; onFolder?: () => void; onCheck: (folder: Watched) => void; onLink: () => void; onCatalogs: () => void; onClose: () => void } = $props()
 </script>
 
 <Sheet label={t('add.title')} {onClose}>
@@ -17,6 +19,28 @@
         <small>{t('add.importAbout')}</small>
       </span>
     </button>
+    {#if onFolder}
+      <button onclick={onFolder}>
+        <span class="round"><Icon name="folder" size={22} /></span>
+        <span class="words">
+          <span>{t('add.folder')}</span>
+          <small>{t('add.folderAbout')}</small>
+        </span>
+      </button>
+      {#each watched.list as w (w.root)}
+        <button onclick={() => onCheck(w)}>
+          <span class="round"><Icon name="refresh" size={22} /></span>
+          <span class="words"><span>{t('folder.check', { name: w.name })}</span></span>
+        </button>
+      {/each}
+    {/if}
+    <button onclick={onLink}>
+      <span class="round"><Icon name="link" size={22} /></span>
+      <span class="words">
+        <span>{t('add.link')}</span>
+        <small>{t('add.linkAbout')}</small>
+      </span>
+    </button>
     <button onclick={onCatalogs}>
       <span class="round"><Icon name="globe" size={22} /></span>
       <span class="words">
@@ -24,6 +48,15 @@
         <small>{t('add.catalogsAbout')}</small>
       </span>
     </button>
+    {#each plugins.sources as s (`${s.plugin}/${s.id}`)}
+      <button onclick={() => (onClose(), runSource(s))}>
+        <span class="round"><Icon name={iconOf(s)} size={22} /></span>
+        <span class="words">
+          <span>{s.name}</span>
+          <small>{s.about || s.from}</small>
+        </span>
+      </button>
+    {/each}
   </div>
 </Sheet>
 

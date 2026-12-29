@@ -40,6 +40,8 @@ In every version:
 - pako, Copyright (c) 2014-2017 Vitaly Puzrin and Andrei Tuputcyn (MIT and Zlib)
 - fflate, Copyright (c) Arjun Barrett (MIT)
 - marked, Copyright (c) 2018+ MarkedJS and others (MIT)
+- KaTeX with its fonts, Copyright (c) 2013-2020 Khan Academy and other contributors (MIT)
+- DOMPurify, Copyright (c) Dr.-Ing. Mario Heiderich, Cure53 (used under Apache-2.0)
 - CodeMirror and Lezer, Copyright (c) Marijn Haverbeke and others (MIT)
 - argparse, Copyright (c) Python Software Foundation (PSF-2.0)
 - Svelte, Copyright (c) Svelte contributors (MIT)

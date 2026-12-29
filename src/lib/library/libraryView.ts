@@ -4,15 +4,19 @@ import type { Book } from './library'
 import { booksWithin, type Folder } from './folders'
 import type { IconName } from '../ui/Icon.svelte'
 import { ago } from '../sync/sync.svelte'
+import { SYNC_STATES } from '../sync/states'
 
 export type Sort = 'recent' | 'added' | 'title' | 'author' | 'progress'
 export type Layout = 'grid' | 'list'
 
 /** Icon and labels describing a book's sync state. */
-export function bookSyncInfo(book: Book): { icon: IconName; short: string; long: string } {
-  if (!book.syncEnabled) return { icon: 'cloudOff', short: t('card.thisDevice'), long: t('book.notSynced') }
-  if (book.syncedAt) return { icon: 'cloud', short: t('card.synced'), long: t('book.syncedAgo', { ago: ago(book.syncedAt) }) }
-  return { icon: 'cloudWait', short: t('card.waiting'), long: t('book.waitingSync') }
+export function bookSyncInfo(book: Book): { icon: IconName; short: string; long: string; about: (place: string) => string } {
+  const [synced, waiting, off] = SYNC_STATES
+  const of = ({ icon, name, about }: (typeof SYNC_STATES)[number], long: string) =>
+    ({ icon, short: t(name), long, about: (place: string) => t(about, { place }) })
+  if (!book.syncEnabled) return of(off, t('book.notSynced'))
+  if (book.syncedAt) return of(synced, t('book.syncedAgo', { ago: ago(book.syncedAt) }))
+  return of(waiting, t('book.waitingSync'))
 }
 
 export const SORTS: { id: Sort; label: string }[] = [

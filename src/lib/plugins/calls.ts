@@ -3,12 +3,16 @@ import { emit } from '@tauri-apps/api/event'
 import { listCharacters, deleteCharacter, newCharacter, quotesOf, saveCharacter, type Character } from '../characters/characters'
 import { listFolders } from '../library/folders'
 import { coverUrl, importBytes, listBooks, readBookBytes, readMetadata, SUPPORTED_EXTENSIONS, type Book } from '../library/library'
+import { changeBookFile, restoreBookFile } from '../library/changeFile'
 import { deleteBookmark, listBookmarks, saveBookmark } from '../reader/bookmarks'
 import { deleteHighlight, HIGHLIGHT_COLORS, listHighlights, saveHighlight, type HighlightColor } from '../reader/highlights'
 import { toBase64 } from './github'
 import { fits, savePluginSettings, valuesOf, type Plugin } from './plugins'
 import { openBook, reading, removeBookPrompt, showBook, type Kind } from './reading'
 import { dropRecording, pauseRecording, recordingNow, startRecording, takeRecording } from './recorder.svelte'
+import { daysOf } from '../stats/compute'
+import type { Session } from '../stats/session'
+import { listSessions, shownSessions } from '../stats/stats.svelte'
 import type { Sign } from './signs'
 import type { WidgetView } from './widgets'
 
@@ -18,17 +22,21 @@ import type { WidgetView } from './widgets'
  */
 
 /** What a plugin can add: a command, a button over selected words, a line in a book's menu, a panel, a page, a way to show the library, a widget, signs at words. */
-export type AddedKind = 'command' | 'action' | 'bookAction' | 'panel' | 'page' | 'libraryView' | 'widget' | 'sign'
+export type AddedKind = 'command' | 'action' | 'bookAction' | 'source' | 'panel' | 'page' | 'libraryView' | 'widget' | 'sign'
 
 /** Where something can be used: anywhere, only while a book is open, or only in the library. */
 export type Where = '' | 'book' | 'library'
 
 /** What the store (plugins.svelte.ts) does for a plugin. */
 export interface Host {
-  add(kind: AddedKind, about: { id: string; name: string; icon: string; hotkey: string; where: Where; formats?: string[] }): void
+  add(kind: AddedKind, about: { id: string; name: string; icon: string; hotkey: string; where: Where; formats?: string[]; about?: string }): void
   remove(kind: AddedKind, id: string): void
   showPanel(id: string, on: boolean): void
   showPage(id: string, on: boolean, given?: unknown): void
+  /** A tab with one of its pages. False if there are no tabs here. */
+  openTab(id: string, tab: { key: string; title: string; given: unknown; beside: boolean }): boolean
+  renameTab(id: string, key: string, title: string): void
+  closeTab(id: string, key: string): void
   drawWidget(id: string, view: WidgetView | null): void
   placeSigns(id: string, signs: Sign[]): Promise<void>
   openDialog(title: string, width: number): void
@@ -44,6 +52,8 @@ export interface Host {
   setCss(css: string): void
   notice(message: string): void
   openLink(url: string): void
+  /** Ask the reader whether it may change this book, once for as long as the app runs. */
+  mayChange(book: { id: string; title: string }): Promise<boolean>
 }
 
 type Call = [permission: string | null, run: (p: Plugin, host: Host, ...args: never[]) => unknown]
@@ -58,9 +68,21 @@ export const EVENTS: Record<string, string> = {
   highlights: 'highlights:read',
   bookmarks: 'bookmarks:read',
   characters: 'characters:read',
+  stats: 'stats:read',
 }
 
 // ---- Checking what is given
+
+/** Whether a file can be of this format, by how it begins: a book must not become something that does not open. */
+export function isFormat(format: string, bytes: Uint8Array): boolean {
+  const begins = (words: string, within = 0) => {
+    const start = String.fromCharCode(...bytes.subarray(0, within + words.length))
+    return within ? start.includes(words) : start === words
+  }
+  if (format === 'pdf') return begins('%PDF-', 1024)
+  if (['epub', 'cbz', 'docx', 'odt', 'pptx', 'odp'].includes(format)) return begins('PK')
+  return bytes.length > 0
+}
 
 const text = (v: unknown, what: string, most = 200): string => {
   if (typeof v !== 'string') throw new TypeError(`${what} must be text`)
@@ -149,6 +171,17 @@ const thing = (v: unknown) => {
     hotkey: a.hotkey == null ? '' : hotkey(text(a.hotkey, 'hotkey', 40)),
     where: where(a.where),
   }
+}
+const tabKey = (v: unknown) => {
+  if (typeof v !== 'string' || !/^[\w-]{1,80}$/.test(v)) throw new TypeError('key must be up to 80 letters, digits, - and _')
+  return v
+}
+/** What a plugin says of a tab. What it is to open with is kept, so it is not much. */
+const tab = (v: unknown) => {
+  const a = record(v, 'The tab')
+  const given = a.given ?? null
+  if ((JSON.stringify(given) ?? '').length > 10_000) throw new Error('given can be up to 10 000 characters as JSON: keep the rest with api.items or api.data')
+  return { key: tabKey(a.key), title: filled(a.title, 'title', 200), given, beside: a.beside === true }
 }
 /** The formats of the books a line in their menu is for; any, if it does not say. */
 const formats = (v: unknown) => {
@@ -244,6 +277,15 @@ export function pageCss(css: string): string {
   return rules
 }
 
+/** Sessions of the reader's, of one book or all, that began from `since` on and before `until`. Books they hide are left out. */
+async function sessionsFor(given: unknown): Promise<Session[]> {
+  const { bookId, since, until } = given == null ? {} : record(given, 'What to look for')
+  const time = (v: unknown, what: string, usual: number) => (v == null ? usual : clamp(v, what, -8.64e15, 8.64e15))
+  const [from, to] = [time(since, 'since', -Infinity), time(until, 'until', Infinity)]
+  const book = bookId == null ? null : filled(bookId, 'bookId')
+  return shownSessions(await listSessions()).filter((s) => (book === null || s.bookId === book) && s.startedAt >= from && s.startedAt < to)
+}
+
 const calls: Record<string, Call> = {
   // ---- The plugin's own things
   'command.add': [null, (_, host, about) => host.add('command', thing(about))],
@@ -256,6 +298,9 @@ const calls: Record<string, Call> = {
   'page.remove': [null, (_, host, id: string) => host.remove('page', id)],
   'page.show': [null, (_, host, id: string, given) => host.showPage(id, true, given)],
   'page.hide': [null, (_, host, id: string) => host.showPage(id, false)],
+  'page.openTab': [null, (_, host, id: string, given) => host.openTab(id, tab(given))],
+  'page.renameTab': [null, (_, host, id: string, key, title) => host.renameTab(id, tabKey(key), filled(title, 'title', 200))],
+  'page.closeTab': [null, (_, host, id: string, key) => host.closeTab(id, tabKey(key))],
   'libraryView.add': [null, (_, host, about) => host.add('libraryView', thing(about))],
   'libraryView.remove': [null, (_, host, id: string) => host.remove('libraryView', id)],
   'widget.add': [null, (_, host, about) => host.add('widget', thing(about))],
@@ -265,6 +310,8 @@ const calls: Record<string, Call> = {
   'action.remove': ['reader:selection', (_, host, id: string) => host.remove('action', id)],
   'bookAction.add': ['library:read', (_, host, about) => host.add('bookAction', { ...thing(about), ...formats(about) })],
   'bookAction.remove': ['library:read', (_, host, id: string) => host.remove('bookAction', id)],
+  'source.add': [null, (_, host, about) => host.add('source', { ...thing(about), about: optional(record(about, 'What is added').about, 'about', 120).trim() })],
+  'source.remove': [null, (_, host, id: string) => host.remove('source', id)],
   'sign.add': ['highlights:write', (_, host, about) => host.add('sign', thing(about))],
   'sign.remove': ['highlights:write', (_, host, id: string) => host.remove('sign', id)],
   'sign.place': ['highlights:write', (_, host, id: string, all) => host.placeSigns(id, signs(all))],
@@ -401,6 +448,25 @@ const calls: Record<string, Call> = {
       return { book: bookFor(await bookOf(book.id)), isNew }
     },
   ],
+  // The reader is asked in the app's own dialog, so these need no permission of their own.
+  'library.replace': [
+    'library:add',
+    async (_p, host, id, content: unknown) => {
+      const book = await bookOf(id)
+      if (!(content instanceof Uint8Array)) throw new TypeError('The book must be a Uint8Array')
+      if (!isFormat(book.format, content)) throw new Error(`This is not a ${book.format} file`)
+      if (!(await host.mayChange(book))) return false
+      await changeBookFile(book, content)
+      return true
+    },
+  ],
+  'library.restore': [
+    'library:add',
+    async (_p, host, id) => {
+      const book = await bookOf(id)
+      return (await host.mayChange(book)) && restoreBookFile(book)
+    },
+  ],
 
   'highlights.list': ['highlights:read', async (_p, _h, id) => listHighlights((await bookOf(id)).id)],
   'highlights.save': [
@@ -410,7 +476,7 @@ const calls: Record<string, Call> = {
       const color = h.color ?? HIGHLIGHT_COLORS[0].id
       const style = h.style ?? 'highlight'
       if (!HIGHLIGHT_COLORS.some((c) => c.id === color)) throw new Error(`color must be one of ${HIGHLIGHT_COLORS.map((c) => c.id).join(', ')}`)
-      if (style !== 'highlight' && style !== 'underline') throw new Error('style must be highlight or underline')
+      if (style !== 'highlight' && style !== 'underline' && style !== 'squiggly') throw new Error('style must be highlight, underline or squiggly')
       const { id: bookId } = await bookOf(id)
       await saveHighlight(bookId, {
         cfi: place(h.cfi),
@@ -457,6 +523,12 @@ const calls: Record<string, Call> = {
       await deleteBookmark(bookId, place(cfi))
       await wrote('bookmarks', bookId)
     },
+  ],
+
+  'stats.sessions': ['stats:read', (_p, _h, given) => sessionsFor(given)],
+  'stats.days': [
+    'stats:read',
+    async (_p, _h, given) => [...daysOf(await sessionsFor(given)).values()].map(({ day, ...sums }) => ({ date: day, ...sums })),
   ],
 
   'characters.list': ['characters:read', async (_p, _h, id) => (await listCharacters((await bookOf(id)).id)).map(characterFor)],

@@ -1,13 +1,20 @@
 /** Which context/popover menu is open, and where. Only one is open at a time. */
-export const bookMenu = $state({ id: '', x: 0, y: 0, fromButton: false, above: 0, up: false })
+export const bookMenu = $state({ id: '', x: 0, y: 0, fromButton: false, above: 0, up: false, gently: false })
 
 export const closeBookMenu = () => (bookMenu.id = '')
+
+/** Close it slowly: what it belongs to is being picked up, and the eye is on both. */
+export function letMenuGo() {
+  bookMenu.gently = true
+  closeBookMenu()
+}
 
 /** From a button, `x` is its right end, `above` is where its top is, and `up` says to open above it (it is in the lower half of the screen). */
 function openAt(id: string, x: number, y: number, fromButton = false, above = y, up = false) {
   bookMenu.fromButton = fromButton
   bookMenu.above = above
   bookMenu.up = up
+  bookMenu.gently = false
   bookMenu.id = id
   bookMenu.x = x
   bookMenu.y = y

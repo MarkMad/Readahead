@@ -1,0 +1,21 @@
+---
+// Clean root folder redirects for every PDF OCR language (/tools/pdf-to-epub/russian/).
+import Redirect from '../../../../components/Redirect.astro'
+import { OCR_LANGUAGES, buildPdfSeo, type OcrLanguage } from '../../../../lib/toolLanguages'
+
+export const getStaticPaths = () =>
+  OCR_LANGUAGES.map((ocrLanguage) => ({
+    params: { slug: ocrLanguage.slug },
+    props: { ocrLanguage },
+  }))
+
+const { ocrLanguage } = Astro.props as { ocrLanguage: OcrLanguage }
+const seo = buildPdfSeo('en', ocrLanguage)
+---
+<Redirect
+  page={`tools/pdf-to-epub/${ocrLanguage.slug}`}
+  prefix="../../../"
+  title={seo.title}
+  description={seo.description}
+  social={{ title: seo.h1, description: seo.description }}
+/>

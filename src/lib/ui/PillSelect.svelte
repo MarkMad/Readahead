@@ -84,6 +84,25 @@
     }
   }
 
+  /** Whether a long list goes on above or below what is in sight: its choices fade out there. */
+  let more = $state({ above: false, below: false })
+  function measure(el: HTMLElement) {
+    more = { above: el.scrollTop > 2, below: el.scrollTop < el.scrollHeight - el.clientHeight - 2 }
+  }
+  /** A long list ends within a choice, which shows that it goes on: between two of them it would look complete. */
+  function cutShort(el: HTMLElement) {
+    if (el.scrollHeight <= el.clientHeight + 1) return
+    const ends = items().map((o) => o.offsetTop + o.offsetHeight * 0.75)
+    const end = ends.filter((y) => y <= el.clientHeight).at(-1)
+    if (end) el.style.maxHeight = `${Math.round(end) + el.offsetHeight - el.clientHeight}px`
+  }
+  function watch(el: HTMLElement) {
+    cutShort(el)
+    const observer = new ResizeObserver(() => measure(el))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }
+
   const popIn = pop(0.9, 150)
 </script>
 
@@ -109,7 +128,7 @@
     <Icon name="chevron" size={14} />
   </button>
   {#if open}
-    <div class="list" class:from-right={fromRight} class:up style:left={shifted === null ? null : `${shifted}px`} style:right={shifted === null ? null : 'auto'} role="listbox" aria-label={label} bind:this={list} transition:popIn>
+    <div class="list" class:above={more.above} class:below={more.below} {@attach watch} onscroll={(e) => measure(e.currentTarget)} class:from-right={fromRight} class:up style:left={shifted === null ? null : `${shifted}px`} style:right={shifted === null ? null : 'auto'} role="listbox" aria-label={label} bind:this={list} transition:popIn>
       {#each options as o, i (o.id)}
         {#if o.group && o.group !== options[i - 1]?.group}<span class="group" role="presentation">{o.group}</span>{/if}
         <button role="option" aria-selected={o.id === value} onclick={() => pick(o.id)}>
@@ -132,12 +151,20 @@
   .value :global(svg) { flex-shrink: 0; rotate: 90deg; color: var(--muted); transition: rotate 150ms ease; }
   .value.open :global(svg) { rotate: -90deg; }
   .list {
+    --pad: 5px; --surface: var(--menu, var(--bg));
     position: absolute; top: calc(100% + 4px); left: 0; z-index: 50; display: flex; flex-direction: column; min-width: 190px;
     width: max-content; max-width: calc(100vw - 16px); box-sizing: border-box;
-    max-height: min(60dvh, 360px); overflow-y: auto; padding: 5px; border-radius: 14px; transform-origin: top left;
-    background: var(--menu, var(--bg)); border: 1px solid color-mix(in srgb, var(--muted) 28%, transparent);
+    max-height: min(60dvh, 360px); overflow-y: auto; padding: var(--pad); border-radius: 14px; transform-origin: top left;
+    background: var(--surface); border: 1px solid color-mix(in srgb, var(--muted) 28%, transparent);
     box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
   }
+  /* Over the choices, not a mask: the list's own edge and shadow stay whole. */
+  .list::before, .list::after {
+    content: ''; position: sticky; flex-shrink: 0; height: 40px; pointer-events: none; opacity: 0; transition: opacity 160ms ease;
+  }
+  .list::before { top: calc(-1 * var(--pad)); margin-bottom: -40px; background: linear-gradient(color-mix(in srgb, var(--surface) 90%, transparent), transparent); }
+  .list::after { bottom: calc(-1 * var(--pad)); margin-top: -40px; background: linear-gradient(transparent, color-mix(in srgb, var(--surface) 90%, transparent)); }
+  .list.above::before, .list.below::after { opacity: 1; }
   .list.from-right { left: auto; right: 0; transform-origin: top right; }
   .list.up { top: auto; bottom: calc(100% + 4px); transform-origin: bottom left; }
   .list.up.from-right { transform-origin: bottom right; }
@@ -155,7 +182,7 @@
   .current { overflow: hidden; text-overflow: ellipsis; }
   .group {
     padding: 0.55rem 0.7rem 0.25rem; color: var(--muted); font-size: 0.75rem; font-weight: 600;
-    position: sticky; top: -5px; background: var(--menu, var(--bg));
+    position: sticky; top: calc(-1 * var(--pad)); z-index: 1; background: var(--surface);
   }
   .list button {
     display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-shrink: 0; padding: 0.5rem 0.7rem;
@@ -169,9 +196,9 @@
   :global(html.mobile) .row .value { height: 42px; padding: 0; font-size: inherit; }
   /* As a phone's menus (Menu.svelte). */
   :global(html.mobile) .list {
-    --surface: var(--menu, color-mix(in srgb, var(--fg) 10%, var(--bg)));
-    padding: 8px 0; border: none; border-radius: 20px; background: var(--surface); box-shadow: 0 2px 6px rgb(0 0 0 / 0.2), 0 10px 32px rgb(0 0 0 / 0.3);
+    --pad: 6px; --surface: var(--menu, color-mix(in srgb, var(--fg) 10%, var(--bg)));
+    padding: var(--pad) 0; border: none; border-radius: 18px; background: var(--surface); box-shadow: 0 2px 6px rgb(0 0 0 / 0.2), 0 10px 32px rgb(0 0 0 / 0.3);
   }
-  :global(html.mobile) .list button { min-height: 48px; padding: 0.4rem 1.15rem; border-radius: 0; font-size: 1rem; }
-  :global(html.mobile) .group { top: -8px; padding: 0.55rem 1.15rem 0.3rem; font-size: 0.82rem; background: var(--surface); }
+  :global(html.mobile) .list button { min-height: 41px; padding: 0.3rem 1rem; border-radius: 0; font-size: 0.95rem; }
+  :global(html.mobile) .group { padding: 0.55rem 1rem 0.3rem; font-size: 0.82rem; }
 </style>

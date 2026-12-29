@@ -1,6 +1,6 @@
 // Shareable quote cards: draws a book passage with its title, author, optional cover and subtle Readahead mark onto a
 // crisp high-resolution canvas, ready to save, copy or hand to Android's share sheet.
-export type QuoteThemeId = 'paper' | 'sepia' | 'crimson' | 'midnight' | 'forest' | 'slate' | 'book' | 'cover'
+export type QuoteThemeId = 'paper' | 'crimson' | 'midnight' | 'forest' | 'book' | 'cover'
 export type QuoteRatioId = 'square' | 'portrait' | 'story' | 'wide'
 
 export interface QuoteCardData {
@@ -38,15 +38,6 @@ export const QUOTE_THEMES: QuoteTheme[] = [
     dark: false,
   },
   {
-    id: 'sepia',
-    bg: ['#f0e3ca', '#e3cfa9'],
-    fg: '#342518',
-    muted: '#735d47',
-    accent: '#9b4228',
-    border: 'rgba(52, 37, 24, 0.11)',
-    dark: false,
-  },
-  {
     id: 'crimson',
     bg: ['#961c26', '#540d14'],
     fg: '#fbf5ec',
@@ -70,15 +61,6 @@ export const QUOTE_THEMES: QuoteTheme[] = [
     fg: '#ebf2ec',
     muted: '#8da69a',
     accent: '#8bc79f',
-    border: 'rgba(255, 255, 255, 0.09)',
-    dark: true,
-  },
-  {
-    id: 'slate',
-    bg: ['#1d283b', '#0f1726'],
-    fg: '#f1f5f9',
-    muted: '#94a3b8',
-    accent: '#7cc4fa',
     border: 'rgba(255, 255, 255, 0.09)',
     dark: true,
   },
@@ -110,6 +92,7 @@ export const QUOTE_RATIOS: { id: QuoteRatioId; width: number; height: number }[]
   { id: 'wide', width: 1200, height: 675 },
 ]
 
+/** Where the choices are kept: a kind of card has its own. */
 const PREFS_KEY = 'readahead:quoteCard'
 
 const DEFAULT_OPTIONS: QuoteCardOptions = {
@@ -117,27 +100,31 @@ const DEFAULT_OPTIONS: QuoteCardOptions = {
   ratio: 'story',
 }
 
-export function loadQuoteOptions(): QuoteCardOptions {
+/** Styles there were once, and the one like each. */
+const GONE: Record<string, QuoteThemeId> = { sepia: 'book', slate: 'midnight' }
+
+export function loadQuoteOptions(key = PREFS_KEY, usual = DEFAULT_OPTIONS): QuoteCardOptions {
   try {
-    const raw = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<QuoteCardOptions>
-    const theme = QUOTE_THEMES.some((t) => t.id === raw.theme) ? raw.theme! : DEFAULT_OPTIONS.theme
-    const ratio = QUOTE_RATIOS.some((r) => r.id === raw.ratio) ? raw.ratio! : DEFAULT_OPTIONS.ratio
+    const raw = JSON.parse(localStorage.getItem(key) ?? '{}') as Partial<QuoteCardOptions>
+    const picked = GONE[raw.theme as string] ?? raw.theme
+    const theme = QUOTE_THEMES.some((t) => t.id === picked) ? picked! : usual.theme
+    const ratio = QUOTE_RATIOS.some((r) => r.id === raw.ratio) ? raw.ratio! : usual.ratio
     return { theme, ratio }
   } catch {
-    return { ...DEFAULT_OPTIONS }
+    return { ...usual }
   }
 }
 
-export function saveQuoteOptions(opts: QuoteCardOptions): void {
+export function saveQuoteOptions(opts: QuoteCardOptions, key = PREFS_KEY): void {
   try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify(opts))
+    localStorage.setItem(key, JSON.stringify(opts))
   } catch {
     // Storage full or unavailable.
   }
 }
 
-const SERIF = "'Literata', Georgia, 'Times New Roman', serif"
-const SANS = "'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+export const SERIF = "'Literata', Georgia, 'Times New Roman', serif"
+export const SANS = "'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
 
 /** Fetch a cover URL into a same-origin bitmap/image so drawing it never taints the canvas. */
 export async function loadCoverImage(url: string | null | undefined): Promise<HTMLImageElement | null> {
@@ -320,7 +307,7 @@ function fitQuote(
 }
 
 /** Wrap a short label (title/author) to at most `maxLines` lines, adding an ellipsis if truncated. */
-function clampLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
+export function clampLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
   const clean = text.replace(/\s+/g, ' ').trim()
   if (!clean) return []
   const wrapped = wrapText(ctx, clean, maxWidth).paragraphs.flatMap((p) => p.lines)
@@ -363,6 +350,32 @@ function drawLogo(ctx: CanvasRenderingContext2D, x: number, y: number, size: num
   ctx.lineWidth = 12
   ctx.stroke(LOGO_SEAM)
   ctx.fill(LOGO_EYES, 'evenodd')
+  ctx.restore()
+}
+
+const CREDIT = 'Readahead'
+const creditFont = (isWide: boolean) => `600 ${isWide ? 20 : 22}px ${SANS}`
+const creditLogo = (isWide: boolean) => (isWide ? 32 : 36)
+const CREDIT_GAP = 9
+
+/** How wide the Readahead mark with its name is. */
+export function creditWidth(ctx: CanvasRenderingContext2D, isWide: boolean): number {
+  ctx.font = creditFont(isWide)
+  return creditLogo(isWide) + CREDIT_GAP + ctx.measureText(CREDIT).width
+}
+
+/** The Readahead mark with its name, ending at `right`, its middle at `midY`. */
+export function drawCredit(ctx: CanvasRenderingContext2D, theme: QuoteTheme, right: number, midY: number, isWide: boolean) {
+  const x = right - creditWidth(ctx, isWide)
+  const size = creditLogo(isWide)
+  ctx.save()
+  ctx.globalAlpha = theme.dark ? 0.88 : 0.85
+  drawLogo(ctx, x, midY - size / 2, size, theme.fg)
+  ctx.font = creditFont(isWide)
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = theme.fg
+  ctx.globalAlpha = theme.dark ? 0.65 : 0.62
+  ctx.fillText(CREDIT, x + size + CREDIT_GAP, midY + 1)
   ctx.restore()
 }
 
@@ -443,29 +456,10 @@ function drawFleuron(ctx: CanvasRenderingContext2D, cx: number, y: number, width
   ctx.restore()
 }
 
-/** Draw the quote card onto `canvas` at the ratio's native resolution. */
-export function renderQuoteCard(
-  canvas: HTMLCanvasElement,
-  data: QuoteCardData,
-  opts: QuoteCardOptions,
-  cover: HTMLImageElement | null,
-): void {
-  const ratio = QUOTE_RATIOS.find((r) => r.id === opts.ratio) ?? QUOTE_RATIOS[0]!
-  const useCoverBackdrop = opts.theme === 'cover' && !!cover
-  const theme = QUOTE_THEMES.find((t) => t.id === (useCoverBackdrop ? 'cover' : opts.theme === 'cover' ? 'midnight' : opts.theme)) ?? QUOTE_THEMES[0]!
-
-  const W = ratio.width
-  const H = ratio.height
-  if (canvas.width !== W) canvas.width = W
-  if (canvas.height !== H) canvas.height = H
-
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return
-
-  ctx.save()
-  ctx.textBaseline = 'top'
-
-  // 1. Background
+/** The card's background and its frame. Returns how far in the frame is. */
+export function drawBackdrop(ctx: CanvasRenderingContext2D, theme: QuoteTheme, W: number, H: number, cover: HTMLImageElement | null = null): number {
+  const isWide = W > H
+  const useCoverBackdrop = theme.id === 'cover'
   if (useCoverBackdrop && cover) {
     // Zoomed, softly blurred cover filling the whole frame
     const scale = Math.max(W / cover.naturalWidth, H / cover.naturalHeight) * 1.15
@@ -500,10 +494,6 @@ export function renderQuoteCard(
     if (theme.page) drawPaper(ctx, W, H)
   }
 
-  const isWide = ratio.id === 'wide'
-  const isStory = ratio.id === 'story'
-
-  // Outer frame inset & inner content padding
   const frameInset = Math.round(Math.min(W, H) * (isWide ? 0.055 : 0.048))
   const frameRadius = Math.round(Math.min(W, H) * 0.032)
 
@@ -527,6 +517,33 @@ export function renderQuoteCard(
     ctx.stroke()
   }
   ctx.restore()
+  return frameInset
+}
+
+/** Draw the quote card onto `canvas` at the ratio's native resolution. */
+export function renderQuoteCard(
+  canvas: HTMLCanvasElement,
+  data: QuoteCardData,
+  opts: QuoteCardOptions,
+  cover: HTMLImageElement | null,
+): void {
+  const ratio = QUOTE_RATIOS.find((r) => r.id === opts.ratio) ?? QUOTE_RATIOS[0]!
+  const theme = QUOTE_THEMES.find((t) => t.id === (opts.theme === 'cover' && !cover ? 'midnight' : opts.theme)) ?? QUOTE_THEMES[0]!
+
+  const W = ratio.width
+  const H = ratio.height
+  if (canvas.width !== W) canvas.width = W
+  if (canvas.height !== H) canvas.height = H
+
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+
+  ctx.save()
+  ctx.textBaseline = 'top'
+
+  const isWide = ratio.id === 'wide'
+  const isStory = ratio.id === 'story'
+  const frameInset = drawBackdrop(ctx, theme, W, H, cover)
 
   const padX = Math.round(W * (isWide ? 0.095 : 0.11))
   const padTop = Math.round(H * (isStory ? 0.105 : isWide ? 0.105 : 0.095))
@@ -539,12 +556,8 @@ export function renderQuoteCard(
   const thumbW = cover ? Math.round(thumbH * Math.min(0.85, Math.max(0.55, cover.naturalWidth / cover.naturalHeight))) : 62
   const thumbGap = hasThumb ? 24 : 0
 
-  const creditLabel = 'Readahead'
-  const creditFontSize = isWide ? 20 : 22
   const creditLogoSize = isWide ? 32 : 36
-  const creditGap = 9
-  ctx.font = `600 ${creditFontSize}px ${SANS}`
-  const creditW = creditLogoSize + creditGap + ctx.measureText(creditLabel).width
+  const creditW = creditWidth(ctx, isWide)
   const creditMargin = 28
   const metaW = Math.max(160, contentW - (hasThumb ? thumbW + thumbGap : 0) - creditW - creditMargin)
 
@@ -669,17 +682,7 @@ export function renderQuoteCard(
   }
 
   // 8. Readahead icon & wordmark aligned on the same row as the cover and title
-  const midY = metaY + metaBlockH / 2
-  const cx = padX + contentW - creditW
-  ctx.save()
-  ctx.globalAlpha = theme.dark ? 0.88 : 0.85
-  drawLogo(ctx, cx, midY - creditLogoSize / 2, creditLogoSize, theme.fg)
-  ctx.font = `600 ${creditFontSize}px ${SANS}`
-  ctx.textBaseline = 'middle'
-  ctx.fillStyle = theme.fg
-  ctx.globalAlpha = theme.dark ? 0.65 : 0.62
-  ctx.fillText(creditLabel, cx + creditLogoSize + creditGap, midY + 1)
-  ctx.restore()
+  drawCredit(ctx, theme, padX + contentW, metaY + metaBlockH / 2, isWide)
 
   ctx.restore()
 }

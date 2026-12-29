@@ -3,12 +3,13 @@
   import { onMount } from 'svelte'
   import { openLink } from '../platform/links'
   import { noSponsoring } from '../platform/platform'
-  import logo from '../../assets/logo.png'
+  import logo from '../../assets/logo.svg'
   import Dialog from '../ui/Dialog.svelte'
   import Icon from '../ui/Icon.svelte'
   import { updater, loadCurrentVersion } from './updater.svelte'
   import { changelog } from './changelog'
   import ReleaseNotesList from './ReleaseNotesList.svelte'
+  import StarLink from './StarLink.svelte'
 
   // About the app: its name, version and what it is, then rows for what changed and where its code is. What changed
   // opens in its place, with ← back.
@@ -24,6 +25,7 @@
 </script>
 
 <Dialog title={showLog ? t('upd.whatsNew') : t('about.title')} {onClose} onBack={showLog ? () => (showLog = false) : undefined} width={showLog ? 480 : 400}>
+  <StarLink />
   {#if showLog}
     <ReleaseNotesList releases={changelog} />
   {:else}
@@ -75,7 +77,7 @@
   .legal a { color: inherit; text-decoration: underline; }
 
   /* Rows as in a phone's settings: a round icon, the words, and where it goes. */
-  .rows { display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; background: var(--fill); }
+  .rows { display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden; border-radius: 18px; background: var(--fill); }
   .row {
     display: flex; align-items: center; gap: 0.9rem; width: 100%; padding: 0.75rem 0.9rem; border: none; border-radius: 0;
     text-align: left; text-decoration: none; font-size: 0.98rem; color: var(--fg); background: none;

@@ -1,0 +1,102 @@
+---
+// /themes.html: the CSS themes to add to the app, with how to add them, and the colour themes it comes with.
+import ThemePreview from '../../components/ThemePreview.astro'
+import Base from '../../layouts/Base.astro'
+import { langPaths, strings, type Lang } from '../../lib/site'
+import { BUILT_IN, CSS_THEMES, THEME_STRINGS } from '../../lib/themes'
+
+export const getStaticPaths = langPaths
+const lang = Astro.params.lang as Lang
+const all = strings(lang)
+const t = THEME_STRINGS[lang]
+const dir = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}themes/`
+---
+<Base lang={lang} page="themes" title={t.title} description={t.description} social={{ title: t.title, description: t.description, imageAlt: all.home.ogImageAlt }}>
+  <main class="themes">
+    <h1>{t.heading}</h1>
+    <p class="lead">{t.lead}</p>
+    <p class="small"><a href="#how">{t.howLink}</a></p>
+
+    {CSS_THEMES.map((theme) => (
+      <section id={theme.id}>
+        <div class="sec-head">
+          <h2>{theme.name}</h2>
+          <p class="sub">{t.themes[theme.id]}</p>
+          <p class="theme-get">
+            <button type="button" class="btn btn-main" data-copy={`${dir}${theme.id}.css`} data-copied={t.copied} data-failed={t.copyFailed}><strong>{t.copy}</strong></button>
+            <a class="all" href={`${dir}${theme.id}.css`} download>{t.download}</a>
+          </p>
+          <p class="small" role="status" data-said></p>
+        </div>
+        <div class="sec-body">
+          <ThemePreview lang={lang} css={theme.id} label={`${t.previewLabel}: ${theme.name}`} />
+        </div>
+      </section>
+    ))}
+
+    <section id="how">
+      <div class="sec-head"><h2>{t.howTitle}</h2></div>
+      <div class="sec-body">
+        <ol class="theme-steps">{t.steps.map((step) => <li set:html={step} />)}</ol>
+        <h3>{t.notesTitle}</h3>
+        <ul>{t.notes.map((note) => <li set:html={note} />)}</ul>
+      </div>
+    </section>
+
+    <section id="built-in">
+      <div class="sec-head">
+        <h2>{t.builtInTitle}</h2>
+        <p class="sub">{t.builtInSub}</p>
+      </div>
+      <div class="sec-body">
+        <ThemePreview lang={lang} label={t.builtInTitle} />
+        <div class="swatches">
+          {BUILT_IN.map(([id, , bg, fg, , accent]) => (
+            <button type="button" data-set="theme" data-value={id} aria-pressed="false" style={`background:${bg};color:${fg}`}>
+              <span class="dot" style={`background:${accent}`} aria-hidden="true"></span>
+              {t.names[id]}
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <section id="own">
+      <div class="sec-head"><h2>{t.ownTitle}</h2></div>
+      <div class="sec-body">{t.own.map((text) => <p set:html={text} />)}</div>
+    </section>
+  </main>
+</Base>
+
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
+    const said = button.closest('section')!.querySelector('[data-said]')!
+    // Fetched before the click: Safari lets a page write to the clipboard only straight from one.
+    let css = ''
+    const load = () => fetch(button.dataset.copy!).then((r) => (r.ok ? r.text() : '')).then((text) => (css = text), () => '')
+    void load()
+    button.addEventListener('click', async () => {
+      try {
+        if (!css && !(await load())) throw new Error('not loaded')
+        await navigator.clipboard.writeText(css)
+        said.textContent = button.dataset.copied!
+      } catch {
+        said.textContent = button.dataset.failed!
+      }
+    })
+  }
+</script>
+
+<style>
+  .themes { padding-top: 3.2rem; }
+  .theme-get { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 1.4rem 0 0; font-family: var(--sans); }
+  .theme-get .btn { cursor: pointer; font: inherit; }
+  .theme-steps li, .sec-body ul li { margin-bottom: 0.55rem; }
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.6rem; margin-top: 1rem; }
+  .swatches button {
+    display: flex; align-items: center; gap: 0.55rem; padding: 0.9rem 0.8rem; cursor: pointer;
+    border: 1px solid var(--line); border-radius: var(--radius); font: 600 14px var(--sans); text-align: left;
+  }
+  .swatches button[aria-pressed='true'] { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .dot { width: 0.8rem; height: 0.8rem; border-radius: 50%; flex-shrink: 0; }
+</style>

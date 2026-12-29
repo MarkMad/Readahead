@@ -1,4 +1,5 @@
 import { t } from '../i18n'
+import { APP_ICONS, type AppIconName } from '../appIcon/art'
 /** Reader preferences, saved in localStorage and shared by the whole app. */
 
 import { isMobile } from '../platform/platform'
@@ -16,9 +17,15 @@ export interface CustomColors { bg: string; fg: string; accent: string }
 export type FontName =
   | 'book' | 'serif' | 'sans' | 'mono'
   | 'literata' | 'source-serif' | 'lora' | 'atkinson' | 'opendyslexic'
+  /** One the reader added, by its family (ownFonts.svelte.ts). */
+  | `own:${string}`
+/** The tags over the books: on one line that scrolls sideways, on several, or behind a button. */
+export const TAG_VIEWS = ['line', 'wrap', 'collapsed'] as const
+export type TagView = (typeof TAG_VIEWS)[number]
+
 export type LayoutName = 'scroll' | 'single' | 'double'
 export type AlignName = 'book' | 'left' | 'justify'
-export type HighlightStyleName = 'highlight' | 'underline'
+export type HighlightStyleName = 'highlight' | 'underline' | 'squiggly'
 
 export interface ReaderSettings {
   theme: ThemeName
@@ -31,6 +38,8 @@ export interface ReaderSettings {
   bookCss: string
   /** The reader's own CSS, for the app itself. */
   appCss: string
+  /** The icon of the window or of the app on the home screen (appIcon/appIcon.svelte.ts). */
+  appIcon: AppIconName
   font: FontName
   /** Base text size in px. */
   fontSize: number
@@ -53,6 +62,12 @@ export interface ReaderSettings {
   highlightStyle: HighlightStyleName
   /** Show the time and battery level while in full screen. */
   fullscreenInfo: boolean
+  /** Android: hide the phone's own bars while a book is read. */
+  phoneFullscreen: boolean
+  /** What the line above the page shows at its left, middle and right. A phone has no middle. */
+  headerLeft: FooterItem
+  headerMiddle: FooterItem
+  headerRight: FooterItem
   /** What the line under the page shows at its left, middle and right. A phone has no middle. */
   footerLeft: FooterItem
   footerMiddle: FooterItem
@@ -61,9 +76,30 @@ export interface ReaderSettings {
   footerLine: FooterLine
   /** Show the "Continue reading" card at the top of the library. */
   showContinue: boolean
-  /** The library's widgets (src/lib/plugins/widgets.ts): the order they were put in, and the ones hidden. */
+  tagsView: TagView
+  /** How wide the covers in the library's grid are at least, in pixels: a pinch changes it (library/pinchGrid.ts). */
+  coverWidth: number
+  /** Articles from a link get the tag "article" and one of their website (articles/). */
+  tagArticles: boolean
+  /** Keep reading statistics (stats/). */
+  stats: boolean
+  /** The statistics have a button in the library. */
+  statsShown: boolean
+  /** The parts of the statistics page that are not shown (stats/stats.svelte.ts, CARDS). */
+  statsCardsHidden: string[]
+  /** Books that are left out of the statistics, by id. */
+  statsHiddenBooks: string[]
+  /** The library's widgets (src/lib/plugins/widgets.ts): the order they were put in, the ones hidden, and the
+   *  ones added of those that wait to be. */
   widgetOrder: string[]
   widgetsHidden: string[]
+  widgetsAdded: string[]
+  /** How many columns and rows each takes, once it was changed (widgets.ts, sizeOf). */
+  widgetSizes: Record<string, [number, number]>
+  /** Where each is, by column and row, for each number of columns they were put in order for (widgets.ts, spotsFor). */
+  widgetSpots: Record<string, Record<string, [number, number]>>
+  /** They close up towards the upper left corner by themselves (library/widgetPlaces.ts, settle). */
+  widgetsPacked: boolean
   /** A computer: a book opens in a window of its own, and the library stays in its window. */
   bookWindows: boolean
   /** Books open in tabs, and can be side by side (lib/tabs). */
@@ -159,7 +195,8 @@ export const PARAGRAPH_SPACING = { min: 0, max: 2.5, step: 0.1, start: 0.8 }
 export const INDENT = { min: 0, max: 4, step: 0.25, start: 1.5 }
 
 /** What a page turn does when it is not 'off'. */
-export type TurnStyleName = 'slide' | 'fade'
+export type TurnStyleName = 'slide' | 'fade' | 'curl'
+export const TURN_STYLES: TurnStyleName[] = ['slide', 'fade', 'curl']
 
 /** How a page turn looks: the time the slide takes (0: the page just changes). */
 export type PageTurnName = 'off' | 'fast' | 'normal' | 'slow'
@@ -341,7 +378,7 @@ export const LAYOUTS: { id: LayoutName; label: string }[] = [
 const KEY = 'readahead.settings'
 const MAX_CSS = 50_000
 
-const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].colors], theme: 'system', lightTheme: 'light', darkTheme: 'dark', customTheme: null, bookCss: '', appCss: '', font: 'book', fontSize: DEFAULT_FONT_SIZE, layout: isMobile ? 'single' : 'double',
+const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].colors], theme: 'system', lightTheme: 'light', darkTheme: 'dark', customTheme: null, bookCss: '', appCss: '', appIcon: 'default', font: 'book', fontSize: DEFAULT_FONT_SIZE, layout: isMobile ? 'single' : 'double',
   margins: isMobile ? MARGIN_MIN : MARGIN_DEFAULT,
   marginsChosen: false,
   lineHeight: null,
@@ -350,13 +387,28 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   align: 'book',
   highlightStyle: 'highlight',
   fullscreenInfo: true,
+  phoneFullscreen: true,
+  headerLeft: 'chapter',
+  headerMiddle: 'none',
+  headerRight: 'none',
   footerLeft: 'chapterPages',
   footerMiddle: 'none',
   footerRight: 'pagePercent',
   footerLine: 'off',
   showContinue: true,
+  tagsView: 'line',
+  coverWidth: 112,
+  stats: true,
+  statsShown: true,
+  tagArticles: true,
+  statsCardsHidden: [],
+  statsHiddenBooks: [],
   widgetOrder: [],
   widgetsHidden: [],
+  widgetsAdded: [],
+  widgetSizes: {},
+  widgetSpots: {},
+  widgetsPacked: false,
   bookWindows: false,
   tabs: false,
   pageTurn: 'normal',
@@ -422,7 +474,8 @@ function load(): ReaderSettings {
     rememberTheme(s)
     if (typeof saved.bookCss === 'string') s.bookCss = saved.bookCss.slice(0, MAX_CSS)
     if (typeof saved.appCss === 'string') s.appCss = saved.appCss.slice(0, MAX_CSS)
-    if (FONTS.some((f) => f.id === saved.font)) s.font = saved.font!
+    if (APP_ICONS.includes(saved.appIcon!)) s.appIcon = saved.appIcon!
+    if (FONTS.some((f) => f.id === saved.font) || (typeof saved.font === 'string' && /^own:.{1,60}$/u.test(saved.font))) s.font = saved.font!
     if (LAYOUTS.some((l) => l.id === saved.layout)) s.layout = saved.layout!
     if (typeof saved.fontSize === 'number') s.fontSize = clampSize(saved.fontSize)
     // Margins saved before the reader ever chose one are just the old default: a phone starts from the minimum.
@@ -431,12 +484,21 @@ function load(): ReaderSettings {
     if (ALIGNS.some((a) => a.id === saved.align)) s.align = saved.align!
     const shades = saved.highlightColors
     if (Array.isArray(shades) && shades.length === 5 && shades.every((c) => /^#[0-9a-f]{6}$/i.test(c))) s.highlightColors = shades
-    if (saved.highlightStyle === 'highlight' || saved.highlightStyle === 'underline') s.highlightStyle = saved.highlightStyle
+    if (saved.highlightStyle === 'highlight' || saved.highlightStyle === 'underline' || saved.highlightStyle === 'squiggly') s.highlightStyle = saved.highlightStyle
     if (typeof saved.fullscreenInfo === 'boolean') s.fullscreenInfo = saved.fullscreenInfo
-    for (const place of ['footerLeft', 'footerMiddle', 'footerRight'] as const) if (FOOTER_ITEMS.includes(saved[place]!)) s[place] = saved[place]!
+    if (typeof saved.phoneFullscreen === 'boolean') s.phoneFullscreen = saved.phoneFullscreen
+    for (const place of ['headerLeft', 'headerMiddle', 'headerRight', 'footerLeft', 'footerMiddle', 'footerRight'] as const) if (FOOTER_ITEMS.includes(saved[place]!)) s[place] = saved[place]!
     if (FOOTER_LINES.includes(saved.footerLine!)) s.footerLine = saved.footerLine!
     if (typeof saved.showContinue === 'boolean') s.showContinue = saved.showContinue
-    for (const list of ['widgetOrder', 'widgetsHidden'] as const) if (Array.isArray(saved[list])) s[list] = saved[list].filter((k) => typeof k === 'string')
+    if (TAG_VIEWS.includes(saved.tagsView!)) s.tagsView = saved.tagsView!
+    if (typeof saved.coverWidth === 'number' && saved.coverWidth >= 64 && saved.coverWidth <= 260) s.coverWidth = saved.coverWidth
+    for (const on of ['stats', 'statsShown', 'tagArticles', 'widgetsPacked'] as const) if (typeof saved[on] === 'boolean') s[on] = saved[on]!
+    for (const list of ['widgetOrder', 'widgetsHidden', 'widgetsAdded', 'statsCardsHidden', 'statsHiddenBooks'] as const) if (Array.isArray(saved[list])) s[list] = saved[list].filter((k) => typeof k === 'string')
+    const pairs = (all: Record<string, [number, number]> | null | undefined, least: number) =>
+      Object.fromEntries(Object.entries(all ?? {}).filter(([, x]) => Array.isArray(x) && x.length === 2 && x.every((n) => Number.isInteger(n) && n >= least && n < 100)))
+    if (saved.widgetSizes && typeof saved.widgetSizes === 'object') s.widgetSizes = pairs(saved.widgetSizes, 1)
+    if (saved.widgetSpots && typeof saved.widgetSpots === 'object')
+      s.widgetSpots = Object.fromEntries(Object.entries(saved.widgetSpots).filter(([columns]) => Number(columns) > 0).map(([columns, at]) => [columns, pairs(at, 0)]))
     if (typeof saved.bookWindows === 'boolean') s.bookWindows = saved.bookWindows
     if (typeof saved.tabs === 'boolean') s.tabs = saved.tabs
     if (typeof saved.animations === 'boolean') s.animations = saved.animations
@@ -446,7 +508,7 @@ function load(): ReaderSettings {
     Object.assign(s, cleanPdf(saved))
     if (KEEP_AWAKE.some((k) => k.id === saved.keepAwake)) s.keepAwake = saved.keepAwake!
     if (PAGE_TURNS.some((p) => p.id === saved.pageTurn)) s.pageTurn = saved.pageTurn!
-    if (saved.turnStyle === 'slide' || saved.turnStyle === 'fade') s.turnStyle = saved.turnStyle
+    if (TURN_STYLES.includes(saved.turnStyle!)) s.turnStyle = saved.turnStyle!
     s.speechRate = clampOrNull(saved.speechRate, SPEECH_RATE) ?? 1
     s.speechPitch = clampOrNull(saved.speechPitch, SPEECH_PITCH) ?? 1
     if (saved.aloudTime === 'book') s.aloudTime = 'book'

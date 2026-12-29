@@ -16,7 +16,10 @@
   import { bookMenu } from './lib/ui/menuState.svelte'
   import { onOpenedFiles } from './lib/platform/openFiles'
   import { isEmbedded, notifyEmbedClose, onFreeBookRequests } from './lib/platform/freeBookLink'
+  import { bookEdit, editText } from './lib/library/bookEdit.svelte'
   import { onJumpList } from './lib/platform/jumpList'
+  import { daysForWidgets } from './lib/platform/widget'
+  import { CHANGED } from './lib/stats/stats.svelte'
   import { message } from '@tauri-apps/plugin-dialog'
   import { openInWindow, opensInWindows } from './lib/platform/bookWindows'
   import PluginHost from './lib/plugins/PluginHost.svelte'
@@ -27,8 +30,28 @@
   import TabDialogs from './lib/tabs/TabDialogs.svelte'
   import { isReading, openTab, tabs } from './lib/tabs/tabs.svelte'
 
+  // A book handed over by the website's editor page opens in the editor; closing it goes back to that page.
+  let editingForHost = false
+  async function editForHost(book: Book) {
+    // Another book is still being changed: it stays, so that nothing typed there is lost.
+    if (bookEdit.text && bookEdit.text.id !== book.id) {
+      await message(t('app.finishEditing'), { title: bookEdit.text.title })
+      return
+    }
+    tabs.library = true
+    libraryPage = 'library'
+    editingForHost = true
+    editText(book)
+  }
+  $effect(() => {
+    if (!bookEdit.text && editingForHost) {
+      editingForHost = false
+      notifyEmbedClose()
+    }
+  })
+
   // The library's page survives reading a book, so Back from a note lands on the notes again.
-  let libraryPage = $state<'library' | 'notes' | 'settings' | 'book' | 'catalogs'>(reopenSettings() ? 'settings' : 'library')
+  let libraryPage = $state<'library' | 'notes' | 'settings' | 'book' | 'catalogs' | 'stats'>(reopenSettings() ? 'settings' : 'library')
   // What changed, shown once after an update.
   let whatsNew = $state<{ version: string; releases: ReleaseNotes[] } | null>(null)
   // A free public-domain classic being fetched from a `?book=<slug>` link in the web app.
@@ -65,6 +88,7 @@
       (title) => (openingFreeBook = title),
       (b) => read(b),
       (reason) => message(reason, { title: t('app.couldNotOpen'), kind: 'error' }),
+      (b) => editForHost(b),
     )
     // The taskbar's list: a book opens as one opened from outside; "Open a book…" picks files in the library.
     const stopJumpList = onJumpList(
@@ -75,6 +99,10 @@
         await tick() // the library is there to take them
         window.dispatchEvent(new Event('readahead-add-books'))
       },
+      () => {
+        tabs.library = true
+        libraryPage = 'stats'
+      },
     )
     if (!/Android/i.test(navigator.userAgent)) {
       return () => {
@@ -83,6 +111,11 @@
         stopJumpList()
       }
     }
+    // The home screen's Streak, Reading time and Heatmap: anew after reading, a sync, or a change of what is counted.
+    const sendDays = () => void daysForWidgets().catch(console.warn)
+    const daysChanged = [listen(CHANGED, sendDays), listen('plugins-synced', sendDays)]
+    document.addEventListener('visibilitychange', sendDays)
+    sendDays()
     // Google's sign-in page opens as a Custom Tab over the app (see MainActivity.kt).
     const signIn = listen<string>('open-sign-in-page', (e) => {
       const browser = (window as unknown as { ReadaheadBrowser?: { open(url: string): void } }).ReadaheadBrowser
@@ -104,6 +137,8 @@
       stopJumpList()
       listener.then((l) => l.unregister())
       signIn.then((off) => off())
+      for (const off of daysChanged) off.then((f) => f())
+      document.removeEventListener('visibilitychange', sendDays)
     }
   })
 </script>
@@ -140,6 +175,8 @@
     display: flex; flex-direction: column; height: 100%; box-sizing: border-box;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
+  /* A book in full screen has all of it: the phone's bars come over the page, and it stays as it is (fullscreen.svelte.ts). */
+  :global(html.full) main { padding: var(--cut-top, 0px) var(--cut-right) 0 var(--cut-left); }
   .free-opening {
     position: fixed; inset: 0; z-index: 90; display: grid; place-items: center;
     background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px);
