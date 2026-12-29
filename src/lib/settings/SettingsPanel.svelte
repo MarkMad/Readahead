@@ -733,7 +733,10 @@
     </section>
     {/if}
   {/if}
-  {#if show('footer')}<FooterSection />{/if}
+  {#if show('footer')}
+    <FooterSection line="header" />
+    <FooterSection line="footer" />
+  {/if}
   {#if show('auto')}
     <section>
       <h3>{t('auto.title')}</h3>

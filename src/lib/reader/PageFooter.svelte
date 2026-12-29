@@ -1,13 +1,12 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { t, locale } from '../i18n'
+  import { t } from '../i18n'
   import Icon from '../ui/Icon.svelte'
   import { isMobile } from '../platform/platform'
   import { settings } from '../settings/settings.svelte'
-  import type { PageInfo } from '../formats/foliate'
   import FooterText from './FooterText.svelte'
-  import { figure, footerText, formatMinutes, type FooterItem } from './footerItems'
-  import type { ReadingLeft } from './readingLeft.svelte'
+  import { figure, formatMinutes } from './footerItems'
+  import { pageLine, type LineAbout } from './pageLine.svelte'
 
   // The line under the page: what the reader chose for its left, middle and right (Settings → Pages), and at the very
   // bottom a thin line of how far they are. While a voice reads, the middle, right under its player, says how long there
@@ -15,42 +14,22 @@
   let {
     page,
     left,
+    chapter,
+    title,
     faded,
     lead,
-  }: {
-    page: PageInfo | null
-    left: ReadingLeft
+  }: LineAbout & {
     /** The reading controls are up, over it. */
     faded: boolean
     /** Something before the left place (the folded footnotes). */
     lead?: Snippet
   } = $props()
 
-  let clock = $state('')
   const places = $derived([settings.footerLeft, isMobile ? 'none' : settings.footerMiddle, settings.footerRight] as const)
-  const showsClock = $derived(places.includes('clock'))
-  $effect(() => {
-    if (!showsClock) return
-    const tick = () => (clock = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }))
-    tick()
-    const timer = setInterval(tick, 10_000)
-    return () => clearInterval(timer)
-  })
-
+  const line = pageLine(() => places, () => ({ page, left, chapter, title }))
   const listening = $derived(left.listening)
   const perMinute = $derived(listening && left.wordsAt(settings.speechRate))
-  function words(item: FooterItem): string {
-    if (listening && (item === 'chapterTime' || item === 'bookTime')) return ''
-    return footerText(item, {
-      page,
-      chapterPages: left.chapterPages,
-      bookPages: left.bookPages,
-      chapterMinutes: left.chapterMinutes,
-      bookMinutes: left.bookMinutes,
-      clock,
-    })
-  }
-  const [first, second, third] = $derived(places.map(words)) as [string, string, string]
+  const [first, second, third] = $derived(line.words)
   const share = $derived(
     settings.footerLine === 'chapter'
       ? left.chapterShare

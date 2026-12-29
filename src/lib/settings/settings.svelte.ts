@@ -64,6 +64,10 @@ export interface ReaderSettings {
   fullscreenInfo: boolean
   /** Android: hide the phone's own bars while a book is read. */
   phoneFullscreen: boolean
+  /** What the line above the page shows at its left, middle and right. A phone has no middle. */
+  headerLeft: FooterItem
+  headerMiddle: FooterItem
+  headerRight: FooterItem
   /** What the line under the page shows at its left, middle and right. A phone has no middle. */
   footerLeft: FooterItem
   footerMiddle: FooterItem
@@ -382,6 +386,9 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   highlightStyle: 'highlight',
   fullscreenInfo: true,
   phoneFullscreen: true,
+  headerLeft: 'chapter',
+  headerMiddle: 'none',
+  headerRight: 'none',
   footerLeft: 'chapterPages',
   footerMiddle: 'none',
   footerRight: 'pagePercent',
@@ -477,7 +484,7 @@ function load(): ReaderSettings {
     if (saved.highlightStyle === 'highlight' || saved.highlightStyle === 'underline' || saved.highlightStyle === 'squiggly') s.highlightStyle = saved.highlightStyle
     if (typeof saved.fullscreenInfo === 'boolean') s.fullscreenInfo = saved.fullscreenInfo
     if (typeof saved.phoneFullscreen === 'boolean') s.phoneFullscreen = saved.phoneFullscreen
-    for (const place of ['footerLeft', 'footerMiddle', 'footerRight'] as const) if (FOOTER_ITEMS.includes(saved[place]!)) s[place] = saved[place]!
+    for (const place of ['headerLeft', 'headerMiddle', 'headerRight', 'footerLeft', 'footerMiddle', 'footerRight'] as const) if (FOOTER_ITEMS.includes(saved[place]!)) s[place] = saved[place]!
     if (FOOTER_LINES.includes(saved.footerLine!)) s.footerLine = saved.footerLine!
     if (typeof saved.showContinue === 'boolean') s.showContinue = saved.showContinue
     if (TAG_VIEWS.includes(saved.tagsView!)) s.tagsView = saved.tagsView!

@@ -10,6 +10,7 @@
   import { ScreenPages, pageInfoFrom, scrolls } from './pageinfo'
   import { createReadingLeft } from './readingLeft.svelte'
   import PageFooter from './PageFooter.svelte'
+  import PageHeader from './PageHeader.svelte'
   import { onText, sleep, toWindowPoint } from './domGeom'
   import { computeTicks, computeTocPages, placeToc, type TocPlace } from './tocMetrics'
   import { createPanGesture } from './panGesture'
@@ -1616,9 +1617,19 @@
   onpointermove={onStageMove}
 >
   <!-- Clicks on the page margins reach us here; clicks on the text arrive via the iframe handler. -->
-  <!-- The running head: the chapter being read, above the page. -->
-  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (keys have their own) -->
-  <header class="chapter" class:beside-clock={fullscreen.on && settings.fullscreenInfo && clock} style:padding-left={head.left} style:padding-right={head.right} onpointerdown={() => (headPressedAt = performance.now())} onclick={onHeadTap}>{#if split}<b>{book.title}</b>{chapter ? ` · ${chapter}` : ''}{:else}{chapter}{/if}</header>
+  <!-- The running head: the chapter being read, or what else was chosen for it, above the page. -->
+  <PageHeader
+    {page}
+    {left}
+    {chapter}
+    title={book.title}
+    named={split}
+    besideClock={fullscreen.on && settings.fullscreenInfo && clock}
+    padLeft={head.left}
+    padRight={head.right}
+    onpointerdown={() => (headPressedAt = performance.now())}
+    onclick={onHeadTap}
+  />
   <!-- "corner": as at the bookmark's, the mouse resting here does not bring the title bar over it. -->
   <button class="corner theme-corner" aria-label={t('reader.lightDark')} title={t('reader.lightOrDark')} onclick={toggleTheme}></button>
   <div class="pull" class:ready={pullMark.ready} class:settling={!pullMark.pulling} style:height="{pullMark.pull}px" aria-hidden="true">
@@ -1760,7 +1771,7 @@
       </button>
     {/if}
   {/snippet}
-  <PageFooter {page} {left} faded={controlsVisible} lead={foldedNotes} />
+  <PageFooter {page} {left} {chapter} title={book.title} faded={controlsVisible} lead={foldedNotes} />
 
   <ReaderControls
     {book}
@@ -1907,18 +1918,10 @@
     .zoom :global(.ghost.nav) { width: 28px; padding: 0; }
     .zoom .pct { min-width: 2.6rem; padding: 0; font-size: 0.75rem; }
   }
-  /* The chapter name above the page and the status line under it each take --footer-h, so the margin above the text and
+  /* The line above the page and the one under it each take --footer-h, so the margin above the text and
      below it come out equal. */
   .stage { --footer-h: 28px; flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
   .reader { flex: 1; min-height: 0; position: relative; }
-  /* Padded clear of the bookmark ribbon in the corner, and of the full screen clock when that is shown. */
-  header.chapter {
-    height: var(--head-h, var(--footer-h)); line-height: var(--head-h, var(--footer-h)); flex-shrink: 0; padding: 0 2.75rem 0 1rem;
-    font-size: 0.8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    user-select: none; -webkit-user-select: none; /* holding it must not select the chapter's name */
-  }
-  header.chapter.beside-clock { padding-right: 9.5rem; }
-  header.chapter b { font-weight: 600; color: var(--fg); }
   .theme-corner, .theme-corner:hover {
     position: absolute; top: 0; left: 0; z-index: 7; width: 96px; height: 52px; padding: 0; border: none;
     background: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
