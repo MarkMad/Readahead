@@ -544,6 +544,7 @@ const ro: Messages = {
   "chip.continueAbout": "Cartea pe care ai citit-o ultima",
   "arrange.title": "Aranjează widgeturile",
   "arrange.stop": "Termină aranjarea",
+  "arrange.pack": "Închide golurile automat",
   "arrange.move": "Trage pentru a muta",
   "arrange.add": "Adaugă un widget",
   "arrange.nothing": "Încă nu e nimic de arătat",

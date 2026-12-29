@@ -544,6 +544,7 @@ const ru: Messages = {
   "chip.continueAbout": "Книга, которую вы читали последней",
   "arrange.title": "Настроить виджеты",
   "arrange.stop": "Закончить настройку",
+  "arrange.pack": "Убирать пустоты автоматически",
   "arrange.move": "Перетащите, чтобы переместить",
   "arrange.add": "Добавить виджет",
   "arrange.nothing": "Пока нечего показать",

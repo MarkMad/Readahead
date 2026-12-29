@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { layOut, moveTo, readingOrder } from '../src/lib/library/widgetPlaces.ts'
+import { layOut, moveTo, pack, packNear, readingOrder } from '../src/lib/library/widgetPlaces.ts'
 
 const usual = (...keys) => Object.fromEntries(keys.map((k) => [k, [4, 1]]))
 /** No two in one place, and none past the edge. */
@@ -66,4 +66,19 @@ test('wherever one goes, none is ever on another', () => {
     spots = layOut(Object.keys(sizes), sizes, 12, spots)
     sound(spots, sizes, 12)
   }
+})
+
+test('packed, the small ones go into the gaps', () => {
+  const sizes = { today: [4, 2], reading: [4, 2], next: [2, 1], quote: [4, 1], year: [5, 1], streak: [3, 1] }
+  assert.deepEqual(pack(Object.keys(sizes), sizes, 16), { today: [0, 0], reading: [4, 0], next: [8, 0], quote: [10, 0], year: [8, 1], streak: [13, 1] })
+})
+
+test('packed, one goes where it is dragged and the others keep their order', () => {
+  const sizes = usual('a', 'b', 'c', 'd')
+  assert.deepEqual(packNear('a', [8, 0], ['a', 'b', 'c', 'd'], sizes, 12), ['b', 'c', 'a', 'd'])
+  assert.deepEqual(packNear('d', [0, 0], ['a', 'b', 'c', 'd'], sizes, 12), ['d', 'a', 'b', 'c'])
+  // Not moved, or let go far below: nothing changes, or it is the last.
+  const keys = ['a', 'b', 'c', 'd']
+  assert.equal(packNear('b', [4, 0], keys, sizes, 12), keys)
+  assert.deepEqual(packNear('a', [0, 9], keys, sizes, 12), ['b', 'c', 'd', 'a'])
 })

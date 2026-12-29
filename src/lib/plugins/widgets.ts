@@ -79,8 +79,8 @@ export const placeWidgets = (columns: number, at: Record<string, [number, number
 
 /** All there is to widgets as it is now: what is called later puts it back. */
 export function rememberWidgets(): () => void {
-  const { showContinue, widgetOrder, widgetsHidden, widgetsAdded, widgetSizes, widgetSpots } = settings
-  const was = JSON.stringify({ showContinue, widgetOrder, widgetsHidden, widgetsAdded, widgetSizes, widgetSpots })
+  const { showContinue, widgetOrder, widgetsHidden, widgetsAdded, widgetSizes, widgetSpots, widgetsPacked } = settings
+  const was = JSON.stringify({ showContinue, widgetOrder, widgetsHidden, widgetsAdded, widgetSizes, widgetSpots, widgetsPacked })
   return () => updateSettings(JSON.parse(was))
 }
 

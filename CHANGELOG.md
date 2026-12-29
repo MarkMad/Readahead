@@ -15,6 +15,7 @@ each with a list.
   in the web version. Pick the file types, and keep the folders, only the outer ones, or none. On a computer you can also
   drop a folder on the library.
 - Spanish.
+- Widgets can close the gaps between them by themselves: right-click beside them and turn on Close gaps automatically.
 - A plugin such as PDF Tools can sit in a tab beside the book you are reading, and what you change there is shown in the
   book at once. Readahead asks first and keeps the original file.
 - Check a folder for new books: a folder you imported stays in the Add menu, and one press finds what was added to it since.

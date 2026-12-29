@@ -62,5 +62,25 @@ export function moveTo(key: string, to: Spot, from: Spots, sizes: Sizes, columns
   return placed
 }
 
+/** Without gaps ("Close gaps automatically"): each in the first place there is room for it, in the order of `keys`. */
+export const pack = (keys: string[], sizes: Sizes, columns: number) => layOut(keys, sizes, columns, {})
+
+/** The order that packs `key` nearest to `to`, with the others in theirs. The one it has now, if none is nearer. */
+export function packNear(key: string, to: Spot, keys: string[], sizes: Sizes, columns: number): string[] {
+  const others = keys.filter((k) => k !== key)
+  const away = (order: string[]) => {
+    const [column, row] = pack(order, sizes, columns)[key]!
+    return Math.hypot(column - to[0], row - to[1])
+  }
+  let best = keys
+  let least = away(keys)
+  for (let i = 0; i <= others.length; i++) {
+    const order = [...others.slice(0, i), key, ...others.slice(i)]
+    const far = away(order)
+    if (far < least) [best, least] = [order, far]
+  }
+  return best
+}
+
 /** As one reads them: by rows, then across. */
 export const readingOrder = (spots: Spots) => Object.keys(spots).sort((a, b) => spots[a]![1] - spots[b]![1] || spots[a]![0] - spots[b]![0])

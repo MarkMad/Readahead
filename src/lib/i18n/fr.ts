@@ -544,6 +544,7 @@ const fr: Messages = {
   "chip.continueAbout": "Le livre que vous lisiez en dernier",
   "arrange.title": "Organiser les widgets",
   "arrange.stop": "Terminer l’organisation",
+  "arrange.pack": "Combler les vides automatiquement",
   "arrange.move": "Glisser pour déplacer",
   "arrange.add": "Ajouter un widget",
   "arrange.nothing": "Rien à afficher pour l’instant",

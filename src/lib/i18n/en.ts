@@ -549,6 +549,7 @@ const en = {
   "chip.continueAbout": "The book you were last in",
   "arrange.title": "Arrange widgets",
   "arrange.stop": "Finish arranging",
+  "arrange.pack": "Close gaps automatically",
   "arrange.move": "Drag to move",
   "arrange.add": "Add a widget",
   "arrange.nothing": "Nothing to show yet",

@@ -11,16 +11,17 @@
   import { animDuration, fold } from '../ui/motion'
   import { isMobile } from '../platform/platform'
   import { allWidgets, homeWidgets, viewOf, type Ways } from './appWidgets.svelte'
+  import { settings, updateSettings } from '../settings/settings.svelte'
   import { bookDrag } from './bookDrag'
   import type { Book } from './library'
-  import { closeRows, layOut, moveTo, readingOrder, type Sizes, type Spot, type Spots } from './widgetPlaces'
+  import { closeRows, layOut, moveTo, pack, packNear, readingOrder, type Sizes, type Spot, type Spots } from './widgetPlaces'
 
   // The top of the library: the book that was last open, the app's other widgets, and what plugins put beside them.
   // They are dragged to any place in the grid (widgetPlaces.ts), and made larger or smaller by their corner; with a finger,
   // which scrolls the page, after `arranging` is turned on. Then the ones that are not here can be added too. On a phone
   // they are in one row, also while they are arranged, and only have an order.
   let { books, go, onHide, arranging = $bindable() }: { books: Book[]; go: Ways; onHide: (key: string, name: string) => void; arranging: boolean } = $props()
-  /** On a phone, the order while one is dragged; it is saved when it is let go. */
+  /** On a phone, or with the gaps closed, the order while one is dragged; it is saved when it is let go. */
   let order = $state<string[] | null>(null)
   const every = $derived(allWidgets())
   /** While arranging, also the ones with nothing to show. */
@@ -139,12 +140,24 @@
   /** The places while one is moved or resized; they are saved when it is let go. */
   let trying = $state<Spots | null>(null)
   const sizesNow = (): Sizes => Object.fromEntries(keys.map((k) => [k, shownSize(k)]))
-  const spots = $derived(isMobile ? {} : (trying ?? layOut(keys, sizesNow(), columns, spotsFor(columns))))
+  /** Whether they close up by themselves. A phone's row has no gaps. */
+  const packed = $derived(!isMobile && settings.widgetsPacked)
+  const spots = $derived(isMobile ? {} : (trying ?? (packed ? pack(keys, sizesNow(), columns) : layOut(keys, sizesNow(), columns, spotsFor(columns)))))
   /** Where they were when one was taken hold of: each time it moves on, the others get their places back first. */
   let before: Spots = {}
   function keepPlaces(at: Spots) {
     placeWidgets(columns, at)
     orderWidgets(readingOrder(at))
+  }
+
+  /** On, they close up in the order they are read in; off again, they stay where they are then. */
+  function setPacked(on: boolean) {
+    const now = { ...spots }
+    void rearrange(() => {
+      if (on) orderWidgets(readingOrder(now))
+      else keepPlaces(now)
+      updateSettings({ widgetsPacked: on })
+    })
   }
 
   /** What is held, by its middle to move it or by its corner to resize it: `size` is the one it will have, `w` and `h` what it
@@ -227,6 +240,11 @@
     }
     if (!isMobile) {
       const to: Spot = [Math.round((at.x - drag.x) / ((width + GAP) / columns)), Math.round((at.y - drag.y) / (ROW + GAP))]
+      if (packed) {
+        const next = packNear(drag.key, to, keys, sizesNow(), columns)
+        if (next !== keys) await rearrange(() => (order = next))
+        return carry(at)
+      }
       const next = moveTo(drag.key, to, before, sizesNow(), columns)
       const [now, then] = [spots[drag.key]!, next[drag.key]!]
       if (now[0] !== then[0] || now[1] !== then[1]) await rearrange(() => (trying = next))
@@ -262,7 +280,7 @@
       if (keep && order) orderWidgets(order)
       const sizes = sizesNow()
       if (keep && size) resizeWidget(key, size)
-      if (keep && trying) keepPlaces(closeRows(trying, sizes))
+      if (keep && trying && !packed) keepPlaces(closeRows(trying, sizes))
       drag = null
       order = null
       trying = null
@@ -287,7 +305,7 @@
   const resize = (key: string, size: Size) =>
     rearrange(() => {
       const sizes = { ...sizesNow(), [key]: size }
-      if (!isMobile) keepPlaces(closeRows(moveTo(key, spots[key]!, spots, sizes, columns), sizes))
+      if (!isMobile && !packed) keepPlaces(closeRows(moveTo(key, spots[key]!, spots, sizes, columns), sizes))
       resizeWidget(key, size)
     })
   const held = (key: string) => !!drag?.on && !drag.size && drag.key === key
@@ -297,7 +315,7 @@
     e.preventDefault()
     const to = keys.indexOf(key) + by
     const handle = e.currentTarget as HTMLElement
-    if (!isMobile) {
+    if (!isMobile && !packed) {
       const [column, row] = spots[key]!
       const across = e.key === 'ArrowLeft' || e.key === 'ArrowRight'
       const next = moveTo(key, across ? [column + by * 2, row] : [column, row + by], spots, sizesNow(), columns)
@@ -315,6 +333,12 @@
   /** Until its plugin runs, only the book on a widget can be opened. */
   const ready = (plugin: string) => plugins.status[plugin] === 'on' || plugins.status[plugin] === 'resting'
 </script>
+
+{#snippet closing()}
+  {#if !isMobile}
+    <button role="menuitemcheckbox" aria-checked={packed} onclick={menuAction(() => setPacked(!packed))}><Icon name="flatten" /> <span>{t('arrange.pack')}</span>{#if packed}<Icon name="check" />{/if}</button>
+  {/if}
+{/snippet}
 
 <svelte:window onpointermove={follow} onpointerup={() => letGo(true)} onpointercancel={() => letGo(false)} onkeydown={onEscape} />
 
@@ -383,6 +407,7 @@
           {/each}
           <hr />
           <button role="menuitem" onclick={menuAction(() => (arranging = true))}><Icon name="widgets" /> <span>{t('arrange.title')}</span></button>
+          {@render closing()}
           <button role="menuitem" onclick={menuAction(() => rearrange(() => onHide(key, name)))}><Icon name="eyeOff" /> <span>{t('lib.hide')}</span></button>
         </Menu>
       {/if}
@@ -401,6 +426,7 @@
     {/each}
     {#if others.length}<hr />{/if}
     <button role="menuitem" onclick={menuAction(() => (arranging = !arranging))}><Icon name="widgets" /> <span>{t(arranging ? 'arrange.stop' : 'arrange.title')}</span></button>
+    {@render closing()}
   </Menu>
 {/if}
 </div>

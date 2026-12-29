@@ -545,6 +545,7 @@ const es: Messages = {
   "chip.continueAbout": "El último libro que estabas leyendo",
   "arrange.title": "Organizar widgets",
   "arrange.stop": "Terminar de organizar",
+  "arrange.pack": "Cerrar los huecos automáticamente",
   "arrange.move": "Arrastra para mover",
   "arrange.add": "Añadir un widget",
   "arrange.nothing": "Aún no hay nada que mostrar",
