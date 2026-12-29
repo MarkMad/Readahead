@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { layOut, moveTo, pack, packNear, readingOrder } from '../src/lib/library/widgetPlaces.ts'
+import { layOut, moveTo, readingOrder, settle, settleBeside, settleNear } from '../src/lib/library/widgetPlaces.ts'
 
 const usual = (...keys) => Object.fromEntries(keys.map((k) => [k, [4, 1]]))
 /** No two in one place, and none past the edge. */
@@ -68,17 +68,38 @@ test('wherever one goes, none is ever on another', () => {
   }
 })
 
-test('packed, the small ones go into the gaps', () => {
-  const sizes = { today: [4, 2], reading: [4, 2], next: [2, 1], quote: [4, 1], year: [5, 1], streak: [3, 1] }
-  assert.deepEqual(pack(Object.keys(sizes), sizes, 16), { today: [0, 0], reading: [4, 0], next: [8, 0], quote: [10, 0], year: [8, 1], streak: [13, 1] })
+test('closed up, they go to the upper left corner and keep their lines', () => {
+  const sizes = usual('a', 'b', 'c', 'd', 'e', 'f')
+  const was = { a: [4, 0], b: [8, 0], c: [12, 0], d: [0, 1], e: [5, 2], f: [12, 2] }
+  assert.deepEqual(settle(was, sizes), { a: [0, 0], b: [4, 0], c: [8, 0], d: [0, 1], e: [0, 2], f: [4, 1] })
+  // Two lines stay two, though all would fit in one.
+  assert.deepEqual(settle({ a: [0, 0], b: [6, 0], c: [3, 1], d: [9, 1] }, usual('a', 'b', 'c', 'd')), { a: [0, 0], b: [4, 0], c: [0, 1], d: [4, 1] })
 })
 
-test('packed, one goes where it is dragged and the others keep their order', () => {
-  const sizes = usual('a', 'b', 'c', 'd')
-  assert.deepEqual(packNear('a', [8, 0], ['a', 'b', 'c', 'd'], sizes, 12), ['b', 'c', 'a', 'd'])
-  assert.deepEqual(packNear('d', [0, 0], ['a', 'b', 'c', 'd'], sizes, 12), ['d', 'a', 'b', 'c'])
-  // Not moved, or let go far below: nothing changes, or it is the last.
-  const keys = ['a', 'b', 'c', 'd']
-  assert.equal(packNear('b', [4, 0], keys, sizes, 12), keys)
-  assert.deepEqual(packNear('a', [0, 9], keys, sizes, 12), ['b', 'c', 'd', 'a'])
+test('closed up, one is dragged to another line or place', () => {
+  const sizes = usual('a', 'b', 'c')
+  const row = { a: [0, 0], b: [4, 0], c: [8, 0] }
+  assert.deepEqual(settleNear('c', [8, 1], row, sizes, 16), { a: [0, 0], b: [4, 0], c: [0, 1] })
+  assert.deepEqual(settleNear('a', [0, 1], row, sizes, 16), { a: [0, 1], b: [0, 0], c: [4, 0] })
+  assert.deepEqual(settleNear('a', [3, 0], row, sizes, 16), { a: [4, 0], b: [0, 0], c: [8, 0] })
+  assert.deepEqual(settleNear('a', [1, 0], row, sizes, 16), row)
+  // With the keyboard.
+  assert.deepEqual(settleBeside('a', [1, 0], row, sizes, 16), { a: [4, 0], b: [0, 0], c: [8, 0] })
+  assert.deepEqual(settleBeside('c', [0, 1], row, sizes, 16), { a: [0, 0], b: [4, 0], c: [0, 1] })
+  assert.equal(settleBeside('c', [1, 0], row, sizes, 16), null)
+})
+
+test('closed up, none is ever on another, and none can go further', () => {
+  const sizes = { a: [4, 2], b: [2, 1], c: [8, 2], d: [3, 3], e: [4, 1], f: [5, 1], g: [4, 1] }
+  let spots = settle(layOut(Object.keys(sizes), sizes, 28, {}), sizes)
+  let seed = 11
+  const next = (n) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n
+  for (let i = 0; i < 150; i++) {
+    const key = Object.keys(sizes)[next(7)]
+    sizes[key] = [2 + next(7), 1 + next(3)]
+    spots = settle(moveTo(key, spots[key], spots, sizes, 28), sizes)
+    spots = settleNear(key, [next(28), next(7)], spots, sizes, 28)
+    sound(spots, sizes, 28)
+    assert.deepEqual(settle(spots, sizes), spots)
+  }
 })

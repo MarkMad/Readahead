@@ -62,25 +62,56 @@ export function moveTo(key: string, to: Spot, from: Spots, sizes: Sizes, columns
   return placed
 }
 
-/** Without gaps ("Close gaps automatically"): each in the first place there is room for it, in the order of `keys`. */
-export const pack = (keys: string[], sizes: Sizes, columns: number) => layOut(keys, sizes, columns, {})
+/** As one reads them: by rows, then across. */
+export const readingOrder = (spots: Spots) => Object.keys(spots).sort((a, b) => spots[a]![1] - spots[b]![1] || spots[a]![0] - spots[b]![0])
 
-/** The order that packs `key` nearest to `to`, with the others in theirs. The one it has now, if none is nearer. */
-export function packNear(key: string, to: Spot, keys: string[], sizes: Sizes, columns: number): string[] {
-  const others = keys.filter((k) => k !== key)
-  const away = (order: string[]) => {
-    const [column, row] = pack(order, sizes, columns)[key]!
-    return Math.hypot(column - to[0], row - to[1])
+// ---- "Close gaps automatically"
+
+/** Every one slid to the left and then up, as far as nothing is in its way: they close up towards the upper left corner,
+ *  and the lines they were put in stay lines. */
+export function settle(from: Spots, sizes: Sizes): Spots {
+  const placed = { ...from }
+  const slide = (key: string, across: number, down: number) => {
+    const { [key]: at, ...others } = placed
+    const to: Spot = [at![0] - across, at![1] - down]
+    if (to[0] < 0 || to[1] < 0 || !isFree(to, sizes[key]!, others, sizes)) return false
+    placed[key] = to
+    return true
   }
-  let best = keys
-  let least = away(keys)
-  for (let i = 0; i <= others.length; i++) {
-    const order = [...others.slice(0, i), key, ...others.slice(i)]
-    const far = away(order)
-    if (far < least) [best, least] = [order, far]
+  for (let moved = true; moved; ) {
+    moved = false
+    for (const key of readingOrder(placed)) while (slide(key, 1, 0) || slide(key, 0, 1)) moved = true
   }
+  return placed
+}
+
+/** Closed up with `key` as near to `to` as it can be, first of all in that row. Of two such, the one that moves the others less. */
+export function settleNear(key: string, to: Spot, from: Spots, sizes: Sizes, columns: number): Spots {
+  const { [key]: _, ...others } = from
+  const row = Math.min(Math.max(to[1], 0), bottom(others, sizes))
+  const cost = (spots: Spots) => {
+    const away = Math.abs(spots[key]![1] - row) * 100 + Math.abs(spots[key]![0] - to[0])
+    const moves = Object.keys(others).reduce((n, k) => n + Math.abs(spots[k]![0] - from[k]![0]) + Math.abs(spots[k]![1] - from[k]![1]), 0)
+    return away + moves / 10_000
+  }
+  let best = settle(from, sizes)
+  let least = cost(best)
+  for (let r = 0; r <= bottom(others, sizes); r++)
+    for (let column = 0; column + sizes[key]![0] <= columns; column++) {
+      const next = settle(moveTo(key, [column, r], from, sizes, columns), sizes)
+      const far = cost(next)
+      if (far < least) [best, least] = [next, far]
+    }
   return best
 }
 
-/** As one reads them: by rows, then across. */
-export const readingOrder = (spots: Spots) => Object.keys(spots).sort((a, b) => spots[a]![1] - spots[b]![1] || spots[a]![0] - spots[b]![0])
+/** Closed up with `key` one place further that way, or null if there is none. */
+export function settleBeside(key: string, [across, down]: Spot, from: Spots, sizes: Sizes, columns: number): Spots | null {
+  const [column, row] = from[key]!
+  for (let n = 1; n < Math.max(columns, bottom(from, sizes) + 1); n++) {
+    const next = settle(moveTo(key, [column + across * n, row + down * n], from, sizes, columns), sizes)
+    const [c, r] = next[key]!
+    if (down ? (r - row) * down > 0 : r === row && (c - column) * across > 0) return next
+  }
+  return null
+}

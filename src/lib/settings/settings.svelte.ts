@@ -98,7 +98,7 @@ export interface ReaderSettings {
   widgetSizes: Record<string, [number, number]>
   /** Where each is, by column and row, for each number of columns they were put in order for (widgets.ts, spotsFor). */
   widgetSpots: Record<string, Record<string, [number, number]>>
-  /** They close up by themselves, without gaps: only their order counts, not `widgetSpots`. */
+  /** They close up towards the upper left corner by themselves (library/widgetPlaces.ts, settle). */
   widgetsPacked: boolean
   /** A computer: a book opens in a window of its own, and the library stays in its window. */
   bookWindows: boolean

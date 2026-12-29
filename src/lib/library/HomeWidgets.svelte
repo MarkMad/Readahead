@@ -14,14 +14,14 @@
   import { settings, updateSettings } from '../settings/settings.svelte'
   import { bookDrag } from './bookDrag'
   import type { Book } from './library'
-  import { closeRows, layOut, moveTo, pack, packNear, readingOrder, type Sizes, type Spot, type Spots } from './widgetPlaces'
+  import { closeRows, layOut, moveTo, readingOrder, settle, settleBeside, settleNear, type Sizes, type Spot, type Spots } from './widgetPlaces'
 
   // The top of the library: the book that was last open, the app's other widgets, and what plugins put beside them.
   // They are dragged to any place in the grid (widgetPlaces.ts), and made larger or smaller by their corner; with a finger,
   // which scrolls the page, after `arranging` is turned on. Then the ones that are not here can be added too. On a phone
   // they are in one row, also while they are arranged, and only have an order.
   let { books, go, onHide, arranging = $bindable() }: { books: Book[]; go: Ways; onHide: (key: string, name: string) => void; arranging: boolean } = $props()
-  /** On a phone, or with the gaps closed, the order while one is dragged; it is saved when it is let go. */
+  /** On a phone, the order while one is dragged; it is saved when it is let go. */
   let order = $state<string[] | null>(null)
   const every = $derived(allWidgets())
   /** While arranging, also the ones with nothing to show. */
@@ -142,20 +142,21 @@
   const sizesNow = (): Sizes => Object.fromEntries(keys.map((k) => [k, shownSize(k)]))
   /** Whether they close up by themselves. A phone's row has no gaps. */
   const packed = $derived(!isMobile && settings.widgetsPacked)
-  const spots = $derived(isMobile ? {} : (trying ?? (packed ? pack(keys, sizesNow(), columns) : layOut(keys, sizesNow(), columns, spotsFor(columns)))))
+  const laidOut = $derived(isMobile ? {} : layOut(keys, sizesNow(), columns, spotsFor(columns)))
+  const spots = $derived(trying ?? (packed ? settle(laidOut, sizesNow()) : laidOut))
   /** Where they were when one was taken hold of: each time it moves on, the others get their places back first. */
   let before: Spots = {}
+  const tidy = (at: Spots, sizes: Sizes) => (packed ? settle : closeRows)(at, sizes)
   function keepPlaces(at: Spots) {
     placeWidgets(columns, at)
     orderWidgets(readingOrder(at))
   }
 
-  /** On, they close up in the order they are read in; off again, they stay where they are then. */
+  /** Off again, they stay where they are then. */
   function setPacked(on: boolean) {
     const now = { ...spots }
     void rearrange(() => {
-      if (on) orderWidgets(readingOrder(now))
-      else keepPlaces(now)
+      if (!on) keepPlaces(now)
       updateSettings({ widgetsPacked: on })
     })
   }
@@ -240,12 +241,7 @@
     }
     if (!isMobile) {
       const to: Spot = [Math.round((at.x - drag.x) / ((width + GAP) / columns)), Math.round((at.y - drag.y) / (ROW + GAP))]
-      if (packed) {
-        const next = packNear(drag.key, to, keys, sizesNow(), columns)
-        if (next !== keys) await rearrange(() => (order = next))
-        return carry(at)
-      }
-      const next = moveTo(drag.key, to, before, sizesNow(), columns)
+      const next = (packed ? settleNear : moveTo)(drag.key, to, before, sizesNow(), columns)
       const [now, then] = [spots[drag.key]!, next[drag.key]!]
       if (now[0] !== then[0] || now[1] !== then[1]) await rearrange(() => (trying = next))
       return carry(at)
@@ -280,7 +276,7 @@
       if (keep && order) orderWidgets(order)
       const sizes = sizesNow()
       if (keep && size) resizeWidget(key, size)
-      if (keep && trying && !packed) keepPlaces(closeRows(trying, sizes))
+      if (keep && trying) keepPlaces(tidy(trying, sizes))
       drag = null
       order = null
       trying = null
@@ -305,7 +301,7 @@
   const resize = (key: string, size: Size) =>
     rearrange(() => {
       const sizes = { ...sizesNow(), [key]: size }
-      if (!isMobile && !packed) keepPlaces(closeRows(moveTo(key, spots[key]!, spots, sizes, columns), sizes))
+      if (!isMobile) keepPlaces(tidy(moveTo(key, spots[key]!, spots, sizes, columns), sizes))
       resizeWidget(key, size)
     })
   const held = (key: string) => !!drag?.on && !drag.size && drag.key === key
@@ -315,11 +311,14 @@
     e.preventDefault()
     const to = keys.indexOf(key) + by
     const handle = e.currentTarget as HTMLElement
-    if (!isMobile && !packed) {
+    if (!isMobile) {
       const [column, row] = spots[key]!
       const across = e.key === 'ArrowLeft' || e.key === 'ArrowRight'
-      const next = moveTo(key, across ? [column + by * 2, row] : [column, row + by], spots, sizesNow(), columns)
-      await rearrange(() => keepPlaces(closeRows(next, sizesNow())))
+      const next = packed
+        ? settleBeside(key, across ? [by, 0] : [0, by], spots, sizesNow(), columns)
+        : moveTo(key, across ? [column + by * 2, row] : [column, row + by], spots, sizesNow(), columns)
+      if (!next) return
+      await rearrange(() => keepPlaces(tidy(next, sizesNow())))
     } else if (to < 0 || to >= keys.length) return
     else await rearrange(() => orderWidgets(moved(key, to)))
     handle.focus() // its card has moved in the page, which takes the keyboard from it
