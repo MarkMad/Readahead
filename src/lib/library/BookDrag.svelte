@@ -45,6 +45,8 @@
   const SLOP = 8
   /** How the covers under the first lie in a pile. The rest are only counted. */
   const UNDER = ['rotate(8deg) translate(5%, -1%)', 'rotate(-6deg) translate(-5%, 1%)', 'rotate(15deg) translate(8%, 1%)']
+  /** This many covers fly to the pile and back. */
+  const FLYING = 24
 
   let dragging = $state(false)
   let overBin = $state(false)
@@ -83,6 +85,10 @@
     const isChip = (el: HTMLElement) => el.dataset.folder !== undefined && !el.hasAttribute('data-folder-tile')
     const heldPart = (el: HTMLElement) =>
       isChip(el) ? el : el.querySelector<HTMLElement>(el.dataset.folder !== undefined ? '.box' : '.cover')
+    const inSight = (el: HTMLElement) => {
+      const { top, bottom } = el.getBoundingClientRect()
+      return bottom > 0 && top < innerHeight
+    }
     const moved = () => Math.hypot(last.x - start.x, last.y - start.y) > SLOP
 
     function begin(target: HTMLElement, x: number, y: number) {
@@ -100,6 +106,7 @@
       count = ids.length
       const shown = new Map(count > 1 ? [...document.querySelectorAll<HTMLElement>('article[data-book]')].map((el) => [el.dataset.book!, el]) : [])
       cards = count > 1 ? ids.flatMap((id) => shown.get(id) ?? []) : [card!]
+      if (count > 1) cards = [card!, ...cards.filter((el) => el !== card && inSight(el)), ...cards.filter((el) => el !== card && !inSight(el))]
       ghost = count > 1 ? pile() : (held.cloneNode(true) as HTMLElement)
       ghost.classList.add('drag-ghost')
       ghost.classList.toggle('chip', chip)
@@ -114,6 +121,7 @@
       dragging = true
       letMenuGo()
       move()
+      if (count > 1) gather(ghost)
       frame = requestAnimationFrame(scroll)
     }
 
@@ -121,13 +129,12 @@
     function pile() {
       const box = document.createElement('div')
       box.classList.add('pile')
-      const covers = cards.slice(0, UNDER.length + 1).map((el, i) => {
+      const covers = cards.slice(0, FLYING).filter((el, i) => i <= UNDER.length || inSight(el)).map((el, i) => {
         const cover = heldPart(el)!.cloneNode(true) as HTMLElement
         cover.classList.add('leaf')
-        if (i) {
-          cover.style.transform = UNDER[i - 1]!
-          if (settings.animations) cover.animate([{ transform: 'none' }, { transform: UNDER[i - 1]! }], { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' })
-        }
+        if (i) cover.style.transform = UNDER[(i - 1) % UNDER.length]!
+        // Under all the others there is nothing to see of it.
+        if (i > UNDER.length) cover.style.opacity = '0'
         return cover
       })
       const number = document.createElement('span')
@@ -135,6 +142,24 @@
       number.textContent = String(ids.length)
       box.append(...covers.reverse(), number)
       return box
+    }
+    /** The covers of a pile, the uppermost first: in the order of `cards`. */
+    const leavesOf = (pile: HTMLElement) => [...pile.querySelectorAll<HTMLElement>('.leaf')].reverse()
+
+    /** Each cover comes to the pile from its own place, wherever the pile is taken meanwhile. */
+    function gather(pile: HTMLElement) {
+      if (!settings.animations) return
+      const [w, h] = [pile.offsetWidth, pile.offsetHeight]
+      const undo = new DOMMatrix(getComputedStyle(pile).transform).inverse()
+      const easing = 'cubic-bezier(0.25, 0.8, 0.3, 1)'
+      leavesOf(pile).forEach((leaf, i) => {
+        const from = heldPart(cards[i]!)!.getBoundingClientRect()
+        const place = new DOMMatrix().translate(from.left + from.width / 2 - w / 2, from.top + from.height / 2 - h / 2).scale(from.width / w)
+        const timing = { duration: 300, delay: Math.min(i * 14, 110), easing, fill: 'backwards' as const }
+        leaf.animate([{ transform: undo.multiply(place).toString() }, { transform: leaf.style.transform || 'none' }], timing)
+        if (leaf.style.opacity) leaf.animate([{ opacity: 1 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { ...timing, easing: 'linear' })
+      })
+      pile.querySelector('.count')!.animate([{ scale: '0' }, { scale: '1' }], { duration: 180, delay: 160, easing: 'cubic-bezier(0.3, 1.5, 0.45, 1)', fill: 'backwards' })
     }
 
     function move() {
@@ -197,15 +222,18 @@
 
     /** What was held goes back, each book of a pile to its own place. */
     function goBack(ghost: HTMLElement, from: HTMLElement[]) {
-      const leaves = [...ghost.querySelectorAll<HTMLElement>('.leaf')].reverse()
+      const leaves = leavesOf(ghost)
       if (!leaves.length) return flyHome([[ghost, from[0]!]], from)
       flyHome(
         leaves.map((leaf, i) => {
+          // It may still have been on its way to the pile.
+          const now = getComputedStyle(leaf).transform
+          for (const a of leaf.getAnimations()) a.cancel()
           leaf.classList.remove('leaf')
           leaf.classList.add('drag-ghost')
           Object.assign(leaf.style, {
-            width: ghost.style.width, height: ghost.style.height, borderRadius: ghost.style.borderRadius, zIndex: String(200 - i),
-            transform: `${ghost.style.transform} ${leaf.style.transform}`,
+            width: ghost.style.width, height: ghost.style.height, borderRadius: ghost.style.borderRadius, zIndex: String(200 - i), opacity: '',
+            transform: `${ghost.style.transform} ${now === 'none' ? '' : now}`,
           })
           document.body.append(leaf)
           return [leaf, from[i]!]
