@@ -860,7 +860,7 @@ const ro: Messages = {
   "tap.place.bottomRight": "Dreapta jos",
   "head.title": "Linia de deasupra paginii",
   "foot.title": "Linia de sub pagină",
-  "foot.hint": "Atinge un loc, apoi alege ce arată.",
+  "foot.hint": "Atinge un loc, apoi alege ce arată. Dacă e goală, linia nu ocupă loc.",
   "foot.left": "Stânga",
   "foot.middle": "Mijloc",
   "foot.right": "Dreapta",

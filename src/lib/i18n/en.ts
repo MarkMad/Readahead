@@ -865,7 +865,7 @@ const en = {
   "tap.place.bottomRight": "Bottom right",
   "head.title": "Line above the page",
   "foot.title": "Line under the page",
-  "foot.hint": "Tap a place, then choose what it shows.",
+  "foot.hint": "Tap a place, then choose what it shows. With nothing in it, the line takes no room.",
   "foot.left": "Left",
   "foot.middle": "Middle",
   "foot.right": "Right",

@@ -10,6 +10,9 @@ export const FOOTER_ITEMS: FooterItem[] = [
   'none', 'chapter', 'title', 'chapterPages', 'chapterTime', 'bookPages', 'bookTime', 'page', 'percent', 'pagePercent', 'clock',
 ]
 
+/** Whether a line has nothing to show, whatever the page: it takes no room then. */
+export const emptyLine = (...places: FooterItem[]) => places.every((item) => item === 'none')
+
 /** The thin progress line at the very bottom: how far through the chapter, or the book. */
 export type FooterLine = 'off' | 'chapter' | 'book'
 export const FOOTER_LINES: FooterLine[] = ['off', 'chapter', 'book']

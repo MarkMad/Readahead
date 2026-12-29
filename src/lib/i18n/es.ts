@@ -861,7 +861,7 @@ const es: Messages = {
   "tap.place.bottomRight": "Abajo a la derecha",
   "head.title": "Línea encima de la página",
   "foot.title": "Línea debajo de la página",
-  "foot.hint": "Toca una posición y elige qué mostrar.",
+  "foot.hint": "Toca una posición y elige qué mostrar. Si está vacía, la línea no ocupa espacio.",
   "foot.left": "Izquierda",
   "foot.middle": "Centro",
   "foot.right": "Derecha",

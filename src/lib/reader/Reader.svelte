@@ -9,6 +9,7 @@
   import type { FoliateView, FoliateRelocate, PageInfo, TocItem } from '../formats/foliate'
   import { ScreenPages, pageInfoFrom, scrolls } from './pageinfo'
   import { createReadingLeft } from './readingLeft.svelte'
+  import { emptyLine } from './footerItems'
   import PageFooter from './PageFooter.svelte'
   import PageHeader from './PageHeader.svelte'
   import { onText, sleep, toWindowPoint } from './domGeom'
@@ -1355,6 +1356,11 @@
     if (middle < 1 / 3) return { height, left: `${hole.to + 8}px`, right: undefined, clock: `${clock}px` }
     return { height, left: undefined, right: `${middle > 2 / 3 ? beside + 120 : beside}px`, clock: `${clock}px` }
   })
+  /** The full screen clock is in the line above the page. */
+  const clockShown = $derived(fullscreen.on && settings.fullscreenInfo && clock)
+  /** Nothing was chosen for the line above the page, or under it: the page has its room. Not under the camera, though. */
+  const noHead = $derived(!split && !clockShown && !head.height && emptyLine(settings.headerLeft, isMobile ? 'none' : settings.headerMiddle, settings.headerRight))
+  const noFoot = $derived(!aloud && !auto.on && emptyLine(settings.footerLeft, isMobile ? 'none' : settings.footerMiddle, settings.footerRight))
   // The bars change height with the window (the controls take two rows in a narrow one).
   $effect(() => {
     if (!controlsEl || !host) return
@@ -1610,7 +1616,8 @@
   class="stage"
   style:--bar-room="{Math.max(0, bar.height - place.top) + bar.strip}px"
   style:--stage-height="{place.height}px"
-  style:--head-h={head.height}
+  style:--head-h={noHead ? '0px' : (head.height ?? '28px')}
+  style:--footer-h={noFoot ? (settings.footerLine === 'off' ? '0px' : '3px') : undefined}
   style:--clock-right={head.clock}
   role="presentation"
   bind:this={stage}
@@ -1624,7 +1631,7 @@
     {chapter}
     title={book.title}
     named={split}
-    besideClock={fullscreen.on && settings.fullscreenInfo && clock}
+    besideClock={clockShown}
     padLeft={head.left}
     padRight={head.right}
     onpointerdown={() => (headPressedAt = performance.now())}
@@ -1686,7 +1693,7 @@
     />
   {/if}
   {#if error}<p class="error">{error}</p>{/if}
-  {#if fullscreen.on && settings.fullscreenInfo && clock}<StatusClock />{/if}
+  {#if clockShown}<StatusClock />{/if}
 
   {#if tocOpen}
     <TocPanel
@@ -1771,7 +1778,7 @@
       </button>
     {/if}
   {/snippet}
-  <PageFooter {page} {left} {chapter} title={book.title} faded={controlsVisible} lead={foldedNotes} />
+  <PageFooter {page} {left} {chapter} title={book.title} faded={controlsVisible} bare={noFoot} lead={foldedNotes} />
 
   <ReaderControls
     {book}
@@ -1918,7 +1925,7 @@
     .zoom :global(.ghost.nav) { width: 28px; padding: 0; }
     .zoom .pct { min-width: 2.6rem; padding: 0; font-size: 0.75rem; }
   }
-  /* The line above the page and the one under it each take --footer-h, so the margin above the text and
+  /* With something in them, the line above the page and the one under it each take --footer-h, so the margin above the text and
      below it come out equal. */
   .stage { --footer-h: 28px; flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
   .reader { flex: 1; min-height: 0; position: relative; }
@@ -1973,7 +1980,7 @@
   .fn-pill:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
   /* What a pull down on the page will do, in the space it opens above the page. */
   .pull {
-    position: absolute; top: var(--head-h, var(--footer-h)); left: 0; right: 0; z-index: 2; overflow: hidden;
+    position: absolute; top: var(--head-h); left: 0; right: 0; z-index: 2; overflow: hidden;
     display: flex; align-items: center; justify-content: center; gap: 0.4rem;
     color: var(--muted); font-size: 0.8rem; pointer-events: none;
   }

@@ -17,10 +17,13 @@
     chapter,
     title,
     faded,
+    bare,
     lead,
   }: LineAbout & {
     /** The reading controls are up, over it. */
     faded: boolean
+    /** It has nothing to show and no room of its own: the folded footnotes are over the page's corner. */
+    bare: boolean
     /** Something before the left place (the folded footnotes). */
     lead?: Snippet
   } = $props()
@@ -39,7 +42,7 @@
   )
 </script>
 
-<footer class:faded class:middle={!!listening || !!second} class:listening={!!listening}>
+<footer class:faded class:bare class:middle={!!listening || !!second} class:listening={!!listening}>
   <div class="place">
     {@render lead?.()}
     <span class="words side"><FooterText text={first} /></span>
@@ -66,6 +69,7 @@
     font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none; transition: opacity 150ms ease;
   }
   footer.faded { opacity: 0; }
+  footer.bare .place { position: absolute; bottom: 6px; border-radius: 999px; background: var(--bg); }
   /* With something in the middle, the sides are equal, so it is in the middle of the page. */
   footer.middle { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
   .place { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }

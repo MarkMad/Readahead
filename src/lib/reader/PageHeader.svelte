@@ -45,7 +45,7 @@
   /* Padded clear of the bookmark ribbon in the corner, and of the full screen clock when that is shown. */
   header {
     display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-    height: var(--head-h, var(--footer-h)); flex-shrink: 0; padding: 0 2.75rem 0 1rem;
+    height: var(--head-h); flex-shrink: 0; overflow: hidden; padding: 0 2.75rem 0 1rem;
     font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums;
     user-select: none; -webkit-user-select: none; /* holding it must not select the chapter's name */
   }
