@@ -862,6 +862,7 @@ const es: Messages = {
   "head.title": "Línea encima de la página",
   "foot.title": "Línea debajo de la página",
   "foot.hint": "Toca una posición y elige qué mostrar. Si está vacía, la línea no ocupa espacio.",
+  "foot.lines": "Líneas encima y debajo de la página",
   "foot.left": "Izquierda",
   "foot.middle": "Centro",
   "foot.right": "Derecha",

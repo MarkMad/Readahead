@@ -734,8 +734,7 @@
     {/if}
   {/if}
   {#if show('footer')}
-    <FooterSection line="header" />
-    <FooterSection line="footer" />
+    <FooterSection />
   {/if}
   {#if show('auto')}
     <section>

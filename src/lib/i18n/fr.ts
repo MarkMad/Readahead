@@ -861,6 +861,7 @@ const fr: Messages = {
   "head.title": "Ligne au-dessus de la page",
   "foot.title": "Ligne sous la page",
   "foot.hint": "Touchez un emplacement, puis choisissez ce qu’il affiche. Vide, la ligne ne prend pas de place.",
+  "foot.lines": "Lignes au-dessus et au-dessous de la page",
   "foot.left": "Gauche",
   "foot.middle": "Milieu",
   "foot.right": "Droite",

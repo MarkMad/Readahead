@@ -866,6 +866,7 @@ const en = {
   "head.title": "Line above the page",
   "foot.title": "Line under the page",
   "foot.hint": "Tap a place, then choose what it shows. With nothing in it, the line takes no room.",
+  "foot.lines": "Lines above and under the page",
   "foot.left": "Left",
   "foot.middle": "Middle",
   "foot.right": "Right",
