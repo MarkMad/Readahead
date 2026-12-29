@@ -58,6 +58,8 @@
     let frame = 0
     let start = { x: 0, y: 0 }
     let last = { x: 0, y: 0 }
+    /** Ends the way back of the thing let go last, if it is still on it. */
+    let arrive: (() => void) | null = null
 
     const itemAt = (target: EventTarget | null) => {
       const el = target as Element | null
@@ -66,18 +68,22 @@
     /** Whether the held thing can go where it is. */
     const fits = (target: HTMLElement) =>
       !isFolder || target.dataset.dropFolder === undefined || folderFits(card!.dataset.folder!, target.dataset.dropFolder || null)
+    /** What is held of a card: a folder's tile by its box of covers, a book by its cover, a folder's chip whole. */
+    const isChip = (el: HTMLElement) => el.dataset.folder !== undefined && !el.hasAttribute('data-folder-tile')
+    const heldPart = (el: HTMLElement) =>
+      isChip(el) ? el : el.querySelector<HTMLElement>(el.dataset.folder !== undefined ? '.box' : '.cover')
     const moved = () => Math.hypot(last.x - start.x, last.y - start.y) > SLOP
 
     function begin(target: HTMLElement, x: number, y: number) {
+      arrive?.()
       card = target
       start = last = { x, y }
     }
 
     function lift() {
       isFolder = card!.dataset.folder !== undefined
-      // A folder's tile is held by its box of covers, as a book by its cover. A folder's chip is held whole.
-      const chip = isFolder && !card!.hasAttribute('data-folder-tile')
-      const held = chip ? card! : card!.querySelector<HTMLElement>(isFolder ? '.box' : '.cover')!
+      const chip = isChip(card!)
+      const held = heldPart(card!)!
       const size = held.getBoundingClientRect()
       ghost = held.cloneNode(true) as HTMLElement
       ghost.classList.add('drag-ghost')
@@ -153,6 +159,38 @@
       })
     }
 
+    /** The held thing goes back to its place, which stays pale until it is there. */
+    function goBack(ghost: HTMLElement, from: HTMLElement) {
+      const box = from.isConnected ? heldPart(from)?.getBoundingClientRect() : undefined
+      if (!settings.animations || !box?.width) return ghost.remove()
+      const now = ghost.getBoundingClientRect()
+      const x = box.left + box.width / 2
+      const y = box.top + box.height / 2
+      const far = Math.hypot(x - now.left - now.width / 2, y - now.top - now.height / 2)
+      const duration = Math.min(300, 180 + far * 0.2)
+      from.classList.add('dragged')
+      ghost.style.setProperty('--back', `${duration}ms`)
+      ghost.classList.add('back')
+      const flight = ghost.animate(
+        [
+          { transform: ghost.style.transform, opacity: 0.92 },
+          {
+            transform: `translate(${x - ghost.offsetWidth / 2}px, ${y - ghost.offsetHeight / 2}px) rotate(0deg) scale(${box.width / ghost.offsetWidth})`,
+            opacity: 1,
+          },
+        ],
+        { duration, easing: 'cubic-bezier(0.25, 0.8, 0.3, 1)', fill: 'forwards' },
+      )
+      const done = () => {
+        if (arrive !== done) return
+        arrive = null
+        from.classList.remove('dragged')
+        ghost.remove()
+      }
+      arrive = done
+      flight.finished.then(done, done)
+    }
+
     /** Scroll the library when the book is held near its top or bottom. */
     function scroll() {
       if (scroller) {
@@ -173,6 +211,7 @@
       const room = !!target && !!card && fits(target)
       const was = dragging
       const held = ghost
+      const from = card
       card?.classList.remove('dragged', 'held')
       cancelAnimationFrame(frame)
       card = ghost = over = null
@@ -188,8 +227,10 @@
       setTimeout(() => window.removeEventListener('click', swallow, true), 100)
       const intoFolder = target?.dataset.dropFolder !== undefined || !!target?.dataset.book
       if (!drop || !id || !target || !held || !intoFolder || !room) {
-        held?.remove()
         target?.classList.remove('drop-over')
+        // Into the bin it does not come back.
+        if (held && from && !(drop && target?.hasAttribute('data-drop-bin'))) goBack(held, from)
+        else held?.remove()
         if (!drop || !id || !target) return
         if (!room) onFolderInto(id, target.dataset.dropFolder || null)
         else if (target.hasAttribute('data-drop-bin')) folder ? onRemoveFolder(folder) : onRemove(id)
@@ -275,6 +316,7 @@
     for (const [type, listener, options] of listeners) window.addEventListener(type, listener, options)
     return () => {
       end(false)
+      arrive?.()
       for (const [type, listener, options] of listeners) window.removeEventListener(type, listener, options)
     }
   })
@@ -319,6 +361,8 @@
     position: fixed !important; left: 0; top: 0; z-index: 200; margin: 0; transition: none !important; opacity: 0.92;
     box-shadow: 0 14px 34px rgb(0 0 0 / 0.35) !important;
   }
+  /* On its way back it comes down to the page. */
+  :global(.drag-ghost.back) { box-shadow: none !important; transition: box-shadow var(--back) ease !important; }
   /* A chip's own colour lets the page through. */
   :global(.drag-ghost.chip) { background: color-mix(in srgb, var(--fg) 12%, var(--bg)) !important; }
   :global(.drag-ghost), :global(.drag-ghost *) { pointer-events: none !important; }
