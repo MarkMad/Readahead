@@ -60,8 +60,8 @@
   import { hasAndroidEngines } from '../reader/speech'
   import { bridge as reminders } from './reminder'
   import AboutDialog from '../updates/AboutDialog.svelte'
-  import { fullscreen, phoneFullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
-  import { isMobile, isWeb } from '../platform/platform'
+  import { FULLSCREEN_KEYS, fullscreen, phoneFullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
+  import { isIos, isMobile, isWeb } from '../platform/platform'
   import { pluginsHere } from '../plugins/plugins'
   import PluginsSection from '../plugins/PluginsSection.svelte'
   import PluginsInBook from '../plugins/PluginsInBook.svelte'
@@ -839,10 +839,10 @@
       <button class="fs" onclick={toggleFullscreen}>
         <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} size={16} />
         {fullscreen.on ? t('set.exitFull') : t('set.enterFull')}
-        <kbd>F11</kbd>
+        <kbd>{FULLSCREEN_KEYS}</kbd>
       </button>
     {/if}
-    {#if phoneFullscreen}{@render toggle(t('set.fullWhileReading'), settings.phoneFullscreen, (phoneFullscreen) => updateSettings({ phoneFullscreen }))}{/if}
+    {#if phoneFullscreen}{@render toggle(t(isIos ? 'set.statusBarHidden' : 'set.fullWhileReading'), settings.phoneFullscreen, (phoneFullscreen) => updateSettings({ phoneFullscreen }))}{/if}
     {@render toggle(t('set.timeBattery'), settings.fullscreenInfo, (fullscreenInfo) => updateSettings({ fullscreenInfo }))}
   </section>
   {/if}

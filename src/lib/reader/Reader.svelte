@@ -66,7 +66,7 @@
   import CharacterDialog from '../characters/CharacterDialog.svelte'
   import { newCharacter, withAlias } from '../characters/characters'
   import { colorValue, type HighlightStyle } from './highlights'
-  import { camera, escapeLeaves, exitFullscreen, fullscreen, readingControls, readingStarts, toggleFullscreen } from '../platform/fullscreen.svelte'
+  import { camera, escapeLeaves, exitFullscreen, fullscreen, leaveKeysToMenu, readingControls, readingStarts, toggleFullscreen } from '../platform/fullscreen.svelte'
   import { zoneAt, type TapAction } from './tapZones'
   import { createAutoScroll } from './autoScroll.svelte'
   import AutoScrollPill from './AutoScrollPill.svelte'
@@ -1193,6 +1193,7 @@
     v.addEventListener('load', (e) => {
       const { doc, index } = (e as CustomEvent<{ doc: Document; index: number }>).detail
       left.loaded(doc, index)
+      leaveKeysToMenu(doc)
       doc.addEventListener('keydown', onKey)
       doc.addEventListener('keydown', pluginKey)
       if (active) {
@@ -1927,7 +1928,7 @@
   }
   /* With something in them, the line above the page and the one under it each take --footer-h, so the margin above the text and
      below it come out equal. */
-  .stage { --footer-h: 28px; flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
+  .stage { --footer-h: calc(28px + var(--foot-room, 0px)); flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; overflow: hidden; }
   .reader { flex: 1; min-height: 0; position: relative; }
   .theme-corner, .theme-corner:hover {
     position: absolute; top: 0; left: 0; z-index: 7; width: 96px; height: 52px; padding: 0; border: none;

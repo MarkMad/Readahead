@@ -11,7 +11,7 @@
     none: null, previous: 'back', next: 'chevron', controls: 'sliders', contents: 'toc', search: 'search', notes: 'notes',
     bookmark: 'bookmark', aloud: 'listen', auto: 'autoScroll', theme: 'palette', fullscreen: 'fullscreen',
   }
-  /** An iPhone has no full screen to go into. */
+  /** The web version on a phone has no full screen to go into. */
   const actions = TAP_ACTIONS.filter((a) => !isMobile || phoneFullscreen || a !== 'fullscreen')
   const zones = $derived(settings.tapZones)
   const preset = $derived(presetOf(zones))

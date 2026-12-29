@@ -176,7 +176,7 @@
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
   /* A book in full screen has all of it: the phone's bars come over the page, and it stays as it is (fullscreen.svelte.ts). */
-  :global(html.full) main { padding: 0 var(--cut-right) 0 var(--cut-left); }
+  :global(html.full) main { padding: var(--cut-top, 0px) var(--cut-right) 0 var(--cut-left); }
   .free-opening {
     position: fixed; inset: 0; z-index: 90; display: grid; place-items: center;
     background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px);

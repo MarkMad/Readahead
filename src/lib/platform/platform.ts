@@ -5,6 +5,9 @@
 export const isIos =
   /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
 
+/** A Mac (an iPad that says it is one has a touch screen). */
+export const isMac = !isIos && /Macintosh/i.test(navigator.userAgent)
+
 /** A phone or tablet (Android or iOS). */
 export const isMobile = isIos || /Android/i.test(navigator.userAgent)
 

@@ -4,7 +4,7 @@
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import Icon from './Icon.svelte'
   import logo from '../../assets/logo.svg'
-  import { fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
+  import { FULLSCREEN_KEYS, fullscreen, toggleFullscreen } from '../platform/fullscreen.svelte'
   import { isMobile, isWeb } from '../platform/platform'
   import { bar } from './barHeight.svelte'
 
@@ -83,7 +83,7 @@
     {/if}
     <div class="actions">{@render actions?.()}</div>
     {#if fullscreenButton && (custom || !isMobile)}
-      <button class="ghost nav" onclick={toggleFullscreen} title="{fullscreen.on ? t('ui.exitFullScreen') : t('ui.fullScreen')} (F11)" aria-label={t('ui.fullScreen')}>
+      <button class="ghost nav" onclick={toggleFullscreen} title="{fullscreen.on ? t('ui.exitFullScreen') : t('ui.fullScreen')} ({FULLSCREEN_KEYS})" aria-label={t('ui.fullScreen')}>
         <Icon name={fullscreen.on ? 'exitFullscreen' : 'fullscreen'} />
       </button>
     {/if}

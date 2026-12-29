@@ -65,11 +65,12 @@
 <style>
   footer {
     position: relative; container-type: inline-size; display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-    height: var(--footer-h); flex-shrink: 0; padding: 0 1rem; font-size: 0.8rem; color: var(--muted);
+    height: var(--footer-h); flex-shrink: 0; padding: 0 1rem var(--foot-room, 0px); font-size: 0.8rem; color: var(--muted);
     font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none; transition: opacity 150ms ease;
   }
   footer.faded { opacity: 0; }
-  footer.bare .place { position: absolute; bottom: 6px; border-radius: 999px; background: var(--bg); }
+  footer.bare { padding-bottom: 0; }
+  footer.bare .place { position: absolute; bottom: calc(6px + var(--foot-room, 0px)); border-radius: 999px; background: var(--bg); }
   /* With something in the middle, the sides are equal, so it is in the middle of the page. */
   footer.middle { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
   .place { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }

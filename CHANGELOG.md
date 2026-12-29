@@ -27,8 +27,8 @@ each with a list.
 
 ### Improved
 
-- On Android, a book has the whole screen: the phone's own bars are hidden while you read, and a tap for the controls
-  brings them back. Settings → Screen → Full screen turns this off.
+- On Android, iPhone and iPad, a book has the whole screen: the device's own bars are hidden while you read, and a tap for
+  the controls brings them back. Settings → Screen → Full screen turns this off.
 - Dragging the progress line shows the pages as you go, not only when you let go.
 - PDFs with several pages on the screen turn much faster, and on a phone held upright the pages are bigger.
 - Selecting books in a library of thousands no longer lags.

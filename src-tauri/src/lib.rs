@@ -2,6 +2,7 @@
 mod app_icon;
 mod articles;
 mod awake;
+mod bars;
 #[cfg(desktop)]
 mod book_window;
 mod characters;
@@ -112,6 +113,10 @@ pub fn run() {
             if portable::on() {
                 app.asset_protocol_scope().allow_directory(root.join("covers"), false)?;
             }
+            #[cfg(target_os = "ios")]
+            for window in app.webview_windows().values() {
+                bars::fill_screen(window)?;
+            }
             migrate_old_data(&root);
             app.manage(library::Library::open(root)?);
             #[cfg(desktop)]
@@ -122,6 +127,7 @@ pub fn run() {
             #[cfg(desktop)]
             app_icon::set_app_icon,
             awake::keep_screen_on,
+            bars::show_bars,
             export::export_text,
             export::export_sound,
             export::export_book,
