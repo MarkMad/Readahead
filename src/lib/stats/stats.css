@@ -128,7 +128,8 @@
 .rh-stats-bar-slot[data-at] .rh-stats-bar { filter: brightness(1.12); }
 
 /* ---- Records */
-.rh-stats-records { display: grid; margin: 0; }
+/* Never wider than the card: a long title is cut short instead. */
+.rh-stats-records { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; }
 .rh-stats-record { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: 0.42rem 0; border-bottom: 1px solid var(--rh-stats-rule); }
 .rh-stats-record:last-child { border-bottom: none; }
 .rh-stats-record dt { flex: none; max-width: 55%; font-size: 0.82rem; }
