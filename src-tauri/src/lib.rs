@@ -100,6 +100,7 @@ pub fn run() {
     let builder = builder.on_window_event(|window, event| {
         if let tauri::WindowEvent::Destroyed = event {
             book_window::closed(window);
+            plugins::window_closed(window);
         }
     });
     // Before setup: macOS can hand over the book the app was started with (RunEvent::Opened) before that runs.
@@ -122,6 +123,8 @@ pub fn run() {
             app.manage(library::Library::open(root)?);
             #[cfg(desktop)]
             app.manage(voices::Voices::default());
+            #[cfg(desktop)]
+            app.manage(plugins::Discord::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -225,6 +228,8 @@ pub fn run() {
             plugins::plugin_folder_write,
             plugins::plugin_folder_read,
             plugins::plugin_folder_list,
+            #[cfg(desktop)]
+            plugins::plugin_discord,
             sync::sync_status,
             sync::sync_use_folder,
             sync::sync_connect_gdrive,

@@ -24,6 +24,7 @@ gets only what the reader agreed to when adding it.
 | `src/lib/backend/web/plugins/` | What Rust does, for the web version |
 | `src/lib/plugins/signs.ts` | What plugins have at words in books |
 | `src/lib/plugins/recorder.svelte.ts` | The microphone, for plugins that may record |
+| `src/lib/plugins/discord.ts` | The reader's Discord profile, for plugins that may show something there |
 | `src/lib/plugins/reading.ts` | What the reader (`Reader.svelte`) lets plugins do with the open book |
 
 ## The wall around a plugin
@@ -49,7 +50,7 @@ matters most. Each of these is tested, in `serve.rs`, `net.rs` and `lib.rs`:
 **What is left.** A plugin that tries to leave its page may make the browser look up the name of the website before
 it is refused, so a few letters could get out that way, once.
 
-Permissions are checked in `calls.ts`, and again in Rust for the network and the folder. What was agreed is kept in the
+Permissions are checked in `calls.ts`, and again in Rust for the network, the folder and Discord. What was agreed is kept in the
 database. A version that asks for more does not run until the reader agrees again.
 
 ## Marking words
@@ -126,6 +127,23 @@ refuse, so there the app answers for it (`lib.rs`).
 
 A recording is kept as any other item, so it syncs, and counts towards the 5 MB of `api.items`: about 16 minutes of speech
 at 32 kbit/s, as text (base64) takes a third more than the sound.
+
+## Discord
+
+Discord shows what a program on the same computer tells its app, over a named pipe (Windows) or a socket. A plugin cannot
+reach that, and should not: over the same line a program can ask Discord for more. So `src-tauri/src/plugins/discord.rs`
+has the line, and a plugin gives it two lines of text, a time and the address of a picture. There are no links or buttons,
+which would be room for ads. Discord fetches the picture, so its address could tell a website something: it has to be one
+the plugin may talk to (`network:<domain>`). Without a picture the application's own is shown.
+
+Discord goes by an application registered with it, whose name and picture are on the profile. Its id is
+`READAHEAD_DISCORD_APP_ID`, in the environment or `.env` when the app is built. It is not a secret. Without one,
+`api.discord.set` is refused.
+
+There is one line for the app, while a plugin runs in every window: the profile shows what was said last, and when that
+window closes or takes it back, what was said before it. Discord takes five changes in 20 seconds, so they are spaced out
+and only the last counts. Taking it off the profile does not wait: the line is hung up. Discord may be started later or
+again, so while there is something to show it is tried every 15 seconds or so.
 
 ## Plugins from GitHub
 

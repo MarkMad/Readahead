@@ -81,6 +81,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || (env.THROWAWAY_KEY && 'throwaway') || '' }}
           READAHEAD_GOOGLE_CLIENT_ID: ${{ secrets.READAHEAD_GOOGLE_CLIENT_ID }}
           READAHEAD_GOOGLE_CLIENT_SECRET: ${{ secrets.READAHEAD_GOOGLE_CLIENT_SECRET }}
+          READAHEAD_DISCORD_APP_ID: ${{ secrets.READAHEAD_DISCORD_APP_ID }}
           APPLE_CERTIFICATE: ${{ matrix.id == 'macos' && secrets.APPLE_CERTIFICATE || '' }}
           APPLE_CERTIFICATE_PASSWORD: ${{ matrix.id == 'macos' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
           APPLE_API_ISSUER: ${{ matrix.id == 'macos' && secrets.APPLE_API_ISSUER || '' }}

@@ -7,6 +7,7 @@ import { changeBookFile, restoreBookFile } from '../library/changeFile'
 import { deleteBookmark, listBookmarks, saveBookmark } from '../reader/bookmarks'
 import { deleteHighlight, HIGHLIGHT_COLORS, listHighlights, saveHighlight, type HighlightColor } from '../reader/highlights'
 import { toBase64 } from './github'
+import { leaveDiscord, showOnDiscord } from './discord'
 import { fits, savePluginSettings, valuesOf, type Plugin } from './plugins'
 import { openBook, reading, removeBookPrompt, showBook, type Kind } from './reading'
 import { dropRecording, pauseRecording, recordingNow, startRecording, takeRecording } from './recorder.svelte'
@@ -614,7 +615,20 @@ const calls: Record<string, Call> = {
   'microphone.stop': ['microphone', (p) => takeRecording(p.id)],
   'microphone.cancel': ['microphone', (p) => dropRecording(p.id)],
 
-  // ---- Outside the app: Rust checks these two again (plugins/net.rs, plugins/folder.rs)
+  // ---- Outside the app: Rust checks these again (plugins/net.rs, plugins/folder.rs, plugins/discord.rs)
+  'discord.set': [
+    'discord',
+    (p, _, given) => {
+      const a = record(given, 'What to show')
+      return showOnDiscord(p.id, {
+        details: filled(a.details, 'details', 1000),
+        state: optional(a.state, 'state', 1000),
+        since: a.since == null ? null : Math.round(clamp(a.since, 'since', 0, Date.now())),
+        image: a.image == null ? null : filled(a.image, 'image', 256),
+      })
+    },
+  ],
+  'discord.clear': ['discord', (p) => leaveDiscord(p.id)],
   fetch: [null, (p, _, ask) => invoke('plugin_fetch', { id: p.id, ask })],
   'folder.path': ['fs:folder', (p) => p.folder],
   'folder.choose': ['fs:folder', (p) => invoke('plugin_choose_folder', { id: p.id })],

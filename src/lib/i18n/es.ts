@@ -1521,6 +1521,7 @@ const es: Messages = {
   "plug.statsRead": "Ver tus estadísticas de lectura: cuándo, cuánto tiempo y cuánto lees cada libro",
   "plug.fsFolder": "Leer y escribir archivos de texto en una carpeta que elijas",
   "plug.microphone": "Grabar con el micrófono, solo mientras lo tengas abierto",
+  "plug.discord": "Mostrar lo que quiera en tu perfil de Discord, como el libro que estás leyendo",
   "plug.recording": "Grabando",
   "plug.network": "Comunicarse con {site} y enviarle cualquier dato que pueda ver",
   "app.openingFreeBook": "Abriendo {title}…",

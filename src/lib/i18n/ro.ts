@@ -1519,6 +1519,7 @@ const ro: Messages = {
   "plug.statsRead": "Vedea statisticile de citire: când, cât timp și până unde ai citit fiecare carte",
   "plug.fsFolder": "Citi și scrie fișiere text într-un singur dosar ales de tine",
   "plug.microphone": "Înregistra cu microfonul, doar cât timp este deschis",
+  "plug.discord": "Afișa ce vrea pe profilul tău de Discord, cum ar fi cartea pe care o citești",
   "plug.recording": "Se înregistrează",
   "plug.network": "Comunica cu {site} și trimite acolo orice vede",
   "app.openingFreeBook": "Se deschide „{title}”…",

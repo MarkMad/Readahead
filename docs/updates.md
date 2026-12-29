@@ -78,6 +78,7 @@ file from the secrets below.
 | `ANDROID_KEY_PASSWORD` | `keyPassword` |
 | `READAHEAD_GOOGLE_CLIENT_ID` | line 1 of the git-ignored `.env` |
 | `READAHEAD_GOOGLE_CLIENT_SECRET` | line 2 of `.env` |
+| `READAHEAD_DISCORD_APP_ID` | the same name in `.env`; the application's ID at discord.com/developers, not a secret |
 
 For macOS (see section 4) and iOS (see App Store below):
 

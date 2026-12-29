@@ -1524,6 +1524,7 @@ const en = {
   "plug.statsRead": "See your reading statistics: when, how long and how far you read each book",
   "plug.fsFolder": "Read and write text files in one folder you pick",
   "plug.microphone": "Record with the microphone, only while you have it open",
+  "plug.discord": "Show what it wants on your Discord profile, such as the book you are reading",
   "plug.recording": "Recording",
   "plug.network": "Talk to {site}, and send it anything it can see",
   "app.openingFreeBook": "Opening {title}…",

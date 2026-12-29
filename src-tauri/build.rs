@@ -28,6 +28,20 @@ fn google_client() {
     println!("cargo:rustc-env={SECRET}={secret}");
 }
 
+/// Readahead's application at Discord (see src/plugins/discord.rs), from the environment or `.env` as above. It is not a
+/// secret. Without it plugins cannot show anything on Discord.
+fn discord_application() {
+    const ID: &str = "READAHEAD_DISCORD_APP_ID";
+    println!("cargo:rerun-if-env-changed={ID}");
+    if env::var(ID).is_ok_and(|v| !v.is_empty()) {
+        return;
+    }
+    let Ok(text) = fs::read_to_string("../.env") else { return };
+    if let Some(id) = text.lines().find_map(|l| l.trim().strip_prefix(ID)?.trim_start().strip_prefix('=')) {
+        println!("cargo:rustc-env={ID}={}", id.trim().trim_matches('"'));
+    }
+}
+
 /// New Android phones have memory pages of 16 KB, and Google Play asks for libraries that are laid out for them. The NDK
 /// does that by itself from r28 on. scripts/check-16kb.mjs looks at the outcome.
 fn android_pages() {
@@ -39,6 +53,7 @@ fn android_pages() {
 
 fn main() {
     google_client();
+    discord_application();
     android_pages();
     tauri_build::build()
 }

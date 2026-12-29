@@ -646,6 +646,11 @@ function run({ manifest, granted, app, settings, look, code }, port) {
       },
     },
 
+    discord: {
+      set: (what) => call('discord.set', what),
+      clear: () => call('discord.clear'),
+    },
+
     async fetch(url, { method, headers, body } = {}) {
       const plain = headers instanceof Headers ? Object.fromEntries(headers) : headers
       const r = await call('fetch', { url: String(url), method, headers: plain ?? {}, body })
