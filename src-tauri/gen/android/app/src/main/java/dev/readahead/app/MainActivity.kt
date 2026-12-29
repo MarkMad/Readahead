@@ -20,6 +20,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import android.view.KeyEvent
+import android.view.View
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -86,6 +87,38 @@ class MainActivity : TauriActivity() {
     runOnUiThread { page?.evaluateJavascript(script, null) }
   }
 
+  /** In front, so the page is on screen and Android leaves it alone. */
+  private var inFront = false
+  private var woken = false
+  private val sleepAgain: Runnable = Runnable { pageAwake(false) }
+
+  /**
+   * A page out of sight is frozen by the web view after a while: it still answers the voice, but loads nothing, so no
+   * next chapter. Shown to it as being in sight, it goes on; and out of sight again, it has as long as before.
+   */
+  fun pageAwake(on: Boolean) {
+    runOnUiThread {
+      val web = page ?: return@runOnUiThread
+      web.removeCallbacks(sleepAgain)
+      if (on && !inFront) {
+        woken = true
+        web.onResume()
+        web.dispatchWindowVisibilityChanged(View.VISIBLE)
+        // Should the page never say it is done.
+        web.postDelayed(sleepAgain, 30_000)
+      } else if (!on && woken) {
+        woken = false
+        web.dispatchWindowVisibilityChanged(web.windowVisibility)
+        web.onPause()
+      }
+    }
+  }
+
+  override fun onPause() {
+    inFront = false
+    super.onPause()
+  }
+
   override fun onStop() {
     super.onStop()
     icon.apply()
@@ -118,6 +151,8 @@ class MainActivity : TauriActivity() {
 
   override fun onResume() {
     super.onResume()
+    inFront = true
+    woken = false
     // Back in front (Google's page sends the browser here when it is done): the sign-in service is not needed now.
     SignInService.stop(this)
   }

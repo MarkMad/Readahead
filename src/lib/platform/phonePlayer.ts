@@ -11,6 +11,7 @@ interface AndroidPlayer {
    *  chapter's. Shown from the first time it plays. */
   show(json: string): void
   hide(): void
+  awake?(on: boolean): void
 }
 const bridge = (window as unknown as { ReadaheadPlayer?: AndroidPlayer }).ReadaheadPlayer
 // The page was loaded again while a book was read aloud: that player is gone.
@@ -38,7 +39,7 @@ const OFF_SHARE = 0.03
 
 /** The player of an open book, for as long as it is up. Elsewhere than on Android it does nothing. */
 export function phonePlayer(buttons: Record<PlayerButton, () => void>) {
-  if (!bridge) return { show(_: InPlayer) {}, close() {} }
+  if (!bridge) return { show(_: InPlayer) {}, awake(_: boolean) {}, close() {} }
   let last: { what: string; playing: boolean; time: VoiceTime | null; sent: number } | null = null
   const pressed = (e: Event) => {
     const button = (e as CustomEvent<PlayerButton | 'time'>).detail
@@ -63,6 +64,10 @@ export function phonePlayer(buttons: Record<PlayerButton, () => void>) {
       if (last?.what === key && right(time, last) && Date.now() - last.sent < SAY_AGAIN_MS) return
       last = { what: key, playing, time, sent: Date.now() }
       bridge.show(JSON.stringify({ ...what, at: Math.round((time?.at ?? 0) * 1000), of: Math.round((time?.of ?? 0) * 1000) }))
+    },
+    /** Something has to be loaded, or is: with the screen off Android freezes the page, and it would never come. */
+    awake(on: boolean) {
+      bridge.awake?.(on)
     },
     close() {
       removeEventListener('readahead-player', pressed)

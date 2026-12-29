@@ -359,6 +359,7 @@
       return stop()
     }
     going = true
+    onPhone.awake(true)
     try {
       // Only an open chapter can be read. A reader who is elsewhere is left there if it is that one; if not, they are
       // taken along, and the way back is kept.
@@ -371,6 +372,7 @@
       await wordsOf(i)
     } finally {
       going = false
+      onPhone.awake(false)
     }
     if (!setUp(i)) return stop()
     say(tts?.start())
