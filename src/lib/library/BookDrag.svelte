@@ -8,7 +8,8 @@
 
   // Dragging a book in the library: onto a folder, onto another book, into the bin's corner, bottom right, or into the
   // corner that marks it read (or unread, if it is read), bottom left. A folder is dragged the same way: into another
-  // folder, or into the bin. One of several picked books takes them all along, in a pile.
+  // folder, or into the bin. One of several picked books and folders takes them all along, in a pile.
+  // What is dragged is told by its ids, a book's or a folder's.
   // With a mouse, press and move; with a finger, hold and then move (holding still opens the book's menu).
   // Not the browser's own drag and drop, which a phone lacks and which Tauri takes over for dropped files.
   let {
@@ -18,25 +19,21 @@
     onRemove,
     isRead,
     onRead,
-    onFolderInto,
-    folderFits,
-    onRemoveFolder,
+    fits,
   }: {
-    /** The books that go along with one that is dragged, itself first. */
-    together: (book: string) => string[]
-    /** `folder` is null for the top level of the library. */
-    onFolder: (books: string[], folder: string | null) => void
+    /** All that goes along with what is dragged, itself first. */
+    together: (id: string) => string[]
+    /** `folder` is null for the top level of the library. Also asked when nothing fits there, to say why. */
+    onFolder: (ids: string[], folder: string | null) => void
+    /** Only books go onto a book. */
     onBook: (books: string[], other: string) => void
-    onRemove: (books: string[]) => void
+    onRemove: (ids: string[]) => void
     /** Whether all of them are read. */
     isRead: (books: string[]) => boolean
     /** Mark them read, or unread when they all are. */
     onRead: (books: string[]) => void
-    /** `into` is null for the top level of the library. Also asked when it does not fit, to say why. */
-    onFolderInto: (folder: string, into: string | null) => void
-    /** Whether the folder can go there, with the folders in it. */
-    folderFits: (folder: string, into: string | null) => boolean
-    onRemoveFolder: (folder: string) => void
+    /** Whether any of them can go into the folder: folders only go so deep. */
+    fits: (ids: string[], folder: string | null) => boolean
   } = $props()
 
   /** How long a finger rests on a book to pick it up. */
@@ -53,15 +50,15 @@
   let overRead = $state(false)
   /** Whether the book being dragged is read: the corner then marks it unread. */
   let read = $state(false)
-  /** Whether what is dragged is a folder: it cannot be marked read. */
-  let isFolder = $state(false)
-  /** How many books are dragged. */
+  /** Whether a folder is among what is dragged: it cannot be marked read. */
+  let withFolder = $state(false)
+  /** How many are dragged. */
   let count = $state(1)
 
   onMount(() => {
     /** The book or folder that is held. */
     let card: HTMLElement | null = null
-    /** The books dragged, the held one first, and their cards. */
+    /** What is dragged, the held one first, and the cards of that. */
     let ids: string[] = []
     let cards: HTMLElement[] = []
     let ghost: HTMLElement | null = null
@@ -78,9 +75,10 @@
       const el = target as Element | null
       return el?.closest?.('[aria-haspopup="menu"]') ? null : (el?.closest?.<HTMLElement>('article[data-book], [data-folder]') ?? null)
     }
-    /** Whether the held thing can go where it is. */
-    const fits = (target: HTMLElement) =>
-      !isFolder || target.dataset.dropFolder === undefined || folderFits(card!.dataset.folder!, target.dataset.dropFolder || null)
+    const idOf = (el: HTMLElement) => (el.dataset.book ?? el.dataset.folder)!
+    /** Whether what is held can go where it is. */
+    const hasRoom = (target: HTMLElement) =>
+      !withFolder || target.dataset.dropFolder === undefined || fits(ids, target.dataset.dropFolder || null)
     /** What is held of a card: a folder's tile by its box of covers, a book by its cover, a folder's chip whole. */
     const isChip = (el: HTMLElement) => el.dataset.folder !== undefined && !el.hasAttribute('data-folder-tile')
     const heldPart = (el: HTMLElement) =>
@@ -98,18 +96,18 @@
     }
 
     function lift() {
-      isFolder = card!.dataset.folder !== undefined
       const chip = isChip(card!)
       const held = heldPart(card!)!
       const size = held.getBoundingClientRect()
-      ids = isFolder ? [] : together(card!.dataset.book!)
+      ids = together(idOf(card!))
       count = ids.length
-      const shown = new Map(count > 1 ? [...document.querySelectorAll<HTMLElement>('article[data-book]')].map((el) => [el.dataset.book!, el]) : [])
+      const shown = new Map(count > 1 ? [...document.querySelectorAll<HTMLElement>('article[data-book], [data-folder]')].map((el) => [idOf(el), el]) : [])
       cards = count > 1 ? ids.flatMap((id) => shown.get(id) ?? []) : [card!]
       if (count > 1) cards = [card!, ...cards.filter((el) => el !== card && inSight(el)), ...cards.filter((el) => el !== card && !inSight(el))]
+      withFolder = cards.some((el) => el.dataset.folder !== undefined)
       ghost = count > 1 ? pile() : (held.cloneNode(true) as HTMLElement)
       ghost.classList.add('drag-ghost')
-      ghost.classList.toggle('chip', chip)
+      ghost.classList.toggle('chip', chip && count === 1)
       ghost.style.width = `${size.width * (chip ? 1 : 0.85)}px`
       ghost.style.height = `${size.height * (chip ? 1 : 0.85)}px`
       ghost.style.borderRadius = getComputedStyle(held).borderRadius
@@ -117,7 +115,7 @@
       for (const el of cards) el.classList.add('dragged')
       scroller = card!.parentElement
       while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
-      read = !isFolder && isRead(ids)
+      read = !withFolder && isRead(ids)
       dragging = true
       letMenuGo()
       move()
@@ -125,13 +123,14 @@
       frame = requestAnimationFrame(scroll)
     }
 
-    /** The picked books on top of each other, the held one uppermost, with how many they are. */
+    /** The picked books and folders on top of each other, the held one uppermost, with how many they are. */
     function pile() {
       const box = document.createElement('div')
       box.classList.add('pile')
       const covers = cards.slice(0, FLYING).filter((el, i) => i <= UNDER.length || inSight(el)).map((el, i) => {
         const cover = heldPart(el)!.cloneNode(true) as HTMLElement
         cover.classList.add('leaf')
+        cover.classList.toggle('chip', isChip(el))
         if (i) cover.style.transform = UNDER[(i - 1) % UNDER.length]!
         // Under all the others there is nothing to see of it.
         if (i > UNDER.length) cover.style.opacity = '0'
@@ -164,12 +163,12 @@
 
     function move() {
       if (!ghost) return
-      const places = `[data-drop-bin], [data-drop-read], [data-drop-folder]${isFolder ? '' : ', article[data-book]'}`
+      const places = `[data-drop-bin], [data-drop-read], [data-drop-folder]${withFolder ? '' : ', article[data-book]'}`
       let hit = document.elementFromPoint(last.x, last.y)?.closest<HTMLElement>(places) ?? null
       if (hit && cards.includes(hit)) hit = null
       if (hit !== over) {
         over?.classList.remove('drop-over')
-        if (hit && fits(hit)) hit.classList.add('drop-over')
+        if (hit && hasRoom(hit)) hit.classList.add('drop-over')
         over = hit
       }
       overBin = !!hit?.hasAttribute('data-drop-bin')
@@ -295,13 +294,12 @@
 
     function end(drop: boolean) {
       clearTimeout(timer)
-      const folder = card?.dataset.folder
       const target = over
-      const room = !!target && !!card && fits(target)
+      const room = !!target && hasRoom(target)
       const was = dragging
       const held = ghost
       const from = cards
-      const books = ids
+      const items = ids
       card?.classList.remove('held')
       for (const el of cards) el.classList.remove('dragged')
       cards = []
@@ -325,18 +323,17 @@
         if (held && !(drop && target?.hasAttribute('data-drop-bin'))) goBack(held, from)
         else held?.remove()
         if (!drop || !target) return
-        if (!room) onFolderInto(folder!, target.dataset.dropFolder || null)
-        else if (target.hasAttribute('data-drop-bin')) folder ? onRemoveFolder(folder) : onRemove(books)
-        else if (target.hasAttribute('data-drop-read')) onRead(books)
+        if (!room) onFolder(items, target.dataset.dropFolder || null)
+        else if (target.hasAttribute('data-drop-bin')) onRemove(items)
+        else if (target.hasAttribute('data-drop-read')) onRead(items)
         return
       }
       // A book under it stays a folder until the held one is in; a folder's ring goes now.
       if (!target.dataset.book) target.classList.remove('drop-over')
       land(held, target, () => {
         target.classList.remove('drop-over')
-        if (folder) onFolderInto(folder, target.dataset.dropFolder || null)
-        else if (target.dataset.dropFolder !== undefined) onFolder(books, target.dataset.dropFolder || null)
-        else onBook(books, target.dataset.book!)
+        if (target.dataset.dropFolder !== undefined) onFolder(items, target.dataset.dropFolder || null)
+        else onBook(items, target.dataset.book!)
       })
     }
 
@@ -416,12 +413,12 @@
 </script>
 
 {#if dragging}
-  {#if !isFolder}
+  {#if !withFolder}
     <div class="read" class:over={overRead} data-drop-read aria-label={t(read ? 'book.markUnread' : 'book.markRead')}>
       <Icon name={read ? 'undo' : 'check'} size={28} />
     </div>
   {/if}
-  <div class="bin" class:over={overBin} data-drop-bin aria-label={t(isFolder ? 'lib.deleteFolder' : count > 1 ? 'pick.remove' : 'drag.bin')}><Icon name="trash" size={28} /></div>
+  <div class="bin" class:over={overBin} data-drop-bin aria-label={t(count > 1 ? 'pick.remove' : withFolder ? 'lib.deleteFolder' : 'drag.bin')}><Icon name="trash" size={28} /></div>
 {/if}
 
 <style>
@@ -457,8 +454,8 @@
   /* On its way back it comes down to the page. */
   :global(.drag-ghost.back) { box-shadow: none !important; transition: box-shadow var(--back) ease !important; }
   /* A chip's own colour lets the page through. */
-  :global(.drag-ghost.chip) { background: color-mix(in srgb, var(--fg) 12%, var(--bg)) !important; }
-  /* Several books: each cover has the shadow, not the pile. */
+  :global(:is(.drag-ghost, .leaf).chip) { background: color-mix(in srgb, var(--fg) 12%, var(--bg)) !important; }
+  /* Several: each cover has the shadow, not the pile. */
   :global(.drag-ghost.pile) { box-shadow: none !important; opacity: 1; }
   :global(.drag-ghost > .leaf) {
     position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; margin: 0; border-radius: inherit !important;

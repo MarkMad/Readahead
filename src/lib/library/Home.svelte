@@ -449,8 +449,8 @@
     await refresh()
   }
 
-  /** The books dragged with one: all that are picked, if it is. */
-  const draggedWith = (id: string) => (isSelected(id) ? [id, ...picked.map((b) => b.id).filter((x) => x !== id)] : [id])
+  /** What is dragged with a book or a folder: all that is picked, if it is. */
+  const draggedWith = (id: string) => (isSelected(id) ? [id, ...shownIds.filter((x) => x !== id && isSelected(x))] : [id])
   const foldersOf = (ids: string[]) => folders.filter((f) => ids.includes(f.id))
   const booksOf = (ids: string[]) => ids.flatMap((id) => books.find((b) => b.id === id) ?? [])
 
@@ -515,7 +515,9 @@
 
   function dropOnBin(ids: string[]) {
     const dropped = booksOf(ids)
-    if (dropped.length > 1) dialog = { kind: 'removeMany', books: dropped }
+    const gone = foldersOf(ids)
+    if (gone.length) removeFolders(gone, dropped)
+    else if (dropped.length > 1) dialog = { kind: 'removeMany', books: dropped }
     else if (dropped[0]) remove(dropped[0])
   }
 
@@ -1121,12 +1123,7 @@
     onRemove={dropOnBin}
     isRead={(ids) => booksOf(ids).every(isFinished)}
     onRead={dropOnRead}
-    onFolderInto={(id, into) => moveInto([id], into)}
-    folderFits={(id, into) => canGo([id], into)}
-    onRemoveFolder={(id) => {
-      const folder = folders.find((f) => f.id === id)
-      if (folder) removeFolders([folder])
-    }}
+    fits={canGo}
   />{/if}
 
 {#if page === 'library' && !pluginView && !isMobile}<DragSelect area={() => home} />{/if}
