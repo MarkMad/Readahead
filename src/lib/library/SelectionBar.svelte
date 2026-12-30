@@ -15,6 +15,7 @@
     allSynced,
     onPin,
     onMove,
+    onMerge,
     onTags,
     onSync,
     onRemove,
@@ -28,6 +29,8 @@
     allSynced: boolean
     onPin?: () => void
     onMove: () => void
+    /** Several folders into one. */
+    onMerge?: () => void
     onTags?: () => void
     onSync?: () => void
     onRemove: () => void
@@ -72,6 +75,7 @@
     <button onclick={onPin} title="{allPinned ? t('book.unpin') : t('book.pinTop')} (Ctrl+P)"><Icon name="pin" size={16} /><span>{allPinned ? t('pick.unpin') : t('pick.pin')}</span></button>
   {/if}
   <button onclick={onMove} title="{t('pick.moveTitle')} (Ctrl+M)"><Icon name="folder" size={16} /><span>{t('pick.move')}</span></button>
+  {#if onMerge}<button onclick={onMerge}><Icon name="merge" size={16} /><span>{t('tags.merge')}</span></button>{/if}
   {#if onTags}<button onclick={onTags} title="{t('pick.tags')} (Ctrl+T)"><Icon name="tag" size={16} /><span>{t('pick.tags')}</span></button>{/if}
   {#if onSync}
     <button onclick={onSync} title="{allSynced ? t('pick.stopSync') : t('pick.sync')} (Ctrl+S)">

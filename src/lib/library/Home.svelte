@@ -85,11 +85,13 @@
     listFolders,
     createFolder,
     renameFolder,
-    moveFolder,
     deleteFolder,
     removeTrees,
     folderStore,
     putBack,
+    clashing,
+    mergeFolders,
+    moveFolders,
     type Places,
     setBookFolder,
     setBookTags,
@@ -132,6 +134,9 @@
     | { kind: 'remove'; book: Book; everywhere?: boolean; done?: (removed: boolean) => void }
     | { kind: 'tagMany' | 'removeMany' | 'stopSync'; books: Book[] }
     | { kind: 'moveMany'; books: Book[]; folders: Folder[] }
+    /** Folders of these names are already where these go. */
+    | { kind: 'sameName'; ids: string[]; into: string | null; same: Folder[] }
+    | { kind: 'mergeFolders'; folders: Folder[] }
     | null
   >(null)
   let loaded = $state(false)
@@ -454,14 +459,22 @@
   const foldersOf = (ids: string[]) => folders.filter((f) => ids.includes(f.id))
   const booksOf = (ids: string[]) => ids.flatMap((id) => books.find((b) => b.id === id) ?? [])
 
-  /** Move books and folders into a folder, or to the top level. Folders that would be too deep there stay. */
-  async function moveInto(ids: string[], into: string | null) {
+  /**
+   * Move books and folders into a folder, or to the top level. Folders that would be too deep there stay. When there is
+   * one of the same name, it is asked whether to `merge` the two.
+   */
+  async function moveInto(ids: string[], into: string | null, merge = false) {
     const going = booksOf(ids).filter((b) => b.folderId !== into)
     const moving = foldersOf(ids).filter((f) => f.parentId !== into && f.id !== into)
     const fitting = moving.filter((f) => fitsIn(folders, f.id, into))
     if (!going.length && !fitting.length) {
       dialog = null
       if (moving.length) say(t('home.tooDeep', { n: MAX_DEPTH }))
+      return
+    }
+    const same = clashing(folders, fitting.map((f) => f.id), into)
+    if (same.length && !merge) {
+      dialog = { kind: 'sameName', ids, into, same }
       return
     }
     const where = placeName(folders.find((f) => f.id === into))
@@ -471,7 +484,7 @@
       : fitting.length ? t('home.movedWhat', { what: what(fitting, going), where })
       : t('home.movedMany', { books: t('lib.books', { n: going.length }), where })
     await rearrange(async () => {
-      for (const f of fitting) await moveFolder(f.id, into)
+      await moveFolders(folderStore, placesNow(), fitting.map((f) => f.id), into)
       await Promise.all(going.map((b) => setBookFolder(b.id, into)))
     }, stay ? `${done}. ${t('home.notFit', { n: stay, max: MAX_DEPTH })}` : done)
   }
@@ -556,6 +569,15 @@
       })
       if (ok) await organise(retag([tag]))
     }
+  }
+
+  /** Make the picked folders into one. */
+  async function mergePicked(list: Folder[], name: string) {
+    const wanted = name.trim().replace(/\s+/g, ' ')
+    const others = childFolders(folders, list[0]!.parentId).filter((f) => !list.includes(f))
+    // Checked before anything is moved.
+    if (others.some((f) => f.name.toLowerCase() === wanted.toLowerCase())) throw t('home.nameTaken', { name: wanted })
+    await rearrange(() => mergeFolders(folderStore, placesNow(), list.map((f) => f.id), wanted), t('home.mergedFolders', { what: t('home.folders', { n: list.length }), name: wanted }))
   }
 
   const removeFolders = (gone: Folder[], loose: Book[] = []) => (dialog = { kind: 'deleteFolders', folders: gone, books: loose })
@@ -1136,6 +1158,7 @@
     allSynced={pickedAll.every((b) => b.syncEnabled)}
     onPin={pickedFolders.length ? undefined : pinPicked}
     onMove={() => (dialog = { kind: 'moveMany', books: picked, folders: pickedFolders })}
+    onMerge={pickedFolders.length > 1 && !picked.length ? () => (dialog = { kind: 'mergeFolders', folders: pickedFolders }) : undefined}
     onTags={pickedFolders.length ? undefined : () => (dialog = { kind: 'tagMany', books: picked })}
     onSync={syncOn && (pickedAll.length || !pickedCount) ? syncPicked : undefined}
     onRemove={() => removeItems(pickedFolders, picked)}
@@ -1228,6 +1251,28 @@
     current={folder.parentId}
     moving={[folder.id]}
     onPick={(to) => moveInto([folder.id], to)}
+    onCancel={() => (dialog = null)}
+  />
+{:else if dialog?.kind === 'sameName'}
+  {@const { ids, into, same } = dialog}
+  {@const others = ids.filter((id) => !same.some((f) => f.id === id))}
+  <ConfirmDialog
+    title={t('home.sameName')}
+    message={t('home.sameNameMsg', { names: new Intl.ListFormat(locale).format(same.map((f) => t('quote', { text: f.name }))) })}
+    confirmLabel={t('tags.merge')}
+    danger={false}
+    altLabel={others.length ? t('home.moveOthers') : undefined}
+    onConfirm={() => moveInto(ids, into, true)}
+    onAlt={() => moveInto(others, into)}
+    onCancel={() => (dialog = null)}
+  />
+{:else if dialog?.kind === 'mergeFolders'}
+  {@const list = dialog.folders}
+  <FolderNameDialog
+    title={t('home.mergeFolders', { what: t('home.folders', { n: list.length }) })}
+    confirmLabel={t('tags.merge')}
+    initial={list[0]!.name}
+    onSave={(name) => mergePicked(list, name)}
     onCancel={() => (dialog = null)}
   />
 {:else if dialog?.kind === 'deleteFolders'}
