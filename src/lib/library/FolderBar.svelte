@@ -3,7 +3,7 @@
   import Icon from '../ui/Icon.svelte'
   import Menu from '../ui/Menu.svelte'
   import { bookMenu, menuAction, openMenuAtPointer, toggleMenuAtButton } from '../ui/menuState.svelte'
-  import { booksWithin, childFolders, folderPath, MAX_DEPTH, type Folder } from './folders'
+  import { booksWithin, childFolders, emptyFolders, folderPath, MAX_DEPTH, type Folder } from './folders'
   import { coverUrl, isPaged, titleHue, type Book } from './library'
   import { tileBooks, type Layout, type Sort } from './libraryView'
   import { pins } from './pins.svelte'
@@ -25,6 +25,7 @@
     onFlatten,
     onDelete,
     onPick,
+    onDeleteEmpty,
   }: {
     folders: Folder[]
     books: Book[]
@@ -47,11 +48,14 @@
     onDelete: (f: Folder) => void
     /** Picked for acting on with others; `range` with Shift. */
     onPick: (id: string, range: boolean) => void
+    /** Delete every folder that has no book in it, wherever it is. */
+    onDeleteEmpty: () => void
   } = $props()
 
   const path = $derived(folderPath(folders, current))
   const children = $derived(childFolders(folders, current))
   const picking = $derived(isPicking())
+  const empty = $derived(emptyFolders(folders, books).length)
 
   /** As on a book (BookCard.svelte): with Ctrl (⌘) or Shift, or while some are picked, a click picks it. */
   function click(e: MouseEvent, folder: Folder) {
@@ -80,6 +84,9 @@
       <button role="menuitem" class="danger" onclick={menuAction(() => onDelete(folder))}>
         <Icon name="trash" size={14} /> {t('lib.deleteFolder')}
       </button>
+      {#if empty > 1}
+        <button role="menuitem" class="danger" onclick={menuAction(onDeleteEmpty)}><Icon name="trash" size={14} /> {t('lib.deleteEmpty', { n: empty })}</button>
+      {/if}
     </Menu>
   {/if}
 {/snippet}

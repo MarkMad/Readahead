@@ -90,6 +90,7 @@
     folderStore,
     putBack,
     clashing,
+    emptyFolders,
     mergeFolders,
     moveFolders,
     type Places,
@@ -136,7 +137,7 @@
     | { kind: 'moveMany'; books: Book[]; folders: Folder[] }
     /** Folders of these names are already where these go. */
     | { kind: 'sameName'; ids: string[]; into: string | null; same: Folder[] }
-    | { kind: 'mergeFolders'; folders: Folder[] }
+    | { kind: 'mergeFolders' | 'deleteEmpty'; folders: Folder[] }
     | null
   >(null)
   let loaded = $state(false)
@@ -354,6 +355,8 @@
     const parts = [folders.length && t('home.folders', { n: folders.length }), books.length && t('lib.books', { n: books.length })]
     return new Intl.ListFormat(locale).format(parts.filter((p) => !!p) as string[])
   }
+  /** The names of folders, of many only the first. */
+  const some = (list: Folder[]) => list.slice(0, 8).map((f) => t('quote', { text: f.name })).join(', ') + (list.length > 8 ? '…' : '')
   /** “Title” for one book, “3 books” for more. */
   const which = (list: Book[]) => (list.length === 1 ? t('quote', { text: list[0]!.title }) : t('lib.books', { n: list.length }))
 
@@ -418,8 +421,9 @@
 
   const placesNow = (): Places => ({ folders: $state.snapshot(folders), books: books.map(({ id, folderId }) => ({ id, folderId })) })
 
-  /** Change where folders and books are, say what was done, and offer to put it all back. */
-  async function rearrange(change: () => Promise<unknown>, done: string) {
+  /** Change where folders and books are, say what was done, and offer to put it all back. `made`: a folder just made for
+   *  it, which goes again then. */
+  async function rearrange(change: () => Promise<unknown>, done: string, made?: string) {
     dialog = null
     const before = placesNow()
     try {
@@ -430,16 +434,17 @@
     }
     clearSelection()
     await refresh()
-    say(done, false, () => undo(before))
+    say(done, false, () => undo(before, made))
   }
 
-  async function undo(before: Places) {
+  async function undo(before: Places, made?: string) {
     toastUndo = null
     try {
       const anew = await putBack(folderStore, before, placesNow())
       // A folder on this device whose new books went into one that was deleted: they go there again.
       for (const w of watched.list) w.into = (w.into && anew.get(w.into)) ?? w.into
       if (anew.size) saveWatched()
+      if (made && folders.some((f) => f.id === made)) await deleteFolder(made)
       say(t('home.undone'), true)
     } catch (e) {
       say(e instanceof Error ? e.message : String(e))
@@ -463,7 +468,7 @@
    * Move books and folders into a folder, or to the top level. Folders that would be too deep there stay. When there is
    * one of the same name, it is asked whether to `merge` the two.
    */
-  async function moveInto(ids: string[], into: string | null, merge = false) {
+  async function moveInto(ids: string[], into: string | null, merge = false, made?: string) {
     const going = booksOf(ids).filter((b) => b.folderId !== into)
     const moving = foldersOf(ids).filter((f) => f.parentId !== into && f.id !== into)
     const fitting = moving.filter((f) => fitsIn(folders, f.id, into))
@@ -486,14 +491,14 @@
     await rearrange(async () => {
       await moveFolders(folderStore, placesNow(), fitting.map((f) => f.id), into)
       await Promise.all(going.map((b) => setBookFolder(b.id, into)))
-    }, stay ? `${done}. ${t('home.notFit', { n: stay, max: MAX_DEPTH })}` : done)
+    }, stay ? `${done}. ${t('home.notFit', { n: stay, max: MAX_DEPTH })}` : done, made)
   }
 
   /** Move them into a folder made for them. */
   async function moveIntoNew(ids: string[], name: string, parent: string | null) {
     const { id } = await createFolder(name, parent)
     folders = await listFolders()
-    await moveInto(ids, id)
+    await moveInto(ids, id, false, id)
   }
 
   /** Whether any of them can go into it. */
@@ -577,6 +582,9 @@
       if (ok) await organise(retag([tag]))
     }
   }
+
+  const deleteEmpty = (list: Folder[]) =>
+    rearrange(() => removeTrees(folderStore, folders, list.map((f) => f.id)), t('home.deleted', { what: t('home.folders', { n: list.length }) }))
 
   /** Make the picked folders into one. */
   async function mergePicked(list: Folder[], name: string) {
@@ -1119,6 +1127,7 @@
             onFlatten={flattenFolder}
             onDelete={(folder) => removeFolders([folder])}
             onPick={pickOne}
+            onDeleteEmpty={() => (dialog = { kind: 'deleteEmpty', folders: emptyFolders(folders, books) })}
           />
         {/snippet}
         {#snippet folderTilesLead()}{@render folderBar('tiles')}{/snippet}
@@ -1281,6 +1290,14 @@
     confirmLabel={t('tags.merge')}
     initial={list[0]!.name}
     onSave={(name) => mergePicked(list, name)}
+    onCancel={() => (dialog = null)}
+  />
+{:else if dialog?.kind === 'deleteEmpty'}
+  {@const list = dialog.folders}
+  <ConfirmDialog
+    title={t('home.deleteEmpty', { n: list.length })}
+    message={t('home.deleteEmptyMsg', { names: some(list) })}
+    onConfirm={() => deleteEmpty(list)}
     onCancel={() => (dialog = null)}
   />
 {:else if dialog?.kind === 'deleteFolders'}
@@ -1478,7 +1495,7 @@
 
 {#if importing.left || looking || toast || voiceDownload}
   {@const busy = importing.left > 0 || looking}
-  <div class="toast" class:done={toastDone && !busy} role="status">
+  <div class="toast" class:done={toastDone && !busy} class:raised={page === 'library' && selecting} role="status">
     {#if toastDone && !busy}<span class="tick"><Icon name="check" size={14} /></span>{/if}
     {importing.left ? t('home.importing', { n: importing.left }) : looking ? t('folder.looking') : toast || voiceDownload}
     {#if importing.total > 1}
@@ -1542,10 +1559,14 @@
     animation: toast-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .toast.done { padding-left: 0.7rem; }
+  /* Over the bar for what is selected (SelectionBar.svelte), which has two rows when narrow. */
+  .toast.raised { bottom: 5rem; }
   .toast button { min-height: 0; height: auto; margin: -0.4rem -0.4rem -0.4rem 0.2rem; padding: 0.4rem; border: none; background: none; font-size: inherit; font-weight: 600; color: var(--accent); }
   :global(html.mobile) .toast button { padding-block: 0.75rem; margin-block: -0.75rem; }
   .toast progress { position: absolute; left: 1rem; right: 1rem; bottom: 0; width: calc(100% - 2rem); height: 2px; accent-color: var(--accent); }
   .tick { display: grid; flex-shrink: 0; color: var(--muted); }
   @keyframes toast-up { from { opacity: 0; translate: 0 12px; } }
   :global(html.mobile) .toast { bottom: calc(1.25rem + env(safe-area-inset-bottom)); font-size: 0.85rem; }
+  :global(html.mobile) .toast.raised { bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  @media (max-width: 640px) { .toast.raised, :global(html.mobile) .toast.raised { bottom: calc(9.5rem + env(safe-area-inset-bottom)); } }
 </style>
