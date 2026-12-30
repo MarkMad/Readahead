@@ -89,6 +89,8 @@
     deleteFolder,
     removeTrees,
     folderStore,
+    putBack,
+    type Places,
     setBookFolder,
     setBookTags,
     changeTags,
@@ -100,7 +102,7 @@
     subtree,
     childFolders,
     folderPath,
-    height,
+    fitsIn,
     MAX_DEPTH,
     type Folder,
   } from './folders'
@@ -270,6 +272,8 @@
   /** The message says something went through: it gets a tick. */
   let toastDone = $state(false)
   let toastTimer: ReturnType<typeof setTimeout> | undefined
+  /** Takes back what the message is about, while it shows. */
+  let toastUndo = $state<(() => void) | null>(null)
 
   $effect(() => localStorage.setItem('rh.sort', sort))
   $effect(() => localStorage.setItem('rh.layout', layout))
@@ -361,11 +365,12 @@
     if (pack && untrack(() => page) !== 'settings') say(t('voices.downloadedToast', { name: packName(pack) }), true)
   })
 
-  function say(msg: string, done = false) {
+  function say(msg: string, done = false, undo: (() => void) | null = null) {
     toast = msg
     toastDone = done
+    toastUndo = undo
     clearTimeout(toastTimer)
-    toastTimer = setTimeout(() => (toast = ''), 3500)
+    toastTimer = setTimeout(() => ((toast = ''), (toastUndo = null)), undo ? 8000 : 3500)
   }
 
   function hideWidget(key: string, name: string) {
@@ -395,10 +400,42 @@
    */
   async function organise(change: Promise<unknown>) {
     dialog = null
+    toastUndo = null // it would take this back as well
     try {
       await change
     } catch (e) {
       say(String(e))
+    }
+    await refresh()
+  }
+
+  const placesNow = (): Places => ({ folders: $state.snapshot(folders), books: books.map(({ id, folderId }) => ({ id, folderId })) })
+
+  /** Change where folders and books are, say what was done, and offer to put it all back. */
+  async function rearrange(change: () => Promise<unknown>, done: string) {
+    dialog = null
+    const before = placesNow()
+    try {
+      await change()
+    } catch (e) {
+      say(e instanceof Error ? e.message : String(e))
+      return refresh()
+    }
+    clearSelection()
+    await refresh()
+    say(done, false, () => undo(before))
+  }
+
+  async function undo(before: Places) {
+    toastUndo = null
+    try {
+      const anew = await putBack(folderStore, before, placesNow())
+      // A folder on this device whose new books went into one that was deleted: they go there again.
+      for (const w of watched.list) w.into = (w.into && anew.get(w.into)) ?? w.into
+      if (anew.size) saveWatched()
+      say(t('home.undone'), true)
+    } catch (e) {
+      say(e instanceof Error ? e.message : String(e))
     }
     await refresh()
   }
@@ -412,35 +449,34 @@
 
   /** The books dragged with one: all that are picked, if it is. */
   const draggedWith = (id: string) => (isSelected(id) ? [id, ...picked.map((b) => b.id).filter((x) => x !== id)] : [id])
+  const foldersOf = (ids: string[]) => folders.filter((f) => ids.includes(f.id))
   const booksOf = (ids: string[]) => ids.flatMap((id) => books.find((b) => b.id === id) ?? [])
 
-  /** Books dragged onto a folder (or onto a step of the path above it). */
-  async function dropOnFolder(ids: string[], folder: string | null) {
-    const going = booksOf(ids).filter((b) => b.folderId !== folder)
-    if (!going.length) return
-    await organise(Promise.all(going.map((b) => setBookFolder(b.id, folder))))
-    if (ids.length > 1) clearSelection()
-    const where = placeName(folders.find((f) => f.id === folder))
-    say(going.length > 1 ? t('home.movedMany', { books: t('lib.books', { n: going.length }), where }) : t('home.moved', { title: going[0]!.title, where }))
-  }
-
-  /** Whether a folder can go into another (or to the top level) with the folders in it, as they only go so deep. */
-  const folderFits = (id: string, into: string | null) => folderPath(folders, into).length + height(folders, id) <= MAX_DEPTH
-
-  /** A folder dragged onto another (or onto a step of the path above): it goes in, with everything in it. */
-  async function dropFolderOn(id: string, into: string | null) {
-    const folder = folders.find((f) => f.id === id)
-    if (!folder || folder.parentId === into) return
-    if (!folderFits(id, into)) return say(t('home.tooDeep', { n: MAX_DEPTH }))
-    try {
-      await moveFolder(id, into)
-    } catch (e) {
-      // There may be one of the same name.
-      return say(e instanceof Error ? e.message : String(e))
+  /** Move books and folders into a folder, or to the top level. Folders that would be too deep there stay. */
+  async function moveInto(ids: string[], into: string | null) {
+    const going = booksOf(ids).filter((b) => b.folderId !== into)
+    const moving = foldersOf(ids).filter((f) => f.parentId !== into && f.id !== into)
+    const fitting = moving.filter((f) => fitsIn(folders, f.id, into))
+    if (!going.length && !fitting.length) {
+      dialog = null
+      if (moving.length) say(t('home.tooDeep', { n: MAX_DEPTH }))
+      return
     }
-    await refresh()
-    say(t('home.moved', { title: folder.name, where: placeName(folders.find((f) => f.id === into)) }))
+    const where = placeName(folders.find((f) => f.id === into))
+    const stay = moving.length - fitting.length
+    const done =
+      fitting.length + going.length === 1 ? t('home.moved', { title: fitting[0]?.name ?? going[0]!.title, where })
+      : fitting.length ? t('home.movedWhat', { what: what(fitting, going), where })
+      : t('home.movedMany', { books: t('lib.books', { n: going.length }), where })
+    await rearrange(async () => {
+      for (const f of fitting) await moveFolder(f.id, into)
+      await Promise.all(going.map((b) => setBookFolder(b.id, into)))
+    }, stay ? `${done}. ${t('home.notFit', { n: stay, max: MAX_DEPTH })}` : done)
   }
+
+  /** Whether any of them can go into it. */
+  const canGo = (ids: string[], into: string | null) =>
+    booksOf(ids).length > 0 || foldersOf(ids).some((f) => fitsIn(folders, f.id, into) || f.id === into)
 
   /** Books dragged onto another: ask what to call the folder that will hold them all. */
   function dropOnBook(ids: string[], other: string) {
@@ -488,7 +524,10 @@
       t('home.flattenMsg', { name: folder.name, n: inside.length }),
       { title: t('lib.flatten'), kind: 'warning', okLabel: t('home.flatten'), cancelLabel: t('ui.cancel') },
     )
-    if (ok) await organise(inside.reduce((done, id) => done.then(() => deleteFolder(id)), Promise.resolve()))
+    if (!ok) return
+    await rearrange(async () => {
+      for (const id of inside) await deleteFolder(id)
+    }, t('home.deleted', { what: t('home.folders', { n: inside.length }) }))
   }
 
   /** Rename, merge or delete tags on every book, keeping the filter on what they became. */
@@ -524,12 +563,18 @@
       dialog = { kind: 'deleteFolders', folders: gone, removed }
       return
     }
+    const done = t('home.deleted', { what: what(gone, removed) })
+    if (!removed.length) {
+      return rearrange(async () => {
+        for (const f of gone) await deleteFolder(f.id)
+      }, done)
+    }
     await organise(
       (async () => {
         for (const b of removed) await removeBook(b.id, !!everywhere)
-        if (removed.length) await removeTrees(folderStore, folders, gone.map((f) => f.id))
-        else for (const f of gone) await deleteFolder(f.id)
-        say(t('home.deleted', { what: what(gone, removed) }))
+        await removeTrees(folderStore, folders, gone.map((f) => f.id))
+        clearSelection()
+        say(done)
       })(),
     )
     if (synced && !everywhere) loadSyncStatus()
@@ -734,7 +779,10 @@
     }
     const typing = (e.target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable="true"]')
     if (typing || document.querySelector('[aria-modal="true"]')) return
-    if ((e.ctrlKey || e.metaKey) && isLetter(e, 'a')) {
+    if (toastUndo && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && isLetter(e, 'z')) {
+      e.preventDefault()
+      toastUndo()
+    } else if ((e.ctrlKey || e.metaKey) && isLetter(e, 'a')) {
       e.preventDefault()
       selection.ids = shown.map((b) => b.id)
     } else if (e.key === 'Escape' && (selection.ids.length || selection.active)) {
@@ -1045,13 +1093,13 @@
 
 {#if page === 'library'}<BookDrag
     together={draggedWith}
-    onFolder={dropOnFolder}
+    onFolder={moveInto}
     onBook={dropOnBook}
     onRemove={dropOnBin}
     isRead={(ids) => booksOf(ids).every(isFinished)}
     onRead={dropOnRead}
-    onFolderInto={dropFolderOn}
-    {folderFits}
+    onFolderInto={(id, into) => moveInto([id], into)}
+    folderFits={(id, into) => canGo([id], into)}
     onRemoveFolder={(id) => {
       const folder = folders.find((f) => f.id === id)
       if (folder) removeFolders([folder])
@@ -1160,7 +1208,7 @@
     {folders}
     current={folder.parentId}
     moving={folder.id}
-    onPick={(to) => organise(moveFolder(folder.id, to))}
+    onPick={(to) => moveInto([folder.id], to)}
     onCancel={() => (dialog = null)}
   />
 {:else if dialog?.kind === 'deleteFolders'}
@@ -1204,7 +1252,7 @@
     title={t('home.moveTo', { what: t('quote', { text: book.title }) })}
     {folders}
     current={book.folderId}
-    onPick={(to) => organise(setBookFolder(book.id, to))}
+    onPick={(to) => moveInto([book.id], to)}
     onCancel={() => (dialog = null)}
   />
 {:else if dialog?.kind === 'renameTag'}
@@ -1257,7 +1305,7 @@
     title={t('home.moveTo', { what: which(books) })}
     {folders}
     current={books.every((b) => b.folderId === first) ? first : undefined}
-    onPick={(to) => organise(Promise.all(books.map((b) => setBookFolder(b.id, to))))}
+    onPick={(to) => moveInto(books.map((b) => b.id), to)}
     onCancel={() => (dialog = null)}
   />
 {:else if dialog?.kind === 'tagMany'}
@@ -1358,6 +1406,8 @@
     {#if importing.total > 1}
       <button onclick={stopImporting}>{t('folder.stop')}</button>
       <progress max={importing.total} value={importing.total - importing.left} aria-hidden="true"></progress>
+    {:else if toastUndo && toast && !busy}
+      <button onclick={toastUndo} title={isMobile ? undefined : 'Ctrl+Z'}>{t('home.undo')}</button>
     {/if}
   </div>
 {/if}
