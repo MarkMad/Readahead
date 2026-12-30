@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '../i18n'
+  import { t, locale } from '../i18n'
   import { isLetter } from '../platform/keys'
   import { onMount, untrack } from 'svelte'
   import { ask } from '@tauri-apps/plugin-dialog'
@@ -87,6 +87,8 @@
     renameFolder,
     moveFolder,
     deleteFolder,
+    removeTrees,
+    folderStore,
     setBookFolder,
     setBookTags,
     changeTags,
@@ -120,6 +122,8 @@
     | { kind: 'new'; parent: string | null }
     | { kind: 'rename' | 'moveFolder'; folder: Folder }
     | { kind: 'moveBook' | 'tags'; book: Book }
+    /** With `removed`, it is settled that these books go, and only whether everywhere is asked. */
+    | { kind: 'deleteFolders'; folders: Folder[]; removed?: Book[] }
     | { kind: 'group'; books: string[]; parent: string | null; name: string }
     /** `everywhere` unset: the choice is the reader's (when the book is synced). */
     | { kind: 'remove'; book: Book; everywhere?: boolean; done?: (removed: boolean) => void }
@@ -333,6 +337,12 @@
 
   /** A folder in a sentence, “Novels”, or the library. */
   const placeName = (f: Folder | undefined) => (f ? t('quote', { text: f.name }) : t('home.toLibrary'))
+  /** “Novels” for one folder, “Dune” for one book, “2 folders and 3 books” for more. */
+  function what(folders: Folder[], books: Book[]): string {
+    if (folders.length + books.length === 1) return t('quote', { text: folders[0]?.name ?? books[0]!.title })
+    const parts = [folders.length && t('home.folders', { n: folders.length }), books.length && t('lib.books', { n: books.length })]
+    return new Intl.ListFormat(locale).format(parts.filter((p) => !!p) as string[])
+  }
   /** “Title” for one book, “3 books” for more. */
   const which = (list: Book[]) => (list.length === 1 ? t('quote', { text: list[0]!.title }) : t('lib.books', { n: list.length }))
 
@@ -505,13 +515,25 @@
     }
   }
 
-  async function removeFolder(folder: Folder) {
-    const parent = folders.find((f) => f.id === folder.parentId)
-    const ok = await ask(
-      t('home.deleteFolderMsg', { name: folder.name, where: placeName(parent) }),
-      { title: t('lib.deleteFolder'), kind: 'warning', okLabel: t('lib.deleteFolder'), cancelLabel: t('ui.cancel') },
+  const removeFolders = (gone: Folder[]) => (dialog = { kind: 'deleteFolders', folders: gone })
+
+  /** Delete folders, and with them `removed`: the books in them, or none, and then what is in them moves up a level. */
+  async function deleteFolders(gone: Folder[], removed: Book[], everywhere?: boolean) {
+    const synced = syncOn && removed.some((b) => b.syncEnabled)
+    if (synced && everywhere === undefined) {
+      dialog = { kind: 'deleteFolders', folders: gone, removed }
+      return
+    }
+    await organise(
+      (async () => {
+        for (const b of removed) await removeBook(b.id, !!everywhere)
+        if (removed.length) await removeTrees(folderStore, folders, gone.map((f) => f.id))
+        else for (const f of gone) await deleteFolder(f.id)
+        say(t('home.deleted', { what: what(gone, removed) }))
+      })(),
     )
-    if (ok) await organise(deleteFolder(folder.id))
+    if (synced && !everywhere) loadSyncStatus()
+    if (everywhere) syncNow()
   }
 
   async function importPaths(paths: string[]) {
@@ -995,7 +1017,7 @@
             onRename={(folder) => (dialog = { kind: 'rename', folder })}
             onMove={(folder) => (dialog = { kind: 'moveFolder', folder })}
             onFlatten={flattenFolder}
-            onDelete={removeFolder}
+            onDelete={(folder) => removeFolders([folder])}
           />
         {/snippet}
         {#snippet folderTilesLead()}{@render folderBar('tiles')}{/snippet}
@@ -1032,7 +1054,7 @@
     {folderFits}
     onRemoveFolder={(id) => {
       const folder = folders.find((f) => f.id === id)
-      if (folder) void removeFolder(folder)
+      if (folder) removeFolders([folder])
     }}
   />{/if}
 
@@ -1141,6 +1163,41 @@
     onPick={(to) => organise(moveFolder(folder.id, to))}
     onCancel={() => (dialog = null)}
   />
+{:else if dialog?.kind === 'deleteFolders'}
+  {@const { folders: gone, removed } = dialog}
+  {@const inside = gone.flatMap((f) => booksWithin(books, folders, f.id))}
+  {@const where = placeName(folders.find((f) => f.id === gone[0]!.parentId))}
+  {@const title = gone.length === 1 ? t('lib.deleteFolder') : t('home.deleteWhat', { what: what(gone, []) })}
+  {#if removed}
+    <ConfirmDialog
+      {title}
+      message={t('home.deleteBooksSynced')}
+      confirmLabel={t('home.removeEverywhere')}
+      altLabel={t('home.removeFromDevice')}
+      onConfirm={() => deleteFolders(gone, removed, true)}
+      onAlt={() => deleteFolders(gone, removed, false)}
+      onCancel={() => (dialog = null)}
+    />
+  {:else if inside.length}
+    <ConfirmDialog
+      title={gone.length === 1 ? t('home.deleteWhat', { what: what(gone, []) }) : title}
+      message={t('home.deleteFoldersAsk', { n: gone.length, books: inside.length, where })}
+      confirmLabel={t('home.keepBooks')}
+      danger={false}
+      altLabel={t('home.deleteBooksToo', { books: t('lib.books', { n: inside.length }) })}
+      altDanger
+      onConfirm={() => deleteFolders(gone, [])}
+      onAlt={() => deleteFolders(gone, inside)}
+      onCancel={() => (dialog = null)}
+    />
+  {:else}
+    <ConfirmDialog
+      {title}
+      message={gone.length === 1 ? t('home.deleteFolderMsg', { name: gone[0]!.name, where }) : t('home.deleteFoldersMsg', { where })}
+      onConfirm={() => deleteFolders(gone, [])}
+      onCancel={() => (dialog = null)}
+    />
+  {/if}
 {:else if dialog?.kind === 'moveBook'}
   {@const book = dialog.book}
   <MoveDialog
