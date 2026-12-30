@@ -1,7 +1,7 @@
 // The library's tables: the same as the desktop app's (src-tauri/src/library.rs), with every column it has added over
 // time already in place. Keeping them the same lets the sync code work on either.
 
-export const SCHEMA_VERSION = 5
+export const SCHEMA_VERSION = 6
 
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS books (
@@ -27,7 +27,9 @@ CREATE TABLE IF NOT EXISTS books (
     meta_at        INTEGER NOT NULL DEFAULT 0,
     file_at        INTEGER NOT NULL DEFAULT 0,
     file_stored_at INTEGER NOT NULL DEFAULT 0,
-    cover_at       INTEGER NOT NULL DEFAULT 0
+    cover_at       INTEGER NOT NULL DEFAULT 0,
+    sort_order     REAL,
+    sort_at        INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS highlights (
     book_id    TEXT NOT NULL,
@@ -86,7 +88,9 @@ CREATE TABLE IF NOT EXISTS folders (
     name       TEXT NOT NULL,
     parent_id  TEXT,
     deleted    INTEGER NOT NULL DEFAULT 0,
-    updated_at INTEGER NOT NULL
+    updated_at INTEGER NOT NULL,
+    sort_order REAL,
+    sort_at    INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS catalogs (
     url        TEXT PRIMARY KEY,
@@ -155,8 +159,14 @@ CREATE TABLE IF NOT EXISTS plugin_files (
 );
 `
 
+function addColumn(db: { exec(sql: string): void; one<T>(sql: string): T | undefined }, table: string, column: string, definition: string) {
+  if (!db.one(`SELECT 1 FROM pragma_table_info('${table}') WHERE name = '${column}'`)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
+  }
+}
+
 /** Create the tables, or bring an older set up to date: 2 added the plugins' tables, 3 where a plugin is from, 4
- * what plugins sync, 5 the reading statistics (new tables, which the schema makes). */
+ * what plugins sync, 5 the reading statistics (new tables, which the schema makes), 6 custom sort order on books and folders. */
 export function migrate(db: { exec(sql: string): void; one<T>(sql: string): T | undefined }) {
   const have = db.one<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0
   if (have >= SCHEMA_VERSION) return
@@ -165,6 +175,12 @@ export function migrate(db: { exec(sql: string): void; one<T>(sql: string): T | 
     db.exec('ALTER TABLE plugins ADD COLUMN origin TEXT')
     // The dictionary came with the app for a while, and everyone had a row for it. It stays where it has saved words.
     db.exec("DELETE FROM plugins WHERE id = 'Dictionary' AND data = 'null'")
+  }
+  if (have > 0 && have < 6) {
+    addColumn(db, 'books', 'sort_order', 'REAL')
+    addColumn(db, 'books', 'sort_at', 'INTEGER NOT NULL DEFAULT 0')
+    addColumn(db, 'folders', 'sort_order', 'REAL')
+    addColumn(db, 'folders', 'sort_at', 'INTEGER NOT NULL DEFAULT 0')
   }
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
 }

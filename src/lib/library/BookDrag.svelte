@@ -3,12 +3,15 @@
   import { onMount } from 'svelte'
   import Icon from '../ui/Icon.svelte'
   import { bookDrag } from './bookDrag'
+  import { wouldReorder } from './customOrder'
   import { letMenuGo } from '../ui/menuState.svelte'
   import { settings } from '../settings/settings.svelte'
+  import type { Layout } from './libraryView'
 
   // Dragging a book in the library: onto a folder, onto another book, into the bin's corner, bottom right, or into the
   // corner that marks it read (or unread, if it is read), bottom left. A folder is dragged the same way: into another
-  // folder, or into the bin. One of several picked books and folders takes them all along, in a pile.
+  // folder, or into the bin. In custom sort, dragging to the edge of a sibling book or folder (or the gap between two)
+  // reorders them instead. One of several picked books and folders takes them all along, in a pile.
   // What is dragged is told by its ids, a book's or a folder's.
   // With a mouse, press and move; with a finger, hold and then move (holding still opens the book's menu).
   // Not the browser's own drag and drop, which a phone lacks and which Tauri takes over for dropped files.
@@ -20,6 +23,12 @@
     isRead,
     onRead,
     fits,
+    canReorder = false,
+    mixed = false,
+    layout = 'grid',
+    onReorderBooks,
+    onReorderFolders,
+    onReorderShelf,
   }: {
     /** All that goes along with what is dragged, itself first. */
     together: (id: string) => string[]
@@ -34,6 +43,14 @@
     onRead: (books: string[]) => void
     /** Whether any of them can go into the folder: folders only go so deep. */
     fits: (ids: string[], folder: string | null) => boolean
+    /** Custom sort is active: dragging to an edge or gap reorders items. */
+    canReorder?: boolean
+    /** Folders are shown as tiles on the shelf, so books and folders can be reordered together. */
+    mixed?: boolean
+    layout?: Layout
+    onReorderBooks?: (books: string[], target: string, edge: 'before' | 'after') => void
+    onReorderFolders?: (folders: string[], target: string, edge: 'before' | 'after') => void
+    onReorderShelf?: (ids: string[], target: string, edge: 'before' | 'after') => void
   } = $props()
 
   /** How long a finger rests on a book to pick it up. */
@@ -54,6 +71,8 @@
   let withFolder = $state(false)
   /** How many are dragged. */
   let count = $state(1)
+  /** Where a dragged book or folder would land when reordering in custom sort. */
+  let dropLine = $state<{ x: number; y: number; width: number; height: number } | null>(null)
 
   onMount(() => {
     /** The book or folder that is held. */
@@ -63,6 +82,8 @@
     let cards: HTMLElement[] = []
     let ghost: HTMLElement | null = null
     let over: HTMLElement | null = null
+    let reorder: { kind: 'book' | 'folder' | 'shelf'; target: string; edge: 'before' | 'after' } | null = null
+    let reorderKind: 'book' | 'folder' | 'shelf' | null = null
     let scroller: HTMLElement | null = null
     let timer: ReturnType<typeof setTimeout> | undefined
     let frame = 0
@@ -95,6 +116,15 @@
       start = last = { x, y }
     }
 
+    /** Remove drag/drop data attributes from cloned ghosts so queries never see them as real cards or folders. */
+    function stripDragAttrs(el: HTMLElement) {
+      el.removeAttribute('data-book')
+      el.removeAttribute('data-folder')
+      el.removeAttribute('data-drop-folder')
+      el.removeAttribute('data-folder-tile')
+      return el
+    }
+
     function lift() {
       const chip = isChip(card!)
       const held = heldPart(card!)!
@@ -105,7 +135,17 @@
       cards = count > 1 ? ids.flatMap((id) => shown.get(id) ?? []) : [card!]
       if (count > 1) cards = [card!, ...cards.filter((el) => el !== card && inSight(el)), ...cards.filter((el) => el !== card && !inSight(el))]
       withFolder = cards.some((el) => el.dataset.folder !== undefined)
-      ghost = count > 1 ? pile() : (held.cloneNode(true) as HTMLElement)
+      const withBook = cards.some((el) => el.dataset.book !== undefined)
+      reorderKind = !canReorder
+        ? null
+        : mixed
+          ? 'shelf'
+          : withBook && !withFolder
+            ? 'book'
+            : withFolder && !withBook
+              ? 'folder'
+              : null
+      ghost = count > 1 ? pile() : stripDragAttrs(held.cloneNode(true) as HTMLElement)
       ghost.classList.add('drag-ghost')
       ghost.classList.toggle('chip', chip && count === 1)
       ghost.style.width = `${size.width * (chip ? 1 : 0.85)}px`
@@ -128,7 +168,7 @@
       const box = document.createElement('div')
       box.classList.add('pile')
       const covers = cards.slice(0, FLYING).filter((el, i) => i <= UNDER.length || inSight(el)).map((el, i) => {
-        const cover = heldPart(el)!.cloneNode(true) as HTMLElement
+        const cover = stripDragAttrs(heldPart(el)!.cloneNode(true) as HTMLElement)
         cover.classList.add('leaf')
         cover.classList.toggle('chip', isChip(el))
         if (i) cover.style.transform = UNDER[(i - 1) % UNDER.length]!
@@ -161,11 +201,126 @@
       pile.querySelector(':scope > .count')!.animate([{ scale: '0' }, { scale: '1' }], { duration: 180, delay: 160, easing: 'cubic-bezier(0.3, 1.5, 0.45, 1)', fill: 'backwards' })
     }
 
+    /** Insertion bar placed in the gap between `el` and its neighbour on `edge`, or just outside the first/last item. */
+    function barFor(el: HTMLElement, edge: 'before' | 'after', vertical: boolean, siblings: HTMLElement[]) {
+      const box = (vertical ? el : (heldPart(el) ?? el)).getBoundingClientRect()
+      const idx = siblings.indexOf(el)
+      const adj = siblings[edge === 'before' ? idx - 1 : idx + 1]
+      const adjBox = adj ? (vertical ? adj : (heldPart(adj) ?? adj)).getBoundingClientRect() : null
+      if (vertical) {
+        const y = adjBox
+          ? edge === 'before'
+            ? (adjBox.bottom + box.top) / 2
+            : (box.bottom + adjBox.top) / 2
+          : edge === 'before'
+            ? box.top - 2
+            : box.bottom + 2
+        return { x: box.left + 8, y: y - 2, width: Math.max(40, box.width - 16), height: 4 }
+      }
+      const sameRow = adjBox && Math.abs(adjBox.top - box.top) < Math.max(24, box.height * 0.5)
+      const x = sameRow
+        ? edge === 'before'
+          ? (adjBox.right + box.left) / 2
+          : (box.right + adjBox.left) / 2
+        : edge === 'before'
+          ? box.left - 8
+          : box.right + 8
+      return { x: x - 2, y: box.top + 4, width: 4, height: Math.max(20, box.height - 8) }
+    }
+
+    /** Check whether the pointer is on an edge of a sibling or in the gap beside one, for custom-order dragging. */
+    function findReorder(hit: HTMLElement | null, hoveredCard: HTMLElement | null) {
+      if (!reorderKind) return null
+      if (hit?.hasAttribute('data-drop-bin') || hit?.hasAttribute('data-drop-read')) return null
+      // Breadcrumbs are ancestor folders (they have data-drop-folder without data-folder): always move into them.
+      if (hit?.dataset.dropFolder !== undefined && hit.dataset.folder === undefined) return null
+      // In chips mode (not mixed), a book dragged over a folder chip always moves into that folder.
+      if (reorderKind === 'book' && hit?.dataset.dropFolder !== undefined) return null
+
+      const selector =
+        reorderKind === 'shelf'
+          ? 'article[data-book]:not(.drag-ghost):not(.leaf), [data-folder][data-folder-tile]:not(.drag-ghost):not(.leaf)'
+          : reorderKind === 'book'
+            ? 'article[data-book]:not(.drag-ghost):not(.leaf)'
+            : '[data-folder]:not(.drag-ghost):not(.leaf)'
+      const siblings = [...document.querySelectorAll<HTMLElement>(selector)]
+      if (siblings.length < 2) return null
+      // Folder chips sit in a horizontal wrap row even in list layout; tiles and books follow `layout`.
+      const vertical =
+        reorderKind === 'folder' ? layout === 'list' && siblings[0]!.hasAttribute('data-folder-tile') : layout === 'list'
+      const siblingItems = siblings.map((el) => ({ id: idOf(el) }))
+
+      const pickEdge = (el: HTMLElement, edge: 'before' | 'after') => {
+        const target = idOf(el)
+        if (!wouldReorder(siblingItems, ids, target, edge)) return null
+        return { kind: reorderKind!, target, edge, bar: barFor(el, edge, vertical, siblings) }
+      }
+
+      const cardHit = hoveredCard && !cards.includes(hoveredCard) ? hoveredCard : null
+      const matchesKind =
+        cardHit &&
+        (reorderKind === 'shelf'
+          ? cardHit.dataset.book !== undefined || cardHit.hasAttribute('data-folder-tile')
+          : reorderKind === 'book'
+            ? cardHit.dataset.book !== undefined
+            : cardHit.dataset.folder !== undefined)
+      if (matchesKind) {
+        const r = cardHit.getBoundingClientRect()
+        const ratio = vertical ? (last.y - r.top) / r.height : (last.x - r.left) / r.width
+        // When dropping onto the center isn't valid (folder over a book, or folder over a folder with no room),
+        // the whole card acts as a 50/50 reorder target.
+        const cannotNest =
+          (withFolder && cardHit.dataset.book !== undefined) ||
+          (cardHit.dataset.folder !== undefined && !hasRoom(cardHit))
+        const zone = cannotNest ? 0.5 : isChip(cardHit) ? 0.32 : 0.28
+        const edge = ratio < zone ? 'before' : ratio > 1 - zone ? 'after' : null
+        return edge ? pickEdge(cardHit, edge) : null
+      }
+
+      // Pointer is in the gap between cards or chips: snap to the closest non-dragged sibling on the same line.
+      if (hit || cardHit) return null
+      let best: { el: HTMLElement; edge: 'before' | 'after'; dist: number } | null = null
+      const maxGap = vertical ? 24 : 32
+      for (const el of siblings) {
+        if (cards.includes(el)) continue
+        const r = el.getBoundingClientRect()
+        if (vertical) {
+          if (last.x < r.left - 12 || last.x > r.right + 12) continue
+          const dist = last.y < r.top ? r.top - last.y : last.y > r.bottom ? last.y - r.bottom : 0
+          if (dist <= maxGap && (!best || dist < best.dist)) {
+            best = { el, edge: last.y < r.top + r.height / 2 ? 'before' : 'after', dist }
+          }
+        } else {
+          if (last.y < r.top - 12 || last.y > r.bottom + 12) continue
+          const dist = last.x < r.left ? r.left - last.x : last.x > r.right ? last.x - r.right : 0
+          if (dist <= maxGap && (!best || dist < best.dist)) {
+            best = { el, edge: last.x < r.left + r.width / 2 ? 'before' : 'after', dist }
+          }
+        }
+      }
+      return best ? pickEdge(best.el, best.edge) : null
+    }
+
     function move() {
       if (!ghost) return
+      const under = document.elementFromPoint(last.x, last.y)
       const places = `[data-drop-bin], [data-drop-read], [data-drop-folder]${withFolder ? '' : ', article[data-book]'}`
-      let hit = document.elementFromPoint(last.x, last.y)?.closest<HTMLElement>(places) ?? null
+      let hit = under?.closest<HTMLElement>(places) ?? null
       if (hit && cards.includes(hit)) hit = null
+      const hoveredCard = under?.closest<HTMLElement>('article[data-book], [data-folder]') ?? null
+      const found = findReorder(hit, hoveredCard)
+      if (found) {
+        over?.classList.remove('drop-over')
+        over = null
+        reorder = { kind: found.kind, target: found.target, edge: found.edge }
+        dropLine = found.bar
+        overBin = false
+        overRead = false
+        ghost.style.transform = `translate(${last.x - ghost.offsetWidth / 2}px, ${last.y - ghost.offsetHeight / 2}px) rotate(-4deg) scale(0.85)`
+        return
+      }
+      reorder = null
+      dropLine = null
       if (hit !== over) {
         over?.classList.remove('drop-over')
         if (hit && hasRoom(hit)) hit.classList.add('drop-over')
@@ -295,6 +450,7 @@
     function end(drop: boolean) {
       clearTimeout(timer)
       const target = over
+      const activeReorder = reorder
       const room = !!target && hasRoom(target)
       const was = dragging
       const held = ghost
@@ -305,8 +461,9 @@
       cards = []
       ids = []
       cancelAnimationFrame(frame)
-      card = ghost = over = null
+      card = ghost = over = reorder = reorderKind = null
       dragging = overBin = overRead = false
+      dropLine = null
       bookDrag.held = false
       if (!was) return
       // The press that ends a drag is not a click on whatever is under it.
@@ -316,6 +473,13 @@
       }
       window.addEventListener('click', swallow, true)
       setTimeout(() => window.removeEventListener('click', swallow, true), 100)
+      if (drop && activeReorder) {
+        held?.remove()
+        if (activeReorder.kind === 'shelf') onReorderShelf?.(items, activeReorder.target, activeReorder.edge)
+        else if (activeReorder.kind === 'book') onReorderBooks?.(items, activeReorder.target, activeReorder.edge)
+        else onReorderFolders?.(items, activeReorder.target, activeReorder.edge)
+        return
+      }
       const intoFolder = target?.dataset.dropFolder !== undefined || !!target?.dataset.book
       if (!drop || !target || !held || !intoFolder || !room) {
         target?.classList.remove('drop-over')
@@ -413,6 +577,15 @@
 </script>
 
 {#if dragging}
+  {#if dropLine}
+    <div
+      class="drop-line"
+      style:left="{dropLine.x}px"
+      style:top="{dropLine.y}px"
+      style:width="{dropLine.width}px"
+      style:height="{dropLine.height}px"
+    ></div>
+  {/if}
   {#if !withFolder}
     <div class="read" class:over={overRead} data-drop-read aria-label={t(read ? 'book.markUnread' : 'book.markRead')}>
       <Icon name={read ? 'undo' : 'check'} size={28} />
@@ -469,4 +642,9 @@
   :global(.drag-ghost), :global(.drag-ghost *) { pointer-events: none !important; }
   /* A book under the held one turns into a folder instead (BookCard.svelte). */
   :global([data-drop-folder].drop-over) { outline: 3px solid var(--accent); outline-offset: 2px; }
+  /* Where a dragged book or folder lands when reordering in custom sort. */
+  .drop-line {
+    position: fixed; z-index: 160; border-radius: 999px; pointer-events: none;
+    background: var(--accent); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 55%, transparent);
+  }
 </style>

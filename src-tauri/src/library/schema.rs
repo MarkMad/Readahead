@@ -192,5 +192,10 @@ pub(crate) fn open_db(path: &Path) -> Result<Connection, Box<dyn std::error::Err
     add_column(&db, "plugins", "stuck", "INTEGER NOT NULL DEFAULT 0");
     // The GitHub repository a plugin was downloaded from.
     add_column(&db, "plugins", "origin", "TEXT");
+    // Custom library order for books and folders (null: never ordered), and when it last changed (0: never).
+    add_column(&db, "books", "sort_order", "REAL");
+    add_column(&db, "books", "sort_at", "INTEGER NOT NULL DEFAULT 0");
+    add_column(&db, "folders", "sort_order", "REAL");
+    add_column(&db, "folders", "sort_at", "INTEGER NOT NULL DEFAULT 0");
     Ok(db)
 }

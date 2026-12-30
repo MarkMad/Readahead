@@ -29,6 +29,16 @@ pub struct SyncState {
     /// The online catalogs the reader added, by address.
     #[serde(default)]
     pub catalogs: BTreeMap<String, CatalogState>,
+    /// Automatic library organization rules, as a JSON array string with its last-updated time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rules: Option<RulesState>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RulesState {
+    pub rules: String,
+    pub updated_at: i64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -46,6 +56,12 @@ pub struct FolderState {
     pub parent_id: Option<String>,
     pub deleted: bool,
     pub updated_at: i64,
+    /// Custom shelf position chosen by the reader; none if never placed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort_order: Option<f64>,
+    /// When the custom position last changed; 0 if never.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub sort_at: i64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -115,6 +131,12 @@ pub struct BookState {
     /// When the reader last changed the cover; 0 if never.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub cover_at: i64,
+    /// Custom shelf position chosen by the reader; none if never placed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort_order: Option<f64>,
+    /// When the custom position last changed; 0 if never.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub sort_at: i64,
 }
 
 fn is_zero(n: &i64) -> bool {
@@ -286,19 +308,55 @@ pub(super) fn merge_records<V: Clone, R: Ord>(
     out
 }
 
-/// Per folder, the latest change wins.
+fn cmp_opt_f64(a: Option<f64>, b: Option<f64>) -> std::cmp::Ordering {
+    match (a, b) {
+        (None, None) => std::cmp::Ordering::Equal,
+        (None, Some(_)) => std::cmp::Ordering::Less,
+        (Some(_), None) => std::cmp::Ordering::Greater,
+        (Some(x), Some(y)) => x.total_cmp(&y),
+    }
+}
+
+fn newest_order(a: (i64, Option<f64>), b: (i64, Option<f64>)) -> (i64, Option<f64>) {
+    match a.0.cmp(&b.0).then_with(|| cmp_opt_f64(a.1, b.1)) {
+        std::cmp::Ordering::Less => b,
+        _ => a,
+    }
+}
+
+/// Per folder, the latest change wins; custom sort order merges by its own timestamp.
 fn merge_folders(
     a: &BTreeMap<String, FolderState>,
     b: &BTreeMap<String, FolderState>,
     now: i64,
 ) -> BTreeMap<String, FolderState> {
-    merge_records(
-        a,
-        b,
-        now,
-        |f| (f.updated_at, f.deleted, f.name.clone(), f.parent_id.clone()),
-        |f| f.deleted.then_some(f.updated_at),
-    )
+    let mut out = BTreeMap::new();
+    let rank = |f: &FolderState| (f.updated_at, f.deleted, f.name.clone(), f.parent_id.clone());
+    for id in a.keys().chain(b.keys()) {
+        if out.contains_key(id) {
+            continue;
+        }
+        let merged = match (a.get(id), b.get(id)) {
+            (Some(x), Some(y)) => {
+                let meta = if rank(y) > rank(x) { y } else { x };
+                let (sort_at, sort_order) = newest_order((x.sort_at, x.sort_order), (y.sort_at, y.sort_order));
+                FolderState {
+                    name: meta.name.clone(),
+                    parent_id: meta.parent_id.clone(),
+                    deleted: meta.deleted,
+                    updated_at: meta.updated_at,
+                    sort_order,
+                    sort_at,
+                }
+            }
+            (Some(x), None) | (None, Some(x)) => x.clone(),
+            (None, None) => continue,
+        };
+        if !merged.deleted || now - merged.updated_at < TOMBSTONE_TTL_MS {
+            out.insert(id.clone(), merged);
+        }
+    }
+    out
 }
 
 pub fn merge_book(a: &BookState, b: &BookState, now: i64) -> BookState {
@@ -364,9 +422,10 @@ pub fn merge_book(a: &BookState, b: &BookState, now: i64) -> BookState {
         .map(|((kind, cfi), &deleted_at)| Tombstone { kind: kind.clone(), cfi: cfi.clone(), deleted_at })
         .collect();
 
-    // The latest move wins, and the latest mark.
+    // The latest move wins, and the latest mark, and the latest custom order.
     let (folder_at, folder_id) = (a.folder_at, &a.folder_id).max((b.folder_at, &b.folder_id));
     let (read_at, read) = (a.read_at, a.read).max((b.read_at, b.read));
+    let (sort_at, sort_order) = newest_order((a.sort_at, a.sort_order), (b.sort_at, b.sort_order));
 
     // The latest edit of title, author and details wins, all three together; unedited, any title is better than none.
     let edited = if b.meta_at > a.meta_at { b } else { a };
@@ -398,6 +457,8 @@ pub fn merge_book(a: &BookState, b: &BookState, now: i64) -> BookState {
         tags: merge_tags(&a.tags, &b.tags, now),
         read,
         read_at,
+        sort_order,
+        sort_at,
     }
 }
 
@@ -426,11 +487,17 @@ pub fn merge(a: &SyncState, b: &SyncState, now: i64) -> SyncState {
             merge_book(a.books.get(id).unwrap_or(&empty), b.books.get(id).unwrap_or(&empty), now)
         });
     }
+    let rules = match (&a.rules, &b.rules) {
+        (Some(x), Some(y)) => Some(if (y.updated_at, &y.rules) > (x.updated_at, &x.rules) { y } else { x }.clone()),
+        (Some(x), None) => Some(x.clone()),
+        (None, y) => y.clone(),
+    };
     SyncState {
         version: 1,
         books,
         folders: merge_folders(&a.folders, &b.folders, now),
         catalogs: merge_catalogs(&a.catalogs, &b.catalogs, now),
+        rules,
     }
 }
 
@@ -659,5 +726,37 @@ mod tests {
         assert_eq!(ab, merge(&b, &a, 1000));
         assert_eq!(ab, merge(&ab, &a, 1000));
         assert_eq!(ab, merge(&ab, &b, 1000));
+    }
+
+    #[test]
+    fn custom_sort_order_merges_by_timestamp_and_stays_independent_of_folder_renames() {
+        let a = BookState { sort_order: Some(1500.0), sort_at: 5, ..Default::default() };
+        let b = BookState { sort_order: Some(500.0), sort_at: 9, ..Default::default() };
+        let m = merge_book(&a, &b, 1000);
+        assert_eq!(m, merge_book(&b, &a, 1000));
+        assert_eq!((m.sort_order, m.sort_at), (Some(500.0), 9));
+
+        let fa = FolderState { name: "Renamed".into(), parent_id: None, deleted: false, updated_at: 20, sort_order: Some(2000.0), sort_at: 5 };
+        let fb = FolderState { name: "Original".into(), parent_id: None, deleted: false, updated_at: 10, sort_order: Some(500.0), sort_at: 15 };
+        let sa = SyncState { version: 1, folders: BTreeMap::from([("f".into(), fa)]), ..Default::default() };
+        let sb = SyncState { version: 1, folders: BTreeMap::from([("f".into(), fb)]), ..Default::default() };
+        let merged = merge(&sa, &sb, 1000);
+        assert_eq!(merged, merge(&sb, &sa, 1000));
+        assert_eq!(merged.folders["f"].name, "Renamed");
+        assert_eq!(merged.folders["f"].sort_order, Some(500.0));
+        assert_eq!(merged.folders["f"].sort_at, 15);
+
+        // Older documents without sortOrder/sortAt still read cleanly and omit them when empty.
+        let old: SyncState = serde_json::from_str(r#"{"version":1,"books":{"b":{"title":"T"}},"folders":{"f":{"name":"F","parentId":null,"deleted":false,"updatedAt":1}}}"#).unwrap();
+        assert_eq!((old.books["b"].sort_order, old.books["b"].sort_at), (None, 0));
+        assert_eq!((old.folders["f"].sort_order, old.folders["f"].sort_at), (None, 0));
+        assert!(!serde_json::to_string(&old).unwrap().contains("sortOrder"));
+        assert_eq!(old.rules, None);
+
+        // Rules merge by latest updated_at and are symmetric.
+        let ra = SyncState { version: 1, rules: Some(RulesState { rules: "[1]".into(), updated_at: 5 }), ..Default::default() };
+        let rb = SyncState { version: 1, rules: Some(RulesState { rules: "[2]".into(), updated_at: 9 }), ..Default::default() };
+        assert_eq!(merge(&ra, &rb, 1000).rules, rb.rules);
+        assert_eq!(merge(&rb, &ra, 1000).rules, rb.rules);
     }
 }

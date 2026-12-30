@@ -13,6 +13,7 @@
     removeBook,
     setBookSync,
     setBookRead,
+    setBooksOrder,
     type Book,
   } from './library'
   import TitleBar from '../ui/TitleBar.svelte'
@@ -57,7 +58,8 @@
   import NotesPage from './NotesPage.svelte'
   import StatsPage, { showBook } from '../stats/StatsPage.svelte'
   import { settings } from '../settings/settings.svelte'
-  import { currentBook, isFinished, tileBooks, visibleBooks, type Sort, type Layout } from './libraryView'
+  import { currentBook, isFinished, shelfItems, sortFolders, tileBooks, visibleBooks, type Sort, type Layout } from './libraryView'
+  import { reorderChanges } from './customOrder'
   import { remindAbout } from '../settings/reminder'
   import { learn } from '../tabs/tabs.svelte'
   import PullToSync from '../sync/PullToSync.svelte'
@@ -73,6 +75,9 @@
   import BookDetailsDialog from './BookDetailsDialog.svelte'
   import BookEditor from '../editor/BookEditor.svelte'
   import { bookEdit } from './bookEdit.svelte'
+  import RuleDialog from '../rules/RuleDialog.svelte'
+  import { planLibrary, type Rule } from '../rules/rules'
+  import { applyPlans, loadRules, rulesState, runAutoRules, saveRulesList } from '../rules/rulesStore.svelte'
   import MergeTagsDialog from './MergeTagsDialog.svelte'
   import { folderUp, libraryNav } from './libraryNav.svelte'
   import { zoomFolder } from './folderZoom'
@@ -96,6 +101,7 @@
     moveFolders,
     type Places,
     setBookFolder,
+    setFoldersOrder,
     setBookTags,
     changeTags,
     MAX_TAG_NAME,
@@ -723,9 +729,11 @@
 
   // Picked books and folders (selection.svelte.ts): only those still shown count; another folder, a search or a page lets
   // go.
-  const shownFolders = $derived(narrowed ? [] : childFolders(folders, libraryNav.folder))
+  const shownFolders = $derived(narrowed ? [] : sortFolders(childFolders(folders, libraryNav.folder), sort))
+  /** Folders and books together on the shelf when folder tiles are on (interleaved in Custom sort). */
+  const shelf = $derived(folderTiles && !narrowed ? shelfItems(shownFolders, shown, sort) : null)
   /** All that can be picked, in the order it is shown. */
-  const shownIds = $derived([...shownFolders, ...shown].map((x) => x.id))
+  const shownIds = $derived(shelf ? shelf.map((x) => x.id) : [...shownFolders, ...shown].map((x) => x.id))
   const picked = $derived(shown.filter((b) => isSelected(b.id)))
   const pickedFolders = $derived(shownFolders.filter((f) => isSelected(f.id)))
   const pickedCount = $derived(picked.length + pickedFolders.length)
@@ -897,6 +905,7 @@
 
   async function markRead(book: Book, read: boolean) {
     await setRead(book, read)
+    if (read) await runAutoRules(book.id, 'auto-finished').catch(console.warn)
     await refresh()
     say(read ? t('home.isRead', { title: book.title }) : t('home.isUnread', { title: book.title }))
     syncNow()
@@ -913,9 +922,69 @@
     syncNow() // upload it now
   }
 
-  // A sync may have brought in books, progress or notes from other devices: show them.
+  let orderSyncTimer: ReturnType<typeof setTimeout> | undefined
+  function syncOrderSoon() {
+    if (!syncOn) return
+    clearTimeout(orderSyncTimer)
+    orderSyncTimer = setTimeout(() => void syncNow(), 1500)
+  }
+
+  async function reorderBooks(ids: string[], target: string, edge: 'before' | 'after') {
+    const changes = reorderChanges(shown, ids, target, edge)
+    if (!changes.length) return
+    const next = new Map(changes.map((c) => [c.id, c.sortOrder]))
+    books = books.map((b) => (next.has(b.id) ? { ...b, sortOrder: next.get(b.id)! } : b))
+    try {
+      await setBooksOrder(changes)
+      syncOrderSoon()
+    } catch (e) {
+      say(e instanceof Error ? e.message : String(e))
+      await refresh()
+    }
+  }
+
+  async function reorderFolders(ids: string[], target: string, edge: 'before' | 'after') {
+    const changes = reorderChanges(shownFolders, ids, target, edge)
+    if (!changes.length) return
+    const next = new Map(changes.map((c) => [c.id, c.sortOrder]))
+    folders = folders.map((f) => (next.has(f.id) ? { ...f, sortOrder: next.get(f.id)! } : f))
+    try {
+      await setFoldersOrder(changes)
+      syncOrderSoon()
+    } catch (e) {
+      say(e instanceof Error ? e.message : String(e))
+      await refresh()
+    }
+  }
+
+  async function reorderShelf(ids: string[], target: string, edge: 'before' | 'after') {
+    if (!shelf) return
+    const changes = reorderChanges(shelf, ids, target, edge)
+    if (!changes.length) return
+    const next = new Map(changes.map((c) => [c.id, c.sortOrder]))
+    const bookIds = new Set(books.map((b) => b.id))
+    const bookChanges = changes.filter((c) => bookIds.has(c.id))
+    const folderChanges = changes.filter((c) => !bookIds.has(c.id))
+    if (bookChanges.length) books = books.map((b) => (next.has(b.id) ? { ...b, sortOrder: next.get(b.id)! } : b))
+    if (folderChanges.length) folders = folders.map((f) => (next.has(f.id) ? { ...f, sortOrder: next.get(f.id)! } : f))
+    try {
+      await Promise.all([
+        bookChanges.length ? setBooksOrder(bookChanges) : undefined,
+        folderChanges.length ? setFoldersOrder(folderChanges) : undefined,
+      ])
+      syncOrderSoon()
+    } catch (e) {
+      say(e instanceof Error ? e.message : String(e))
+      await refresh()
+    }
+  }
+
+  // A sync may have brought in books, progress, notes, or rules from other devices: show them.
   $effect(() => {
-    if (sync.changes) refresh()
+    if (sync.changes) {
+      refresh()
+      void loadRules()
+    }
   })
   // So may an import, which goes on while a book is open.
   $effect(() => {
@@ -929,6 +998,7 @@
 
   onMount(() => {
     refresh()
+    void loadRules()
     autoSync()
     // Drop book files anywhere on the window to import them.
     const unlisten = getCurrentWebview().onDragDropEvent((e) => {
@@ -949,6 +1019,7 @@
     const offAdded = getCurrentWindow().listen('library-changed', () => refresh())
     const offStats = getCurrentWindow().listen(CHANGED, () => loadWidgets())
     return () => {
+      clearTimeout(orderSyncTimer)
       unlisten.then((f) => f())
       offClosed.then((f) => f())
       offAdded.then((f) => f())
@@ -1113,8 +1184,8 @@
             : undefined}
         />
         <TagFilter tags={tagChoices} bind:picked={pickedTags} canMerge={tagsOf(books).length > 1} onAct={tagAction} />
-        <!-- With tiles, the folders are the shelf's first items, and only the path stays above it. -->
-        {#snippet folderBar(part: 'all' | 'bar' | 'tiles')}
+        <!-- With tiles, the folders live in the shelf itself (interleaved in Custom sort), and only the path stays above it. -->
+        {#snippet folderBar(part: 'all' | 'bar' | 'tile', tile?: Folder)}
           <FolderBar
             {folders}
             {books}
@@ -1124,6 +1195,7 @@
             {layout}
             {sort}
             {part}
+            {tile}
             onGo={goTo}
             onNew={(parent) => (dialog = { kind: 'new', parent })}
             onRename={(folder) => (dialog = { kind: 'rename', folder })}
@@ -1134,10 +1206,11 @@
             onDeleteEmpty={() => (dialog = { kind: 'deleteEmpty', folders: emptyFolders(folders, books) })}
           />
         {/snippet}
-        {#snippet folderTilesLead()}{@render folderBar('tiles')}{/snippet}
+        {#snippet folderTileSlot(folder: Folder)}{@render folderBar('tile', folder)}{/snippet}
         {@render folderBar(folderTiles ? 'bar' : 'all')}
         <BookShelf
           books={shown}
+          items={shelf ?? undefined}
           {layout}
           {syncOn}
           canAdd={!narrowed}
@@ -1151,7 +1224,7 @@
           onMarkRead={markRead}
           onAdd={addBooks}
           onPick={pickOne}
-          lead={folderTiles && !narrowed ? folderTilesLead : undefined}
+          folderTile={folderTiles && !narrowed ? folderTileSlot : undefined}
         />
       {/if}
     </div>
@@ -1166,6 +1239,12 @@
     isRead={(ids) => booksOf(ids).every(isFinished)}
     onRead={dropOnRead}
     fits={canGo}
+    canReorder={sort === 'custom' && !narrowed}
+    mixed={folderTiles}
+    {layout}
+    onReorderBooks={reorderBooks}
+    onReorderFolders={reorderFolders}
+    onReorderShelf={reorderShelf}
   />{/if}
 
 {#if page === 'library' && !pluginView && !isMobile}<DragSelect area={() => home} />{/if}
@@ -1374,6 +1453,34 @@
     onMerge={(from, to) => organise(retag(from, to))}
     onCancel={() => (dialog = null)}
   />
+{:else if rulesState.draft}
+  {@const draft = rulesState.draft}
+  <RuleDialog
+    rule={draft}
+    isNew
+    {books}
+    {folders}
+    onSave={async (rule: Rule, runNow: boolean) => {
+      rulesState.draft = null
+      await loadRules()
+      await saveRulesList([...rulesState.list, rule])
+      if (runNow) {
+        const plans = planLibrary(books, [rule], folders, pins.ids, 'manual', { uiLocale: locale })
+        if (plans.length) {
+          const res = await applyPlans(plans, books, folders)
+          await refresh()
+          say(t('rules.ran', { n: res.changed }), true, async () => {
+            await res.undo()
+            await refresh()
+            say(t('home.undone'), true)
+          })
+          return
+        }
+      }
+      say(t('rules.saved'), true)
+    }}
+    onClose={() => (rulesState.draft = null)}
+  />
 {:else if bookEdit.details}
   {@const book = bookEdit.details}
   <BookDetailsDialog
@@ -1381,6 +1488,7 @@
     onClose={() => (bookEdit.details = null)}
     onSaved={async () => {
       bookEdit.details = null
+      await runAutoRules(book.id, 'auto-edited').catch(console.warn)
       await refresh()
       syncNow()
     }}

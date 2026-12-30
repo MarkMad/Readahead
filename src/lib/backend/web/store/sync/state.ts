@@ -22,6 +22,8 @@ export interface FolderState {
   parentId: string | null
   deleted: boolean
   updatedAt: number
+  sortOrder: number | null
+  sortAt: number
 }
 
 export interface TagState {
@@ -111,6 +113,14 @@ export interface BookState {
   /** The cover the reader chose, by its file name ("" when they took it away); null if never chosen. */
   cover: string | null
   coverAt: number
+  /** Custom shelf position chosen by the reader; null if never placed. */
+  sortOrder: number | null
+  sortAt: number
+}
+
+export interface RulesState {
+  rules: string
+  updatedAt: number
 }
 
 export interface SyncState {
@@ -118,14 +128,16 @@ export interface SyncState {
   books: Record<string, BookState>
   folders: Record<string, FolderState>
   catalogs: Record<string, CatalogState>
+  rules?: RulesState | null
 }
 
 export const emptyBook = (): BookState => ({
   title: '', author: '', format: '', addedAt: 0, removedAt: null, leftAt: 0, progress: null, highlights: [], bookmarks: [], characters: [],
   tombstones: [], folderId: null, folderAt: 0, tags: [], read: null, readAt: 0, details: null, metaAt: 0, fileAt: 0, cover: null, coverAt: 0,
+  sortOrder: null, sortAt: 0,
 })
 
-export const emptyState = (): SyncState => ({ version: 1, books: {}, folders: {}, catalogs: {} })
+export const emptyState = (): SyncState => ({ version: 1, books: {}, folders: {}, catalogs: {}, rules: null })
 
 /** Removed more recently than it was added, so it should not be on any device. */
 export const isRemoved = (b: BookState) => b.removedAt !== null && b.removedAt >= b.addedAt
@@ -156,11 +168,17 @@ export function parseState(json: string): SyncState {
       characters: (b.characters ?? []).map((c: Json): CharacterState => ({ ...c, quotes: c.quotes ?? '', cfi: orNull(c.cfi), progress: orNull(c.progress) }) as CharacterState),
       tombstones: b.tombstones ?? [], folderId: orNull(b.folderId), folderAt: b.folderAt ?? 0, tags: b.tags ?? [],
       read: orNull(b.read), readAt: b.readAt ?? 0, details: orNull(b.details), metaAt: b.metaAt ?? 0, fileAt: b.fileAt ?? 0,
-      cover: orNull(b.cover), coverAt: b.coverAt ?? 0,
+      cover: orNull(b.cover), coverAt: b.coverAt ?? 0, sortOrder: orNull(b.sortOrder), sortAt: b.sortAt ?? 0,
     }
   }
-  for (const [id, f] of Object.entries<Json>(raw.folders ?? {})) state.folders[id] = { name: f.name, parentId: orNull(f.parentId), deleted: !!f.deleted, updatedAt: f.updatedAt }
+  for (const [id, f] of Object.entries<Json>(raw.folders ?? {})) {
+    state.folders[id] = {
+      name: f.name, parentId: orNull(f.parentId), deleted: !!f.deleted, updatedAt: f.updatedAt,
+      sortOrder: orNull(f.sortOrder), sortAt: f.sortAt ?? 0,
+    }
+  }
   for (const [url, c] of Object.entries<Json>(raw.catalogs ?? {})) state.catalogs[url] = { name: c.name, removed: !!c.removed, updatedAt: c.updatedAt }
+  if (raw.rules && typeof raw.rules.rules === 'string') state.rules = { rules: raw.rules.rules, updatedAt: raw.rules.updatedAt ?? 0 }
   return state
 }
 
@@ -183,6 +201,15 @@ function bookJson(b: BookState): Json {
   if (b.fileAt) out.fileAt = b.fileAt
   if (b.cover !== null) out.cover = b.cover
   if (b.coverAt) out.coverAt = b.coverAt
+  if (b.sortOrder !== null) out.sortOrder = b.sortOrder
+  if (b.sortAt) out.sortAt = b.sortAt
+  return out
+}
+
+function folderJson(f: FolderState): Json {
+  const out: Json = { name: f.name, parentId: f.parentId, deleted: f.deleted, updatedAt: f.updatedAt }
+  if (f.sortOrder !== null) out.sortOrder = f.sortOrder
+  if (f.sortAt) out.sortAt = f.sortAt
   return out
 }
 
@@ -201,8 +228,16 @@ export function canon(v: unknown): unknown {
 }
 
 /** The document, to be written. */
-export const serialize = (s: SyncState): string =>
-  JSON.stringify(canon({ version: s.version, books: Object.fromEntries(Object.entries(s.books).map(([id, b]) => [id, bookJson(b)])), folders: s.folders, catalogs: s.catalogs }))
+export const serialize = (s: SyncState): string => {
+  const doc: Json = {
+    version: s.version,
+    books: Object.fromEntries(Object.entries(s.books).map(([id, b]) => [id, bookJson(b)])),
+    folders: Object.fromEntries(Object.entries(s.folders).map(([id, f]) => [id, folderJson(f)])),
+    catalogs: s.catalogs,
+  }
+  if (s.rules) doc.rules = s.rules
+  return JSON.stringify(canon(doc))
+}
 
 /** Whether two documents say the same. */
 export const same = (a: SyncState, b: SyncState) => serialize(a) === serialize(b)
@@ -312,9 +347,10 @@ export function mergeBook(a: BookState, b: BookState, now: number): BookState {
     })
     .map(({ kind, cfi, at }) => ({ kind, cfi, deletedAt: at }))
 
-  // The latest move wins, and the latest mark.
+  // The latest move wins, and the latest mark, and the latest custom order.
   const moved = rank([b.folderAt, b.folderId], [a.folderAt, a.folderId]) >= 0 ? b : a
   const marks = rank([b.readAt, b.read === null ? null : Number(b.read)], [a.readAt, a.read === null ? null : Number(a.read)]) >= 0 ? b : a
+  const ordered = rank([b.sortAt, b.sortOrder], [a.sortAt, a.sortOrder]) >= 0 ? b : a
 
   // The latest edit of title, author and details wins, all three together; unedited, any title is better than none.
   const edited = b.metaAt > a.metaAt ? b : a
@@ -332,7 +368,26 @@ export function mergeBook(a: BookState, b: BookState, now: number): BookState {
     folderId: moved.folderId, folderAt: moved.folderAt,
     tags: mergeTags(a.tags, b.tags, now),
     read: marks.read, readAt: marks.readAt,
+    sortOrder: ordered.sortOrder, sortAt: ordered.sortAt,
   }
+}
+
+function mergeFolders(a: Record<string, FolderState>, b: Record<string, FolderState>, now: number): Record<string, FolderState> {
+  const out: Record<string, FolderState> = Object.create(null)
+  const metaRank = (f: FolderState) => [f.updatedAt, f.deleted, f.name, f.parentId]
+  for (const id of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const x = a[id]
+    const y = b[id]
+    const merged = x && y
+      ? (() => {
+          const meta = rank(metaRank(y), metaRank(x)) > 0 ? y : x
+          const ord = rank([y.sortAt, y.sortOrder], [x.sortAt, x.sortOrder]) > 0 ? y : x
+          return { name: meta.name, parentId: meta.parentId, deleted: meta.deleted, updatedAt: meta.updatedAt, sortOrder: ord.sortOrder, sortAt: ord.sortAt }
+        })()
+      : { ...(x ?? y)! }
+    if (!merged.deleted || now - merged.updatedAt < TOMBSTONE_TTL_MS) out[id] = merged
+  }
+  return out
 }
 
 /** Merge two documents. Books known to only one side are kept as they are, so a device never drops what another has synced. */
@@ -342,10 +397,14 @@ export function merge(a: SyncState, b: SyncState, now: number): SyncState {
   for (const id of [...Object.keys(a.books), ...Object.keys(b.books)]) {
     books[id] ??= mergeBook(a.books[id] ?? empty, b.books[id] ?? empty, now)
   }
+  const rules = a.rules && b.rules
+    ? (rank([b.rules.updatedAt, b.rules.rules], [a.rules.updatedAt, a.rules.rules]) > 0 ? { ...b.rules } : { ...a.rules })
+    : (a.rules ? { ...a.rules } : b.rules ? { ...b.rules } : null)
   return {
     version: 1,
     books,
-    folders: mergeRecords(a.folders, b.folders, (f) => [f.updatedAt, f.deleted, f.name, f.parentId], (f) => f.deleted, now),
+    folders: mergeFolders(a.folders, b.folders, now),
     catalogs: mergeRecords(a.catalogs, b.catalogs, (c) => [c.updatedAt, c.removed, c.name], (c) => c.removed, now),
+    rules,
   }
 }

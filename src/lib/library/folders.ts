@@ -14,6 +14,9 @@ export const moveFolder = (id: string, parentId: string | null) => invoke<void>(
 export const deleteFolder = (id: string) => invoke<void>('delete_folder', { id })
 export const setBookFolder = (bookId: string, folderId: string | null) =>
   invoke<void>('set_book_folder', { bookId, folderId })
+/** Save custom shelf positions for folders (syncable). */
+export const setFoldersOrder = (entries: { id: string; sortOrder: number }[]) =>
+  invoke<void>('set_folders_order', { entries })
 /** The commands above, for what is done to several folders at once (folderTree.ts). */
 export const folderStore: FolderStore = { create: createFolder, rename: renameFolder, move: moveFolder, remove: deleteFolder, shelve: setBookFolder }
 export const setBookTags = (bookId: string, tags: string[]) => invoke<void>('set_book_tags', { bookId, tags })

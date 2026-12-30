@@ -9,6 +9,7 @@
   import { canOpenWindows, openInWindow, opensInWindows } from '../platform/bookWindows'
   import { bookSyncInfo, isFinished } from './libraryView'
   import { editDetails } from './bookEdit.svelte'
+  import { openRuleDraft } from '../rules/rulesStore.svelte'
   import { bookActionsFor, iconOf, runBookAction } from '../plugins/plugins.svelte'
   import { bookIn, shownIn } from '../tabs/tabList'
   import { openTab, tabbed, tabs } from '../tabs/tabs.svelte'
@@ -78,6 +79,9 @@
   </button>
   <button role="menuitem" onclick={act(() => editDetails(book))}>
     <Icon name="pencil" size={14} /> {t('book.edit')}
+  </button>
+  <button role="menuitem" onclick={act(() => openRuleDraft(book))}>
+    <Icon name="sliders" size={14} /> {t('rules.makeFromBook')}
   </button>
   {#if selectable}
     <button role="menuitem" onclick={act(() => pick(book.id, [], false))}>

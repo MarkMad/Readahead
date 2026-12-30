@@ -7,6 +7,8 @@ export interface Folder {
   name: string
   /** null at the top level. */
   parentId: string | null
+  /** Custom shelf position chosen by the reader; null if never placed. */
+  sortOrder?: number | null
 }
 
 export const MAX_DEPTH = 3

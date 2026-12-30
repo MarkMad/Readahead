@@ -5,7 +5,7 @@
   import { bookMenu, menuAction, openMenuAtPointer, toggleMenuAtButton } from '../ui/menuState.svelte'
   import { booksWithin, childFolders, emptyFolders, folderPath, MAX_DEPTH, type Folder } from './folders'
   import { coverUrl, isPaged, titleHue, type Book } from './library'
-  import { tileBooks, type Layout, type Sort } from './libraryView'
+  import { sortFolders, tileBooks, type Layout, type Sort } from './libraryView'
   import { pins } from './pins.svelte'
   import { isSelected, picking as isPicking } from './selection.svelte'
 
@@ -16,6 +16,7 @@
     showFolders,
     tiles = false,
     part = 'all',
+    tile,
     layout = 'grid',
     sort = 'recent',
     onGo,
@@ -34,8 +35,10 @@
     showFolders: boolean
     /** Each folder as a tile among the books, showing the covers of the first books in it, not as a chip. */
     tiles?: boolean
-    /** With tiles, the path above the shelf ('bar') and the tiles in it ('tiles') are drawn apart (see Home). */
-    part?: 'all' | 'bar' | 'tiles'
+    /** With tiles, the path above the shelf ('bar') and each tile in it ('tile') are drawn apart (see Home). */
+    part?: 'all' | 'bar' | 'tiles' | 'tile'
+    /** Single folder to render when `part === 'tile'`. */
+    tile?: Folder
     /** The books' layout, which the tiles follow. */
     layout?: Layout
     /** The shelf's order, which picks the covers a tile shows. */
@@ -53,7 +56,7 @@
   } = $props()
 
   const path = $derived(folderPath(folders, current))
-  const children = $derived(childFolders(folders, current))
+  const children = $derived(sortFolders(childFolders(folders, current), sort))
   const picking = $derived(isPicking())
   const empty = $derived(emptyFolders(folders, books).length)
 
@@ -110,7 +113,7 @@
   </button>
 {/snippet}
 
-{#if current && part !== 'tiles'}
+{#if current && part !== 'tiles' && part !== 'tile'}
   <nav aria-label={t('lib.folderPath')}>
     <button data-drop-folder="" onclick={() => onGo(null)}>{t('lib.library')}</button>
     {#each path as f, i (f.id)}
@@ -124,42 +127,50 @@
   </nav>
 {/if}
 
-{#if showFolders && children.length && tiles && part !== 'bar'}
+{#snippet tileCard(folder: Folder)}
+  {@const count = booksWithin(books, folders, folder.id).length}
+  {@const first = tileBooks(books, folders, folder.id, sort, pins.ids)}
+  {@const label = `${folder.name}, ${t('lib.books', { n: count })}`}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="tile" class:picked={isSelected(folder.id)} class:picking data-folder={folder.id} data-drop-folder={folder.id} data-folder-tile oncontextmenu={(e) => openMenuAtPointer(`folder:${folder.id}`, e)}>
+    <button class="box" class:empty={!first.length} onclick={(e) => click(e, folder)} onmousedown={noTextPick} title={label} aria-label={label}>
+      {#if first.length}
+        <span class="minis">
+          {#each first as book (book.id)}
+            {@const url = coverUrl(book)}
+            <span class="mini" data-id={book.id} style="--h: {titleHue(book.title)}">
+              {#if url}<img src={url} alt="" loading="lazy" class:page={isPaged(book.format)} />{/if}
+            </span>
+          {/each}
+        </span>
+      {:else}
+        <Icon name="folder" size={layout === 'grid' ? 34 : 22} />
+      {/if}
+    </button>
+    <div class="meta">
+      <button class="name" onclick={(e) => click(e, folder)} onmousedown={noTextPick}>{folder.name}</button>
+      <div class="row">
+        <span class="count">{t('lib.books', { n: count })}</span>
+        {@render more(folder)}
+      </div>
+    </div>
+    {@render tick(folder)}
+  </div>
+  {@render menu(folder)}
+{/snippet}
+
+{#if part === 'tile' && tile}
+  <div class="tiles {layout}">
+    {@render tileCard(tile)}
+  </div>
+{:else if showFolders && children.length && tiles && part !== 'bar'}
   <!-- Inside the shelf's grid or list (display: contents), so the folders are its first items. -->
   <div class="tiles {layout}">
     {#each children as folder (folder.id)}
-      {@const count = booksWithin(books, folders, folder.id).length}
-      {@const first = tileBooks(books, folders, folder.id, sort, pins.ids)}
-      {@const label = `${folder.name}, ${t('lib.books', { n: count })}`}
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="tile" class:picked={isSelected(folder.id)} class:picking data-folder={folder.id} data-drop-folder={folder.id} data-folder-tile oncontextmenu={(e) => openMenuAtPointer(`folder:${folder.id}`, e)}>
-        <button class="box" class:empty={!first.length} onclick={(e) => click(e, folder)} onmousedown={noTextPick} title={label} aria-label={label}>
-          {#if first.length}
-            <span class="minis">
-              {#each first as book (book.id)}
-                {@const url = coverUrl(book)}
-                <span class="mini" data-id={book.id} style="--h: {titleHue(book.title)}">
-                  {#if url}<img src={url} alt="" loading="lazy" class:page={isPaged(book.format)} />{/if}
-                </span>
-              {/each}
-            </span>
-          {:else}
-            <Icon name="folder" size={layout === 'grid' ? 34 : 22} />
-          {/if}
-        </button>
-        <div class="meta">
-          <button class="name" onclick={(e) => click(e, folder)} onmousedown={noTextPick}>{folder.name}</button>
-          <div class="row">
-            <span class="count">{t('lib.books', { n: count })}</span>
-            {@render more(folder)}
-          </div>
-        </div>
-        {@render tick(folder)}
-      </div>
-      {@render menu(folder)}
+      {@render tileCard(folder)}
     {/each}
   </div>
-{:else if showFolders && children.length && !tiles}
+{:else if showFolders && children.length && !tiles && part !== 'tile'}
   <div class="folders">
     {#each children as folder (folder.id)}
       {@const count = booksWithin(books, folders, folder.id).length}

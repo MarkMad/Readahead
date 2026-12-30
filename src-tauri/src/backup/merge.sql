@@ -7,10 +7,15 @@
 
 CREATE TEMP TABLE fresh AS SELECT id FROM src.books WHERE id NOT IN (SELECT id FROM main.books);
 
-INSERT INTO main.folders (id, name, parent_id, deleted, updated_at)
-SELECT id, name, parent_id, deleted, updated_at FROM src.folders WHERE true
-ON CONFLICT (id) DO UPDATE SET name = excluded.name, parent_id = excluded.parent_id, deleted = excluded.deleted, updated_at = excluded.updated_at
-WHERE excluded.updated_at > folders.updated_at;
+INSERT INTO main.folders (id, name, parent_id, deleted, updated_at, sort_order, sort_at)
+SELECT id, name, parent_id, deleted, updated_at, sort_order, sort_at FROM src.folders WHERE true
+ON CONFLICT (id) DO UPDATE SET
+    name = CASE WHEN excluded.updated_at > folders.updated_at THEN excluded.name ELSE folders.name END,
+    parent_id = CASE WHEN excluded.updated_at > folders.updated_at THEN excluded.parent_id ELSE folders.parent_id END,
+    deleted = CASE WHEN excluded.updated_at > folders.updated_at THEN excluded.deleted ELSE folders.deleted END,
+    updated_at = MAX(excluded.updated_at, folders.updated_at),
+    sort_order = CASE WHEN excluded.sort_at > folders.sort_at THEN excluded.sort_order ELSE folders.sort_order END,
+    sort_at = MAX(excluded.sort_at, folders.sort_at);
 
 INSERT INTO main.catalogs (url, name, removed, updated_at)
 SELECT url, name, removed, updated_at FROM src.catalogs WHERE true
@@ -20,12 +25,12 @@ WHERE excluded.updated_at > catalogs.updated_at;
 -- A book that was not here counts as added now where syncing is concerned (Library::start_sync), and is synced as any
 -- new book is, unless it was not before.
 INSERT INTO main.books (id, title, author, format, cover, added_at, last_read_at, location, progress, page, total_pages,
-    sync_enabled, sync_since, folder_id, folder_at, read, read_at, details, meta_at, file_at, cover_at)
+    sync_enabled, sync_since, folder_id, folder_at, read, read_at, details, meta_at, file_at, cover_at, sort_order, sort_at)
 SELECT id, title, author, format, cover, added_at, last_read_at, location, progress, page, total_pages,
     sync_enabled <> 0 AND COALESCE((SELECT value FROM main.meta WHERE key = 'sync.new'), '1') <> '0',
     MAX(CAST(strftime('%s', 'now') AS INTEGER) * 1000,
         COALESCE((SELECT MAX(deleted_at) + 1 FROM main.tombstones t WHERE t.book_id = b.id AND t.kind IN ('book', 'left')), 0)),
-    folder_id, folder_at, read, read_at, details, meta_at, file_at, cover_at
+    folder_id, folder_at, read, read_at, details, meta_at, file_at, cover_at, sort_order, sort_at
 FROM src.books b WHERE id IN (SELECT id FROM fresh);
 DELETE FROM main.tombstones WHERE kind IN ('book', 'left') AND book_id IN (SELECT id FROM fresh);
 DELETE FROM main.excluded WHERE book_id IN (SELECT id FROM fresh);
@@ -34,6 +39,8 @@ UPDATE main.books SET folder_id = s.folder_id, folder_at = s.folder_at
 FROM src.books s WHERE s.id = books.id AND s.folder_at > books.folder_at;
 UPDATE main.books SET read = s.read, read_at = s.read_at
 FROM src.books s WHERE s.id = books.id AND s.read_at > books.read_at;
+UPDATE main.books SET sort_order = s.sort_order, sort_at = s.sort_at
+FROM src.books s WHERE s.id = books.id AND s.sort_at > books.sort_at;
 UPDATE main.books SET title = s.title, author = s.author, details = s.details, meta_at = s.meta_at
 FROM src.books s WHERE s.id = books.id AND s.meta_at > books.meta_at;
 UPDATE main.books SET location = s.location, progress = s.progress, page = s.page, total_pages = s.total_pages, last_read_at = s.last_read_at

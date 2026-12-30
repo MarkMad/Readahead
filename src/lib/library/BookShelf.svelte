@@ -8,10 +8,12 @@
   import { pinchGrid } from './pinchGrid'
   import Icon from '../ui/Icon.svelte'
   import type { Book } from './library'
-  import type { Layout } from './libraryView'
+  import type { Folder } from './folders'
+  import type { Layout, ShelfItem } from './libraryView'
 
   let {
     books,
+    items,
     layout,
     syncOn,
     canAdd,
@@ -25,9 +27,11 @@
     onMarkRead,
     onAdd,
     onPick,
-    lead,
+    folderTile,
   }: {
     books: Book[]
+    /** Folders and books together when folders are shown as tiles. */
+    items?: ShelfItem[]
     layout: Layout
     syncOn: boolean
     /** Whether to end the shelf with an empty cover that adds a book (not while searching or filtering). */
@@ -44,9 +48,13 @@
     onAdd: (e: MouseEvent) => void
     /** Picked for acting on with others; `range` with Shift. */
     onPick: (id: string, range: boolean) => void
-    /** What comes first on the shelf, in its grid or list: the folders, when they are shown as tiles. */
-    lead?: Snippet
+    /** Renders a folder tile inside the shelf's grid or list. */
+    folderTile?: Snippet<[Folder]>
   } = $props()
+
+  const entries = $derived<ShelfItem[]>(
+    items ?? books.map((book) => ({ kind: 'book' as const, id: book.id, sortOrder: book.sortOrder, book })),
+  )
 
   // Sorting, filtering, searching, adding or removing a book: the covers glide to their new places, a book that goes
   // fades out and one that comes fades in. Not as the shelf first shows, nor when no book stays (another folder): that
@@ -58,7 +66,7 @@
     requestAnimationFrame(() => (shown = true))
   })
   $effect.pre(() => {
-    const now = new Set(books.map((b) => b.id))
+    const now = new Set(entries.map((x) => `${x.kind}:${x.id}`))
     let kept = 0
     for (const id of before) if (now.has(id)) kept++
     calm = !shown || !settings.animations || (before.size > 0 && kept === 0)
@@ -75,20 +83,23 @@
   })
 </script>
 
-{#if books.length || canAdd || lead}
+{#if entries.length || canAdd}
   <div
     class="books {layout}"
     class:small={layout === 'grid' && settings.coverWidth < 95}
     style:--cover="{settings.coverWidth}px"
     {@attach layout === 'grid' && resizing}
   >
-    {@render lead?.()}
-    {#each books as book (book.id)}
+    {#each entries as item (`${item.kind}:${item.id}`)}
       <div class="slot" animate:move in:appear out:appear>
-        <BookCard
-          {book} {layout} {syncOn} {onOpen} {onView} {onRemove} {onSync} {onMove} {onTags} {onShare} {onMarkRead}
-          onPick={(b, range) => onPick(b.id, range)}
-        />
+        {#if item.kind === 'folder'}
+          {@render folderTile?.(item.folder)}
+        {:else}
+          <BookCard
+            book={item.book} {layout} {syncOn} {onOpen} {onView} {onRemove} {onSync} {onMove} {onTags} {onShare} {onMarkRead}
+            onPick={(b, range) => onPick(b.id, range)}
+          />
+        {/if}
       </div>
     {/each}
     {#if canAdd}

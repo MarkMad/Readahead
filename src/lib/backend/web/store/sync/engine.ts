@@ -75,7 +75,7 @@ export function readLocal(db: Db): SyncState {
   const rows = db.all<Record<string, any>>(
     `SELECT id, title, author, format, location, progress, page, total_pages, last_read_at,
             COALESCE(sync_since, added_at) AS added, folder_id, folder_at, read, read_at, details, meta_at,
-            file_stored_at, cover, cover_at
+            file_stored_at, cover, cover_at, sort_order, sort_at
      FROM books WHERE sync_enabled = 1`,
   )
   for (const r of rows) {
@@ -98,6 +98,7 @@ export function readLocal(db: Db): SyncState {
       // Only an edit that is stored for other devices to fetch: one still to upload is told after.
       fileAt: r.file_stored_at,
       cover: r.cover_at > 0 ? (r.cover ?? '') : null, coverAt: r.cover_at,
+      sortOrder: r.sort_order ?? null, sortAt: r.sort_at ?? 0,
     }
   }
   // Books removed on this device, so they go from the others too.
@@ -108,12 +109,18 @@ export function readLocal(db: Db): SyncState {
   for (const t of db.all<{ book_id: string; deleted_at: number }>("SELECT book_id, deleted_at FROM tombstones WHERE kind = 'left'")) {
     (state.books[t.book_id] ??= emptyBookState()).leftAt = t.deleted_at
   }
-  for (const f of db.all<Record<string, any>>('SELECT id, name, parent_id, deleted, updated_at FROM folders')) {
-    state.folders[f.id] = { name: f.name, parentId: f.parent_id, deleted: f.deleted !== 0, updatedAt: f.updated_at }
+  for (const f of db.all<Record<string, any>>('SELECT id, name, parent_id, deleted, updated_at, sort_order, sort_at FROM folders')) {
+    state.folders[f.id] = {
+      name: f.name, parentId: f.parent_id, deleted: f.deleted !== 0, updatedAt: f.updated_at,
+      sortOrder: f.sort_order ?? null, sortAt: f.sort_at ?? 0,
+    }
   }
   for (const c of db.all<Record<string, any>>('SELECT url, name, removed, updated_at FROM catalogs')) {
     state.catalogs[c.url] = { name: c.name, removed: c.removed !== 0, updatedAt: c.updated_at }
   }
+  const rulesJson = metaGet(db, 'rules.json')
+  const rulesAt = Number(metaGet(db, 'rules.at') ?? 0) || 0
+  if (rulesJson !== null && rulesAt > 0) state.rules = { rules: rulesJson, updatedAt: rulesAt }
   return state
 }
 
@@ -128,11 +135,15 @@ export function apply(db: Db, local: SyncState, merged: SyncState): number {
     // was waiting for the network.
     for (const [id, f] of Object.entries(merged.folders)) {
       db.run(
-        `INSERT INTO folders (id, name, parent_id, deleted, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)
-         ON CONFLICT(id) DO UPDATE SET name = excluded.name, parent_id = excluded.parent_id,
-             deleted = excluded.deleted, updated_at = excluded.updated_at
-         WHERE excluded.updated_at >= folders.updated_at`,
-        id, f.name, f.parentId, f.deleted, f.updatedAt,
+        `INSERT INTO folders (id, name, parent_id, deleted, updated_at, sort_order, sort_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+         ON CONFLICT(id) DO UPDATE SET
+             name = CASE WHEN excluded.updated_at >= folders.updated_at THEN excluded.name ELSE folders.name END,
+             parent_id = CASE WHEN excluded.updated_at >= folders.updated_at THEN excluded.parent_id ELSE folders.parent_id END,
+             deleted = CASE WHEN excluded.updated_at >= folders.updated_at THEN excluded.deleted ELSE folders.deleted END,
+             updated_at = MAX(excluded.updated_at, folders.updated_at),
+             sort_order = CASE WHEN excluded.sort_at >= folders.sort_at THEN excluded.sort_order ELSE folders.sort_order END,
+             sort_at = MAX(excluded.sort_at, folders.sort_at)`,
+        id, f.name, f.parentId, f.deleted, f.updatedAt, f.sortOrder, f.sortAt,
       )
     }
     for (const [url, c] of Object.entries(merged.catalogs)) {
@@ -147,6 +158,13 @@ export function apply(db: Db, local: SyncState, merged: SyncState): number {
     for (const url of Object.keys(local.catalogs).filter((u) => !(u in merged.catalogs))) db.run('DELETE FROM catalogs WHERE url = ?1 AND removed = 1', url)
     // Long-deleted folders that the merge has now forgotten.
     for (const id of Object.keys(local.folders).filter((i) => !(i in merged.folders))) db.run('DELETE FROM folders WHERE id = ?1 AND deleted = 1', id)
+    if (merged.rules && merged.rules.updatedAt > 0) {
+      const localAt = Number(metaGet(db, 'rules.at') ?? 0) || 0
+      if (merged.rules.updatedAt >= localAt) {
+        metaSet(db, 'rules.json', merged.rules.rules)
+        metaSet(db, 'rules.at', String(merged.rules.updatedAt))
+      }
+    }
 
     for (const [id, book] of Object.entries(merged.books)) {
       const mine = local.books[id]
@@ -159,6 +177,7 @@ export function apply(db: Db, local: SyncState, merged: SyncState): number {
 
       db.run('UPDATE books SET folder_id = ?2, folder_at = ?3 WHERE id = ?1 AND folder_at <= ?3', id, book.folderId, book.folderAt)
       db.run('UPDATE books SET read = ?2, read_at = ?3 WHERE id = ?1 AND read_at < ?3', id, book.read, book.readAt)
+      db.run('UPDATE books SET sort_order = ?2, sort_at = ?3 WHERE id = ?1 AND sort_at <= ?3', id, book.sortOrder, book.sortAt)
       db.run('UPDATE books SET title = ?2, author = ?3, details = ?4, meta_at = ?5 WHERE id = ?1 AND meta_at < ?5', id, book.title, book.author, book.details, book.metaAt)
       for (const t of book.tags) {
         db.run(

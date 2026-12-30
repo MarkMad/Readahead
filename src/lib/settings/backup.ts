@@ -17,7 +17,7 @@ const SETTINGS = 'readahead.settings'
 /** What is about the reader, not about this device: no open tabs, window sizes, or folders on this computer. */
 const KEYS = [
   SETTINGS, 'readahead.pdf', 'readahead.pace', 'readahead.language', 'readahead.reminder', 'readahead.export',
-  'readahead:quoteCard', 'readahead:statsCard', 'rh.pinned', 'rh.sort', 'rh.layout', 'rh.folderTiles',
+  'readahead.rules', 'readahead:quoteCard', 'readahead:statsCard', 'rh.pinned', 'rh.sort', 'rh.layout', 'rh.folderTiles',
 ]
 const RESULT = 'readahead.backup-result'
 

@@ -60,8 +60,8 @@ fn full(name: &str) -> (Device, String) {
     d.lib.save_version(&id, "Draft", b"a draft").unwrap();
     d.lib.replace_file(&id, b"the edited text").unwrap();
     d.run(&format!(
-        "INSERT INTO folders VALUES ('f1', 'Sand', NULL, 0, 10);
-         UPDATE books SET folder_id = 'f1', folder_at = 11, location = 'here', progress = 0.5, last_read_at = 12, author = 'Герберт';
+        "INSERT INTO folders (id, name, parent_id, deleted, updated_at, sort_order, sort_at) VALUES ('f1', 'Sand', NULL, 0, 10, 500, 10);
+         UPDATE books SET folder_id = 'f1', folder_at = 11, location = 'here', progress = 0.5, last_read_at = 12, author = 'Герберт', sort_order = 1500, sort_at = 12;
          INSERT INTO book_tags VALUES ('{id}', 'desert', 'Desert', 0, 13);
          INSERT INTO highlights (book_id, cfi, section, color, style, text, created_at, updated_at, note) VALUES ('{id}', 'c1', 0, 'red', 'highlight', 'spice', 14, 14, 'a note');
          INSERT INTO bookmarks (book_id, cfi, section, created_at, updated_at) VALUES ('{id}', 'b1', 0, 15, 15);
@@ -91,7 +91,9 @@ fn a_zip_brings_everything_to_an_empty_device() {
     assert_eq!(to.lib.read_version(&id, &versions[0].id).unwrap(), b"a draft");
     for (sql, is) in [
         ("SELECT title || '|' || author || '|' || location || '|' || folder_id FROM books", "Dune: Part/1|Герберт|here|f1"),
+        ("SELECT CAST(sort_order AS INTEGER) FROM books", "1500"),
         ("SELECT name FROM folders", "Sand"),
+        ("SELECT CAST(sort_order AS INTEGER) FROM folders", "500"),
         ("SELECT name FROM book_tags", "Desert"),
         ("SELECT text || '|' || note FROM highlights", "spice|a note"),
         ("SELECT COUNT(*) FROM bookmarks", "1"),

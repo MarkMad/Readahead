@@ -67,6 +67,8 @@ pub struct Book {
     tags: Vec<String>,
     /// Marked read (true) or unread (false) by the reader; none if never, when how far they got decides.
     read: Option<bool>,
+    /// Custom shelf position chosen by the reader; none if never placed.
+    sort_order: Option<f64>,
     details: BookDetails,
 }
 
@@ -85,6 +87,9 @@ pub struct BookDetails {
     pub published: String,
     pub isbn: String,
     pub description: String,
+    /// Subjects / genres read from the book's file.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub genres: Vec<String>,
 }
 
 impl BookDetails {
@@ -239,6 +244,7 @@ impl Library {
             folder_id: row.get("folder_id")?,
             tags: Vec::new(),
             read: row.get::<_, Option<i64>>("read")?.map(|r| r != 0),
+            sort_order: row.get("sort_order")?,
             details: BookDetails::from_json(row.get("details")?),
         })
     }
@@ -485,19 +491,21 @@ pub async fn read_library_book(lib: State<'_, Library>, id: String) -> Result<Re
         .map_err(|e| format!("Could not read book file: {e}"))
 }
 
-/// The title and author read from the book's file when it was added. Not an edit: a later edit, or one from another
-/// device, is kept.
+/// The title, author and details read from the book's file when it was added. Not an edit: a later edit, or one from
+/// another device, is kept.
 #[tauri::command]
 pub async fn set_book_meta(
     lib: State<'_, Library>,
     id: String,
     title: String,
     author: String,
+    details: Option<BookDetails>,
 ) -> Result<(), String> {
     let db = lib.db()?;
+    let details_json = details.and_then(|d| d.to_json());
     db.execute(
-        "UPDATE books SET title = ?2, author = ?3 WHERE id = ?1 AND meta_at = 0",
-        params![id, title, author],
+        "UPDATE books SET title = ?2, author = ?3, details = COALESCE(details, ?4) WHERE id = ?1 AND meta_at = 0",
+        params![id, title, author, details_json],
     )
     .map_err(err)?;
     Ok(())

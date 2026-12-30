@@ -14,9 +14,10 @@ export interface BookDetails {
   published: string
   isbn: string
   description: string
+  genres: string[]
 }
 
-const NO_DETAILS: BookDetails = { series: '', seriesIndex: '', publisher: '', language: '', published: '', isbn: '', description: '' }
+const NO_DETAILS: BookDetails = { series: '', seriesIndex: '', publisher: '', language: '', published: '', isbn: '', description: '', genres: [] }
 
 interface BookRow {
   id: string
@@ -34,6 +35,7 @@ interface BookRow {
   synced_at: number | null
   folder_id: string | null
   read: number | null
+  sort_order: number | null
   details: string | null
 }
 
@@ -42,15 +44,30 @@ const clamp01 = (n: number) => Math.min(1, Math.max(0, n))
 
 function detailsFrom(json: string | null): BookDetails {
   try {
-    return { ...NO_DETAILS, ...(json ? JSON.parse(json) : {}) }
+    const parsed = json ? JSON.parse(json) : {}
+    return { ...NO_DETAILS, ...parsed, genres: Array.isArray(parsed.genres) ? parsed.genres.filter((g: unknown): g is string => typeof g === 'string') : [] }
   } catch {
-    return NO_DETAILS
+    return { ...NO_DETAILS, genres: [] }
   }
 }
 
 /** The details as stored: nothing when there are none. */
-const detailsToJson = (d: BookDetails): string | null =>
-  (Object.keys(NO_DETAILS) as (keyof BookDetails)[]).every((k) => !d[k]) ? null : JSON.stringify({ ...NO_DETAILS, ...d })
+function detailsToJson(d: BookDetails): string | null {
+  const merged: BookDetails = { ...NO_DETAILS, ...d, genres: Array.isArray(d.genres) ? d.genres : [] }
+  const hasText = (['series', 'seriesIndex', 'publisher', 'language', 'published', 'isbn', 'description'] as const).some((k) => !!merged[k])
+  if (!hasText && !merged.genres.length) return null
+  const out: Record<string, unknown> = {
+    series: merged.series,
+    seriesIndex: merged.seriesIndex,
+    publisher: merged.publisher,
+    language: merged.language,
+    published: merged.published,
+    isbn: merged.isbn,
+    description: merged.description,
+  }
+  if (merged.genres.length) out.genres = merged.genres
+  return JSON.stringify(out)
+}
 
 /** Books as the app takes them: with the cover as a link, the folder that still exists, and the tags. */
 async function present(c: Ctx, rows: BookRow[]) {
@@ -75,6 +92,7 @@ async function present(c: Ctx, rows: BookRow[]) {
     folderId: tree.resolve(r.folder_id),
     tags: tags.get(r.id) ?? [],
     read: r.read === null ? null : r.read !== 0,
+    sortOrder: r.sort_order ?? null,
     details: detailsFrom(r.details),
   }))
 }
@@ -281,9 +299,10 @@ const commands: Record<string, Handler> = {
     return bytes
   },
 
-  /** The title and author read from the book's file when it was added. Not an edit: a later edit is kept. */
-  set_book_meta(c, { id, title, author }: { id: string; title: string; author: string }) {
-    c.db.run('UPDATE books SET title = ?2, author = ?3 WHERE id = ?1 AND meta_at = 0', id, title, author)
+  /** The title, author and details read from the book's file when it was added. Not an edit: a later edit is kept. */
+  set_book_meta(c, { id, title, author, details }: { id: string; title: string; author: string; details?: BookDetails | null }) {
+    const json = details ? detailsToJson(details) : null
+    c.db.run('UPDATE books SET title = ?2, author = ?3, details = COALESCE(details, ?4) WHERE id = ?1 AND meta_at = 0', id, title, author, json)
   },
 
   /** The reader's edit of a book's title, author and details; the latest edit wins across devices. */

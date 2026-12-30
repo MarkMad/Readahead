@@ -11,7 +11,7 @@
 
 use crate::library::{err, now, Library};
 use rusqlite::{params, Connection, OptionalExtension};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use tauri::State;
 
@@ -26,12 +26,22 @@ pub struct Folder {
     pub name: String,
     /// None at the top level.
     pub parent_id: Option<String>,
+    /// Custom shelf position chosen by the reader; none if never placed.
+    pub sort_order: Option<f64>,
+}
+
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct OrderEntry {
+    pub id: String,
+    pub sort_order: f64,
 }
 
 struct Row {
     name: String,
     parent_id: Option<String>,
     deleted: bool,
+    sort_order: Option<f64>,
 }
 
 /// The folders as a valid hierarchy: no loops, nothing deeper than `MAX_DEPTH`.
@@ -43,10 +53,18 @@ pub struct Tree {
 
 impl Tree {
     pub fn load(db: &Connection) -> rusqlite::Result<Self> {
-        let mut q = db.prepare("SELECT id, name, parent_id, deleted FROM folders")?;
+        let mut q = db.prepare("SELECT id, name, parent_id, deleted, sort_order FROM folders")?;
         let rows = q
             .query_map([], |r| {
-                Ok((r.get(0)?, Row { name: r.get(1)?, parent_id: r.get(2)?, deleted: r.get::<_, i64>(3)? != 0 }))
+                Ok((
+                    r.get(0)?,
+                    Row {
+                        name: r.get(1)?,
+                        parent_id: r.get(2)?,
+                        deleted: r.get::<_, i64>(3)? != 0,
+                        sort_order: r.get(4)?,
+                    },
+                ))
             })?
             .collect::<rusqlite::Result<BTreeMap<String, Row>>>()?;
         let mut tree = Self { rows, placed: HashMap::new() };
@@ -134,7 +152,12 @@ impl Tree {
         let mut out: Vec<Folder> = self
             .placed
             .iter()
-            .map(|(id, (parent, _))| Folder { id: id.clone(), name: self.rows[id].name.clone(), parent_id: parent.clone() })
+            .map(|(id, (parent, _))| Folder {
+                id: id.clone(),
+                name: self.rows[id].name.clone(),
+                parent_id: parent.clone(),
+                sort_order: self.rows[id].sort_order,
+            })
             .collect();
         out.sort_by(|a, b| (a.name.to_lowercase(), &a.id).cmp(&(b.name.to_lowercase(), &b.id)));
         out
@@ -172,7 +195,7 @@ fn create(db: &Connection, name: &str, parent: Option<&str>) -> Result<Folder, S
         params![id, name, parent, now()],
     )
     .map_err(err)?;
-    Ok(Folder { id, name, parent_id: parent.map(str::to_string) })
+    Ok(Folder { id, name, parent_id: parent.map(str::to_string), sort_order: None })
 }
 
 fn rename(db: &Connection, id: &str, name: &str) -> Result<(), String> {
@@ -359,6 +382,100 @@ pub async fn set_book_read(lib: State<'_, Library>, book_id: String, read: Optio
     set_read_of(&db, &book_id, read)
 }
 
+fn clean_order(value: f64) -> Result<f64, String> {
+    if !value.is_finite() {
+        return Err("Invalid sort order".into());
+    }
+    Ok(if value == 0.0 { 0.0 } else { value })
+}
+
+fn set_order(db: &mut Connection, table: &str, entries: &[OrderEntry]) -> Result<(), String> {
+    if entries.is_empty() {
+        return Ok(());
+    }
+    let tx = db.transaction().map_err(err)?;
+    let at = now();
+    let sql = match table {
+        "books" => "UPDATE books SET sort_order = ?2, sort_at = MAX(?3, sort_at + 1) WHERE id = ?1",
+        "folders" => "UPDATE folders SET sort_order = ?2, sort_at = MAX(?3, sort_at + 1) WHERE id = ?1 AND deleted = 0",
+        _ => return Err("Unknown table".into()),
+    };
+    {
+        let mut stmt = tx.prepare(sql).map_err(err)?;
+        for entry in entries {
+            let order = clean_order(entry.sort_order)?;
+            stmt.execute(params![entry.id, order, at]).map_err(err)?;
+        }
+    }
+    tx.commit().map_err(err)
+}
+
+#[tauri::command]
+pub async fn set_books_order(lib: State<'_, Library>, entries: Vec<OrderEntry>) -> Result<(), String> {
+    let mut db = lib.db.lock().map_err(err)?;
+    set_order(&mut db, "books", &entries)
+}
+
+#[tauri::command]
+pub async fn set_folders_order(lib: State<'_, Library>, entries: Vec<OrderEntry>) -> Result<(), String> {
+    let mut db = lib.db.lock().map_err(err)?;
+    set_order(&mut db, "folders", &entries)
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct RulesPayload {
+    pub rules: String,
+    pub updated_at: i64,
+}
+
+#[tauri::command]
+pub async fn get_rules(lib: State<'_, Library>) -> Result<RulesPayload, String> {
+    let db = lib.db.lock().map_err(err)?;
+    let rules = db
+        .query_row("SELECT value FROM meta WHERE key = 'rules.json'", [], |r| r.get::<_, String>(0))
+        .optional()
+        .map_err(err)?
+        .unwrap_or_else(|| "[]".into());
+    let updated_at = db
+        .query_row("SELECT value FROM meta WHERE key = 'rules.at'", [], |r| r.get::<_, String>(0))
+        .optional()
+        .map_err(err)?
+        .and_then(|v| v.parse::<i64>().ok())
+        .unwrap_or(0);
+    Ok(RulesPayload { rules, updated_at })
+}
+
+#[tauri::command]
+pub async fn save_rules(lib: State<'_, Library>, rules: String) -> Result<i64, String> {
+    // Ensure valid JSON array before saving.
+    let parsed: serde_json::Value = serde_json::from_str(&rules).map_err(err)?;
+    if !parsed.is_array() {
+        return Err("Rules must be a JSON array".into());
+    }
+    let mut db = lib.db.lock().map_err(err)?;
+    let prev = db
+        .query_row("SELECT value FROM meta WHERE key = 'rules.at'", [], |r| r.get::<_, String>(0))
+        .optional()
+        .map_err(err)?
+        .and_then(|v| v.parse::<i64>().ok())
+        .unwrap_or(0);
+    let at = now().max(prev + 1);
+    let tx = db.transaction().map_err(err)?;
+    tx.execute(
+        "INSERT INTO meta (key, value) VALUES ('rules.json', ?1) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        [&rules],
+    )
+    .map_err(err)?;
+    tx.execute(
+        "INSERT INTO meta (key, value) VALUES ('rules.at', ?1) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        [at.to_string()],
+    )
+    .map_err(err)?;
+    tx.commit().map_err(err)?;
+    Ok(at)
+}
+
 #[tauri::command]
 pub async fn set_book_tags(lib: State<'_, Library>, book_id: String, tags: Vec<String>) -> Result<(), String> {
     let mut db = lib.db.lock().map_err(err)?;
@@ -471,5 +588,41 @@ mod tests {
         assert_eq!(all_tags(&db).unwrap()["one"], ["To read"]);
         let removed: i64 = db.query_row("SELECT COUNT(*) FROM book_tags WHERE removed = 1", [], |r| r.get(0)).unwrap();
         assert_eq!(removed, 1);
+    }
+
+    #[test]
+    fn custom_sort_order_updates_books_and_folders_and_rejects_non_finite() {
+        let lib = library("order");
+        let mut db = lib.db.lock().unwrap();
+        add_book(&db, "one");
+        add_book(&db, "two");
+        let a = create(&db, "Alpha", None).unwrap().id;
+        let b = create(&db, "Beta", None).unwrap().id;
+
+        set_order(
+            &mut db,
+            "books",
+            &[OrderEntry { id: "two".into(), sort_order: 1000.0 }, OrderEntry { id: "one".into(), sort_order: 2000.0 }],
+        )
+        .unwrap();
+        set_order(
+            &mut db,
+            "folders",
+            &[OrderEntry { id: b.clone(), sort_order: 500.0 }, OrderEntry { id: a.clone(), sort_order: 1500.0 }],
+        )
+        .unwrap();
+
+        let (ord, at): (Option<f64>, i64) =
+            db.query_row("SELECT sort_order, sort_at FROM books WHERE id = 'two'", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!(ord, Some(1000.0));
+        assert!(at > 0);
+
+        let listed = Tree::load(&db).unwrap().list();
+        let by_id: HashMap<_, _> = listed.into_iter().map(|f| (f.id, f.sort_order)).collect();
+        assert_eq!(by_id[&a], Some(1500.0));
+        assert_eq!(by_id[&b], Some(500.0));
+
+        assert!(set_order(&mut db, "books", &[OrderEntry { id: "one".into(), sort_order: f64::NAN }]).is_err());
+        assert!(set_order(&mut db, "folders", &[OrderEntry { id: a, sort_order: f64::INFINITY }]).is_err());
     }
 }
