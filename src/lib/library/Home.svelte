@@ -16,6 +16,7 @@
     type Book,
   } from './library'
   import TitleBar from '../ui/TitleBar.svelte'
+  import UpdateBanner from '../updates/UpdateBanner.svelte'
   import BarBack from '../ui/BarBack.svelte'
   import PluginButton, { IN_BAR } from '../plugins/PluginButton.svelte'
   import PluginMenu from '../plugins/PluginMenu.svelte'
@@ -1029,6 +1030,9 @@
     </button>
   {/snippet}
 </TitleBar>
+
+<!-- A new version: across the window, under the top bar. -->
+<UpdateBanner />
 
 <svelte:window onkeydown={(e) => (onEscape(e), selectionKeys(e))} />
 

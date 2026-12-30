@@ -5,7 +5,6 @@
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import { listen } from '@tauri-apps/api/event'
   import Home from './lib/library/Home.svelte'
-  import UpdateBanner from './lib/updates/UpdateBanner.svelte'
   import WhatsNewDialog from './lib/updates/WhatsNewDialog.svelte'
   import { autoCheckForUpdates, loadCurrentVersion } from './lib/updates/updater.svelte'
   import { takeWhatsNew, usedBefore, type ReleaseNotes } from './lib/updates/changelog'
@@ -147,7 +146,6 @@
   {#if isReading()}
     <TabView onLibrary={() => { if (!notifyEmbedClose()) tabs.library = true }} />
   {:else}
-    <UpdateBanner />
     <Home
       bind:page={libraryPage}
       onOpen={(b, at) => read(b, at ?? null, true)}
