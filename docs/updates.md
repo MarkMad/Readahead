@@ -79,6 +79,7 @@ file from the secrets below.
 | `READAHEAD_GOOGLE_CLIENT_ID` | line 1 of the git-ignored `.env` |
 | `READAHEAD_GOOGLE_CLIENT_SECRET` | line 2 of `.env` |
 | `READAHEAD_DISCORD_APP_ID` | the same name in `.env`; the application's ID at discord.com/developers, not a secret |
+| `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | JSON key of the Google Cloud service account allowed to publish releases in Play Console (see Google Play below) |
 
 For macOS (see section 4) and iOS (see App Store below):
 
@@ -193,9 +194,22 @@ The certificate and the profile last a year; make new ones and replace the secre
 
 ## Google Play
 
-Pushing a `vX.Y.Z` tag also runs **Play bundle** (`.github/workflows/play.yml`; it can be started by hand too). It
-builds a signed `.aab` and leaves it with the run, under **Artifacts**, to upload in the Play Console. Nothing is
-sent to Google by itself, and the GitHub release is not changed.
+Pushing a `vX.Y.Z` tag also runs **Play bundle** (`.github/workflows/play.yml`; it can be started by hand too, with
+choices for the track and whether to publish or save as a draft). It builds a signed `.aab`, leaves it with the run
+under **Artifacts**, and publishes it to Google Play's `production` track with that version's `en-US` notes taken from
+`CHANGELOG.md` (trimmed to Play's 500-character limit by `scripts/changelog.mjs play`). The GitHub release is not
+changed.
+
+Without `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` nothing is sent: upload the `.aab` from Artifacts in the Play Console by
+hand. To set up automatic publishing, once:
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), pick or create a project and enable the **Google Play
+   Android Developer API**.
+2. Under **IAM & Admin → Service Accounts**, create a service account, open its **Keys** tab and add a JSON key.
+3. In **Play Console → Users and permissions → Invite new users**, add that service account's email address and give it
+   access to **Readahead** with **Releases** permissions (at least *View app information*, *Release to production*, and
+   *Release apps to testing tracks*).
+4. Add the JSON key's contents as the repository secret `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`.
 
 That build differs from the APK on GitHub, as Play's rules ask:
 
