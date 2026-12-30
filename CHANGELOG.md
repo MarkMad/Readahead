@@ -18,6 +18,11 @@ each with a list.
 - A folder moved to where there is one of the same name can be merged with it, and the window for moving can make a new folder.
 - Moving or deleting folders can be undone: press Undo in the message, or Ctrl+Z.
 
+### Improved
+
+- Reading aloud with a downloaded voice no longer holds on to its memory: the voice is put away five minutes after it last
+  spoke, which frees a few hundred MB.
+
 ## 0.21.0 — 2026-12-29
 
 ### New
