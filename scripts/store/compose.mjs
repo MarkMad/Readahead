@@ -128,7 +128,7 @@ const widePage = (name, i) => `${storeHead(1920, 1080, `
   .shot { position: absolute; left: 220px; top: 206px; width: 1480px; height: 832.5px; border-radius: 18px; overflow: hidden; }
   .shot img { position: absolute; left: 0; top: 0; width: 100%; }`)}
   <div class="circle"></div>${caption(CAPTIONS[name])}
-  <div class="shot">${name === 'themes' ? slices('desktop', '', ['dark', 'nord', 'mint', 'sepia', 'light'], [0, 40, 60, 74, 88]) : `<img src="${raw('desktop', name)}">`}</div>`
+  <div class="shot">${name === 'themes' ? slices('desktop', '', DARK_FIRST, DARK_EDGES) : `<img src="${raw('desktop', name)}">`}</div>`
 
 /** Google Play's feature graphic, 1024 × 500: name and tagline, and phones in three themes. Dark, with a little red behind
  *  the phones. (Google advises against black and dark gray, as they can run into the store's own page.) */
@@ -173,14 +173,14 @@ const playIconPage = () => `${head(512, 512, `body { background: #fff; } img { w
 // ------------------------------------------------------------------------------------ the README's pictures
 
 /** A plain screenshot of the website's: its scenes (reading aloud, plugins, two books) are not in capture.mjs. */
-const web = (name) => `website/public/shots/${name}.webp`
+const web = (name) => `website/public/shots/${name}-dark.webp`
 
-/** Ink and a red circle, with round corners over nothing, so it sits on GitHub's light and dark pages alike. */
+/** Ink and a deep red circle, with round corners over nothing, so it sits on GitHub's light and dark pages alike. */
 const readmeHead = (w, h, css) => head(w, h, `
   html, body { background: none; }
   body { color: #fff; }
   .card { position: absolute; inset: 0; overflow: hidden; border-radius: 28px;
-    background: radial-gradient(circle at 78% 42%, #a4202a 0 ${Math.round(w * 0.36)}px, #161616 ${Math.round(w * 0.36) + 1}px); }
+    background: radial-gradient(circle at 78% 42%, #5c1118, #4a0e14 ${Math.round(w * 0.2)}px, #330c11 ${Math.round(w * 0.36)}px, #111113 ${Math.round(w * 0.36) + 1}px); }
   .device { position: absolute; background: #0b0b0b; box-shadow: 0 0 0 2px #4a4a4a, 0 34px 70px rgb(0 0 0 / 0.5); }
   .device img { display: block; width: 100%; }
   ${css}`)
@@ -213,6 +213,9 @@ const FEATURES = [
   ['Tabs and split view', 'Up to four books side by side', web('tabs-split-view'), 768, 0, 0],
 ]
 const PALETTE = ['light', 'sepia', 'mint', 'nord', 'dark']
+/** In the pictures the dark theme comes first, with the most room; where each slice starts, in percent. */
+const DARK_FIRST = ['dark', 'nord', 'mint', 'sepia', 'light']
+const DARK_EDGES = [0, 40, 60, 74, 88]
 
 /** One page, a slice of it in each theme, with slanted edges. */
 const slices = (device, style, themes = PALETTE, edges = themes.map((_, i) => (i * 100) / themes.length)) => themes.map((t, i) => {
@@ -224,12 +227,12 @@ const featuresPage = () => `${readmeHead(1680, 1580, `
   section { position: absolute; }
   h2 { font: 700 38px/1.15 Atkinson, sans-serif; }
   section p { margin-top: 4px; font-size: 27px; color: rgb(255 255 255 / 0.82); }
-  .pic { position: relative; overflow: hidden; margin-top: 18px; height: 380px; border-radius: 18px; background: #fff; box-shadow: 0 20px 50px rgb(0 0 0 / 0.42); }
+  .pic { position: relative; overflow: hidden; margin-top: 18px; height: 380px; border-radius: 18px; background: #121212; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.14), 0 20px 50px rgb(0 0 0 / 0.5); }
   .pic img { position: absolute; }`)}
   <div class="card">
     <section style="left: 56px; top: 44px; width: 1568px">
-      <h2>Themes</h2><p>Light, dark, sepia and more, or your own colours</p>
-      <div class="pic">${slices('desktop', 'width: 1568px; top: -130px;')}</div>
+      <h2>Themes</h2><p>Dark, light, sepia and more, or your own colours</p>
+      <div class="pic">${slices('desktop', 'width: 1568px; top: -130px;', DARK_FIRST, DARK_EDGES)}</div>
     </section>
     ${FEATURES.map(([title, sub, src, width, x, y], i) => `<section style="left: ${i % 2 ? 856 : 56}px; top: ${i < 2 ? 572 : 1074}px; width: 768px">
       <h2>${title}</h2><p>${sub}</p><div class="pic" style="height: 340px"><img src="${src}" style="width: ${width}px; left: ${x}px; top: ${y}px"></div>

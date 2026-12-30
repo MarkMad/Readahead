@@ -473,7 +473,7 @@ const SCENES = {
   'phone-stats': (tab) => stats(tab, 'phone', 'dark'),
   'phone-sync': (tab) => sync(tab, 'phone', 'dark'),
   // For the README.
-  'phone-tall-themes': (tab) => themes(tab, 'phone-tall', 'nord'),
+  'phone-tall-themes': (tab) => themes(tab, 'phone-tall', 'dark'),
   'tablet-library': (tab) => library(tab, 'tablet', 'dark'),
   'tablet-reading': (tab) => reading(tab, 'tablet', 'dark'),
   'tablet-themes': (tab) => themes(tab, 'tablet', 'dark'),
