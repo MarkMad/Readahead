@@ -158,7 +158,7 @@
         leaf.animate([{ transform: undo.multiply(place).toString() }, { transform: leaf.style.transform || 'none' }], timing)
         if (leaf.style.opacity) leaf.animate([{ opacity: 1 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { ...timing, easing: 'linear' })
       })
-      pile.querySelector('.count')!.animate([{ scale: '0' }, { scale: '1' }], { duration: 180, delay: 160, easing: 'cubic-bezier(0.3, 1.5, 0.45, 1)', fill: 'backwards' })
+      pile.querySelector(':scope > .count')!.animate([{ scale: '0' }, { scale: '1' }], { duration: 180, delay: 160, easing: 'cubic-bezier(0.3, 1.5, 0.45, 1)', fill: 'backwards' })
     }
 
     function move() {
@@ -185,7 +185,7 @@
      * folder chip, which then gives a little bump. `done` runs once it is in.
      */
     function land(ghost: HTMLElement, target: HTMLElement, done: () => void) {
-      ghost.querySelector('.count')?.remove()
+      ghost.querySelector(':scope > .count')?.remove()
       const intoBook = !!target.dataset.book
       const tile = target.hasAttribute('data-folder-tile')
       const box = (
