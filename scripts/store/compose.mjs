@@ -1,8 +1,9 @@
 // The store images, from capture.mjs's screenshots: each laid out as a small HTML page (caption, screenshot, logo)
 // and taken at the exact size the store asks for, into docs/store/. Then flatten.py makes them plain RGB PNGs.
 //
-//   node scripts/store/compose.mjs [phone] [tablet] [desktop] [art] [readme] [share]      all, or only those groups
+//   node scripts/store/compose.mjs [--lang=ru] [phone] [tablet] [desktop] [art] [readme] [share]      all, or only those groups
 //
+// The stores' pictures are made in one language at a time; the icons, the README's and the shared links' only in English.
 // The captions are here; the listing text and each store's rules are in docs/store/.
 import { spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
@@ -13,48 +14,47 @@ import { launch, wait } from './browser.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '..', '..')
-const RAW = join(HERE, '.cache', 'raw')
+const LANG = process.argv.find((a) => a.startsWith('--lang='))?.slice(7) ?? 'en'
+const RU = LANG === 'ru'
+const RAW = join(HERE, '.cache', 'raw', RU ? 'ru' : '')
 const OUT = join(ROOT, 'docs', 'store')
-const PORT = 8456
-const DEBUG_PORT = 9352
+const PORT = RU ? 8466 : 8456
+const DEBUG_PORT = RU ? 9362 : 9352
 const BASE = `http://127.0.0.1:${PORT}/`
 
 // --------------------------------------------------------------------------------------------- captions
 
-/** Google Play phone screenshots, in order (it shows 8 at most). */
-const PHONE = [
-  ['library', 'Your books, at a glance', 'EPUB, PDF, MOBI, FB2, comics, Word and more'],
-  ['reading', 'Reading that stays out of the way', 'Pages or scrolling, with your font and margins'],
-  ['selection', 'Highlight, note, look it up', 'Colours, notes, copy, read aloud, search, translate'],
-  ['characters', 'Keep track of every character', 'Who they are, other names, the lines that matter'],
-  ['notes', 'Your notes, a tap away', 'Every highlight and note, with its page'],
-  ['themes', 'Make it yours', 'Light, dark, sepia and more, or your own colours'],
-  ['picture', 'See every picture up close', 'Tap a picture, pinch to zoom, save it'],
-  ['sync', 'On your phone and your PC', 'Books, places and notes through Google Drive'],
-]
+/** What each screen is said to be: a headline and a line under it. */
+const CAPTIONS = RU
+  ? {
+      library: ['Вся библиотека под рукой', 'EPUB, PDF, FB2, MOBI, комиксы, Word и не только'],
+      reading: ['Только вы и книга', 'Страницы или прокрутка, ваш шрифт и ваши поля'],
+      selection: ['Выделяйте и\u00a0записывайте', 'Пять цветов, заметки, поиск и перевод'],
+      themes: ['Тема под любое настроение', 'Тёмная, светлая, сепия и другие или ваши цвета'],
+      characters: ['Помните, кто есть кто', 'Имена, прозвища и цитаты рядом с текстом'],
+      aloud: ['Слушайте книгу вслух', 'Предложение, которое звучит, подсвечено'],
+      stats: ['Следите, сколько вы читаете', 'Время, страницы и весь ваш год'],
+      notes: ['Все заметки в одном месте', 'Выделения и мысли с номерами страниц'],
+      sync: ['Продолжайте с того же места', 'На телефоне, планшете и компьютере'],
+    }
+  : {
+      library: ['Your whole library, close at hand', 'EPUB, PDF, FB2, MOBI, comics, Word and more'],
+      reading: ['Just you and the book', 'Pages or scrolling, with your font and margins'],
+      selection: ['Highlight it. Note\u00a0it. Look\u00a0it\u00a0up.', 'Five colours, notes, search and translation'],
+      themes: ['A theme for every mood', 'Dark, light, sepia and more, or your own colours'],
+      characters: ['Remember who everyone is', 'Names, nicknames and quotes beside the text'],
+      aloud: ['Listen as you read', 'The sentence being read is marked'],
+      stats: ['Watch your reading add up', 'Time, pages, streaks and your whole year'],
+      notes: ['Every note in one place', 'Highlights and thoughts, each with its page'],
+      sync: ['Pick up where you left off', 'On your phone, tablet and computer'],
+    }
 
-/** Google Play tablet screenshots, upright (7- and 10-inch: the same four). */
-const TABLET = [
-  ['library', 'Your books, at a glance', 'EPUB, PDF, MOBI, FB2, comics, Word and more'],
-  ['reading', 'Reading that stays out of the way', 'Pages or scrolling, with your font and margins'],
-  ['characters', 'Keep track of every character', 'Who they are, other names, the lines that matter'],
-  ['themes', 'Make it yours', 'Light, dark, sepia and more, or your own colours'],
-]
+/** Google Play's phone screenshots, in order (it shows 8 at most), its tablet ones, and the Microsoft Store's (10 at most). */
+const PHONE = ['library', 'themes', 'selection', 'characters', 'aloud', 'notes', 'stats', 'sync']
+const TABLET = ['library', 'themes', 'selection', 'characters', 'stats']
+const DESKTOP = ['library', 'themes', 'reading', 'selection', 'characters', 'aloud', 'notes', 'stats', 'sync']
 
-/** Microsoft Store screenshots (10 at most). */
-const DESKTOP = [
-  ['library', 'Your books, at a glance', 'EPUB, PDF, MOBI, FB2, comics, Word, PowerPoint and more'],
-  ['reading', 'Reading that stays out of the way', 'One or two pages, or scrolling, with your font and margins'],
-  ['selection', 'Highlight, note, look it up', 'Colours, notes, copy, read aloud, search and translate'],
-  ['who', 'Who was that again?', 'Select a name to see who they are'],
-  ['characters', 'Keep track of every character', 'Who they are, other names, the lines that matter'],
-  ['notes', 'Your notes, a click away', 'Every highlight and note, with its page'],
-  ['themes', 'Make it yours', 'Light, dark, sepia and more, or your own colours'],
-  ['picture', 'See every picture up close', 'Zoom with the wheel or Ctrl and +, and save it'],
-  ['sync', 'On your PC and your phone', 'Books, places and notes through Google Drive or a folder'],
-]
-
-const TAGLINE = 'Your way to read anything'
+const TAGLINE = RU ? 'Читайте что угодно, как удобно вам' : 'Your way to read anything'
 
 // ------------------------------------------------------------------------------------------------ pages
 
@@ -79,64 +79,92 @@ const head = (w, h, css = '') => `<!doctype html><html><head><meta charset="utf-
 
 const raw = (device, name) => relative(ROOT, join(RAW, device, `${name}.png`)).replaceAll('\\', '/')
 
+/** The stores' pictures: ink with the app's red behind the screen, big letters, the app in its dark theme. */
+const storeHead = (w, h, css) => head(w, h, `
+  body { background: #0f0f11; color: #ebe7e0; font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif; }
+  .circle { position: absolute; border-radius: 50%; background: radial-gradient(circle at 40% 32%, #641219, #4a0e14 50%, #2b0a0e); }
+  h1 { font-family: inherit; font-weight: 700; letter-spacing: -0.025em; text-wrap: balance; }
+  .sub { color: #a19c95; }
+  img.shot, .shot { background: #121212; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.13), 0 40px 90px rgb(0 0 0 / 0.6); }
+  ${css}`)
+
+/** Where the red circle is: it goes from one picture on into the next, as the store shows them side by side. */
+const circleAt = (i, w) => (i % 2 ? 0 : w)
+
+const upright = (i, css) => storeHead(1080, 1920, `
+  .circle { width: 1240px; height: 1240px; top: 560px; left: ${circleAt(i, 1080) - 620}px; }
+  header { position: absolute; top: 0; left: 76px; right: 76px; height: 334px; display: flex; flex-direction: column; justify-content: flex-end; }
+  h1 { font-size: 82px; line-height: 1.04; }
+  .sub { margin-top: 18px; font-size: 37px; line-height: 1.25; }
+  ${css}`)
+const caption = ([title, sub]) => `<header><h1>${title}</h1><p class="sub">${sub}</p></header>`
+
 /** A phone or tablet screenshot under its caption, 1080 × 1920; the caption keeps to the top fifth. */
-const phonePage = (shot, title, sub) => `${head(1080, 1920, `
-  header { position: absolute; top: 92px; left: 70px; right: 70px; text-align: center; }
-  h1 { font-size: 74px; line-height: 1.08; }
-  .sub { margin-top: 20px; font-size: 36px; line-height: 1.3; }
-  img.shot { left: 110px; top: 372px; width: 860px; border-radius: 46px;
-    box-shadow: 0 0 0 2px rgb(0 0 0 / 0.08), 0 30px 80px rgb(60 40 10 / 0.28); }`)}
-  <header><h1>${title}</h1><p class="sub">${sub}</p></header>
-  <img class="shot" src="${shot}">`
+const phonePage = (device, name, i) => name === 'themes' ? themesPage(device, i) : `${upright(i, `
+  img.shot { left: 122px; top: 384px; width: 836px; border-radius: 48px; }`)}
+  <div class="circle"></div>${caption(CAPTIONS[name])}
+  <img class="shot" src="${raw(device, name)}">`
 
-/** A 16:9 screenshot (computer or tablet) under its caption, 1920 × 1080. */
-const widePage = (shot, title, sub) => `${head(1920, 1080, `
-  header { position: absolute; top: 50px; left: 120px; right: 120px; text-align: center; }
-  h1 { font-size: 58px; line-height: 1.1; }
-  .sub { margin-top: 12px; font-size: 30px; }
-  img.shot { left: 218px; top: 204px; width: 1484px; border-radius: 20px;
-    box-shadow: 0 0 0 2px rgb(0 0 0 / 0.07), 0 26px 70px rgb(60 40 10 / 0.26); }`)}
-  <header><h1>${title}</h1><p class="sub">${sub}</p></header>
-  <img class="shot" src="${shot}">`
+/** The themes: the picker over a dark page, and behind it the same page in others. */
+const themesPage = (device, i) => `${upright(i, `
+  img.shot { left: 50%; top: 50%; width: 600px; border-radius: 38px; transform-origin: 50% 130%; }
+  .stage { position: absolute; left: 0; right: 0; top: 340px; height: 1480px; }
+  .stage img.shot { margin: -533px 0 0 -300px; }
+  .stage img.back { filter: brightness(0.78); }
+  .stage img.main { width: 740px; margin: -696px 0 0 -370px; border-radius: 44px; }`)}
+  <div class="circle"></div>${caption(CAPTIONS.themes)}
+  <div class="stage">
+    <img class="shot back" style="rotate: -17deg" src="${raw(device, 'theme-light')}"><img class="shot back" style="rotate: 17deg" src="${raw(device, 'theme-mint')}">
+    <img class="shot back" style="rotate: -9deg" src="${raw(device, 'theme-sepia')}"><img class="shot" style="rotate: 9deg" src="${raw(device, 'theme-nord')}">
+    <img class="shot main" src="${raw(device, 'themes')}">
+  </div>`
 
-/** Google Play's feature graphic, 1024 × 500: name and tagline, and two phones. No white, black or dark gray. */
-const featurePage = () => `${head(1024, 500, `
-  .text { position: absolute; left: 64px; top: 0; bottom: 0; width: 470px; display: flex; flex-direction: column; justify-content: center; }
-  .name { display: flex; align-items: center; gap: 18px; }
-  .name img { width: 76px; height: 76px; }
-  h1 { font-size: 66px; }
-  .tag { margin-top: 18px; font-size: 27px; line-height: 1.3; color: ${COLORS.ink}; }
-  .formats { margin-top: 16px; font-size: 19px; letter-spacing: 0.04em; color: ${COLORS.accent}; font-weight: 700; }
-  img.shot { width: 226px; border-radius: 26px; box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.1), 0 20px 50px rgb(60 40 10 / 0.32); }
-  .one { right: 228px; top: 46px; rotate: -5deg; }
-  .two { right: 40px; top: 86px; rotate: 4deg; }`)}
-  <div class="text">
-    <div class="name"><img src="icon-bw.svg" alt=""><h1>Readahead</h1></div>
-    <p class="tag">${TAGLINE}</p>
-    <p class="formats">EPUB · PDF · MOBI · FB2 · COMICS · MORE</p>
-  </div>
-  <img class="shot one" src="${raw('phone', 'library')}">
-  <img class="shot two" src="${raw('phone', 'reading')}">`
+/** A computer's screenshot under its caption, 1920 × 1080. For the themes, one page with a slice in each. */
+const widePage = (name, i) => `${storeHead(1920, 1080, `
+  .circle { width: 1300px; height: 1300px; top: 150px; left: ${circleAt(i, 1920) - 650}px; }
+  header { position: absolute; top: 42px; left: 0; right: 0; text-align: center; }
+  h1 { font-size: 64px; line-height: 1.1; }
+  .sub { margin-top: 8px; font-size: 31px; }
+  .shot { position: absolute; left: 220px; top: 206px; width: 1480px; height: 832.5px; border-radius: 18px; overflow: hidden; }
+  .shot img { position: absolute; left: 0; top: 0; width: 100%; }`)}
+  <div class="circle"></div>${caption(CAPTIONS[name])}
+  <div class="shot">${name === 'themes' ? slices('desktop', '', ['dark', 'nord', 'mint', 'sepia', 'light'], [0, 40, 60, 74, 88]) : `<img src="${raw('desktop', name)}">`}</div>`
 
-/** The logo and name on paper: Microsoft Store box art (1:1) and the small tile icon. */
-const logoPage = (size, withName) => `${head(size, size, `
-  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: ${size * 0.02}px; }
-  img { width: ${size * (withName ? 0.56 : 0.78)}px; }
-  h1 { font-size: ${size * 0.105}px; }`)}
-  <img src="icon-bw.svg" alt="">${withName ? '<h1>Readahead</h1>' : ''}`
+/** Google Play's feature graphic, 1024 × 500: name and tagline, and phones in three themes. Dark, with a little red behind
+ *  the phones. (Google advises against black and dark gray, as they can run into the store's own page.) */
+const featurePage = () => `${storeHead(1024, 500, `
+  body { background: linear-gradient(115deg, #111013, #171114); }
+  .circle { width: 760px; height: 760px; left: 560px; top: -110px; background: radial-gradient(circle, rgb(110 22 32 / 0.42), rgb(74 14 20 / 0.2) 45%, transparent 70%); }
+  .text { position: absolute; left: 60px; top: 0; bottom: 0; width: 450px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+  .mark { width: 104px; margin: 0 0 12px -4px; }
+  .tag { margin-top: 22px; font-size: 30px; line-height: 1.25; font-weight: 600; text-wrap: balance; }
+  img.shot { width: 216px; border-radius: 22px; }
+  .one { left: 552px; top: 96px; rotate: -9deg; filter: brightness(0.78); }
+  .two { left: 792px; top: 96px; rotate: 9deg; }
+  .three { left: 664px; top: 46px; width: 232px; }`)}
+  <div class="circle"></div>
+  <img class="shot one" src="${raw('phone', 'theme-sepia')}"><img class="shot two" src="${raw('phone', 'theme-nord')}"><img class="shot three" src="${raw('phone', 'library')}">
+  <div class="text"><img class="mark" src="src/assets/logo.svg" alt="">${wordmark(54)}<p class="tag">${TAGLINE}</p></div>`
+
+/** The logo in the red circle: Microsoft Store box art (1:1), with the name, and the small tile icon. */
+const logoPage = (size, withName) => `${storeHead(size, size, `
+  .circle { width: ${size * 1.04}px; height: ${size * 1.04}px; left: ${size * -0.02}px; top: ${size * (withName ? -0.34 : -0.02)}px; ${withName ? '' : 'display: none;'} }
+  .in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: ${size * 0.09}px; }
+  .in img { width: ${size * (withName ? 0.5 : 0.74)}px; }`)}
+  <div class="circle"></div><div class="in"><img src="src/assets/logo.svg" alt="">${withName ? wordmark(size * 0.092) : ''}</div>`
 
 /** Microsoft Store poster art (2:3): the logo over a wall of the demo covers. */
-const posterPage = (covers) => `${head(1440, 2160, `
-  .wall { position: absolute; inset: -60px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; rotate: -6deg; }
-  .wall img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px; }
-  .veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgb(245 239 228 / 0.55), rgb(245 239 228 / 0.92) 42%, rgb(245 239 228 / 0.92) 64%, rgb(245 239 228 / 0.5)); }
-  .card { position: absolute; left: 0; right: 0; top: 760px; text-align: center; }
-  .card img { width: 380px; }
-  h1 { margin-top: 10px; font-size: 150px; }
-  .tag { margin: 26px auto 0; width: 1000px; font-size: 52px; line-height: 1.3; }`)}
+const posterPage = (covers) => `${storeHead(1440, 2160, `
+  .wall { position: absolute; inset: -120px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; rotate: -7deg; }
+  .wall img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 14px; }
+  .veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgb(19 19 21 / 0.35), rgb(19 19 21 / 0.62)); }
+  .circle { width: 1180px; height: 1180px; left: 130px; top: 490px; box-shadow: 0 40px 120px rgb(0 0 0 / 0.6); }
+  .card { position: absolute; left: 130px; width: 1180px; top: 490px; height: 1180px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .card img { width: 400px; margin-bottom: 44px; }
+  .tag { margin-top: 48px; width: 800px; text-align: center; font-size: 56px; line-height: 1.2; font-weight: 600; text-wrap: balance; }`)}
   <div class="wall">${covers.map((c) => `<img src="${c}" alt="">`).join('')}</div>
-  <div class="veil"></div>
-  <div class="card"><img src="icon-bw.svg" alt=""><h1>Readahead</h1><p class="tag">${TAGLINE}</p></div>`
+  <div class="veil"></div><div class="circle"></div>
+  <div class="card"><img src="src/assets/logo.svg" alt="">${wordmark(124)}<p class="tag">${TAGLINE}</p></div>`
 
 /** Google Play's icon, 512 × 512: the Android launcher icon's layers, white behind the book (Play rounds it). */
 const playIconPage = () => `${head(512, 512, `body { background: #fff; } img { width: 512px; height: 512px; }`)}
@@ -186,6 +214,12 @@ const FEATURES = [
 ]
 const PALETTE = ['light', 'sepia', 'mint', 'nord', 'dark']
 
+/** One page, a slice of it in each theme, with slanted edges. */
+const slices = (device, style, themes = PALETTE, edges = themes.map((_, i) => (i * 100) / themes.length)) => themes.map((t, i) => {
+  const at = (k) => (k <= 0 ? -10 : k >= themes.length ? 110 : edges[k])
+  return `<img src="${raw(device, `theme-${t}`)}" style="${style} clip-path: polygon(${at(i) + 2}% 0, ${at(i + 1) + 2}% 0, ${at(i + 1) - 2}% 100%, ${at(i) - 2}% 100%)">`
+}).join('')
+
 const featuresPage = () => `${readmeHead(1680, 1580, `
   section { position: absolute; }
   h2 { font: 700 38px/1.15 Atkinson, sans-serif; }
@@ -195,11 +229,7 @@ const featuresPage = () => `${readmeHead(1680, 1580, `
   <div class="card">
     <section style="left: 56px; top: 44px; width: 1568px">
       <h2>Themes</h2><p>Light, dark, sepia and more, or your own colours</p>
-      <div class="pic">${PALETTE.map((t, i) => {
-        // One page, a slice of it in each theme, with slanted edges.
-        const at = (k) => (k <= 0 ? -10 : k >= PALETTE.length ? 110 : (k * 100) / PALETTE.length)
-        return `<img src="${raw('desktop', `theme-${t}`)}" style="width: 1568px; top: -130px; clip-path: polygon(${at(i) + 2}% 0, ${at(i + 1) + 2}% 0, ${at(i + 1) - 2}% 100%, ${at(i) - 2}% 100%)">`
-      }).join('')}</div>
+      <div class="pic">${slices('desktop', 'width: 1568px; top: -130px;')}</div>
     </section>
     ${FEATURES.map(([title, sub, src, width, x, y], i) => `<section style="left: ${i % 2 ? 856 : 56}px; top: ${i < 2 ? 572 : 1074}px; width: 768px">
       <h2>${title}</h2><p>${sub}</p><div class="pic" style="height: 340px"><img src="${src}" style="width: ${width}px; left: ${x}px; top: ${y}px"></div>
@@ -282,33 +312,42 @@ async function render(tab, html, width, height, file) {
   return file
 }
 
-const missing = [raw('phone-tall', 'themes'), ...PALETTE.map((t) => raw('desktop', `theme-${t}`)), ...PHONE.map(([n]) => raw('phone', n)), ...TABLET.map(([n]) => raw('tablet', n)), ...DESKTOP.map(([n]) => raw('desktop', n))]
+const missing = [
+  ...['phone', 'tablet', 'desktop'].flatMap((d) => PALETTE.map((t) => raw(d, `theme-${t}`))),
+  ...PHONE.map((n) => raw('phone', n)), ...TABLET.map((n) => raw('tablet', n)), ...DESKTOP.filter((n) => n !== 'themes').map((n) => raw('desktop', n)),
+  ...(RU ? [] : [raw('phone-tall', 'themes'), raw('phone', 'reading'), raw('desktop', 'library-dark')]),
+]
   .filter((f) => !existsSync(join(ROOT, f)))
 if (missing.length) throw new Error(`Run capture.mjs first; missing:\n${missing.join('\n')}`)
 
-const covers = JSON.parse(readFileSync(join(HERE, '.cache', 'books', 'books.json'), 'utf8'))
-  .map((b) => relative(ROOT, join(HERE, '.cache', 'books', b.cover)).replaceAll('\\', '/'))
+const BOOKS = join(HERE, '.cache', RU ? 'books-ru' : 'books')
+const covers = JSON.parse(readFileSync(join(BOOKS, 'books.json'), 'utf8'))
+  .map((b) => relative(ROOT, join(BOOKS, b.cover)).replaceAll('\\', '/'))
 
 const server = await serveRepo()
-const { tab, close } = await launch(join(HERE, '.cache', 'browser-compose'), DEBUG_PORT)
+const { tab, close } = await launch(join(HERE, '.cache', RU ? 'browser-compose-ru' : 'browser-compose'), DEBUG_PORT)
 const made = []
 const readme = []
-const only = process.argv.slice(2)
-const doing = (group) => !only.length || only.includes(group)
+const only = process.argv.slice(2).filter((a) => !a.startsWith('--'))
+const doing = (group) => (!only.length || only.includes(group)) && !(RU && ['readme', 'share'].includes(group))
+const play = join(OUT, 'google-play', LANG)
+const microsoft = join(OUT, 'microsoft-store', LANG)
 const n = (i) => String(i + 1).padStart(2, '0')
 try {
-  if (doing('phone')) for (const [i, [name, title, sub]] of PHONE.entries())
-    made.push(await render(tab, phonePage(raw('phone', name), title, sub), 1080, 1920, join(OUT, 'google-play', 'phone', `${n(i)}-${name}.png`)))
-  if (doing('tablet')) for (const [i, [name, title, sub]] of TABLET.entries())
-    made.push(await render(tab, phonePage(raw('tablet', name), title, sub), 1080, 1920, join(OUT, 'google-play', 'tablet', `${n(i)}-${name}.png`)))
-  if (doing('desktop')) for (const [i, [name, title, sub]] of DESKTOP.entries())
-    made.push(await render(tab, widePage(raw('desktop', name), title, sub), 1920, 1080, join(OUT, 'microsoft-store', 'screenshots', `${n(i)}-${name}.png`)))
+  if (doing('phone')) for (const [i, name] of PHONE.entries())
+    made.push(await render(tab, phonePage('phone', name, i), 1080, 1920, join(play, 'phone', `${n(i)}-${name}.png`)))
+  if (doing('tablet')) for (const [i, name] of TABLET.entries())
+    made.push(await render(tab, phonePage('tablet', name, i), 1080, 1920, join(play, 'tablet', `${n(i)}-${name}.png`)))
+  if (doing('desktop')) for (const [i, name] of DESKTOP.entries())
+    made.push(await render(tab, widePage(name, i), 1920, 1080, join(microsoft, 'screenshots', `${n(i)}-${name}.png`)))
   if (doing('art')) {
-    made.push(await render(tab, featurePage(), 1024, 500, join(OUT, 'google-play', 'feature-graphic.png')))
-  made.push(await render(tab, playIconPage(), 512, 512, join(OUT, 'google-play', 'icon.png')))
-  made.push(await render(tab, logoPage(2160, true), 2160, 2160, join(OUT, 'microsoft-store', 'box-art.png')))
-  made.push(await render(tab, posterPage([...covers, ...covers, ...covers].slice(0, 28)), 1440, 2160, join(OUT, 'microsoft-store', 'poster-art.png')))
-  made.push(await render(tab, logoPage(300, false), 300, 300, join(OUT, 'microsoft-store', 'tile-icon.png')))
+    made.push(await render(tab, featurePage(), 1024, 500, join(play, 'feature-graphic.png')))
+    made.push(await render(tab, posterPage([...covers, ...covers, ...covers].slice(0, 28)), 1440, 2160, join(microsoft, 'poster-art.png')))
+    if (!RU) {
+      made.push(await render(tab, playIconPage(), 512, 512, join(OUT, 'google-play', 'icon.png')))
+      made.push(await render(tab, logoPage(2160, true), 2160, 2160, join(OUT, 'microsoft-store', 'box-art.png')))
+      made.push(await render(tab, logoPage(300, false), 300, 300, join(OUT, 'microsoft-store', 'tile-icon.png')))
+    }
   }
   if (doing('share'))
     for (const [html, file] of [[sharePage(), 'website/public/og.jpg'], [shareWebPage(), 'docs/assets/og-image.jpg']]) {

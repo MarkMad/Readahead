@@ -63,7 +63,7 @@ export class Tab {
   /** Run `fn` (a function, or the source of an expression) in the page and return its result. */
   async run(fn, ...args) {
     const expression = typeof fn === 'function' ? `(${fn})(...${JSON.stringify(args)})` : fn
-    const r = await this.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
+    const r = await this.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true })
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
     return r.result.value
   }
@@ -105,7 +105,7 @@ export async function launch(profile, port) {
   const browser = spawn(
     findBrowser(),
     ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--hide-scrollbars',
-     '--force-color-profile=srgb', '--no-first-run', '--no-default-browser-check', '--window-size=1400,1000', 'about:blank'],
+     '--force-color-profile=srgb', '--mute-audio', '--no-first-run', '--no-default-browser-check', '--window-size=1400,1000', 'about:blank'],
     { stdio: 'ignore' },
   )
   let tab

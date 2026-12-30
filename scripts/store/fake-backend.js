@@ -50,7 +50,7 @@
     save_progress: () => null,
     set_recent_books: () => null,
     sync_status: () => ({
-      places: [{ id: 'gdrive', kind: 'gdrive', clientId: null, lastSync: Date.now() - 2 * 60_000, paused: false, error: null }],
+      places: demo.places ?? [{ id: 'gdrive', kind: 'gdrive', clientId: null, lastSync: Date.now() - 2 * 60_000, paused: false, error: null }],
       gdriveBuiltin: true,
       excluded: 0,
     }),
