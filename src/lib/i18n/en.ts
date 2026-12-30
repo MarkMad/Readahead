@@ -323,7 +323,6 @@ const en = {
   "empty.title": "Your library is empty",
   "empty.text": "Drop books or documents here (EPUB, PDF, MOBI, Word, PowerPoint, Excel and more), or pick them from disk.",
   "move.top": "Library (top level)",
-  "move.noFolders": "No folders yet. Make one with “New folder” in the library.",
   "tags.filter": "Filter by tag",
   "tags.clear": "Clear",
   "tags.view": "Tags",

@@ -489,6 +489,13 @@
     }, stay ? `${done}. ${t('home.notFit', { n: stay, max: MAX_DEPTH })}` : done)
   }
 
+  /** Move them into a folder made for them. */
+  async function moveIntoNew(ids: string[], name: string, parent: string | null) {
+    const { id } = await createFolder(name, parent)
+    folders = await listFolders()
+    await moveInto(ids, id)
+  }
+
   /** Whether any of them can go into it. */
   const canGo = (ids: string[], into: string | null) =>
     booksOf(ids).length > 0 || foldersOf(ids).some((f) => fitsIn(folders, f.id, into) || f.id === into)
@@ -1251,6 +1258,7 @@
     current={folder.parentId}
     moving={[folder.id]}
     onPick={(to) => moveInto([folder.id], to)}
+    onNew={(name, parent) => moveIntoNew([folder.id], name, parent)}
     onCancel={() => (dialog = null)}
   />
 {:else if dialog?.kind === 'sameName'}
@@ -1319,6 +1327,7 @@
     {folders}
     current={book.folderId}
     onPick={(to) => moveInto([book.id], to)}
+    onNew={(name, parent) => moveIntoNew([book.id], name, parent)}
     onCancel={() => (dialog = null)}
   />
 {:else if dialog?.kind === 'renameTag'}
@@ -1374,6 +1383,7 @@
     moving={dialog.folders.map((f) => f.id)}
     withBooks={dialog.books.length > 0}
     onPick={(to) => moveInto(items.map((x) => x.id), to)}
+    onNew={(name, parent) => moveIntoNew(items.map((x) => x.id), name, parent)}
     onCancel={() => (dialog = null)}
   />
 {:else if dialog?.kind === 'tagMany'}

@@ -319,7 +319,6 @@ const es: Messages = {
   "empty.title": "Tu biblioteca está vacía",
   "empty.text": "Arrastra libros o documentos aquí (EPUB, PDF, MOBI, Word, PowerPoint, Excel y más), o elígelos desde tu dispositivo.",
   "move.top": "Biblioteca (nivel superior)",
-  "move.noFolders": "Aún no hay carpetas. Crea una con “Nueva carpeta” en la biblioteca.",
   "tags.filter": "Filtrar por etiqueta",
   "tags.clear": "Limpiar",
   "tags.view": "Etiquetas",

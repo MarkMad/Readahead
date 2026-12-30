@@ -318,7 +318,6 @@ const fr: Messages = {
   "empty.title": "Votre bibliothèque est vide",
   "empty.text": "Déposez ici des livres ou des documents (EPUB, PDF, MOBI, Word, PowerPoint, Excel et plus), ou choisissez-les sur le disque.",
   "move.top": "Bibliothèque (niveau supérieur)",
-  "move.noFolders": "Pas encore de dossiers. Créez-en un avec « Nouveau dossier » dans la bibliothèque.",
   "tags.filter": "Filtrer par étiquette",
   "tags.clear": "Effacer",
   "tags.view": "Étiquettes",

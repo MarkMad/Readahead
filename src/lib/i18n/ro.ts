@@ -318,7 +318,6 @@ const ro: Messages = {
   "empty.title": "Biblioteca ta e goală",
   "empty.text": "Trage aici cărți sau documente (EPUB, PDF, MOBI, Word, PowerPoint, Excel și altele) sau alege-le de pe disc.",
   "move.top": "Bibliotecă (nivelul de sus)",
-  "move.noFolders": "Încă nu există dosare. Creează unul cu „Dosar nou” în bibliotecă.",
   "tags.filter": "Filtrează după etichetă",
   "tags.clear": "Șterge filtrul",
   "tags.view": "Etichete",
