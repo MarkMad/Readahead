@@ -9,6 +9,15 @@ each with a list.
 
 ## Unreleased
 
+### New
+
+- Select folders as you do books, to move, sync, merge or delete them together, or to drag them in a pile. Ctrl+A selects the
+  books here, and Ctrl+Alt+A the folders too.
+- When you delete a folder, choose whether its books stay in the library or are deleted with it. All empty folders can be
+  deleted at once, from any folder's menu.
+- A folder moved to where there is one of the same name can be merged with it, and the window for moving can make a new folder.
+- Moving or deleting folders can be undone: press Undo in the message, or Ctrl+Z.
+
 ## 0.21.0 — 2026-12-29
 
 ### New
