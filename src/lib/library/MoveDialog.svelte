@@ -2,13 +2,14 @@
   import { t } from '../i18n'
   import Dialog from '../ui/Dialog.svelte'
   import Icon from '../ui/Icon.svelte'
-  import { flatten, height, subtree, MAX_DEPTH, type Folder } from './folders'
+  import { fitsIn, flatten, subtree, type Folder } from './folders'
 
   let {
     title,
     folders,
     current,
-    moving = null,
+    moving = [],
+    withBooks = false,
     onPick,
     onCancel,
   }: {
@@ -16,17 +17,19 @@
     folders: Folder[]
     /** Where it is now, which is not offered; undefined for books in different places. */
     current: string | null | undefined
-    /** The folder being moved; null when it is a book. */
-    moving?: string | null
+    /** The folders being moved; none when it is only books. */
+    moving?: string[]
+    /** Books are moved with the folders. */
+    withBooks?: boolean
     onPick: (folderId: string | null) => void
     onCancel: () => void
   } = $props()
 
-  // A folder cannot go into itself, nor so deep that its own subfolders pass the limit.
+  // A folder cannot go into itself, nor so deep that its own subfolders pass the limit. Of several, some may go.
   const targets = $derived.by(() => {
-    const inside = moving ? subtree(folders, moving) : new Set<string>()
-    const levels = moving ? height(folders, moving) : 0
-    return flatten(folders).filter(({ folder, depth }) => !inside.has(folder.id) && depth + levels <= MAX_DEPTH)
+    const inside = new Set(moving.flatMap((id) => [...subtree(folders, id)]))
+    const goes = (to: string) => withBooks || !moving.length || moving.some((id) => fitsIn(folders, id, to))
+    return flatten(folders).filter(({ folder }) => !inside.has(folder.id) && goes(folder.id))
   })
 </script>
 

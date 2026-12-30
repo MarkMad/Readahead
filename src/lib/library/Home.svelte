@@ -62,7 +62,7 @@
   import PullToSync from '../sync/PullToSync.svelte'
   import { sync, autoSync, syncNow, syncSetUp, loadSyncStatus, placeNames } from '../sync/sync.svelte'
   import { pins, isPinned, togglePin } from './pins.svelte'
-  import { selection, clearSelection, isSelected, startSelecting } from './selection.svelte'
+  import { selection, clearSelection, isSelected, pick, startSelecting } from './selection.svelte'
   import SelectionBar from './SelectionBar.svelte'
   import FolderBar from './FolderBar.svelte'
   import TagFilter from './TagFilter.svelte'
@@ -124,12 +124,14 @@
     | { kind: 'new'; parent: string | null }
     | { kind: 'rename' | 'moveFolder'; folder: Folder }
     | { kind: 'moveBook' | 'tags'; book: Book }
-    /** With `removed`, it is settled that these books go, and only whether everywhere is asked. */
-    | { kind: 'deleteFolders'; folders: Folder[]; removed?: Book[] }
+    /** With `books`, those are deleted as well, though they are in none of the folders. With `removed`, it is settled
+     *  that these books go, and only whether everywhere is asked. */
+    | { kind: 'deleteFolders'; folders: Folder[]; books?: Book[]; removed?: Book[] }
     | { kind: 'group'; books: string[]; parent: string | null; name: string }
     /** `everywhere` unset: the choice is the reader's (when the book is synced). */
     | { kind: 'remove'; book: Book; everywhere?: boolean; done?: (removed: boolean) => void }
-    | { kind: 'moveMany' | 'tagMany' | 'removeMany' | 'stopSync'; books: Book[] }
+    | { kind: 'tagMany' | 'removeMany' | 'stopSync'; books: Book[] }
+    | { kind: 'moveMany'; books: Book[]; folders: Folder[] }
     | null
   >(null)
   let loaded = $state(false)
@@ -554,9 +556,14 @@
     }
   }
 
-  const removeFolders = (gone: Folder[]) => (dialog = { kind: 'deleteFolders', folders: gone })
+  const removeFolders = (gone: Folder[], loose: Book[] = []) => (dialog = { kind: 'deleteFolders', folders: gone, books: loose })
+  function removeItems(gone: Folder[], loose: Book[]) {
+    if (gone.length) removeFolders(gone, loose)
+    else dialog = { kind: 'removeMany', books: loose }
+  }
 
-  /** Delete folders, and with them `removed`: the books in them, or none, and then what is in them moves up a level. */
+  /** Delete folders and `removed` books. A book in one of the folders that is not among those moves up a level, and so
+   *  do the folders inside then. */
   async function deleteFolders(gone: Folder[], removed: Book[], everywhere?: boolean) {
     const synced = syncOn && removed.some((b) => b.syncEnabled)
     if (synced && everywhere === undefined) {
@@ -572,7 +579,10 @@
     await organise(
       (async () => {
         for (const b of removed) await removeBook(b.id, !!everywhere)
-        await removeTrees(folderStore, folders, gone.map((f) => f.id))
+        const going = new Set(removed.map((b) => b.id))
+        const inside = gone.flatMap((f) => booksWithin(books, folders, f.id))
+        if (inside.length && inside.every((b) => going.has(b.id))) await removeTrees(folderStore, folders, gone.map((f) => f.id))
+        else for (const f of gone) await deleteFolder(f.id)
         clearSelection()
         say(done)
       })(),
@@ -671,12 +681,21 @@
     if (picked.length) await importPaths(picked)
   }
 
-  // Picked books (selection.svelte.ts): only those still shown count; another folder, a search or a page lets go.
+  // Picked books and folders (selection.svelte.ts): only those still shown count; another folder, a search or a page lets
+  // go.
+  const shownFolders = $derived(narrowed ? [] : childFolders(folders, libraryNav.folder))
+  /** All that can be picked, in the order it is shown. */
+  const shownIds = $derived([...shownFolders, ...shown].map((x) => x.id))
   const picked = $derived(shown.filter((b) => isSelected(b.id)))
-  /** Picking books: started with the Select button, or by picking one. */
-  const selecting = $derived(selection.active || picked.length > 0)
+  const pickedFolders = $derived(shownFolders.filter((f) => isSelected(f.id)))
+  const pickedCount = $derived(picked.length + pickedFolders.length)
+  /** The picked books, and those in the picked folders. */
+  const pickedAll = $derived([...picked, ...pickedFolders.flatMap((f) => booksWithin(books, folders, f.id))])
+  const pickOne = (id: string, range: boolean) => pick(id, shownIds, range)
+  /** Picking: started with the Select button, or by picking one. */
+  const selecting = $derived(selection.active || pickedCount > 0)
   $effect(() => {
-    const here = new Set(shown.map((b) => b.id))
+    const here = new Set(shownIds)
     const keep = page === 'library' ? selection.ids.filter((id) => here.has(id)) : []
     if (page !== 'library') selection.active = false
     if (keep.length !== untrack(() => selection.ids.length)) {
@@ -691,11 +710,11 @@
   }
 
   async function syncPicked() {
-    if (picked.every((b) => b.syncEnabled)) {
-      dialog = { kind: 'stopSync', books: picked }
+    if (pickedAll.every((b) => b.syncEnabled)) {
+      dialog = { kind: 'stopSync', books: pickedAll }
       return
     }
-    const books = picked.filter((b) => !b.syncEnabled)
+    const books = pickedAll.filter((b) => !b.syncEnabled)
     for (const b of books) await setBookSync(b.id, true)
     await refresh()
     say(t('home.willSync', { books: t('lib.books', { n: books.length }) }))
@@ -737,7 +756,8 @@
     if (everywhere && syncOn) syncNow()
   }
 
-  // Ctrl+A picks every book shown, Esc lets them all go. Not while typing, nor over a dialog or a menu.
+  // Ctrl+A picks every book shown, Ctrl+Alt+A the folders too, Esc lets them all go. Not while typing, nor over a dialog
+  // or a menu.
   // The back button is also where one grabs the title bar: pressed and moved, it drags the window instead.
   let dragged = false
   function backPress(e: PointerEvent) {
@@ -784,7 +804,8 @@
       toastUndo()
     } else if ((e.ctrlKey || e.metaKey) && isLetter(e, 'a')) {
       e.preventDefault()
-      selection.ids = shown.map((b) => b.id)
+      // With no books here, the folders are all there is.
+      selection.ids = e.altKey || !shown.length ? shownIds : shown.map((b) => b.id)
     } else if (e.key === 'Escape' && (selection.ids.length || selection.active)) {
       e.preventDefault()
       clearSelection()
@@ -1043,7 +1064,7 @@
           {arranging}
           onArrange={narrowed ? undefined : () => (arranging = !arranging)}
           selecting={selecting}
-          onSelect={selecting ? clearSelection : shown.length ? startSelecting : undefined}
+          onSelect={selecting ? clearSelection : shownIds.length ? startSelecting : undefined}
           onNewFolder={!narrowed && folderPath(folders, libraryNav.folder).length < MAX_DEPTH
             ? () => (dialog = { kind: 'new', parent: libraryNav.folder })
             : undefined}
@@ -1066,6 +1087,7 @@
             onMove={(folder) => (dialog = { kind: 'moveFolder', folder })}
             onFlatten={flattenFolder}
             onDelete={(folder) => removeFolders([folder])}
+            onPick={pickOne}
           />
         {/snippet}
         {#snippet folderTilesLead()}{@render folderBar('tiles')}{/snippet}
@@ -1084,6 +1106,7 @@
           onShare={share}
           onMarkRead={markRead}
           onAdd={addBooks}
+          onPick={pickOne}
           lead={folderTiles && !narrowed ? folderTilesLead : undefined}
         />
       {/if}
@@ -1108,19 +1131,18 @@
 
 {#if page === 'library' && !pluginView && !isMobile}<DragSelect area={() => home} />{/if}
 
-{#if page === 'library' && (picked.length || selection.active)}
+{#if page === 'library' && (pickedCount || selection.active)}
   <SelectionBar
-    count={picked.length}
-    total={shown.length}
+    count={pickedCount}
+    total={shownIds.length}
     allPinned={picked.every((b) => isPinned(b.id))}
-    allSynced={picked.every((b) => b.syncEnabled)}
-    {syncOn}
-    onPin={pinPicked}
-    onMove={() => (dialog = { kind: 'moveMany', books: picked })}
-    onTags={() => (dialog = { kind: 'tagMany', books: picked })}
-    onSync={syncPicked}
-    onRemove={() => (dialog = { kind: 'removeMany', books: picked })}
-    onAll={() => (selection.ids = shown.map((b) => b.id))}
+    allSynced={pickedAll.every((b) => b.syncEnabled)}
+    onPin={pickedFolders.length ? undefined : pinPicked}
+    onMove={() => (dialog = { kind: 'moveMany', books: picked, folders: pickedFolders })}
+    onTags={pickedFolders.length ? undefined : () => (dialog = { kind: 'tagMany', books: picked })}
+    onSync={syncOn && (pickedAll.length || !pickedCount) ? syncPicked : undefined}
+    onRemove={() => removeItems(pickedFolders, picked)}
+    onAll={() => (selection.ids = shownIds)}
     onClear={clearSelection}
   />
 {/if}
@@ -1207,15 +1229,15 @@
     title={t('home.moveTo', { what: t('quote', { text: folder.name }) })}
     {folders}
     current={folder.parentId}
-    moving={folder.id}
+    moving={[folder.id]}
     onPick={(to) => moveInto([folder.id], to)}
     onCancel={() => (dialog = null)}
   />
 {:else if dialog?.kind === 'deleteFolders'}
-  {@const { folders: gone, removed } = dialog}
+  {@const { folders: gone, books: loose = [], removed } = dialog}
   {@const inside = gone.flatMap((f) => booksWithin(books, folders, f.id))}
   {@const where = placeName(folders.find((f) => f.id === gone[0]!.parentId))}
-  {@const title = gone.length === 1 ? t('lib.deleteFolder') : t('home.deleteWhat', { what: what(gone, []) })}
+  {@const title = gone.length + loose.length === 1 ? t('lib.deleteFolder') : t('home.deleteWhat', { what: what(gone, loose) })}
   {#if removed}
     <ConfirmDialog
       {title}
@@ -1228,21 +1250,23 @@
     />
   {:else if inside.length}
     <ConfirmDialog
-      title={gone.length === 1 ? t('home.deleteWhat', { what: what(gone, []) }) : title}
-      message={t('home.deleteFoldersAsk', { n: gone.length, books: inside.length, where })}
-      confirmLabel={t('home.keepBooks')}
+      title={t('home.deleteWhat', { what: what(gone, loose) })}
+      message={(loose.length ? `${t('home.deleteLoose', { books: t('lib.books', { n: loose.length }) })} ` : '') + t('home.deleteFoldersAsk', { n: gone.length, books: inside.length, where })}
+      confirmLabel={t(loose.length ? 'home.keepInside' : 'home.keepBooks')}
       danger={false}
-      altLabel={t('home.deleteBooksToo', { books: t('lib.books', { n: inside.length }) })}
+      altLabel={t('home.deleteBooksToo', { books: t('lib.books', { n: inside.length + loose.length }) })}
       altDanger
-      onConfirm={() => deleteFolders(gone, [])}
-      onAlt={() => deleteFolders(gone, inside)}
+      onConfirm={() => deleteFolders(gone, loose)}
+      onAlt={() => deleteFolders(gone, [...loose, ...inside])}
       onCancel={() => (dialog = null)}
     />
   {:else}
     <ConfirmDialog
       {title}
-      message={gone.length === 1 ? t('home.deleteFolderMsg', { name: gone[0]!.name, where }) : t('home.deleteFoldersMsg', { where })}
-      onConfirm={() => deleteFolders(gone, [])}
+      message={loose.length ? t('home.deleteLoose', { books: t('lib.books', { n: loose.length }) })
+        : gone.length === 1 ? t('home.deleteFolderMsg', { name: gone[0]!.name, where })
+        : t('home.deleteFoldersMsg', { where })}
+      onConfirm={() => deleteFolders(gone, loose)}
       onCancel={() => (dialog = null)}
     />
   {/if}
@@ -1299,13 +1323,15 @@
     onCancel={() => (dialog = null)}
   />
 {:else if dialog?.kind === 'moveMany'}
-  {@const books = dialog.books}
-  {@const first = books[0]?.folderId ?? null}
+  {@const items = [...dialog.folders, ...dialog.books]}
+  {@const places = new Set([...dialog.folders.map((f) => f.parentId), ...dialog.books.map((b) => b.folderId)])}
   <MoveDialog
-    title={t('home.moveTo', { what: which(books) })}
+    title={t('home.moveTo', { what: what(dialog.folders, dialog.books) })}
     {folders}
-    current={books.every((b) => b.folderId === first) ? first : undefined}
-    onPick={(to) => moveInto(books.map((b) => b.id), to)}
+    current={places.size === 1 ? [...places][0] : undefined}
+    moving={dialog.folders.map((f) => f.id)}
+    withBooks={dialog.books.length > 0}
+    onPick={(to) => moveInto(items.map((x) => x.id), to)}
     onCancel={() => (dialog = null)}
   />
 {:else if dialog?.kind === 'tagMany'}

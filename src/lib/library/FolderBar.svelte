@@ -7,6 +7,7 @@
   import { coverUrl, isPaged, titleHue, type Book } from './library'
   import { tileBooks, type Layout, type Sort } from './libraryView'
   import { pins } from './pins.svelte'
+  import { isSelected, picking as isPicking } from './selection.svelte'
 
   let {
     folders,
@@ -23,6 +24,7 @@
     onMove,
     onFlatten,
     onDelete,
+    onPick,
   }: {
     folders: Folder[]
     books: Book[]
@@ -43,16 +45,26 @@
     onMove: (f: Folder) => void
     onFlatten: (f: Folder) => void
     onDelete: (f: Folder) => void
+    /** Picked for acting on with others; `range` with Shift. */
+    onPick: (id: string, range: boolean) => void
   } = $props()
 
   const path = $derived(folderPath(folders, current))
   const children = $derived(childFolders(folders, current))
+  const picking = $derived(isPicking())
 
+  /** As on a book (BookCard.svelte): with Ctrl (⌘) or Shift, or while some are picked, a click picks it. */
+  function click(e: MouseEvent, folder: Folder) {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || picking) onPick(folder.id, e.shiftKey)
+    else onGo(folder.id)
+  }
+  const noTextPick = (e: MouseEvent) => e.shiftKey && e.preventDefault()
 </script>
 
 {#snippet menu(folder: Folder)}
   {#if bookMenu.id === `folder:${folder.id}`}
     <Menu>
+      <button role="menuitem" onclick={menuAction(() => onPick(folder.id, false))}><Icon name="check" size={14} /> {t('book.select')}</button>
       <!-- These folders are one level below the path, and the deepest level holds no folders. -->
       {#if path.length + 1 < MAX_DEPTH}
         <button role="menuitem" onclick={menuAction(() => onNew(folder.id))}>
@@ -84,6 +96,13 @@
   </button>
 {/snippet}
 
+{#snippet tick(folder: Folder)}
+  {@const picked = isSelected(folder.id)}
+  <button class="tick" onclick={() => onPick(folder.id, false)} aria-label={t(picked ? 'card.unselect' : 'card.select', { title: folder.name })} aria-pressed={picked}>
+    <Icon name="check" size={tiles && layout === 'grid' ? 14 : 11} />
+  </button>
+{/snippet}
+
 {#if current && part !== 'tiles'}
   <nav aria-label={t('lib.folderPath')}>
     <button data-drop-folder="" onclick={() => onGo(null)}>{t('lib.library')}</button>
@@ -106,8 +125,8 @@
       {@const first = tileBooks(books, folders, folder.id, sort, pins.ids)}
       {@const label = `${folder.name}, ${t('lib.books', { n: count })}`}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="tile" data-folder={folder.id} data-drop-folder={folder.id} data-folder-tile oncontextmenu={(e) => openMenuAtPointer(`folder:${folder.id}`, e)}>
-        <button class="box" class:empty={!first.length} onclick={() => onGo(folder.id)} title={label} aria-label={label}>
+      <div class="tile" class:picked={isSelected(folder.id)} class:picking data-folder={folder.id} data-drop-folder={folder.id} data-folder-tile oncontextmenu={(e) => openMenuAtPointer(`folder:${folder.id}`, e)}>
+        <button class="box" class:empty={!first.length} onclick={(e) => click(e, folder)} onmousedown={noTextPick} title={label} aria-label={label}>
           {#if first.length}
             <span class="minis">
               {#each first as book (book.id)}
@@ -122,12 +141,13 @@
           {/if}
         </button>
         <div class="meta">
-          <button class="name" onclick={() => onGo(folder.id)}>{folder.name}</button>
+          <button class="name" onclick={(e) => click(e, folder)} onmousedown={noTextPick}>{folder.name}</button>
           <div class="row">
             <span class="count">{t('lib.books', { n: count })}</span>
             {@render more(folder)}
           </div>
         </div>
+        {@render tick(folder)}
       </div>
       {@render menu(folder)}
     {/each}
@@ -137,13 +157,14 @@
     {#each children as folder (folder.id)}
       {@const count = booksWithin(books, folders, folder.id).length}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="folder" data-folder={folder.id} data-drop-folder={folder.id} oncontextmenu={(e) => openMenuAtPointer(`folder:${folder.id}`, e)}>
-        <button class="open" onclick={() => onGo(folder.id)} title="{folder.name}, {t('lib.books', { n: count })}">
+      <div class="folder" class:picked={isSelected(folder.id)} class:picking data-folder={folder.id} data-drop-folder={folder.id} oncontextmenu={(e) => openMenuAtPointer(`folder:${folder.id}`, e)}>
+        <button class="open" onclick={(e) => click(e, folder)} onmousedown={noTextPick} title="{folder.name}, {t('lib.books', { n: count })}">
           <Icon name="folder" size={18} />
           <span class="name">{folder.name}</span>
           <span class="count">{count}</span>
         </button>
         {@render more(folder)}
+        {@render tick(folder)}
       </div>
       {@render menu(folder)}
     {/each}
@@ -158,7 +179,7 @@
 
   .folders { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 1.25rem; }
   .folder {
-    display: flex; align-items: center; max-width: 100%; padding-right: 2px; border-radius: 10px;
+    position: relative; display: flex; align-items: center; max-width: 100%; padding-right: 2px; border-radius: 10px;
     background: color-mix(in srgb, var(--fg) 6%, transparent);
   }
   .folder:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); }
@@ -170,6 +191,33 @@
   .more:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
   :global(html.mobile) .more { width: 46px; height: 44px; }
   :global(html.mobile) .more :global(svg) { width: 26px; height: 26px; }
+
+  /* Picking, as for books (BookCard.svelte): a round tick, on a tile's top right corner, and on a chip in place of its icon. */
+  .tick {
+    position: absolute; top: 6px; right: 6px; z-index: 1; display: grid; place-items: center;
+    width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: 50%;
+    border: 2px solid #fff; background: rgb(0 0 0 / 0.35); color: transparent; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+    opacity: 0; scale: 0.8; transition: opacity 140ms ease, scale 160ms ease, background 140ms ease, color 140ms ease;
+  }
+  .folder .tick, .tiles.list .tick { width: 18px; height: 18px; border-width: 1.5px; }
+  .folder .tick { top: calc(50% - 9px); right: auto; left: 0.7rem; }
+  .tiles.list .tick { top: 50%; right: auto; left: calc(0.6rem + 52px - 9px); translate: 0 -50%; }
+  :is(.tile, .folder).picking .tick { opacity: 1; scale: 1; }
+  .folder.picking .open :global(svg) { opacity: 0; }
+  @media (hover: hover) {
+    :is(.tile, .folder):hover .tick { opacity: 1; scale: 1; }
+    .folder:hover .open :global(svg) { opacity: 0; }
+  }
+  .tick:hover { background: rgb(0 0 0 / 0.55); color: rgb(255 255 255 / 0.7); }
+  .picked .tick, .picked .tick:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+  :global(html.mobile) .tiles.grid .tick { width: 28px; height: 28px; }
+  :global(html.mobile) .tiles.list .tick { top: calc(0.6rem + 39px); width: 22px; height: 22px; }
+  .folder.picked { background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: 0 0 0 2px var(--accent); }
+  .tiles.list .tile.picked { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .tile.picked .box { outline: 3px solid var(--accent); outline-offset: 2px; scale: 0.94; }
+  .tiles.list .tile.picked .box { outline-width: 2px; }
+  .tile.picking .box:hover { transform: none; }
+  :is(.tile, .folder):global(.drop-over) .tick { opacity: 0; }
 
   /* Folders as tiles: items of the books' grid or list (BookShelf.svelte), placed and sized by it. */
   .tiles { display: contents; }

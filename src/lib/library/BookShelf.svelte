@@ -9,7 +9,6 @@
   import Icon from '../ui/Icon.svelte'
   import type { Book } from './library'
   import type { Layout } from './libraryView'
-  import { pick } from './selection.svelte'
 
   let {
     books,
@@ -25,6 +24,7 @@
     onShare,
     onMarkRead,
     onAdd,
+    onPick,
     lead,
   }: {
     books: Book[]
@@ -42,6 +42,8 @@
     /** Mark it read or unread. */
     onMarkRead: (b: Book, read: boolean) => void
     onAdd: (e: MouseEvent) => void
+    /** Picked for acting on with others; `range` with Shift. */
+    onPick: (id: string, range: boolean) => void
     /** What comes first on the shelf, in its grid or list: the folders, when they are shown as tiles. */
     lead?: Snippet
   } = $props()
@@ -85,7 +87,7 @@
       <div class="slot" animate:move in:appear out:appear>
         <BookCard
           {book} {layout} {syncOn} {onOpen} {onView} {onRemove} {onSync} {onMove} {onTags} {onShare} {onMarkRead}
-          onPick={(b, range) => pick(b.id, books.map((x) => x.id), range)}
+          onPick={(b, range) => onPick(b.id, range)}
         />
       </div>
     {/each}

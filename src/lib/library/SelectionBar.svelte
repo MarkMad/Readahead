@@ -6,13 +6,13 @@
   import { isLetter } from '../platform/keys'
   import { bookMenu } from '../ui/menuState.svelte'
 
-  // What to do with the books picked in the library, all at once. It rises from the bottom while any are picked.
+  // What to do with the books and folders picked in the library, all at once. It rises from the bottom while any are
+  // picked. What a choice does not go for (a folder cannot be pinned) is left out.
   let {
     count,
     total,
     allPinned,
     allSynced,
-    syncOn,
     onPin,
     onMove,
     onTags,
@@ -22,15 +22,14 @@
     onClear,
   }: {
     count: number
-    /** How many books are shown, for "Select all". */
+    /** How many books and folders are shown, for "Select all". */
     total: number
     allPinned: boolean
     allSynced: boolean
-    syncOn: boolean
-    onPin: () => void
+    onPin?: () => void
     onMove: () => void
-    onTags: () => void
-    onSync: () => void
+    onTags?: () => void
+    onSync?: () => void
     onRemove: () => void
     onAll: () => void
     onClear: () => void
@@ -42,16 +41,14 @@
     if (!count || bookMenu.id || document.querySelector('[aria-modal="true"], [role="listbox"]')) return
     if ((e.target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable="true"]')) return
     const ctrl = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey
-    const run =
-      ctrl && isLetter(e, 'p') ? onPin
-      : ctrl && isLetter(e, 'm') ? onMove
-      : ctrl && isLetter(e, 't') ? onTags
-      : ctrl && isLetter(e, 's') && syncOn ? onSync
-      : e.key === 'Delete' && !e.ctrlKey && !e.metaKey && !e.altKey ? onRemove
-      : null
-    if (!run) return
-    e.preventDefault() // Ctrl+P would print, Ctrl+S save the page
-    run()
+    const letter = ctrl && (['p', 'm', 't', 's'] as const).find((l) => isLetter(e, l))
+    if (letter) {
+      e.preventDefault() // Ctrl+P would print, Ctrl+S save the page
+      ;({ p: onPin, m: onMove, t: onTags, s: onSync })[letter]?.()
+    } else if (e.key === 'Delete' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault()
+      onRemove()
+    }
   }
 
   const rise = (_node: Element) => ({
@@ -67,14 +64,16 @@
   <button class="icon" onclick={onClear} aria-label={t('pick.clear')} title="{t('pick.clear')} (Esc)"><Icon name="close" size={16} /></button>
   <span class="count">{count ? t('pick.count', { n: count }) : t('pick.none')}</span>
   {#if count < total}
-    <button class="text" onclick={onAll} title="{t('pick.all')} (Ctrl+A)">{t('pick.all')}</button>
+    <button class="text" onclick={onAll} title="{t('pick.all')} (Ctrl+Alt+A)">{t('pick.all')}</button>
   {/if}
   <span class="gap"></span>
   <fieldset class="actions" disabled={!count}>
-  <button onclick={onPin} title="{allPinned ? t('book.unpin') : t('book.pinTop')} (Ctrl+P)"><Icon name="pin" size={16} /><span>{allPinned ? t('pick.unpin') : t('pick.pin')}</span></button>
+  {#if onPin}
+    <button onclick={onPin} title="{allPinned ? t('book.unpin') : t('book.pinTop')} (Ctrl+P)"><Icon name="pin" size={16} /><span>{allPinned ? t('pick.unpin') : t('pick.pin')}</span></button>
+  {/if}
   <button onclick={onMove} title="{t('pick.moveTitle')} (Ctrl+M)"><Icon name="folder" size={16} /><span>{t('pick.move')}</span></button>
-  <button onclick={onTags} title="{t('pick.tags')} (Ctrl+T)"><Icon name="tag" size={16} /><span>{t('pick.tags')}</span></button>
-  {#if syncOn}
+  {#if onTags}<button onclick={onTags} title="{t('pick.tags')} (Ctrl+T)"><Icon name="tag" size={16} /><span>{t('pick.tags')}</span></button>{/if}
+  {#if onSync}
     <button onclick={onSync} title="{allSynced ? t('pick.stopSync') : t('pick.sync')} (Ctrl+S)">
       <Icon name={allSynced ? 'cloudOff' : 'cloud'} size={16} /><span>{allSynced ? t('pick.stopSync') : t('pick.sync')}</span>
     </button>
