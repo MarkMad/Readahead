@@ -8,6 +8,7 @@ mod bars;
 mod book_window;
 mod characters;
 mod export;
+mod home_network;
 mod jumplist;
 mod library;
 mod opds;
@@ -148,6 +149,7 @@ pub fn run() {
             opened::take_asks,
             jumplist::set_recent_books,
             articles::article_fetch,
+            home_network::at_home,
             opds::list_catalogs,
             opds::add_catalog,
             opds::remove_catalog,

@@ -927,6 +927,8 @@ const ro: Messages = {
   "rem.every": "Zilnic la",
   "rem.blocked": "Android nu permite ca Readahead să trimită notificări.",
   "rem.openSettings": "Deschide setările notificărilor",
+  "home.networkBlocked": "Android nu permite ca Readahead să ajungă la rețeaua ta de acasă. Permite „Dispozitive din apropiere” în permisiunile aplicației, apoi încearcă din nou.",
+  "home.networkSettings": "Deschide setările aplicației",
   "rem.continue": "Continuă „{title}”",
   "rem.timeToRead": "E timpul să citești",
   // Settings: the language

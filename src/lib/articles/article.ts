@@ -6,6 +6,7 @@ import { t } from '../i18n'
 import { MAX_TAG_NAME, setBookTags } from '../library/folders'
 import { importBytes, listBooks, readMetadata, SUPPORTED_EXTENSIONS, type Book } from '../library/library'
 import { settings } from '../settings/settings.svelte'
+import { reaching } from '../platform/homeNetwork'
 import { keeper } from '../plugins/kept'
 import { briefDay } from '../stats/format'
 import { drawable, drawCover, isBlank, logosOf } from './cover'
@@ -52,7 +53,7 @@ export interface Progress {
 export async function addFromLink(address: string, onPictures: (p: Progress) => void, stopped: () => boolean): Promise<{ book: Book; isNew: boolean } | null> {
   const here = await bookFrom(address)
   if (here) return { book: here, isNew: false }
-  const got = await get(address)
+  const got = await reaching(address, () => get(address))
   if (stopped()) return null
   // Another address of the same page, such as a short link.
   const there = await bookFrom(got.url)

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Catalogs and WebDAV servers on the home network (HomeNetwork.kt): Android 17 asks when one is first opened. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Keeps the app reachable behind Google's sign-in page (SignInService). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- Reading aloud with the screen off, and its player on the lock screen (Player.kt). -->

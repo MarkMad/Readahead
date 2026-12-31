@@ -24,6 +24,11 @@ each with a list.
 - Reading aloud with a downloaded voice no longer holds on to its memory: the voice is put away five minutes after it last
   spoke, which frees a few hundred MB.
 
+### Fixed
+
+- On Android 17, catalogs and WebDAV servers on your home network, such as Calibre or a NAS, can be reached again. Android
+  asks for your permission the first time.
+
 ## 0.21.0 — 2026-12-29
 
 ### New

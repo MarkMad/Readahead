@@ -932,6 +932,8 @@ const en = {
   "rem.every": "Every day at",
   "rem.blocked": "Android is not letting Readahead send notifications.",
   "rem.openSettings": "Open notification settings",
+  "home.networkBlocked": "Android is not letting Readahead reach your home network. Allow “Nearby devices” in the app’s permissions, then try again.",
+  "home.networkSettings": "Open the app’s settings",
   "rem.continue": "Continue {title}",
   "rem.timeToRead": "Time to read",
   // Settings: the language

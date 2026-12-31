@@ -927,6 +927,8 @@ const ru: Messages = {
   "rem.every": "Каждый день в",
   "rem.blocked": "Android не разрешает Readahead отправлять уведомления.",
   "rem.openSettings": "Открыть настройки уведомлений",
+  "home.networkBlocked": "Android не разрешает Readahead доступ к домашней сети. Разрешите «Устройства поблизости» в разрешениях приложения и попробуйте снова.",
+  "home.networkSettings": "Открыть настройки приложения",
   "rem.continue": "Продолжить «{title}»",
   "rem.timeToRead": "Пора читать",
   // Settings: the language

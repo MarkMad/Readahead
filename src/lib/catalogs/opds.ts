@@ -3,6 +3,7 @@ import { t } from '../i18n'
 // into the same layout OPDS 2 has.
 import { invoke } from '@tauri-apps/api/core'
 import { browsing } from './catalogs.svelte'
+import { reaching } from '../platform/homeNetwork'
 import { getFeed, getOpenSearch, getPublication, SYMBOL } from '../../../vendor/foliate-js/opds.js'
 import { plainText, type Book } from '../library/library'
 
@@ -151,7 +152,8 @@ export function parseFeed(body: string, url: string): Feed {
   return toFeed(getFeed(root.ownerDocument), url)
 }
 
-const fetchPage = (url: string) => invoke<{ url: string; body: string }>('opds_fetch', { url, catalog: browsing() })
+const fetchPage = (url: string) =>
+  reaching(url, () => invoke<{ url: string; body: string }>('opds_fetch', { url, catalog: browsing() }))
 
 export async function loadFeed(url: string): Promise<Feed> {
   const page = await fetchPage(url)

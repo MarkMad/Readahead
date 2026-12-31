@@ -11,6 +11,7 @@
   import { readMetadata, type Book } from '../library/library'
   import { setBookFolder } from '../library/folders'
   import { libraryNav } from '../library/libraryNav.svelte'
+  import { HomeBlocked, openHomeSettings } from '../platform/homeNetwork'
 
   // Online catalogs: the list of them, then the pages of the one being browsed.
   let {
@@ -199,6 +200,7 @@
     {#if own && wantsSignIn(failed)}
       <button class="own" onclick={() => ((signingIn = true), (editing = own))}>{t('cat.signIn')}</button>
     {/if}
+    {#if failed instanceof HomeBlocked}<button class="own" onclick={openHomeSettings}>{t('home.networkSettings')}</button>{/if}
     <button class="own" onclick={() => attempt++}>{t('cat.tryAgain')}</button>
   {:else if !feed}
     <p class="note">{t('cat.loading')}</p>

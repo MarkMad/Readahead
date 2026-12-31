@@ -43,6 +43,8 @@ class MainActivity : TauriActivity() {
   private val icon by lazy { AppIcon(applicationContext) }
   private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folders.picked(it) }
   private val folders: Folders by lazy { Folders(contentResolver, { folderPicker.launch(null) }, ::tell) }
+  private val homePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { homeNetwork.answered(it) }
+  private val homeNetwork: HomeNetwork by lazy { HomeNetwork(this, { homePermission.launch(HomeNetwork.PERMISSION) }, ::tell) }
 
   /** The reader wants the volume buttons for turning pages (set by the page, see `Keys`). */
   @Volatile var volumeTurnsPages = false
@@ -70,6 +72,7 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(icon, "ReadaheadIcon")
     webView.addJavascriptInterface(Files(this), "ReadaheadFiles")
     webView.addJavascriptInterface(folders, "ReadaheadFolders")
+    webView.addJavascriptInterface(homeNetwork, "ReadaheadHomeNetwork")
     webView.addJavascriptInterface(Share(this), "ReadaheadShare")
     webView.addJavascriptInterface(Reminders(this), "ReadaheadReminder")
     webView.addJavascriptInterface(Keys(this), "ReadaheadKeys")
