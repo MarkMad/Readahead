@@ -11,8 +11,7 @@ export default {
   /** The app's page in each store that has it. Empty while a store does not: its links are left out. */
   stores: {
     microsoft: 'https://apps.microsoft.com/detail/9P5XVC570V1F',
-    // Once it is out: https://play.google.com/store/apps/details?id=dev.readahead.app
-    googlePlay: '',
+    googlePlay: 'https://play.google.com/store/apps/details?id=dev.readahead.app',
     appStore: '',
   },
   /** The web version of the app. */
