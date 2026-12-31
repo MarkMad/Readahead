@@ -37,7 +37,7 @@
     hasTags?: boolean
     /** Left out where no folder can be made: in the deepest folder, and while searching or filtering. */
     onNewFolder?: () => void
-    /** Start picking books to act on together. */
+    /** Start picking books and folders to act on together. */
     onSelect?: () => void
     /** Books are being picked: the Select button shows it is on, and a press stops it. */
     selecting?: boolean

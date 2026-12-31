@@ -4,8 +4,8 @@
   import { boxBetween, pickedBy, scrollStep, touches, type Box, type BoxMode } from './dragBox'
   import { selection } from './selection.svelte'
 
-  // A computer: pressing on an empty place in the library and dragging draws a box, and the books in it are picked, as
-  // in a file manager. With Ctrl (⌘) what was picked stays, and a book in the box that was picked is let go; with Shift
+  // A computer: pressing on an empty place in the library and dragging draws a box, and the books and folders in it are
+  // picked, as in a file manager. With Ctrl (⌘) what was picked stays, and one in the box that was picked is let go; with Shift
   // they are only added. Esc puts back what was picked before. A click on an empty place lets them all go.
   let { area }: { /** What scrolls, with the books in it. */ area: () => HTMLElement | undefined } = $props()
 
@@ -25,16 +25,16 @@
     let last = { x: 0, y: 0 }
     let before: { ids: string[]; anchor: string | null } = { ids: [], anchor: null }
     let frame = 0
-    /** Where the books are, from the top left of what scrolls: there may be thousands, so not looked up in every frame. */
+    /** Where the books and folders are, from the top left of what scrolls: there may be thousands, so not looked up in every frame. */
     let books: { id: string; at: Box }[] = []
     let measured = 0
     let drawnAt = ''
 
     function measure(el: HTMLElement) {
       const [x, y] = [el.scrollLeft, el.scrollTop]
-      books = [...el.querySelectorAll<HTMLElement>('article[data-book]')].map((card) => {
+      books = [...el.querySelectorAll<HTMLElement>('article[data-book], [data-folder]')].map((card) => {
         const r = card.getBoundingClientRect()
-        return { id: card.dataset.book!, at: { left: r.left + x, top: r.top + y, right: r.right + x, bottom: r.bottom + y } }
+        return { id: (card.dataset.book ?? card.dataset.folder)!, at: { left: r.left + x, top: r.top + y, right: r.right + x, bottom: r.bottom + y } }
       })
       measured = performance.now()
     }

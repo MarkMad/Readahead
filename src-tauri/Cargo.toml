@@ -1,6 +1,6 @@
 [package]
 name = "readahead"
-version = "0.20.0"
+version = "0.21.0"
 description = "Readahead :: Your way to read anything"
 edition = "2021"
 license = "GPL-3.0-or-later"
@@ -28,7 +28,7 @@ tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-opener = "2"
-tokio = { version = "1", features = ["net", "io-util", "time", "rt"] }
+tokio = { version = "1", features = ["net", "io-util", "sync", "time", "rt"] }
 # Plugins come as .zip files (plugins/package.rs).
 zip = { version = "9", default-features = false, features = ["deflate"] }
 

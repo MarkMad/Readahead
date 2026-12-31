@@ -27,6 +27,8 @@ export interface Book {
   tags: string[]
   /** Marked read (true) or unread (false) by the reader; null if never, when how far they got decides. */
   read: boolean | null
+  /** Custom shelf position chosen by the reader; null if never placed. */
+  sortOrder: number | null
   details: BookDetails
 }
 
@@ -42,9 +44,11 @@ export interface BookDetails {
   published: string
   isbn: string
   description: string
+  /** Subjects / genres read from the book file. */
+  genres?: string[]
 }
 
-export const NO_DETAILS: BookDetails = { series: '', seriesIndex: '', publisher: '', language: '', published: '', isbn: '', description: '' }
+export const NO_DETAILS: BookDetails = { series: '', seriesIndex: '', publisher: '', language: '', published: '', isbn: '', description: '', genres: [] }
 
 /** Save the reader's edit of a book's title, author and details (the latest edit wins across devices). */
 export const setBookDetails = (id: string, title: string, author: string, details: BookDetails) =>
@@ -70,6 +74,10 @@ export const removeBook = (id: string, everywhere: boolean) => invoke<void>('rem
 
 /** Mark a book read or unread (null: leave it to how far the reader got). */
 export const setBookRead = (bookId: string, read: boolean | null) => invoke<void>('set_book_read', { bookId, read })
+
+/** Save custom shelf positions for books (syncable). */
+export const setBooksOrder = (entries: { id: string; sortOrder: number }[]) =>
+  invoke<void>('set_books_order', { entries })
 
 /** Keep a book in sync, or keep it on this device only. */
 /** Sync a book, or stop; `deleteStored` then also deletes it from where it syncs, and other devices keep their copy. */
@@ -116,13 +124,24 @@ async function fileFrom(book: Book, bytes: ArrayBuffer): Promise<File | TextBook
 
 const saving = new Set<Promise<void>>()
 
+let onFinished: ((bookId: string) => void) | null = null
+/** Registered by the rules engine so a book crossing into finished triggers automatic rules. */
+export function setOnFinished(fn: ((bookId: string) => void) | null) {
+  onFinished = fn
+}
+
 export function saveProgress(
   id: string,
   p: { location: string; progress: number; page: number | null; totalPages: number | null },
 ): Promise<void> {
   const save = invoke<void>('save_progress', { id, ...p })
   saving.add(save)
-  save.catch(() => {}).finally(() => saving.delete(save))
+  save
+    .then(() => {
+      if (p.progress >= 0.995) onFinished?.(id)
+    })
+    .catch(() => {})
+    .finally(() => saving.delete(save))
   return save
 }
 
@@ -237,6 +256,12 @@ export function resumeMetadata(books: Book[], onRead: () => void) {
   for (const book of books) if (left.has(book.id) && !waiting.has(book.id)) readMetadata(book).then(onRead, console.error)
 }
 
+let onMetadataSaved: ((bookId: string) => void) | null = null
+/** Registered by the rules engine so newly added books are organized once their metadata is read. */
+export function setOnMetadataSaved(fn: ((bookId: string) => void) | null) {
+  onMetadataSaved = fn
+}
+
 export function readMetadata(book: Book): Promise<void> {
   coverTried.add(book.id)
   waiting.add(book.id)
@@ -244,14 +269,18 @@ export function readMetadata(book: Book): Promise<void> {
   return queued(async () => {
     waiting.delete(book.id)
     keepWaiting()
-    const parsed = await parseBook(book)
     try {
-      const title = usableTitle(formatLanguageMap(parsed.metadata?.title)) || book.title
-      const author = formatContributor(parsed.metadata?.author)
-      await invoke('set_book_meta', { id: book.id, title, author })
-      await saveCover(book, parsed)
+      const parsed = await parseBook(book)
+      try {
+        const extracted = extractDetails(parsed, book.title)
+        await invoke('set_book_meta', { id: book.id, title: extracted.title, author: extracted.author, details: extracted.details })
+        await saveCover(book, parsed)
+      } finally {
+        parsed.destroy?.()
+      }
     } finally {
-      parsed.destroy?.()
+      // Run format/folder/tag rules even if metadata parsing failed for a book.
+      onMetadataSaved?.(book.id)
     }
   })
 }
@@ -302,31 +331,37 @@ export const refreshCover = (book: Book) =>
     }
   })
 
+function extractDetails(parsed: ParsedBook, fallbackTitle: string): { title: string; author: string; details: BookDetails } {
+  const m = parsed.metadata ?? {}
+  const list = (x: unknown) => (x == null ? [] : Array.isArray(x) ? x : [x]) as Contributor[]
+  const names = (x: unknown) => list(x).map(formatContributor).filter(Boolean)
+  const series = list(m.belongsTo?.series)[0] as { name?: LanguageMap; position?: string | number } | undefined
+  const identifiers = list(m.identifier).map((x) => String(typeof x === 'string' ? x : ((x as { value?: string }).value ?? '')))
+  const isbn = identifiers.map((x) => x.replace(/^urn:isbn:/i, '')).find((x) => /^[\d-]{10,17}[\dXx]?$/.test(x.trim())) ?? ''
+  const published = String(m.published ?? '').trim()
+  const genres = [...new Set(names(m.subject).map((g) => g.replace(/\s+/g, ' ').trim()).filter(Boolean))].slice(0, 20)
+  return {
+    title: usableTitle(formatLanguageMap(m.title)) || fallbackTitle,
+    author: formatContributor(m.author),
+    details: {
+      series: series ? formatContributor(series as Contributor) : '',
+      seriesIndex: series?.position != null ? String(series.position) : '',
+      publisher: names(m.publisher).join(', '),
+      language: names(m.language)[0] ?? '',
+      // A whole date when it says one; a year alone when it says 1 January, as many files do for a year.
+      published: /^\d{4}-01-01/.test(published) ? published.slice(0, 4) : published.slice(0, 10),
+      isbn: isbn.trim(),
+      description: plainText(formatLanguageMap(m.description)),
+      genres,
+    },
+  }
+}
+
 /** The title, author and details as the book's file gives them: what the edit form starts from, or goes back to. */
 export async function detailsFromFile(book: Book): Promise<{ title: string; author: string; details: BookDetails }> {
   const parsed = await parseBook(book)
   try {
-    const m = parsed.metadata ?? {}
-    const list = (x: unknown) => (x == null ? [] : Array.isArray(x) ? x : [x]) as Contributor[]
-    const names = (x: unknown) => list(x).map(formatContributor).filter(Boolean)
-    const series = list(m.belongsTo?.series)[0] as { name?: LanguageMap; position?: string | number } | undefined
-    const identifiers = list(m.identifier).map((x) => String(typeof x === 'string' ? x : ((x as { value?: string }).value ?? '')))
-    const isbn = identifiers.map((x) => x.replace(/^urn:isbn:/i, '')).find((x) => /^[\d-]{10,17}[\dXx]?$/.test(x.trim())) ?? ''
-    const published = String(m.published ?? '').trim()
-    return {
-      title: usableTitle(formatLanguageMap(m.title)) || book.title,
-      author: formatContributor(m.author),
-      details: {
-        series: series ? formatContributor(series as Contributor) : '',
-        seriesIndex: series?.position != null ? String(series.position) : '',
-        publisher: names(m.publisher).join(', '),
-        language: names(m.language)[0] ?? '',
-        // A whole date when it says one; a year alone when it says 1 January, as many files do for a year.
-        published: /^\d{4}-01-01/.test(published) ? published.slice(0, 4) : published.slice(0, 10),
-        isbn: isbn.trim(),
-        description: plainText(formatLanguageMap(m.description)),
-      },
-    }
+    return extractDetails(parsed, book.title)
   } finally {
     parsed.destroy?.()
   }

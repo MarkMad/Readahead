@@ -17,9 +17,10 @@
 [![sponsor](https://img.shields.io/badge/sponsor-%E2%9D%A4-a4202a?style=flat-square&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/TimurCravtov)
 
 Opens the books you have · keeps your place and notes · syncs through Google Drive, WebDAV or a folder
-<br>**[Try it live in your browser](https://online.readaheadnow.com)** · [Website](https://readaheadnow.com/) · [Plugins](https://plugins.readaheadnow.com/) · [Download](https://github.com/TimurCravtov/Readahead/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9P5XVC570V1F) · [Sponsor](https://github.com/sponsors/TimurCravtov)
+<br>**[Try it live in your browser](https://online.readaheadnow.com)** · [Website](https://readaheadnow.com/) · [Plugins](https://plugins.readaheadnow.com/) · [Download](https://github.com/TimurCravtov/Readahead/releases/latest) · [Google Play](https://play.google.com/store/apps/details?id=dev.readahead.app) · [Microsoft Store](https://apps.microsoft.com/detail/9P5XVC570V1F) · [Sponsor](https://github.com/sponsors/TimurCravtov)
 
-<a href="https://apps.microsoft.com/detail/9P5XVC570V1F"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get it from Microsoft" width="180" /></a>
+<a href="https://play.google.com/store/apps/details?id=dev.readahead.app"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" height="73" align="middle" /></a>
+<a href="https://apps.microsoft.com/detail/9P5XVC570V1F"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get it from Microsoft" width="180" align="middle" /></a>
 
 </div>
 
@@ -84,7 +85,8 @@ Get the [latest release](https://github.com/TimurCravtov/Readahead/releases/late
   warning and press **Open Anyway** in System Settings → Privacy & Security.
 - **Linux:** the `.AppImage` for any distribution, the `.deb` for Debian and Ubuntu, or the `.rpm` for Fedora and openSUSE,
   each for x64 and arm64.
-- **Android:** the `.apk` (64-bit phones). Open it, and allow your browser to install apps if asked.
+- **Android:** [Readahead on Google Play](https://play.google.com/store/apps/details?id=dev.readahead.app), which keeps it up to
+  date by itself, or the `.apk` (64-bit phones). Open the `.apk`, and allow your browser to install apps if asked.
 - **iPhone and iPad:** see below.
 - **Web:** nothing to install, open [online.readaheadnow.com](https://online.readaheadnow.com).
 

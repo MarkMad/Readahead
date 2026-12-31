@@ -1,4 +1,4 @@
-"""Count each field of docs/store/listing.md against its store's limit.
+"""Count each field of docs/store/listing.md, and of the Russian listing.ru.md, against its store's limit.
 
 A field is the text after a `<!-- field: name, max N [each] [, at most M] -->` line, up to the next heading or rule.
 "each" fields are numbered lists, counted item by item. Run: python scripts/store/check-listing.py
@@ -7,8 +7,9 @@ import os
 import re
 import sys
 
-PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'docs', 'store', 'listing.md')
-text = open(PATH, encoding='utf-8').read()
+STORE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'docs', 'store')
+sys.stdout.reconfigure(encoding='utf-8')
+text = '\n---\n'.join(open(os.path.join(STORE, name), encoding='utf-8').read().replace('\r\n', '\n') for name in ('listing.md', 'listing.ru.md'))
 
 bad = 0
 for m in re.finditer(r'<!-- field: ([\w.]+), max (\d+)( each)?(?:, at most (\d+))?(?:, at most (\d+) words in all)? -->\n(.*?)(?=\n#|\n---|\Z)', text, re.S):

@@ -53,6 +53,7 @@
     folderTiles:
       '<path d="M4 7a2 2 0 0 1 2-2h3.5l2 2.5H18a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><rect x="8" y="11" width="3" height="5" rx="0.6"/><rect x="13" y="11" width="3" height="5" rx="0.6"/>',
     flatten: '<path d="M12 3.5v9M8 8.5l4 4 4-4"/><path d="M5 16.5h14M5 20.5h14"/>',
+    merge: '<path d="M7 4v4.5a4 4 0 0 0 4 4h2a4 4 0 0 0 4-4V4M12 12.5V20M8.5 16.5L12 20l3.5-3.5"/>',
     unfold: '<path d="M8 9.5l4-4 4 4M8 14.5l4 4 4-4"/>',
     fold: '<path d="M8 5.5l4 4 4-4M8 18.5l4-4 4 4"/>',
     folderPlus: '<path d="M4 7a2 2 0 0 1 2-2h3.5l2 2.5H18a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M12 10.5v5M9.5 13h5"/>',

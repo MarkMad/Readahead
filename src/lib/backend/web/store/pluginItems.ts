@@ -76,10 +76,17 @@ export function noteSettings(db: Db, plugin: string, manifest: Manifest | null, 
   }
 }
 
-/** Put the settings that came from the reader's other devices in the plugin's own, if it is here. */
+/**
+ * Put the settings that came from the reader's other devices in the plugin's own, if it is here. And what it kept in one
+ * piece, if that waits for it since a backup was taken in (backup/merge.sql) and it has nothing of the kind yet.
+ */
 export function takeSettings(db: Db, plugin: string) {
   const mine = db.one<{ settings: string }>('SELECT settings FROM plugins WHERE id = ?1', plugin)
-  if (mine) db.run('UPDATE plugins SET settings = ?2 WHERE id = ?1', plugin, JSON.stringify({ ...JSON.parse(mine.settings), ...listItems(db, plugin, SETTING) }))
+  if (!mine) return
+  db.run('UPDATE plugins SET settings = ?2 WHERE id = ?1', plugin, JSON.stringify({ ...JSON.parse(mine.settings), ...listItems(db, plugin, SETTING) }))
+  const waiting = `backup.plugin.${plugin}`
+  db.run("UPDATE plugins SET data = m.value FROM meta m WHERE plugins.id = ?1 AND plugins.data = 'null' AND m.key = ?2", plugin, waiting)
+  db.run('DELETE FROM meta WHERE key = ?1', waiting)
 }
 
 /**

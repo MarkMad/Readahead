@@ -70,6 +70,15 @@ export const commands: Record<string, Command> = {
     return download(name, new Blob([(body ?? new Uint8Array()) as BlobPart], { type: 'application/octet-stream' }))
   },
 
+  // A backup: made and taken in by the worker (store/backup.ts).
+  export_backup: async ({ name, settings }) => download(String(name), await call<Blob>('make_backup', { whole: String(name).endsWith('.zip'), settings })),
+  async import_backup({ path }) {
+    const file = fileAt(String(path))
+    if (!file) throw `Could not read ${path}`
+    forget(String(path))
+    return call('take_backup', { file })
+  },
+
   // Opening a link: the browser does it.
   'plugin:opener|open_url': ({ url }) => void window.open(String(url), '_blank', 'noopener,noreferrer'),
 }

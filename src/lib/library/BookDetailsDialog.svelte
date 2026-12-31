@@ -29,7 +29,8 @@
   // field is never typed in under the keyboard with the others crowding it. Nothing is kept until Save.
   let { book, onClose, onSaved }: { book: Book; onClose: () => void; onSaved: () => void } = $props()
 
-  type Field = 'title' | 'author' | keyof BookDetails
+  type TextDetailField = 'series' | 'seriesIndex' | 'publisher' | 'language' | 'published' | 'isbn' | 'description'
+  type Field = 'title' | 'author' | TextDetailField
   type Cover = { kind: 'keep' } | { kind: 'picture'; blob: Blob; url: string } | { kind: 'remove' }
 
   const start = untrack(() => book)
@@ -95,10 +96,11 @@
 
   // A book never edited starts from what its file says, which may say more than the library kept on adding it.
   onMount(async () => {
-    if (Object.values(start.details).some(Boolean)) return
+    const hasDetails = (['series', 'seriesIndex', 'publisher', 'language', 'published', 'isbn', 'description'] as const).some((k) => !!start.details[k])
+    if (hasDetails && (start.details.genres?.length ?? 0) > 0) return
     try {
       const fromFile = await detailsFromFile(start)
-      details = { ...fromFile.details, ...pickFilled(details) }
+      details = { ...fromFile.details, ...pickFilled(details), genres: details.genres?.length ? details.genres : (fromFile.details.genres ?? []) }
       if (!author) author = fromFile.author
       // What the file filled in is where the form starts from, not a change.
       shown = now()
@@ -111,7 +113,8 @@
     if (cover.kind === 'picture') URL.revokeObjectURL(cover.url)
   })
 
-  const pickFilled = (d: BookDetails) => Object.fromEntries(Object.entries(d).filter(([, v]) => v)) as Partial<BookDetails>
+  const pickFilled = (d: BookDetails) =>
+    Object.fromEntries(Object.entries(d).filter(([, v]) => (Array.isArray(v) ? v.length > 0 : !!v))) as Partial<BookDetails>
 
   const valueOf = (f: Field) => (f === 'title' ? title : f === 'author' ? author : details[f])
   function setValue(f: Field, v: string) {
@@ -199,7 +202,16 @@
     busy = true
     problem = ''
     try {
-      const trimmed = Object.fromEntries(Object.entries(details).map(([k, v]) => [k, v.trim()])) as unknown as BookDetails
+      const trimmed: BookDetails = {
+        series: details.series.trim(),
+        seriesIndex: details.seriesIndex.trim(),
+        publisher: details.publisher.trim(),
+        language: details.language.trim(),
+        published: details.published.trim(),
+        isbn: details.isbn.trim(),
+        description: details.description.trim(),
+        genres: details.genres ?? [],
+      }
       await setBookDetails(book.id, title, author, trimmed)
       if (cover.kind === 'picture') await changeCover(book, cover.blob)
       else if (cover.kind === 'remove') await removeCover(book.id)

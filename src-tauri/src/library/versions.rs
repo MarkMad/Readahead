@@ -32,6 +32,12 @@ pub struct BookVersion {
     pub size: u64,
 }
 
+impl BookVersion {
+    pub(crate) fn is_safe(&self) -> bool {
+        is_safe_id(&self.id)
+    }
+}
+
 fn is_safe_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 80
@@ -47,11 +53,11 @@ impl Library {
         self.versions_dir(book_id).join("index.json")
     }
 
-    fn version_file(&self, book_id: &str, version_id: &str, format: &str) -> PathBuf {
+    pub(crate) fn version_file(&self, book_id: &str, version_id: &str, format: &str) -> PathBuf {
         self.versions_dir(book_id).join(format!("{version_id}.{format}"))
     }
 
-    fn load_versions(&self, book_id: &str) -> Result<Vec<BookVersion>, String> {
+    pub(crate) fn load_versions(&self, book_id: &str) -> Result<Vec<BookVersion>, String> {
         let index = self.versions_index(book_id);
         if !index.exists() {
             return Ok(Vec::new());
@@ -60,7 +66,7 @@ impl Library {
         serde_json::from_str(&raw).map_err(err)
     }
 
-    fn store_versions(&self, book_id: &str, versions: &[BookVersion]) -> Result<(), String> {
+    pub(crate) fn store_versions(&self, book_id: &str, versions: &[BookVersion]) -> Result<(), String> {
         let dir = self.versions_dir(book_id);
         if versions.is_empty() {
             let _ = fs::remove_dir_all(&dir);

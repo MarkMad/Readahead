@@ -25,6 +25,7 @@ pub const PERMISSIONS: &[&str] = &[
     "stats:read",
     "fs:folder",
     "microphone",
+    "discord",
 ];
 const NETWORK: &str = "network:";
 

@@ -11,6 +11,23 @@ each with a list.
 
 ### New
 
+- Published in the Play Store.
+- Select folders as you do books, to move, sync, merge or delete them together, or to drag them in a pile. Ctrl+A selects the
+  books here, and Ctrl+Alt+A the folders too.
+- When you delete a folder, choose whether its books stay in the library or are deleted with it. All empty folders can be
+  deleted at once, from any folder's menu.
+- A folder moved to where there is one of the same name can be merged with it, and the window for moving can make a new folder.
+- Moving or deleting folders can be undone: press Undo in the message, or Ctrl+Z.
+
+### Improved
+
+- Reading aloud with a downloaded voice no longer holds on to its memory: the voice is put away five minutes after it last
+  spoke, which frees a few hundred MB.
+
+## 0.21.0 — 2026-12-29
+
+### New
+
 - Import a whole folder: Add → Import a folder finds the books in it and in the folders inside, on Android, on computers and
   in the web version. Pick the file types, and keep the folders, only the outer ones, or none. On a computer you can also
   drop a folder on the library.
@@ -28,6 +45,8 @@ each with a list.
 - Drag one of several selected books and they all come along in a pile: into a folder, onto a book to make a folder of them,
   into the bin, or to mark them read.
 - When a book does not open, a button copies the error message, to send it to us.
+- Back up everything into one file and import it on any device: books, notes, places, statistics and settings in a zip, or all
+  but the books as an SQLite database. In Settings → Library.
 
 ### Improved
 
@@ -47,6 +66,7 @@ each with a list.
   "toHex is not a function" instead.
 - Reading aloud no longer stops in the middle of a sentence where the book's file happens to have a line break.
 - On Android, reading aloud with the screen off goes on to the next chapter, where it used to stop at the end of one.
+- On a phone whose volume buttons turn the pages, they set the volume again while the controls are up.
 - A long footnote at the foot of a page scrolls under your finger. Before, it could not be read to its end on a phone.
 - Footnotes at the foot of a page: a long one is no longer cut off when its line fits on the next page, and in books made
   from Wikipedia they no longer begin with stray numbers or show a piece of the chapter as a note.

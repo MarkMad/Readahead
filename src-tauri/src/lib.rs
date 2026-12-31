@@ -2,6 +2,7 @@
 mod app_icon;
 mod articles;
 mod awake;
+mod backup;
 mod bars;
 #[cfg(desktop)]
 mod book_window;
@@ -99,6 +100,7 @@ pub fn run() {
     let builder = builder.on_window_event(|window, event| {
         if let tauri::WindowEvent::Destroyed = event {
             book_window::closed(window);
+            plugins::window_closed(window);
         }
     });
     // Before setup: macOS can hand over the book the app was started with (RunEvent::Opened) before that runs.
@@ -121,6 +123,8 @@ pub fn run() {
             app.manage(library::Library::open(root)?);
             #[cfg(desktop)]
             app.manage(voices::Voices::default());
+            #[cfg(desktop)]
+            app.manage(plugins::Discord::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -131,6 +135,8 @@ pub fn run() {
             export::export_text,
             export::export_sound,
             export::export_book,
+            backup::export_backup,
+            backup::import_backup,
             export::export_pdf,
             #[cfg(desktop)]
             book_window::open_book_window,
@@ -197,6 +203,10 @@ pub fn run() {
             organize::set_book_folder,
             organize::set_book_tags,
             organize::set_book_read,
+            organize::set_books_order,
+            organize::set_folders_order,
+            organize::get_rules,
+            organize::save_rules,
             plugins::plugins_list,
             plugins::plugin_inspect,
             plugins::plugin_install,
@@ -222,6 +232,8 @@ pub fn run() {
             plugins::plugin_folder_write,
             plugins::plugin_folder_read,
             plugins::plugin_folder_list,
+            #[cfg(desktop)]
+            plugins::plugin_discord,
             sync::sync_status,
             sync::sync_use_folder,
             sync::sync_connect_gdrive,

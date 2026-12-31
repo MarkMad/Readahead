@@ -4,7 +4,10 @@
 // and the demo library from books.py. Each scene sets up a screen and is saved as a PNG in .cache/raw/<device>/,
 // at the exact size the stores want; compose.py adds the captions.
 //
-//   node scripts/store/capture.mjs [scene ...]        all scenes, or the named ones (e.g. phone-library)
+//   node scripts/store/capture.mjs [--lang=ru] [scene ...]        all scenes, or the named ones (e.g. phone-library)
+//
+// In Russian the app is in Russian, with the books of books-ru.py, and the pictures go to .cache/raw/ru/<device>/. The two
+// languages can be taken at the same time.
 //
 // Set BROWSER to the browser's path if it is not found.
 import { createServer } from 'node:http'
@@ -14,12 +17,25 @@ import { fileURLToPath } from 'node:url'
 import { launch, wait } from './browser.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const BOOKS = join(HERE, '.cache', 'books')
-const RAW = join(HERE, '.cache', 'raw')
+const LANG = process.argv.find((a) => a.startsWith('--lang='))?.slice(7) ?? 'en'
+const RU = LANG === 'ru'
+const BOOKS = join(HERE, '.cache', RU ? 'books-ru' : 'books')
+const RAW = join(HERE, '.cache', 'raw', RU ? 'ru' : '')
 const APP = 'http://127.0.0.1:1420/'
-const FILES_PORT = 8455
-const DEBUG_PORT = 9351
+/** Set SLOT to 1, 2 … to take several sets of scenes at the same time. */
+const SLOT = Number(process.env.SLOT ?? 0)
+const FILES_PORT = (RU ? 8465 : 8455) + SLOT * 20
+const DEBUG_PORT = (RU ? 9361 : 9351) + SLOT * 20
 const VERSION = JSON.parse(readFileSync(join(HERE, '..', '..', 'package.json'), 'utf8')).version
+
+/** What a button is called in the app's language. */
+const words = readFileSync(join(HERE, '..', '..', 'src', 'lib', 'i18n', `${LANG}.ts`), 'utf8')
+const word = (key) => {
+  const found = words.match(new RegExp(`"${key.replaceAll('.', '\\.')}": "([^"]*)"`))
+  if (!found) throw new Error(`No words for ${key}`)
+  return found[1]
+}
+const button = (key) => `button[aria-label="${word(key)}"]`
 
 // ------------------------------------------------------------------------------------------- the demo data
 
@@ -29,7 +45,7 @@ const now = Date.now()
 function demoLibrary() {
   const list = JSON.parse(readFileSync(join(BOOKS, 'books.json'), 'utf8'))
   // Most recently read first, with how far each one is; the last few not started.
-  const progress = [0.34, 0.62, 0.18, 0.47, 0.88, 0.09, 0.25, 1, 0, 0, 0, 0]
+  const progress = [RU ? 0.67 : 0.34, 0.62, 0.18, 0.47, 0.88, 0.09, 0.25, 1, 0, 0, 0, 0]
   return list.map((b, i) => ({
     id: `demo-${i}`,
     title: b.title,
@@ -95,7 +111,8 @@ const DEVICES = {
   'phone-tall': { width: 412, height: 916, deviceScaleFactor: 2.5, mobile: true },
   // Upright: on Android the reader has one column of text, which a tablet held sideways stretches too wide.
   tablet: { width: 720, height: 1280, deviceScaleFactor: 1.5, mobile: true },
-  desktop: { width: 1280, height: 720, deviceScaleFactor: 1.5, mobile: false },
+  // A small window, so that its words can be read in the store.
+  desktop: { width: 1120, height: 630, deviceScaleFactor: 1920 / 1120, mobile: false },
 }
 
 async function setDevice(tab, name) {
@@ -122,10 +139,11 @@ async function start(tab, device, { settings = {}, extra = {} } = {}) {
   await tab.send('Storage.clearDataForOrigin', { origin: APP.slice(0, -1), storageTypes: 'local_storage' })
   settings = { ...DEVICES[device].settings, ...settings }
   const books = demoLibrary()
-  const demo = { version: VERSION, books, sessions: demoSessions(books), characters: extra.characters ?? {} }
+  const demo = { version: VERSION, books, sessions: demoSessions(books), characters: extra.characters ?? {}, places: extra.places }
   const setup = `
     if (location.href.startsWith(${JSON.stringify(APP)}) && !localStorage.getItem('demo.started')) {
       localStorage.setItem('demo.started', '1')
+      localStorage.setItem('readahead.language', ${JSON.stringify(LANG)})
       localStorage.setItem('readahead:whatsNew:seen', ${JSON.stringify(VERSION)})
       localStorage.setItem('readahead:update:lastCheck', String(Date.now()))
       localStorage.setItem('readahead.settings', ${JSON.stringify(JSON.stringify(settings))})
@@ -220,7 +238,7 @@ async function openBook(tab, title) {
 /** Out of the book (to its page) and into it again: the reader then draws what was stored meanwhile. */
 async function reopen(tab, title) {
   await wait(500)
-  await tab.click('button[aria-label="Library"]')
+  await tab.click(button('reader.library'))
   await tab.until(() => !document.querySelector('foliate-view') && document.querySelector('section.book button.read'), 'the book page')
   await wait(400)
   await tab.click('section.book button.read')
@@ -258,18 +276,18 @@ async function tapMiddle(tab, device) {
  */
 async function seed(tab, bookId, { highlights = [], characters = [] }) {
   await tab.run(
-    async (bookId, highlights, characters) => {
+    async (bookId, highlights, characters, here) => {
       const call = window.__TAURI_INTERNALS__.invoke
       const at = Date.now() - 86_400_000
       for (const [i, h] of highlights.entries()) {
         const p = window.__shots.place(h.phrase)
         await call('save_highlight', {
           bookId, cfi: p.cfi, section: p.section, color: h.color ?? 'yellow', style: h.style ?? 'highlight',
-          text: p.text, progress: h.progress ?? 0.05, createdAt: at + i * 60_000, note: h.note ?? null,
+          text: p.text, progress: here, createdAt: at + i * 60_000, note: h.note ?? null,
         })
       }
       for (const [i, c] of characters.entries()) {
-        const quotes = (c.quotes ?? []).map((q) => ({ ...window.__shots.place(q), progress: 0.04 }))
+        const quotes = (c.quotes ?? []).map((q) => ({ ...window.__shots.place(q), progress: here }))
         const first = c.at ? window.__shots.place(c.at) : null
         await call('save_character', {
           bookId,
@@ -281,14 +299,12 @@ async function seed(tab, bookId, { highlights = [], characters = [] }) {
         })
       }
     },
-    bookId, highlights, characters,
+    bookId, highlights, characters, STORY.at,
   )
 }
 
 // ----------------------------------------------------------------------------------------------- the demo
 
-const PRIDE = 'Pride and Prejudice'
-const PRIDE_ID = 'demo-0'
 
 /** Pride and Prejudice, chapter 3: highlights and notes. */
 const PRIDE_NOTES = [
@@ -312,16 +328,48 @@ const PRIDE_PEOPLE = [
   { name: 'Mr. Bennet', aliases: [], about: 'Their father: dry, ironic, happiest in his library.' },
 ]
 
+/** Anna Karenina, part 1, chapter 22: the ball. */
+const RUSSIAN = {
+  title: 'Анна Каренина', section: 'chapter-22', top: 'Кити видела каждый день Анну', at: 0.671,
+  notes: [
+    { phrase: 'Анна умышленно не ответила на поклон Вронского', color: 'pink', note: 'Бал. Заметила и сделала вид, что нет.' },
+    { phrase: 'Она стояла, как и всегда, чрезвычайно прямо держась', color: 'yellow' },
+    { phrase: 'это была только рамка, и была видна только она', color: 'blue', style: 'underline' },
+    { phrase: 'Кити видела каждый день Анну, была влюблена в нее', color: 'green', note: 'Кити ещё восхищается ею' },
+  ],
+  people: [
+    { name: 'Анна Каренина', aliases: ['Анна Аркадьевна', 'Каренина'], at: 'Каренина тут, кажется',
+      about: 'Сестра Стивы, жена петербургского сановника. Приехала в Москву мирить брата с Долли.',
+      quotes: ['Я не танцую, когда можно не танцевать'] },
+    { name: 'Кити Щербацкая', aliases: ['Кити', 'Княжна'], at: 'Кити с матерью входила',
+      about: 'Младшая сестра Долли. Ждёт предложения от Вронского, отказала Левину.' },
+    { name: 'Алексей Вронский', aliases: ['Вронский'], at: 'В это время подходил Вронский', about: 'Молодой граф, блестящий офицер.' },
+    { name: 'Константин Левин', aliases: ['Левин', 'Костя'], about: 'Помещик, старый друг Стивы. Любит Кити.' },
+    { name: 'Стива Облонский', aliases: ['Степан Аркадьич'], about: 'Брат Анны: добродушный, легкомысленный, всеми любимый.' },
+    { name: 'Долли', aliases: ['Дарья Александровна'], about: 'Жена Стивы, старшая сестра Кити.' },
+  ],
+  selected: 'туалет никогда не мог быть виден на ней', selectedWide: 'На точеной крепкой шее была нитка жемчугу', person: 'Анна Каренина',
+}
+
+/** The book that is read, the chapter on screen, how far into the book that is, and what is picked out in it. */
+const ENGLISH = {
+  title: 'Pride and Prejudice', section: 'chapter-3', top: 'Mr. Bingley was good looking', at: 0.026,
+  notes: PRIDE_NOTES, people: PRIDE_PEOPLE, selected: 'by his fine, tall person, handsome features, noble mien', person: 'Mr. Darcy',
+}
+
+const STORY = RU ? RUSSIAN : ENGLISH
+const STORY_ID = 'demo-0'
+
 const READING = { margins: 5, marginsChosen: true, font: 'literata', fontSize: 18 }
 
-/** Pride and Prejudice open at chapter 3, with its notes and characters stored and drawn. */
-async function pride(tab, device, settings) {
+/** The book open at its chapter, with its notes and characters stored and drawn. */
+async function story(tab, device, settings) {
   await start(tab, device, { settings: { ...READING, ...settings } })
-  await openBook(tab, PRIDE)
-  await goTo(tab, 'chapter-3')
-  await seed(tab, PRIDE_ID, { highlights: PRIDE_NOTES, characters: PRIDE_PEOPLE })
-  await reopen(tab, PRIDE)
-  await goTo(tab, 'chapter-3', 'Mr. Bingley was good looking')
+  await openBook(tab, STORY.title)
+  await goTo(tab, STORY.section)
+  await seed(tab, STORY_ID, { highlights: STORY.notes, characters: STORY.people })
+  await reopen(tab, STORY.title)
+  await goTo(tab, STORY.section, STORY.top)
 }
 
 // ----------------------------------------------------------------------------------------------- scenes
@@ -338,105 +386,122 @@ async function showBars(tab, device) {
 }
 
 async function library(tab, device, theme, name = 'library') {
-  await start(tab, device, { settings: { theme } })
+  // Not synced: the sign for it would be over the titles on the covers.
+  await start(tab, device, { settings: { theme }, extra: { places: [] } })
   await tab.shoot(shot(device, name))
 }
 
-/** Reading with highlights; the menu over a selection; the menu over a known name; the characters; the notes. */
+/** Reading with highlights; the menu over a selection; the characters; the notes. */
 async function reading(tab, device, theme) {
   const mouse = !DEVICES[device].mobile
-  await pride(tab, device, { theme })
+  // A computer's two pages end sooner than a phone's one does.
+  const selected = (mouse && STORY.selectedWide) || STORY.selected
+  await story(tab, device, { theme })
   await tab.shoot(shot(device, 'reading'))
-  await tab.run((m) => window.__shots.select('by his fine, tall person, handsome features, noble mien', m), mouse)
+  await tab.run((p, m) => window.__shots.select(p, m), selected, mouse)
   await wait(700)
   await tab.shoot(shot(device, 'selection'))
-  await tab.run((m) => window.__shots.select('Darcy', m), mouse)
-  await wait(700)
-  await tab.shoot(shot(device, 'who'))
-  await tab.run(() => window.__shots.find('Darcy').doc.getSelection().removeAllRanges())
+  await tab.run((p) => window.__shots.find(p).doc.getSelection().removeAllRanges(), selected)
   await wait(500)
   if (DEVICES[device].mobile) await tapMiddle(tab, device)
-  await tab.click('button[aria-label="Characters"]')
+  await tab.click(button('reader.characters'))
   await wait(700)
-  await tab.click('button', 'Mr. Darcy').catch(() => {})
+  // The first of them is open already.
+  await tab.run((name) => [...document.querySelectorAll('.characters button.head')].find((b) => b.textContent.includes(name) && b.ariaExpanded !== 'true')?.click(), STORY.person)
+  // "Edit" there is not translated yet (CharacterList.svelte).
+  if (RU) await tab.run(() => document.head.insertAdjacentHTML('beforeend', '<style>.characters .actions { display: none !important; }</style>'))
   await wait(600)
   await tab.shoot(shot(device, 'characters'))
-  await tab.click('button[aria-label="Notes"]')
+  await tab.click(button('reader.notes'))
   await wait(700)
   await tab.shoot(shot(device, 'notes'))
 }
 
 async function themes(tab, device, theme) {
-  await pride(tab, device, { theme })
+  await story(tab, device, { theme })
   await showBars(tab, device)
-  await tab.click('button[aria-label="Settings"]')
+  await tab.click(button('reader.settings'))
   await wait(900)
   await tab.shoot(shot(device, 'themes'))
 }
 
-/** The same page in several themes, for the README's picture of them. */
+/** The same page in several themes, for the pictures of them. */
 async function palette(tab, device) {
   for (const theme of ['light', 'sepia', 'mint', 'nord', 'dark']) {
-    await pride(tab, device, { theme })
+    await story(tab, device, { theme })
     await tab.shoot(shot(device, `theme-${theme}`))
   }
 }
 
-/** A Tenniel drawing from Alice over the whole screen. */
-async function picture(tab, device) {
-  await start(tab, device, { settings: { ...READING, theme: 'light' } })
-  await openBook(tab, 'Alice')
-  await goTo(tab, 'chapter-1')
-  await tab.run(() => {
-    const img = window.__shots.view().renderer.getContents().map(({ doc }) => doc.querySelector('img:not([src*="cover"])')).find(Boolean)
-    img.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
-  })
-  await wait(900)
-  await tab.shoot(shot(device, 'picture'))
+/** Read aloud from the page on screen, the sentence being said marked. */
+async function aloud(tab, device, theme) {
+  await story(tab, device, { theme })
+  // In English the chapter starts with "Mrs.", which the marking takes for the end of a sentence.
+  if (RU) await goTo(tab, STORY.section)
+  await showBars(tab, device)
+  await tab.click(button('reader.readAloud'))
+  await wait(700)
+  // Its buttons are where the bar at the bottom was.
+  if (DEVICES[device].mobile) await tapMiddle(tab, device)
+  else await tab.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: DEVICES[device].width / 2, y: DEVICES[device].height / 2 })
+  await wait(3200)
+  await tab.shoot(shot(device, 'aloud'))
+}
+
+async function stats(tab, device, theme) {
+  await start(tab, device, { settings: { theme } })
+  await tab.click(button('stats.title'))
+  await wait(1800)
+  await tab.shoot(shot(device, 'stats'))
 }
 
 async function sync(tab, device, theme) {
   await start(tab, device, { settings: { theme } })
-  await tab.click('button[aria-label="Settings"]')
+  await tab.click(button('home.settings'))
   await wait(700)
-  await tab.click('[role="tab"], button', 'Sync').catch(() => {})
+  await tab.click('[role="tab"], button', word('set.tabSync')).catch(() => {})
   await wait(700)
   await tab.shoot(shot(device, 'sync'))
 }
 
 const SCENES = {
   'phone-library': (tab) => library(tab, 'phone', 'dark'),
-  'phone-reading': (tab) => reading(tab, 'phone', 'sepia'),
-  'phone-themes': (tab) => themes(tab, 'phone', 'nord'),
-  'phone-tall-themes': (tab) => themes(tab, 'phone-tall', 'nord'),
-  'phone-picture': (tab) => picture(tab, 'phone'),
+  'phone-reading': (tab) => reading(tab, 'phone', 'dark'),
+  'phone-themes': (tab) => themes(tab, 'phone', 'dark'),
+  'phone-palette': (tab) => palette(tab, 'phone'),
+  'phone-aloud': (tab) => aloud(tab, 'phone', 'dark'),
+  'phone-stats': (tab) => stats(tab, 'phone', 'dark'),
   'phone-sync': (tab) => sync(tab, 'phone', 'dark'),
-  'tablet-library': (tab) => library(tab, 'tablet', 'light'),
-  'tablet-reading': (tab) => reading(tab, 'tablet', 'sepia'),
+  // For the README.
+  'phone-tall-themes': (tab) => themes(tab, 'phone-tall', 'dark'),
+  'tablet-library': (tab) => library(tab, 'tablet', 'dark'),
+  'tablet-reading': (tab) => reading(tab, 'tablet', 'dark'),
   'tablet-themes': (tab) => themes(tab, 'tablet', 'dark'),
-  'desktop-library': (tab) => library(tab, 'desktop', 'light'),
+  'tablet-palette': (tab) => palette(tab, 'tablet'),
+  'tablet-stats': (tab) => stats(tab, 'tablet', 'dark'),
+  'desktop-library': (tab) => library(tab, 'desktop', 'dark'),
   // For the online reader's share image.
   'desktop-library-dark': (tab) => library(tab, 'desktop', 'dark', 'library-dark'),
-  'desktop-reading': (tab) => reading(tab, 'desktop', 'sepia'),
-  'desktop-themes': (tab) => themes(tab, 'desktop', 'nord'),
+  'desktop-reading': (tab) => reading(tab, 'desktop', 'dark'),
   'desktop-palette': (tab) => palette(tab, 'desktop'),
-  'desktop-picture': (tab) => picture(tab, 'desktop'),
-  'desktop-sync': (tab) => sync(tab, 'desktop', 'light'),
+  'desktop-aloud': (tab) => aloud(tab, 'desktop', 'dark'),
+  'desktop-stats': (tab) => stats(tab, 'desktop', 'dark'),
+  'desktop-sync': (tab) => sync(tab, 'desktop', 'dark'),
 }
 
 // ------------------------------------------------------------------------------------------------- main
 
-const wanted = process.argv.slice(2)
+const wanted = process.argv.slice(2).filter((a) => !a.startsWith('--'))
 const names = wanted.length ? wanted : Object.keys(SCENES)
 const unknown = names.filter((n) => !SCENES[n])
 if (unknown.length) throw new Error(`No scene called ${unknown.join(', ')}. Scenes: ${Object.keys(SCENES).join(', ')}`)
-if (!existsSync(join(BOOKS, 'books.json'))) throw new Error('No demo books: run python scripts/store/books.py first.')
+if (!existsSync(join(BOOKS, 'books.json'))) throw new Error(`No demo books: run python scripts/store/${RU ? 'books-ru' : 'books'}.py first.`)
 await fetch(APP).catch(() => {
   throw new Error(`The app is not being served at ${APP}: run npm run dev first.`)
 })
 
 const files = await serveBooks()
-const { tab, close } = await launch(join(HERE, '.cache', 'browser'), DEBUG_PORT)
+const { tab, close } = await launch(join(HERE, '.cache', `browser${RU ? '-ru' : ''}${SLOT || ''}`), DEBUG_PORT)
 try {
   for (const name of names) {
     console.log(name)
@@ -447,7 +512,7 @@ try {
         break
       } catch (e) {
         // What the screen showed when it went wrong.
-        await tab.shoot(join(RAW, 'failed.png')).catch(() => {})
+        await tab.shoot(join(RAW, `failed${SLOT || ''}.png`)).catch(() => {})
         if (attempt === 3) throw e
         console.log(`  again (${e.message})`)
       }

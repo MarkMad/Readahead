@@ -12,6 +12,7 @@ import { openIn } from '../tabs/tabList'
 import { activate, closeTab, openPageTab, tabbed, tabs } from '../tabs/tabs.svelte'
 import { answer, bookFor, EVENTS, here, pressed, type AddedKind, type Host, type Where } from './calls'
 import { addDecoration, decorationCss, refreshDecoration, removeDecoration } from './decorations'
+import { leaveDiscord } from './discord'
 import { hasIcon, type IconName } from '../ui/Icon.svelte'
 import { listElsewhere, listPlugins, framePages, codeOf, foldersHere, fromStore, itemsStamp, missing, pluginsHere, pluginStamp, savePluginSettings, setBusy, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
 import { STORE } from './github'
@@ -364,6 +365,7 @@ function stop(id: string) {
   runs.delete(id)
   forget(id)
   dropRecording(id)
+  void leaveDiscord(id).catch(console.error)
   delete plugins.status[id]
   void run.realm.stop()
 }
@@ -374,6 +376,8 @@ function start(p: Plugin, key: string) {
   p.stuck = false
   plugins.status[id] = 'starting'
   plugins.errors[id] = []
+  // The page may have been loaded again, and what the plugin said before is still there.
+  if (p.granted.includes('discord')) void leaveDiscord(id, true).catch(console.error)
   if (!resting.delete(id)) showKept(p)
   const mine = () => runs.get(id)?.realm === realm
   const realm: Realm = openRealm({

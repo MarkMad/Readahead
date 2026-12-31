@@ -10,7 +10,7 @@ use tauri_plugin_dialog::{DialogExt, FilePath};
 use tauri_plugin_fs::{FsExt, OpenOptions};
 
 /// Ask where to save `name`, with the one kind of file offered. None: the reader cancelled.
-async fn ask_where(app: &AppHandle, window: &WebviewWindow, name: &str, kind: (&str, &str)) -> Result<Option<FilePath>, String> {
+pub(crate) async fn ask_where(app: &AppHandle, window: &WebviewWindow, name: &str, kind: (&str, &str)) -> Result<Option<FilePath>, String> {
     let dialog = app.dialog().file().set_file_name(name).add_filter(kind.0, &[kind.1]);
     #[cfg(desktop)]
     let dialog = dialog.set_parent(window);
@@ -20,7 +20,7 @@ async fn ask_where(app: &AppHandle, window: &WebviewWindow, name: &str, kind: (&
 }
 
 /// What to tell the reader about where the file went: its path on a computer; a phone's document link says nothing.
-fn shown(path: &FilePath) -> String {
+pub(crate) fn shown(path: &FilePath) -> String {
     match path {
         FilePath::Path(p) => p.to_string_lossy().into_owned(),
         FilePath::Url(_) => String::new(),

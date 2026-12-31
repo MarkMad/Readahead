@@ -1,8 +1,8 @@
 //! Database <-> SyncState marshalling.
 
 use super::state::{
-    BookState, BookmarkState, CatalogState, CharacterState, FolderState, HighlightState, ProgressState, SyncState,
-    TagState, Tombstone,
+    BookState, BookmarkState, CatalogState, CharacterState, FolderState, HighlightState, ProgressState, RulesState,
+    SyncState, TagState, Tombstone,
 };
 use crate::library::err;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -154,7 +154,7 @@ pub(super) fn read_local(db: &Connection) -> Result<SyncState, String> {
         .prepare(
             "SELECT id, title, author, format, location, progress, page, total_pages, last_read_at,
                     COALESCE(sync_since, added_at), folder_id, folder_at, read, read_at, details, meta_at,
-                    file_stored_at, cover, cover_at
+                    file_stored_at, cover, cover_at, sort_order, sort_at
              FROM books WHERE sync_enabled = 1",
         )
         .map_err(err)?;
@@ -191,6 +191,8 @@ pub(super) fn read_local(db: &Connection) -> Result<SyncState, String> {
                     } else {
                         None
                     },
+                    sort_order: r.get(19)?,
+                    sort_at: r.get(20)?,
                     ..Default::default()
                 },
             ))
@@ -231,7 +233,7 @@ pub(super) fn read_local(db: &Connection) -> Result<SyncState, String> {
         books.entry(id).or_default().left_at = at;
     }
     let mut q = db
-        .prepare("SELECT id, name, parent_id, deleted, updated_at FROM folders")
+        .prepare("SELECT id, name, parent_id, deleted, updated_at, sort_order, sort_at FROM folders")
         .map_err(err)?;
     let folders = q
         .query_map([], |r| {
@@ -242,6 +244,8 @@ pub(super) fn read_local(db: &Connection) -> Result<SyncState, String> {
                     parent_id: r.get(2)?,
                     deleted: r.get::<_, i64>(3)? != 0,
                     updated_at: r.get(4)?,
+                    sort_order: r.get(5)?,
+                    sort_at: r.get(6)?,
                 },
             ))
         })
@@ -265,7 +269,18 @@ pub(super) fn read_local(db: &Connection) -> Result<SyncState, String> {
         .map_err(err)?
         .collect::<Result<_, _>>()
         .map_err(err)?;
-    Ok(SyncState { version: 1, books, folders, catalogs })
+    let rules_json = db
+        .query_row("SELECT value FROM meta WHERE key = 'rules.json'", [], |r| r.get::<_, String>(0))
+        .optional()
+        .map_err(err)?;
+    let rules_at = db
+        .query_row("SELECT value FROM meta WHERE key = 'rules.at'", [], |r| r.get::<_, String>(0))
+        .optional()
+        .map_err(err)?
+        .and_then(|v| v.parse::<i64>().ok())
+        .unwrap_or(0);
+    let rules = rules_json.filter(|_| rules_at > 0).map(|rules| RulesState { rules, updated_at: rules_at });
+    Ok(SyncState { version: 1, books, folders, catalogs, rules })
 }
 
 /// Write the merged state into the database. Books this device doesn't have are skipped.
@@ -275,11 +290,16 @@ pub(super) fn apply(db: &mut Connection, local: &SyncState, merged: &SyncState) 
     let mut changed = 0;
     for (id, f) in &merged.folders {
         tx.execute(
-            "INSERT INTO folders (id, name, parent_id, deleted, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)
-             ON CONFLICT(id) DO UPDATE SET name = excluded.name, parent_id = excluded.parent_id,
-                 deleted = excluded.deleted, updated_at = excluded.updated_at
-             WHERE excluded.updated_at >= folders.updated_at",
-            params![id, f.name, f.parent_id, f.deleted, f.updated_at],
+            "INSERT INTO folders (id, name, parent_id, deleted, updated_at, sort_order, sort_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT(id) DO UPDATE SET
+                 name = CASE WHEN excluded.updated_at >= folders.updated_at THEN excluded.name ELSE folders.name END,
+                 parent_id = CASE WHEN excluded.updated_at >= folders.updated_at THEN excluded.parent_id ELSE folders.parent_id END,
+                 deleted = CASE WHEN excluded.updated_at >= folders.updated_at THEN excluded.deleted ELSE folders.deleted END,
+                 updated_at = MAX(excluded.updated_at, folders.updated_at),
+                 sort_order = CASE WHEN excluded.sort_at >= folders.sort_at THEN excluded.sort_order ELSE folders.sort_order END,
+                 sort_at = MAX(excluded.sort_at, folders.sort_at)",
+            params![id, f.name, f.parent_id, f.deleted, f.updated_at, f.sort_order, f.sort_at],
         )
         .map_err(err)?;
     }
@@ -298,6 +318,26 @@ pub(super) fn apply(db: &mut Connection, local: &SyncState, merged: &SyncState) 
     }
     for id in local.folders.keys().filter(|id| !merged.folders.contains_key(*id)) {
         tx.execute("DELETE FROM folders WHERE id = ?1 AND deleted = 1", [id]).map_err(err)?;
+    }
+    if let Some(r) = &merged.rules {
+        let local_at = tx
+            .query_row("SELECT value FROM meta WHERE key = 'rules.at'", [], |row| row.get::<_, String>(0))
+            .optional()
+            .map_err(err)?
+            .and_then(|v| v.parse::<i64>().ok())
+            .unwrap_or(0);
+        if r.updated_at >= local_at && r.updated_at > 0 {
+            tx.execute(
+                "INSERT INTO meta (key, value) VALUES ('rules.json', ?1) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                [&r.rules],
+            )
+            .map_err(err)?;
+            tx.execute(
+                "INSERT INTO meta (key, value) VALUES ('rules.at', ?1) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                [r.updated_at.to_string()],
+            )
+            .map_err(err)?;
+        }
     }
     for (id, book) in &merged.books {
         // One that left sync has nothing in the document: what is here must not be replaced by that.
@@ -322,6 +362,11 @@ pub(super) fn apply(db: &mut Connection, local: &SyncState, merged: &SyncState) 
         tx.execute(
             "UPDATE books SET read = ?2, read_at = ?3 WHERE id = ?1 AND read_at < ?3",
             params![id, book.read, book.read_at],
+        )
+        .map_err(err)?;
+        tx.execute(
+            "UPDATE books SET sort_order = ?2, sort_at = ?3 WHERE id = ?1 AND sort_at <= ?3",
+            params![id, book.sort_order, book.sort_at],
         )
         .map_err(err)?;
         tx.execute(

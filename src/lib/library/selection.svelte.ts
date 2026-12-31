@@ -1,9 +1,9 @@
-// Books picked in the library to act on together (Ctrl or Shift + click, a box dragged around them, the tick on a cover,
-// or the Select button).
+// Books and folders picked in the library to act on together (Ctrl or Shift + click, a box dragged around them, the tick
+// on a cover, or the Select button). Their ids are in one list: no folder has a book's.
 // `active`: picking was started with the Select button, so a tap picks a book even before any is picked.
 export const selection = $state({ ids: [] as string[], anchor: null as string | null, active: false })
 
-/** Books are being picked: a tap on one picks it rather than opening it. */
+/** Books or folders are being picked: a tap on one picks it rather than opening it. */
 export const picking = () => selection.active || selection.ids.length > 0
 
 export function startSelecting() {

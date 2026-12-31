@@ -6,6 +6,7 @@ import type { Manifest, Setting } from '../../../plugins/plugins'
 const PERMISSIONS = [
   'reader:content', 'reader:selection', 'library:read', 'library:files', 'library:add', 'highlights:read', 'highlights:write',
   'bookmarks:read', 'bookmarks:write', 'characters:read', 'characters:write', 'stats:read', 'fs:folder', 'microphone',
+  'discord',
 ]
 const NETWORK = 'network:'
 

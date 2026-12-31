@@ -10,6 +10,7 @@ import test from 'node:test'
 registerHooks({ resolve: (name, context, next) => next(/^\.{1,2}\//.test(name) && !/\.\w+$/.test(name) ? `${name}.ts` : name, context) })
 const { migrate } = await import('../src/lib/backend/web/store/schema.ts')
 const { default: commands, removeBook, startSync } = await import('../src/lib/backend/web/store/library.ts')
+const { default: organizeCommands } = await import('../src/lib/backend/web/store/organize.ts')
 const { run: sync } = await import('../src/lib/backend/web/store/sync/engine.ts')
 const { default: syncCommands } = await import('../src/lib/backend/web/store/sync/commands.ts')
 const { emptyBook, hasLeft, isRemoved, mergeBook } = await import('../src/lib/backend/web/store/sync/state.ts')
@@ -175,4 +176,53 @@ test('new books can be left out of sync until asked', async () => {
   await make('shared')
   await sync(a, place)
   assert.equal(place.names('books').length, 2)
+})
+
+test('custom sort order of books and folders syncs and merges independently of folder renames', async () => {
+  const [a, b, place] = [device(), device(), cloud()]
+  add(a, 'one', 'One')
+  add(a, 'two', 'Two')
+  const f1 = organizeCommands.create_folder(a, { name: 'Alpha', parentId: null })
+  const f2 = organizeCommands.create_folder(a, { name: 'Beta', parentId: null })
+  await sync(a, place)
+  await sync(b, place)
+
+  // Device A reorders both books and both folders, and syncs.
+  organizeCommands.set_books_order(a, { entries: [{ id: 'two', sortOrder: 1000 }, { id: 'one', sortOrder: 2000 }] })
+  organizeCommands.set_folders_order(a, { entries: [{ id: f2.id, sortOrder: 1000 }, { id: f1.id, sortOrder: 2000 }] })
+  await sync(a, place)
+  await sync(b, place)
+
+  const bOrders = Object.fromEntries(b.db.all('SELECT id, sort_order FROM books').map((r) => [r.id, r.sort_order]))
+  const fOrders = Object.fromEntries(b.db.all('SELECT id, sort_order FROM folders').map((r) => [r.id, r.sort_order]))
+  assert.deepEqual(bOrders, { one: 2000, two: 1000 })
+  assert.deepEqual(fOrders, { [f1.id]: 2000, [f2.id]: 1000 })
+
+  // Concurrent offline edits: A renames f1 while B moves f1 before f2. Both changes survive merge.
+  organizeCommands.rename_folder(a, { id: f1.id, name: 'Alpha Renamed' })
+  organizeCommands.set_folders_order(b, { entries: [{ id: f1.id, sortOrder: 500 }] })
+  await sync(a, place)
+  await sync(b, place)
+  await sync(a, place)
+
+  for (const dev of [a, b]) {
+    const f = organizeCommands.list_folders(dev).find((x) => x.id === f1.id)
+    assert.equal(f.name, 'Alpha Renamed')
+    assert.equal(f.sortOrder, 500)
+  }
+})
+
+test('library organization rules sync between devices with latest edit winning', async () => {
+  const [a, b, place] = [device(), device(), cloud()]
+  const r1 = JSON.stringify([{ id: 'r1', name: 'Comics', enabled: true, match: 'all', conditions: [{ field: 'format', op: 'in', value: 'cbz, cbr' }], actions: { folder: 'Comics', addTags: [], removeTags: [], pin: null, read: null, sync: null } }])
+  organizeCommands.save_rules(a, { rules: r1 })
+  await sync(a, place)
+  await sync(b, place)
+  assert.equal(organizeCommands.get_rules(b).rules, r1)
+
+  const r2 = JSON.stringify([])
+  organizeCommands.save_rules(b, { rules: r2 })
+  await sync(b, place)
+  await sync(a, place)
+  assert.equal(organizeCommands.get_rules(a).rules, r2)
 })

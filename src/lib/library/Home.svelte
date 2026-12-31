@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '../i18n'
+  import { t, locale } from '../i18n'
   import { isLetter } from '../platform/keys'
   import { onMount, untrack } from 'svelte'
   import { ask } from '@tauri-apps/plugin-dialog'
@@ -13,9 +13,11 @@
     removeBook,
     setBookSync,
     setBookRead,
+    setBooksOrder,
     type Book,
   } from './library'
   import TitleBar from '../ui/TitleBar.svelte'
+  import UpdateBanner from '../updates/UpdateBanner.svelte'
   import BarBack from '../ui/BarBack.svelte'
   import PluginButton, { IN_BAR } from '../plugins/PluginButton.svelte'
   import PluginMenu from '../plugins/PluginMenu.svelte'
@@ -56,13 +58,14 @@
   import NotesPage from './NotesPage.svelte'
   import StatsPage, { showBook } from '../stats/StatsPage.svelte'
   import { settings } from '../settings/settings.svelte'
-  import { currentBook, isFinished, tileBooks, visibleBooks, type Sort, type Layout } from './libraryView'
+  import { currentBook, isFinished, shelfItems, sortFolders, tileBooks, visibleBooks, type Sort, type Layout } from './libraryView'
+  import { reorderChanges } from './customOrder'
   import { remindAbout } from '../settings/reminder'
   import { learn } from '../tabs/tabs.svelte'
   import PullToSync from '../sync/PullToSync.svelte'
   import { sync, autoSync, syncNow, syncSetUp, loadSyncStatus, placeNames } from '../sync/sync.svelte'
   import { pins, isPinned, togglePin } from './pins.svelte'
-  import { selection, clearSelection, isSelected, startSelecting } from './selection.svelte'
+  import { selection, clearSelection, isSelected, pick, startSelecting } from './selection.svelte'
   import SelectionBar from './SelectionBar.svelte'
   import FolderBar from './FolderBar.svelte'
   import TagFilter from './TagFilter.svelte'
@@ -72,6 +75,9 @@
   import BookDetailsDialog from './BookDetailsDialog.svelte'
   import BookEditor from '../editor/BookEditor.svelte'
   import { bookEdit } from './bookEdit.svelte'
+  import RuleDialog from '../rules/RuleDialog.svelte'
+  import { planLibrary, type Rule } from '../rules/rules'
+  import { applyPlans, loadRules, rulesState, runAutoRules, saveRulesList } from '../rules/rulesStore.svelte'
   import MergeTagsDialog from './MergeTagsDialog.svelte'
   import { folderUp, libraryNav } from './libraryNav.svelte'
   import { zoomFolder } from './folderZoom'
@@ -85,9 +91,17 @@
     listFolders,
     createFolder,
     renameFolder,
-    moveFolder,
     deleteFolder,
+    removeTrees,
+    folderStore,
+    putBack,
+    clashing,
+    emptyFolders,
+    mergeFolders,
+    moveFolders,
+    type Places,
     setBookFolder,
+    setFoldersOrder,
     setBookTags,
     changeTags,
     MAX_TAG_NAME,
@@ -98,7 +112,7 @@
     subtree,
     childFolders,
     folderPath,
-    height,
+    fitsIn,
     MAX_DEPTH,
     type Folder,
   } from './folders'
@@ -120,10 +134,17 @@
     | { kind: 'new'; parent: string | null }
     | { kind: 'rename' | 'moveFolder'; folder: Folder }
     | { kind: 'moveBook' | 'tags'; book: Book }
+    /** With `books`, those are deleted as well, though they are in none of the folders. With `removed`, it is settled
+     *  that these books go, and only whether everywhere is asked. */
+    | { kind: 'deleteFolders'; folders: Folder[]; books?: Book[]; removed?: Book[] }
     | { kind: 'group'; books: string[]; parent: string | null; name: string }
     /** `everywhere` unset: the choice is the reader's (when the book is synced). */
     | { kind: 'remove'; book: Book; everywhere?: boolean; done?: (removed: boolean) => void }
-    | { kind: 'moveMany' | 'tagMany' | 'removeMany' | 'stopSync'; books: Book[] }
+    | { kind: 'tagMany' | 'removeMany' | 'stopSync'; books: Book[] }
+    | { kind: 'moveMany'; books: Book[]; folders: Folder[] }
+    /** Folders of these names are already where these go. */
+    | { kind: 'sameName'; ids: string[]; into: string | null; same: Folder[] }
+    | { kind: 'mergeFolders' | 'deleteEmpty'; folders: Folder[] }
     | null
   >(null)
   let loaded = $state(false)
@@ -266,6 +287,8 @@
   /** The message says something went through: it gets a tick. */
   let toastDone = $state(false)
   let toastTimer: ReturnType<typeof setTimeout> | undefined
+  /** Takes back what the message is about, while it shows. */
+  let toastUndo = $state<(() => void) | null>(null)
 
   $effect(() => localStorage.setItem('rh.sort', sort))
   $effect(() => localStorage.setItem('rh.layout', layout))
@@ -313,9 +336,9 @@
     const opening = to.length > from.length
     const [outer, inner] = opening ? [from, to] : [to, from]
     const tile = outer.every((f, i) => inner[i] === f) ? inner[outer.length] : undefined
-    // A search lists books only, with no tiles.
-    if (!tile || !folderTiles || search.text.trim()) return go()
-    zoomFolder(tile, tileBooks(books, folders, tile, sort, pins.ids).map((b) => b.id), opening, go)
+    // A search lists books only, with no folders.
+    if (!tile || search.text.trim()) return go()
+    zoomFolder(tile, folderTiles ? tileBooks(books, folders, tile, sort, pins.ids).map((b) => b.id) : [], opening, go)
   }
   onMount(() => {
     const plain = folderUp.go
@@ -333,6 +356,14 @@
 
   /** A folder in a sentence, “Novels”, or the library. */
   const placeName = (f: Folder | undefined) => (f ? t('quote', { text: f.name }) : t('home.toLibrary'))
+  /** “Novels” for one folder, “Dune” for one book, “2 folders and 3 books” for more. */
+  function what(folders: Folder[], books: Book[]): string {
+    if (folders.length + books.length === 1) return t('quote', { text: folders[0]?.name ?? books[0]!.title })
+    const parts = [folders.length && t('home.folders', { n: folders.length }), books.length && t('lib.books', { n: books.length })]
+    return new Intl.ListFormat(locale).format(parts.filter((p) => !!p) as string[])
+  }
+  /** The names of folders, of many only the first. */
+  const some = (list: Folder[]) => list.slice(0, 8).map((f) => t('quote', { text: f.name })).join(', ') + (list.length > 8 ? '…' : '')
   /** “Title” for one book, “3 books” for more. */
   const which = (list: Book[]) => (list.length === 1 ? t('quote', { text: list[0]!.title }) : t('lib.books', { n: list.length }))
 
@@ -351,11 +382,12 @@
     if (pack && untrack(() => page) !== 'settings') say(t('voices.downloadedToast', { name: packName(pack) }), true)
   })
 
-  function say(msg: string, done = false) {
+  function say(msg: string, done = false, undo: (() => void) | null = null) {
     toast = msg
     toastDone = done
+    toastUndo = undo
     clearTimeout(toastTimer)
-    toastTimer = setTimeout(() => (toast = ''), 3500)
+    toastTimer = setTimeout(() => ((toast = ''), (toastUndo = null)), undo ? 8000 : 3500)
   }
 
   function hideWidget(key: string, name: string) {
@@ -385,10 +417,44 @@
    */
   async function organise(change: Promise<unknown>) {
     dialog = null
+    toastUndo = null // it would take this back as well
     try {
       await change
     } catch (e) {
       say(String(e))
+    }
+    await refresh()
+  }
+
+  const placesNow = (): Places => ({ folders: $state.snapshot(folders), books: books.map(({ id, folderId }) => ({ id, folderId })) })
+
+  /** Change where folders and books are, say what was done, and offer to put it all back. `made`: a folder just made for
+   *  it, which goes again then. */
+  async function rearrange(change: () => Promise<unknown>, done: string, made?: string) {
+    dialog = null
+    const before = placesNow()
+    try {
+      await change()
+    } catch (e) {
+      say(e instanceof Error ? e.message : String(e))
+      return refresh()
+    }
+    clearSelection()
+    await refresh()
+    say(done, false, () => undo(before, made))
+  }
+
+  async function undo(before: Places, made?: string) {
+    toastUndo = null
+    try {
+      const anew = await putBack(folderStore, before, placesNow())
+      // A folder on this device whose new books went into one that was deleted: they go there again.
+      for (const w of watched.list) w.into = (w.into && anew.get(w.into)) ?? w.into
+      if (anew.size) saveWatched()
+      if (made && folders.some((f) => f.id === made)) await deleteFolder(made)
+      say(t('home.undone'), true)
+    } catch (e) {
+      say(e instanceof Error ? e.message : String(e))
     }
     await refresh()
   }
@@ -400,37 +466,51 @@
     await refresh()
   }
 
-  /** The books dragged with one: all that are picked, if it is. */
-  const draggedWith = (id: string) => (isSelected(id) ? [id, ...picked.map((b) => b.id).filter((x) => x !== id)] : [id])
+  /** What is dragged with a book or a folder: all that is picked, if it is. */
+  const draggedWith = (id: string) => (isSelected(id) ? [id, ...shownIds.filter((x) => x !== id && isSelected(x))] : [id])
+  const foldersOf = (ids: string[]) => folders.filter((f) => ids.includes(f.id))
   const booksOf = (ids: string[]) => ids.flatMap((id) => books.find((b) => b.id === id) ?? [])
 
-  /** Books dragged onto a folder (or onto a step of the path above it). */
-  async function dropOnFolder(ids: string[], folder: string | null) {
-    const going = booksOf(ids).filter((b) => b.folderId !== folder)
-    if (!going.length) return
-    await organise(Promise.all(going.map((b) => setBookFolder(b.id, folder))))
-    if (ids.length > 1) clearSelection()
-    const where = placeName(folders.find((f) => f.id === folder))
-    say(going.length > 1 ? t('home.movedMany', { books: t('lib.books', { n: going.length }), where }) : t('home.moved', { title: going[0]!.title, where }))
-  }
-
-  /** Whether a folder can go into another (or to the top level) with the folders in it, as they only go so deep. */
-  const folderFits = (id: string, into: string | null) => folderPath(folders, into).length + height(folders, id) <= MAX_DEPTH
-
-  /** A folder dragged onto another (or onto a step of the path above): it goes in, with everything in it. */
-  async function dropFolderOn(id: string, into: string | null) {
-    const folder = folders.find((f) => f.id === id)
-    if (!folder || folder.parentId === into) return
-    if (!folderFits(id, into)) return say(t('home.tooDeep', { n: MAX_DEPTH }))
-    try {
-      await moveFolder(id, into)
-    } catch (e) {
-      // There may be one of the same name.
-      return say(e instanceof Error ? e.message : String(e))
+  /**
+   * Move books and folders into a folder, or to the top level. Folders that would be too deep there stay. When there is
+   * one of the same name, it is asked whether to `merge` the two.
+   */
+  async function moveInto(ids: string[], into: string | null, merge = false, made?: string) {
+    const going = booksOf(ids).filter((b) => b.folderId !== into)
+    const moving = foldersOf(ids).filter((f) => f.parentId !== into && f.id !== into)
+    const fitting = moving.filter((f) => fitsIn(folders, f.id, into))
+    if (!going.length && !fitting.length) {
+      dialog = null
+      if (moving.length) say(t('home.tooDeep', { n: MAX_DEPTH }))
+      return
     }
-    await refresh()
-    say(t('home.moved', { title: folder.name, where: placeName(folders.find((f) => f.id === into)) }))
+    const same = clashing(folders, fitting.map((f) => f.id), into)
+    if (same.length && !merge) {
+      dialog = { kind: 'sameName', ids, into, same }
+      return
+    }
+    const where = placeName(folders.find((f) => f.id === into))
+    const stay = moving.length - fitting.length
+    const done =
+      fitting.length + going.length === 1 ? t('home.moved', { title: fitting[0]?.name ?? going[0]!.title, where })
+      : fitting.length ? t('home.movedWhat', { what: what(fitting, going), where })
+      : t('home.movedMany', { books: t('lib.books', { n: going.length }), where })
+    await rearrange(async () => {
+      await moveFolders(folderStore, placesNow(), fitting.map((f) => f.id), into)
+      await Promise.all(going.map((b) => setBookFolder(b.id, into)))
+    }, stay ? `${done}. ${t('home.notFit', { n: stay, max: MAX_DEPTH })}` : done, made)
   }
+
+  /** Move them into a folder made for them. */
+  async function moveIntoNew(ids: string[], name: string, parent: string | null) {
+    const { id } = await createFolder(name, parent)
+    folders = await listFolders()
+    await moveInto(ids, id, false, id)
+  }
+
+  /** Whether any of them can go into it. */
+  const canGo = (ids: string[], into: string | null) =>
+    booksOf(ids).length > 0 || foldersOf(ids).some((f) => fitsIn(folders, f.id, into) || f.id === into)
 
   /** Books dragged onto another: ask what to call the folder that will hold them all. */
   function dropOnBook(ids: string[], other: string) {
@@ -467,7 +547,9 @@
 
   function dropOnBin(ids: string[]) {
     const dropped = booksOf(ids)
-    if (dropped.length > 1) dialog = { kind: 'removeMany', books: dropped }
+    const gone = foldersOf(ids)
+    if (gone.length) removeFolders(gone, dropped)
+    else if (dropped.length > 1) dialog = { kind: 'removeMany', books: dropped }
     else if (dropped[0]) remove(dropped[0])
   }
 
@@ -478,7 +560,10 @@
       t('home.flattenMsg', { name: folder.name, n: inside.length }),
       { title: t('lib.flatten'), kind: 'warning', okLabel: t('home.flatten'), cancelLabel: t('ui.cancel') },
     )
-    if (ok) await organise(inside.reduce((done, id) => done.then(() => deleteFolder(id)), Promise.resolve()))
+    if (!ok) return
+    await rearrange(async () => {
+      for (const id of inside) await deleteFolder(id)
+    }, t('home.deleted', { what: t('home.folders', { n: inside.length }) }))
   }
 
   /** Rename, merge or delete tags on every book, keeping the filter on what they became. */
@@ -505,13 +590,51 @@
     }
   }
 
-  async function removeFolder(folder: Folder) {
-    const parent = folders.find((f) => f.id === folder.parentId)
-    const ok = await ask(
-      t('home.deleteFolderMsg', { name: folder.name, where: placeName(parent) }),
-      { title: t('lib.deleteFolder'), kind: 'warning', okLabel: t('lib.deleteFolder'), cancelLabel: t('ui.cancel') },
+  const deleteEmpty = (list: Folder[]) =>
+    rearrange(() => removeTrees(folderStore, folders, list.map((f) => f.id)), t('home.deleted', { what: t('home.folders', { n: list.length }) }))
+
+  /** Make the picked folders into one. */
+  async function mergePicked(list: Folder[], name: string) {
+    const wanted = name.trim().replace(/\s+/g, ' ')
+    const others = childFolders(folders, list[0]!.parentId).filter((f) => !list.includes(f))
+    // Checked before anything is moved.
+    if (others.some((f) => f.name.toLowerCase() === wanted.toLowerCase())) throw t('home.nameTaken', { name: wanted })
+    await rearrange(() => mergeFolders(folderStore, placesNow(), list.map((f) => f.id), wanted), t('home.mergedFolders', { what: t('home.folders', { n: list.length }), name: wanted }))
+  }
+
+  const removeFolders = (gone: Folder[], loose: Book[] = []) => (dialog = { kind: 'deleteFolders', folders: gone, books: loose })
+  function removeItems(gone: Folder[], loose: Book[]) {
+    if (gone.length) removeFolders(gone, loose)
+    else dialog = { kind: 'removeMany', books: loose }
+  }
+
+  /** Delete folders and `removed` books. A book in one of the folders that is not among those moves up a level, and so
+   *  do the folders inside then. */
+  async function deleteFolders(gone: Folder[], removed: Book[], everywhere?: boolean) {
+    const synced = syncOn && removed.some((b) => b.syncEnabled)
+    if (synced && everywhere === undefined) {
+      dialog = { kind: 'deleteFolders', folders: gone, removed }
+      return
+    }
+    const done = t('home.deleted', { what: what(gone, removed) })
+    if (!removed.length) {
+      return rearrange(async () => {
+        for (const f of gone) await deleteFolder(f.id)
+      }, done)
+    }
+    await organise(
+      (async () => {
+        for (const b of removed) await removeBook(b.id, !!everywhere)
+        const going = new Set(removed.map((b) => b.id))
+        const inside = gone.flatMap((f) => booksWithin(books, folders, f.id))
+        if (inside.length && inside.every((b) => going.has(b.id))) await removeTrees(folderStore, folders, gone.map((f) => f.id))
+        else for (const f of gone) await deleteFolder(f.id)
+        clearSelection()
+        say(done)
+      })(),
     )
-    if (ok) await organise(deleteFolder(folder.id))
+    if (synced && !everywhere) loadSyncStatus()
+    if (everywhere) syncNow()
   }
 
   async function importPaths(paths: string[]) {
@@ -604,12 +727,23 @@
     if (picked.length) await importPaths(picked)
   }
 
-  // Picked books (selection.svelte.ts): only those still shown count; another folder, a search or a page lets go.
+  // Picked books and folders (selection.svelte.ts): only those still shown count; another folder, a search or a page lets
+  // go.
+  const shownFolders = $derived(narrowed ? [] : sortFolders(childFolders(folders, libraryNav.folder), sort))
+  /** Folders and books together on the shelf when folder tiles are on (interleaved in Custom sort). */
+  const shelf = $derived(folderTiles && !narrowed ? shelfItems(shownFolders, shown, sort) : null)
+  /** All that can be picked, in the order it is shown. */
+  const shownIds = $derived(shelf ? shelf.map((x) => x.id) : [...shownFolders, ...shown].map((x) => x.id))
   const picked = $derived(shown.filter((b) => isSelected(b.id)))
-  /** Picking books: started with the Select button, or by picking one. */
-  const selecting = $derived(selection.active || picked.length > 0)
+  const pickedFolders = $derived(shownFolders.filter((f) => isSelected(f.id)))
+  const pickedCount = $derived(picked.length + pickedFolders.length)
+  /** The picked books, and those in the picked folders. */
+  const pickedAll = $derived([...picked, ...pickedFolders.flatMap((f) => booksWithin(books, folders, f.id))])
+  const pickOne = (id: string, range: boolean) => pick(id, shownIds, range)
+  /** Picking: started with the Select button, or by picking one. */
+  const selecting = $derived(selection.active || pickedCount > 0)
   $effect(() => {
-    const here = new Set(shown.map((b) => b.id))
+    const here = new Set(shownIds)
     const keep = page === 'library' ? selection.ids.filter((id) => here.has(id)) : []
     if (page !== 'library') selection.active = false
     if (keep.length !== untrack(() => selection.ids.length)) {
@@ -624,11 +758,11 @@
   }
 
   async function syncPicked() {
-    if (picked.every((b) => b.syncEnabled)) {
-      dialog = { kind: 'stopSync', books: picked }
+    if (pickedAll.every((b) => b.syncEnabled)) {
+      dialog = { kind: 'stopSync', books: pickedAll }
       return
     }
-    const books = picked.filter((b) => !b.syncEnabled)
+    const books = pickedAll.filter((b) => !b.syncEnabled)
     for (const b of books) await setBookSync(b.id, true)
     await refresh()
     say(t('home.willSync', { books: t('lib.books', { n: books.length }) }))
@@ -670,7 +804,8 @@
     if (everywhere && syncOn) syncNow()
   }
 
-  // Ctrl+A picks every book shown, Esc lets them all go. Not while typing, nor over a dialog or a menu.
+  // Ctrl+A picks every book shown, Ctrl+Alt+A the folders too, Esc lets them all go. Not while typing, nor over a dialog
+  // or a menu.
   // The back button is also where one grabs the title bar: pressed and moved, it drags the window instead.
   let dragged = false
   function backPress(e: PointerEvent) {
@@ -712,9 +847,13 @@
     }
     const typing = (e.target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable="true"]')
     if (typing || document.querySelector('[aria-modal="true"]')) return
-    if ((e.ctrlKey || e.metaKey) && isLetter(e, 'a')) {
+    if (toastUndo && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && isLetter(e, 'z')) {
       e.preventDefault()
-      selection.ids = shown.map((b) => b.id)
+      toastUndo()
+    } else if ((e.ctrlKey || e.metaKey) && isLetter(e, 'a')) {
+      e.preventDefault()
+      // With no books here, the folders are all there is.
+      selection.ids = e.altKey || !shown.length ? shownIds : shown.map((b) => b.id)
     } else if (e.key === 'Escape' && (selection.ids.length || selection.active)) {
       e.preventDefault()
       clearSelection()
@@ -766,6 +905,7 @@
 
   async function markRead(book: Book, read: boolean) {
     await setRead(book, read)
+    if (read) await runAutoRules(book.id, 'auto-finished').catch(console.warn)
     await refresh()
     say(read ? t('home.isRead', { title: book.title }) : t('home.isUnread', { title: book.title }))
     syncNow()
@@ -782,9 +922,69 @@
     syncNow() // upload it now
   }
 
-  // A sync may have brought in books, progress or notes from other devices: show them.
+  let orderSyncTimer: ReturnType<typeof setTimeout> | undefined
+  function syncOrderSoon() {
+    if (!syncOn) return
+    clearTimeout(orderSyncTimer)
+    orderSyncTimer = setTimeout(() => void syncNow(), 1500)
+  }
+
+  async function reorderBooks(ids: string[], target: string, edge: 'before' | 'after') {
+    const changes = reorderChanges(shown, ids, target, edge)
+    if (!changes.length) return
+    const next = new Map(changes.map((c) => [c.id, c.sortOrder]))
+    books = books.map((b) => (next.has(b.id) ? { ...b, sortOrder: next.get(b.id)! } : b))
+    try {
+      await setBooksOrder(changes)
+      syncOrderSoon()
+    } catch (e) {
+      say(e instanceof Error ? e.message : String(e))
+      await refresh()
+    }
+  }
+
+  async function reorderFolders(ids: string[], target: string, edge: 'before' | 'after') {
+    const changes = reorderChanges(shownFolders, ids, target, edge)
+    if (!changes.length) return
+    const next = new Map(changes.map((c) => [c.id, c.sortOrder]))
+    folders = folders.map((f) => (next.has(f.id) ? { ...f, sortOrder: next.get(f.id)! } : f))
+    try {
+      await setFoldersOrder(changes)
+      syncOrderSoon()
+    } catch (e) {
+      say(e instanceof Error ? e.message : String(e))
+      await refresh()
+    }
+  }
+
+  async function reorderShelf(ids: string[], target: string, edge: 'before' | 'after') {
+    if (!shelf) return
+    const changes = reorderChanges(shelf, ids, target, edge)
+    if (!changes.length) return
+    const next = new Map(changes.map((c) => [c.id, c.sortOrder]))
+    const bookIds = new Set(books.map((b) => b.id))
+    const bookChanges = changes.filter((c) => bookIds.has(c.id))
+    const folderChanges = changes.filter((c) => !bookIds.has(c.id))
+    if (bookChanges.length) books = books.map((b) => (next.has(b.id) ? { ...b, sortOrder: next.get(b.id)! } : b))
+    if (folderChanges.length) folders = folders.map((f) => (next.has(f.id) ? { ...f, sortOrder: next.get(f.id)! } : f))
+    try {
+      await Promise.all([
+        bookChanges.length ? setBooksOrder(bookChanges) : undefined,
+        folderChanges.length ? setFoldersOrder(folderChanges) : undefined,
+      ])
+      syncOrderSoon()
+    } catch (e) {
+      say(e instanceof Error ? e.message : String(e))
+      await refresh()
+    }
+  }
+
+  // A sync may have brought in books, progress, notes, or rules from other devices: show them.
   $effect(() => {
-    if (sync.changes) refresh()
+    if (sync.changes) {
+      refresh()
+      void loadRules()
+    }
   })
   // So may an import, which goes on while a book is open.
   $effect(() => {
@@ -798,6 +998,7 @@
 
   onMount(() => {
     refresh()
+    void loadRules()
     autoSync()
     // Drop book files anywhere on the window to import them.
     const unlisten = getCurrentWebview().onDragDropEvent((e) => {
@@ -818,6 +1019,7 @@
     const offAdded = getCurrentWindow().listen('library-changed', () => refresh())
     const offStats = getCurrentWindow().listen(CHANGED, () => loadWidgets())
     return () => {
+      clearTimeout(orderSyncTimer)
       unlisten.then((f) => f())
       offClosed.then((f) => f())
       offAdded.then((f) => f())
@@ -900,6 +1102,9 @@
   {/snippet}
 </TitleBar>
 
+<!-- A new version: across the window, under the top bar. -->
+<UpdateBanner />
+
 <svelte:window onkeydown={(e) => (onEscape(e), selectionKeys(e))} />
 
 <div class="home" bind:this={home}>
@@ -973,14 +1178,14 @@
           {arranging}
           onArrange={narrowed ? undefined : () => (arranging = !arranging)}
           selecting={selecting}
-          onSelect={selecting ? clearSelection : shown.length ? startSelecting : undefined}
+          onSelect={selecting ? clearSelection : shownIds.length ? startSelecting : undefined}
           onNewFolder={!narrowed && folderPath(folders, libraryNav.folder).length < MAX_DEPTH
             ? () => (dialog = { kind: 'new', parent: libraryNav.folder })
             : undefined}
         />
         <TagFilter tags={tagChoices} bind:picked={pickedTags} canMerge={tagsOf(books).length > 1} onAct={tagAction} />
-        <!-- With tiles, the folders are the shelf's first items, and only the path stays above it. -->
-        {#snippet folderBar(part: 'all' | 'bar' | 'tiles')}
+        <!-- With tiles, the folders live in the shelf itself (interleaved in Custom sort), and only the path stays above it. -->
+        {#snippet folderBar(part: 'all' | 'bar' | 'tile', tile?: Folder)}
           <FolderBar
             {folders}
             {books}
@@ -990,18 +1195,22 @@
             {layout}
             {sort}
             {part}
+            {tile}
             onGo={goTo}
             onNew={(parent) => (dialog = { kind: 'new', parent })}
             onRename={(folder) => (dialog = { kind: 'rename', folder })}
             onMove={(folder) => (dialog = { kind: 'moveFolder', folder })}
             onFlatten={flattenFolder}
-            onDelete={removeFolder}
+            onDelete={(folder) => removeFolders([folder])}
+            onPick={pickOne}
+            onDeleteEmpty={() => (dialog = { kind: 'deleteEmpty', folders: emptyFolders(folders, books) })}
           />
         {/snippet}
-        {#snippet folderTilesLead()}{@render folderBar('tiles')}{/snippet}
+        {#snippet folderTileSlot(folder: Folder)}{@render folderBar('tile', folder)}{/snippet}
         {@render folderBar(folderTiles ? 'bar' : 'all')}
         <BookShelf
           books={shown}
+          items={shelf ?? undefined}
           {layout}
           {syncOn}
           canAdd={!narrowed}
@@ -1014,7 +1223,8 @@
           onShare={share}
           onMarkRead={markRead}
           onAdd={addBooks}
-          lead={folderTiles && !narrowed ? folderTilesLead : undefined}
+          onPick={pickOne}
+          folderTile={folderTiles && !narrowed ? folderTileSlot : undefined}
         />
       {/if}
     </div>
@@ -1023,34 +1233,35 @@
 
 {#if page === 'library'}<BookDrag
     together={draggedWith}
-    onFolder={dropOnFolder}
+    onFolder={moveInto}
     onBook={dropOnBook}
     onRemove={dropOnBin}
     isRead={(ids) => booksOf(ids).every(isFinished)}
     onRead={dropOnRead}
-    onFolderInto={dropFolderOn}
-    {folderFits}
-    onRemoveFolder={(id) => {
-      const folder = folders.find((f) => f.id === id)
-      if (folder) void removeFolder(folder)
-    }}
+    fits={canGo}
+    canReorder={sort === 'custom' && !narrowed}
+    mixed={folderTiles}
+    {layout}
+    onReorderBooks={reorderBooks}
+    onReorderFolders={reorderFolders}
+    onReorderShelf={reorderShelf}
   />{/if}
 
 {#if page === 'library' && !pluginView && !isMobile}<DragSelect area={() => home} />{/if}
 
-{#if page === 'library' && (picked.length || selection.active)}
+{#if page === 'library' && (pickedCount || selection.active)}
   <SelectionBar
-    count={picked.length}
-    total={shown.length}
+    count={pickedCount}
+    total={shownIds.length}
     allPinned={picked.every((b) => isPinned(b.id))}
-    allSynced={picked.every((b) => b.syncEnabled)}
-    {syncOn}
-    onPin={pinPicked}
-    onMove={() => (dialog = { kind: 'moveMany', books: picked })}
-    onTags={() => (dialog = { kind: 'tagMany', books: picked })}
-    onSync={syncPicked}
-    onRemove={() => (dialog = { kind: 'removeMany', books: picked })}
-    onAll={() => (selection.ids = shown.map((b) => b.id))}
+    allSynced={pickedAll.every((b) => b.syncEnabled)}
+    onPin={pickedFolders.length ? undefined : pinPicked}
+    onMove={() => (dialog = { kind: 'moveMany', books: picked, folders: pickedFolders })}
+    onMerge={pickedFolders.length > 1 && !picked.length ? () => (dialog = { kind: 'mergeFolders', folders: pickedFolders }) : undefined}
+    onTags={pickedFolders.length ? undefined : () => (dialog = { kind: 'tagMany', books: picked })}
+    onSync={syncOn && (pickedAll.length || !pickedCount) ? syncPicked : undefined}
+    onRemove={() => removeItems(pickedFolders, picked)}
+    onAll={() => (selection.ids = shownIds)}
     onClear={clearSelection}
   />
 {/if}
@@ -1137,17 +1348,86 @@
     title={t('home.moveTo', { what: t('quote', { text: folder.name }) })}
     {folders}
     current={folder.parentId}
-    moving={folder.id}
-    onPick={(to) => organise(moveFolder(folder.id, to))}
+    moving={[folder.id]}
+    onPick={(to) => moveInto([folder.id], to)}
+    onNew={(name, parent) => moveIntoNew([folder.id], name, parent)}
     onCancel={() => (dialog = null)}
   />
+{:else if dialog?.kind === 'sameName'}
+  {@const { ids, into, same } = dialog}
+  {@const others = ids.filter((id) => !same.some((f) => f.id === id))}
+  <ConfirmDialog
+    title={t('home.sameName')}
+    message={t('home.sameNameMsg', { names: new Intl.ListFormat(locale).format(same.map((f) => t('quote', { text: f.name }))) })}
+    confirmLabel={t('tags.merge')}
+    danger={false}
+    altLabel={others.length ? t('home.moveOthers') : undefined}
+    onConfirm={() => moveInto(ids, into, true)}
+    onAlt={() => moveInto(others, into)}
+    onCancel={() => (dialog = null)}
+  />
+{:else if dialog?.kind === 'mergeFolders'}
+  {@const list = dialog.folders}
+  <FolderNameDialog
+    title={t('home.mergeFolders', { what: t('home.folders', { n: list.length }) })}
+    confirmLabel={t('tags.merge')}
+    initial={list[0]!.name}
+    onSave={(name) => mergePicked(list, name)}
+    onCancel={() => (dialog = null)}
+  />
+{:else if dialog?.kind === 'deleteEmpty'}
+  {@const list = dialog.folders}
+  <ConfirmDialog
+    title={t('home.deleteEmpty', { n: list.length })}
+    message={t('home.deleteEmptyMsg', { names: some(list) })}
+    onConfirm={() => deleteEmpty(list)}
+    onCancel={() => (dialog = null)}
+  />
+{:else if dialog?.kind === 'deleteFolders'}
+  {@const { folders: gone, books: loose = [], removed } = dialog}
+  {@const inside = gone.flatMap((f) => booksWithin(books, folders, f.id))}
+  {@const where = placeName(folders.find((f) => f.id === gone[0]!.parentId))}
+  {@const title = gone.length + loose.length === 1 ? t('lib.deleteFolder') : t('home.deleteWhat', { what: what(gone, loose) })}
+  {#if removed}
+    <ConfirmDialog
+      {title}
+      message={t('home.deleteBooksSynced')}
+      confirmLabel={t('home.removeEverywhere')}
+      altLabel={t('home.removeFromDevice')}
+      onConfirm={() => deleteFolders(gone, removed, true)}
+      onAlt={() => deleteFolders(gone, removed, false)}
+      onCancel={() => (dialog = null)}
+    />
+  {:else if inside.length}
+    <ConfirmDialog
+      title={t('home.deleteWhat', { what: what(gone, loose) })}
+      message={(loose.length ? `${t('home.deleteLoose', { books: t('lib.books', { n: loose.length }) })} ` : '') + t('home.deleteFoldersAsk', { n: gone.length, books: inside.length, where })}
+      confirmLabel={t(loose.length ? 'home.keepInside' : 'home.keepBooks')}
+      danger={false}
+      altLabel={t('home.deleteBooksToo', { books: t('lib.books', { n: inside.length + loose.length }) })}
+      altDanger
+      onConfirm={() => deleteFolders(gone, loose)}
+      onAlt={() => deleteFolders(gone, [...loose, ...inside])}
+      onCancel={() => (dialog = null)}
+    />
+  {:else}
+    <ConfirmDialog
+      {title}
+      message={loose.length ? t('home.deleteLoose', { books: t('lib.books', { n: loose.length }) })
+        : gone.length === 1 ? t('home.deleteFolderMsg', { name: gone[0]!.name, where })
+        : t('home.deleteFoldersMsg', { where })}
+      onConfirm={() => deleteFolders(gone, loose)}
+      onCancel={() => (dialog = null)}
+    />
+  {/if}
 {:else if dialog?.kind === 'moveBook'}
   {@const book = dialog.book}
   <MoveDialog
     title={t('home.moveTo', { what: t('quote', { text: book.title }) })}
     {folders}
     current={book.folderId}
-    onPick={(to) => organise(setBookFolder(book.id, to))}
+    onPick={(to) => moveInto([book.id], to)}
+    onNew={(name, parent) => moveIntoNew([book.id], name, parent)}
     onCancel={() => (dialog = null)}
   />
 {:else if dialog?.kind === 'renameTag'}
@@ -1173,6 +1453,34 @@
     onMerge={(from, to) => organise(retag(from, to))}
     onCancel={() => (dialog = null)}
   />
+{:else if rulesState.draft}
+  {@const draft = rulesState.draft}
+  <RuleDialog
+    rule={draft}
+    isNew
+    {books}
+    {folders}
+    onSave={async (rule: Rule, runNow: boolean) => {
+      rulesState.draft = null
+      await loadRules()
+      await saveRulesList([...rulesState.list, rule])
+      if (runNow) {
+        const plans = planLibrary(books, [rule], folders, pins.ids, 'manual', { uiLocale: locale })
+        if (plans.length) {
+          const res = await applyPlans(plans, books, folders)
+          await refresh()
+          say(t('rules.ran', { n: res.changed }), true, async () => {
+            await res.undo()
+            await refresh()
+            say(t('home.undone'), true)
+          })
+          return
+        }
+      }
+      say(t('rules.saved'), true)
+    }}
+    onClose={() => (rulesState.draft = null)}
+  />
 {:else if bookEdit.details}
   {@const book = bookEdit.details}
   <BookDetailsDialog
@@ -1180,6 +1488,7 @@
     onClose={() => (bookEdit.details = null)}
     onSaved={async () => {
       bookEdit.details = null
+      await runAutoRules(book.id, 'auto-edited').catch(console.warn)
       await refresh()
       syncNow()
     }}
@@ -1194,13 +1503,16 @@
     onCancel={() => (dialog = null)}
   />
 {:else if dialog?.kind === 'moveMany'}
-  {@const books = dialog.books}
-  {@const first = books[0]?.folderId ?? null}
+  {@const items = [...dialog.folders, ...dialog.books]}
+  {@const places = new Set([...dialog.folders.map((f) => f.parentId), ...dialog.books.map((b) => b.folderId)])}
   <MoveDialog
-    title={t('home.moveTo', { what: which(books) })}
+    title={t('home.moveTo', { what: what(dialog.folders, dialog.books) })}
     {folders}
-    current={books.every((b) => b.folderId === first) ? first : undefined}
-    onPick={(to) => organise(Promise.all(books.map((b) => setBookFolder(b.id, to))))}
+    current={places.size === 1 ? [...places][0] : undefined}
+    moving={dialog.folders.map((f) => f.id)}
+    withBooks={dialog.books.length > 0}
+    onPick={(to) => moveInto(items.map((x) => x.id), to)}
+    onNew={(name, parent) => moveIntoNew(items.map((x) => x.id), name, parent)}
     onCancel={() => (dialog = null)}
   />
 {:else if dialog?.kind === 'tagMany'}
@@ -1295,12 +1607,14 @@
 
 {#if importing.left || looking || toast || voiceDownload}
   {@const busy = importing.left > 0 || looking}
-  <div class="toast" class:done={toastDone && !busy} role="status">
+  <div class="toast" class:done={toastDone && !busy} class:raised={page === 'library' && selecting} role="status">
     {#if toastDone && !busy}<span class="tick"><Icon name="check" size={14} /></span>{/if}
     {importing.left ? t('home.importing', { n: importing.left }) : looking ? t('folder.looking') : toast || voiceDownload}
     {#if importing.total > 1}
       <button onclick={stopImporting}>{t('folder.stop')}</button>
       <progress max={importing.total} value={importing.total - importing.left} aria-hidden="true"></progress>
+    {:else if toastUndo && toast && !busy}
+      <button onclick={toastUndo} title={isMobile ? undefined : 'Ctrl+Z'}>{t('home.undo')}</button>
     {/if}
   </div>
 {/if}
@@ -1357,10 +1671,14 @@
     animation: toast-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .toast.done { padding-left: 0.7rem; }
+  /* Over the bar for what is selected (SelectionBar.svelte), which has two rows when narrow. */
+  .toast.raised { bottom: 5rem; }
   .toast button { min-height: 0; height: auto; margin: -0.4rem -0.4rem -0.4rem 0.2rem; padding: 0.4rem; border: none; background: none; font-size: inherit; font-weight: 600; color: var(--accent); }
   :global(html.mobile) .toast button { padding-block: 0.75rem; margin-block: -0.75rem; }
   .toast progress { position: absolute; left: 1rem; right: 1rem; bottom: 0; width: calc(100% - 2rem); height: 2px; accent-color: var(--accent); }
   .tick { display: grid; flex-shrink: 0; color: var(--muted); }
   @keyframes toast-up { from { opacity: 0; translate: 0 12px; } }
   :global(html.mobile) .toast { bottom: calc(1.25rem + env(safe-area-inset-bottom)); font-size: 0.85rem; }
+  :global(html.mobile) .toast.raised { bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  @media (max-width: 640px) { .toast.raised, :global(html.mobile) .toast.raised { bottom: calc(9.5rem + env(safe-area-inset-bottom)); } }
 </style>

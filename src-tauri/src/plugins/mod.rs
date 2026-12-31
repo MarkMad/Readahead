@@ -3,8 +3,9 @@
 //! described in docs/plugins.md.
 //!
 //! A plugin's code never runs in the app's own page. It runs in a frame of its own (serve.rs) that can reach nothing
-//! but the app's plugin host, which checks what the reader allowed. The two things a plugin may do outside the app,
-//! talking to a website (net.rs) and writing in a folder (folder.rs), are checked again here.
+//! but the app's plugin host, which checks what the reader allowed. The three things a plugin may do outside the app,
+//! talking to a website (net.rs), writing in a folder (folder.rs) and saying on Discord what is read (discord.rs), are
+//! checked again here.
 //!
 //! Layout under the app data dir:
 //!   plugins/<id>/       an installed plugin's files
@@ -12,6 +13,8 @@
 //!                       `plugin_items` (items.rs), which other devices get too
 
 mod cache;
+#[cfg(desktop)]
+mod discord;
 mod folder;
 mod items;
 mod manifest;
@@ -34,6 +37,8 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::library::{err, now, Library};
 pub use cache::*;
+#[cfg(desktop)]
+pub use discord::*;
 pub use folder::*;
 pub use items::*;
 use manifest::{is_id, Manifest};

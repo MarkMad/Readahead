@@ -53,10 +53,10 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    padding: 0.5rem 0.85rem;
-    margin: 0 0 0.75rem;
-    border-radius: 10px;
-    border: 1px solid color-mix(in srgb, var(--muted) 35%, transparent);
+    flex-shrink: 0;
+    padding: 0.5rem 0.75rem;
+    border: solid color-mix(in srgb, var(--muted) 25%, transparent);
+    border-width: 1px 0;
     background: color-mix(in srgb, var(--muted) 10%, transparent);
     font-size: 0.82rem;
   }

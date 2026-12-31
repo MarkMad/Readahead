@@ -17,12 +17,20 @@ export interface Folder {
   name: string
   /** null at the top level. */
   parentId: string | null
+  /** Custom shelf position chosen by the reader; null if never placed. */
+  sortOrder: number | null
+}
+
+interface OrderEntry {
+  id: string
+  sortOrder: number
 }
 
 interface FolderRow {
   name: string
   parentId: string | null
   deleted: boolean
+  sortOrder: number | null
 }
 
 export class Tree {
@@ -32,8 +40,10 @@ export class Tree {
 
   static load(db: Db): Tree {
     const tree = new Tree()
-    for (const r of db.all<{ id: string; name: string; parent_id: string | null; deleted: number }>('SELECT id, name, parent_id, deleted FROM folders')) {
-      tree.rows.set(r.id, { name: r.name, parentId: r.parent_id, deleted: r.deleted !== 0 })
+    for (const r of db.all<{ id: string; name: string; parent_id: string | null; deleted: number; sort_order: number | null }>(
+      'SELECT id, name, parent_id, deleted, sort_order FROM folders',
+    )) {
+      tree.rows.set(r.id, { name: r.name, parentId: r.parent_id, deleted: r.deleted !== 0, sortOrder: r.sort_order ?? null })
     }
     for (const [id, row] of tree.rows) if (!row.deleted) tree.place(id, new Set())
     return tree
@@ -113,7 +123,10 @@ export class Tree {
 
   list(): Folder[] {
     return [...this.placed]
-      .map(([id, p]) => ({ id, name: this.rows.get(id)!.name, parentId: p.parent }))
+      .map(([id, p]) => {
+        const row = this.rows.get(id)!
+        return { id, name: row.name, parentId: p.parent, sortOrder: row.sortOrder }
+      })
       .sort((a, b) => {
         const [x, y] = [a.name.toLowerCase(), b.name.toLowerCase()]
         return x !== y ? (x < y ? -1 : 1) : a.id < b.id ? -1 : 1
@@ -142,7 +155,7 @@ function create(db: Db, rawName: string, parent: string | null): Folder {
   tree.checkNameFree(parent, name, null)
   const id = crypto.randomUUID().replaceAll('-', '')
   db.run('INSERT INTO folders (id, name, parent_id, updated_at) VALUES (?1, ?2, ?3, ?4)', id, name, parent, now())
-  return { id, name, parentId: parent }
+  return { id, name, parentId: parent, sortOrder: null }
 }
 
 function rename(db: Db, id: string, rawName: string) {
@@ -222,6 +235,22 @@ export function allTags(db: Db): Map<string, string[]> {
   return out
 }
 
+function setOrder(db: Db, table: 'books' | 'folders', entries: OrderEntry[]) {
+  if (!entries.length) return
+  const at = now()
+  const sql =
+    table === 'books'
+      ? 'UPDATE books SET sort_order = ?2, sort_at = MAX(?3, sort_at + 1) WHERE id = ?1'
+      : 'UPDATE folders SET sort_order = ?2, sort_at = MAX(?3, sort_at + 1) WHERE id = ?1 AND deleted = 0'
+  db.tx(() => {
+    for (const entry of entries) {
+      if (!Number.isFinite(entry.sortOrder)) throw new Error('Invalid sort order')
+      const order = entry.sortOrder === 0 ? 0 : entry.sortOrder
+      db.run(sql, entry.id, order, at)
+    }
+  })
+}
+
 const commands: Record<string, Handler> = {
   list_folders: (c) => Tree.load(c.db).list(),
   create_folder: (c, { name, parentId }: { name: string; parentId?: string | null }) => create(c.db, name, parentId ?? null),
@@ -237,6 +266,27 @@ const commands: Record<string, Handler> = {
   /** Mark a book read or unread; null leaves it to how far the reader got. */
   set_book_read(c, { bookId, read }: { bookId: string; read?: boolean | null }) {
     c.db.run('UPDATE books SET read = ?2, read_at = MAX(?3, read_at + 1) WHERE id = ?1', bookId, read ?? null, now())
+  },
+
+  set_books_order: (c, { entries }: { entries: OrderEntry[] }) => setOrder(c.db, 'books', entries),
+  set_folders_order: (c, { entries }: { entries: OrderEntry[] }) => setOrder(c.db, 'folders', entries),
+
+  get_rules(c) {
+    const rules = c.db.one<{ value: string }>("SELECT value FROM meta WHERE key = 'rules.json'")?.value ?? '[]'
+    const updatedAt = Number(c.db.one<{ value: string }>("SELECT value FROM meta WHERE key = 'rules.at'")?.value ?? 0) || 0
+    return { rules, updatedAt }
+  },
+
+  save_rules(c, { rules }: { rules: string }) {
+    const parsed = JSON.parse(rules)
+    if (!Array.isArray(parsed)) throw new Error('Rules must be a JSON array')
+    const prev = Number(c.db.one<{ value: string }>("SELECT value FROM meta WHERE key = 'rules.at'")?.value ?? 0) || 0
+    const at = Math.max(now(), prev + 1)
+    c.db.tx(() => {
+      c.db.run("INSERT INTO meta (key, value) VALUES ('rules.json', ?1) ON CONFLICT(key) DO UPDATE SET value = excluded.value", rules)
+      c.db.run("INSERT INTO meta (key, value) VALUES ('rules.at', ?1) ON CONFLICT(key) DO UPDATE SET value = excluded.value", String(at))
+    })
+    return at
   },
 
   set_book_tags: (c, { bookId, tags }: { bookId: string; tags: string[] }) => setTagsOf(c.db, bookId, tags),

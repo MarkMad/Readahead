@@ -39,7 +39,8 @@
     open = false
     const to = box?.offsetHeight ?? 0
     const duration = animDuration(260)
-    if (was && to !== was && duration) box!.animate([{ height: `${was}px`, overflow: 'clip' }, { height: `${to}px`, overflow: 'clip' }], { duration, easing: 'cubic-bezier(0.3, 0.9, 0.2, 1)' })
+    // It is gone where no book has a tag: a folder may have none.
+    if (box && was && to !== was && duration) box.animate([{ height: `${was}px`, overflow: 'clip' }, { height: `${to}px`, overflow: 'clip' }], { duration, easing: 'cubic-bezier(0.3, 0.9, 0.2, 1)' })
   })
 
   /** The one line: whether there is more of it at either end, where it fades out. */

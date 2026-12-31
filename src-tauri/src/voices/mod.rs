@@ -13,14 +13,19 @@ use serde::Serialize;
 use sherpa_onnx::OfflineTts;
 use std::collections::HashSet;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tauri::{AppHandle, Manager, State};
 
 fn root(app: &AppHandle) -> Result<PathBuf, String> {
     app.path().app_data_dir().map(|d| d.join("voices")).map_err(err)
 }
 
-/// The voice that was used last, kept loaded: loading a model takes a moment.
+/// How long a voice stays loaded after the last thing it said.
+const KEPT_FOR: Duration = Duration::from_secs(5 * 60);
+
+/// The voice that was used last, kept loaded for a while: loading a model takes a moment, but it holds hundreds of MB.
 #[derive(Default)]
 pub struct Voices {
     pub(super) loaded: Mutex<Option<(String, Arc<OfflineTts>)>>,
@@ -30,6 +35,21 @@ pub struct Voices {
     pub(super) cancelled: Mutex<HashSet<String>>,
     /// Cached Russian stress & ё dictionary for Kokoro-RU (and Piper-RU).
     pub(super) ru_g2p: RuG2pCache,
+    /// How many times a voice was asked to say something.
+    asked: AtomicU64,
+}
+
+impl Voices {
+    /// Let go of the voice and the Russian dictionary, unless something was asked for after `last`. Says whether it did.
+    fn rest(&self, last: u64) -> bool {
+        let _one = self.making.lock().unwrap();
+        if self.asked.load(Ordering::SeqCst) != last {
+            return false;
+        }
+        *self.loaded.lock().unwrap() = None;
+        self.ru_g2p.invalidate();
+        true
+    }
 }
 
 #[derive(Serialize)]
@@ -114,19 +134,33 @@ pub async fn voice_say(
     lang: Option<String>,
 ) -> Result<tauri::ipc::Response, String> {
     let root = root(&app)?;
-    tauri::async_runtime::spawn_blocking(move || {
+    let last = app.state::<Voices>().asked.fetch_add(1, Ordering::SeqCst) + 1;
+    let later = app.clone();
+    let said = tauri::async_runtime::spawn_blocking(move || {
         let voices = app.state::<Voices>();
         synth::say(&voices, &root, &voice, &text, speed, lang.as_deref().unwrap_or(""))
     })
-    .await
-    .map_err(err)?
-    .map(tauri::ipc::Response::new)
+    .await;
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(KEPT_FOR).await;
+        // Off the async threads: it waits for a sentence being made.
+        let _ = tauri::async_runtime::spawn_blocking(move || later.state::<Voices>().rest(last)).await;
+    });
+    said.map_err(err)?.map(tauri::ipc::Response::new)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{Duration, Instant};
+    use std::time::Instant;
+
+    #[test]
+    fn a_voice_rests_only_when_nothing_was_asked_since() {
+        let voices = Voices::default();
+        voices.asked.store(2, Ordering::SeqCst);
+        assert!(!voices.rest(1));
+        assert!(voices.rest(2));
+    }
 
     /// Times each voice in `VOICES` (comma separated, "pack/sid") on the lines of `RU_IN`, from the voices folder
     /// `VOICES_ROOT`, and writes what it said to `<OUT_DIR>/<pack>-<sid>.wav`: `cargo test --release time_voices -- --ignored`.

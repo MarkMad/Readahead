@@ -57,14 +57,15 @@ export async function importAll(jobs: Job[]) {
       const { book, isNew } = await importBook(path)
       if (isNew) {
         added++
-        // The book is in the library now; its title and cover follow when they have been read.
-        readMetadata(book).then(libraryChanged, console.error)
+        // Place the book in its chosen folder before reading metadata, so automatic rules see where the reader put it.
         try {
           const folder = await place()
           if (folder) await setBookFolder(book.id, folder)
         } catch (e) {
           console.error('The book stays outside its folder', e)
         }
+        // The book is in the library now; its title, details, cover and automatic rules follow when it has been read.
+        readMetadata(book).then(libraryChanged, console.error)
       } else existing++
       done?.()
     } catch (e) {

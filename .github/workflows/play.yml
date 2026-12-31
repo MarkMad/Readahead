@@ -1,5 +1,6 @@
-# Builds the signed Android App Bundle for Google Play and keeps it with the run (Artifacts) to upload by hand.
-# See "Google Play" in docs/updates.md for how this build differs from the APK on GitHub.
+# Builds the signed Android App Bundle for Google Play, keeps it with the run (Artifacts) and publishes it to Google
+# Play: on a version tag, or started by hand.
+# See "Google Play" in docs/updates.md for how this build differs from the APK on GitHub and for the Play Console secret.
 name: Play bundle
 
 on:
@@ -7,14 +8,42 @@ on:
     tags:
       - 'v*.*.*'
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Send it to Google Play (off to only build the bundle)
+        type: boolean
+        default: true
+      track:
+        description: Google Play track
+        type: choice
+        default: production
+        options:
+          - production
+          - internal
+          - alpha
+          - beta
+      status:
+        description: Release status on Google Play
+        type: choice
+        default: completed
+        options:
+          - completed
+          - draft
 
 permissions:
   contents: read
+
+concurrency:
+  group: play-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build-aab:
     name: Build Android App Bundle
     runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      version: ${{ steps.bundle.outputs.version }}
     env:
       # No updates from outside the store, in the page and in Rust.
       VITE_READAHEAD_STORE: play
@@ -93,6 +122,7 @@ jobs:
         run: npx tauri android build --aab --target aarch64
 
       - name: Check it is signed and ready for 16 KB pages, and name it
+        id: bundle
         run: |
           AAB_IN=$(find src-tauri/gen/android/app/build/outputs/bundle -name "*release*.aab" | head -n 1)
           echo "Found bundle: $AAB_IN"
@@ -102,11 +132,11 @@ jobs:
           grep -E '\.so' "$RUNNER_TEMP/files.txt"
           grep -q 'debugsymbols/arm64-v8a/libreadahead_lib\.so\.sym' "$RUNNER_TEMP/files.txt" || { echo "The bundle has no native debug symbols."; exit 1; }
           VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           cp "$AAB_IN" "Readahead-v${VERSION}-play.aab"
           {
             echo "### Readahead ${VERSION} for Google Play"
-            echo "Download **Readahead-play-bundle** below, unzip it, and upload \`Readahead-v${VERSION}-play.aab\` in the Play Console."
-            echo "It is signed, and ready for memory pages of 16 KB."
+            echo "Built \`Readahead-v${VERSION}-play.aab\` (signed, native debug symbols included, ready for 16 KB memory pages)."
           } >> "$GITHUB_STEP_SUMMARY"
           rm -f "$RUNNER_TEMP/release.jks" src-tauri/gen/android/keystore.properties
 
@@ -116,3 +146,61 @@ jobs:
           path: Readahead-v*-play.aab
           if-no-files-found: error
           retention-days: 90
+
+  # Sends the bundle to Google Play with that version's notes from CHANGELOG.md. Without the secret it only says so,
+  # and the bundle can be uploaded by hand from the run's artifacts.
+  publish:
+    name: Publish to Google Play
+    needs: build-aab
+    if: github.event_name == 'push' || inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - name: Check the Play Console secret
+        id: secrets
+        run: |
+          if [ -n "$SERVICE_ACCOUNT_JSON" ]; then
+            echo "set=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not set: nothing was sent to Google Play (see docs/updates.md)."
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.secrets.outputs.set == 'true'
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        if: steps.secrets.outputs.set == 'true'
+        with:
+          name: Readahead-play-bundle
+          path: bundle
+
+      - name: Prepare release notes
+        id: notes
+        if: steps.secrets.outputs.set == 'true'
+        env:
+          VERSION: ${{ needs.build-aab.outputs.version }}
+        run: |
+          mkdir -p play-whatsnew
+          if node scripts/changelog.mjs play "$VERSION" > play-whatsnew/whatsnew-en-US; then
+            echo "dir=play-whatsnew" >> "$GITHUB_OUTPUT"
+          else
+            rm -rf play-whatsnew
+            echo "::notice::No CHANGELOG.md notes for $VERSION; publishing without release notes."
+            echo "dir=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish to Google Play
+        if: steps.secrets.outputs.set == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: dev.readahead.app
+          releaseFiles: bundle/Readahead-v*-play.aab
+          releaseName: ${{ needs.build-aab.outputs.version }}
+          tracks: ${{ github.event_name == 'workflow_dispatch' && inputs.track || 'production' }}
+          status: ${{ github.event_name == 'workflow_dispatch' && inputs.status || 'completed' }}
+          whatsNewDirectory: ${{ steps.notes.outputs.dir }}
