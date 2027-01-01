@@ -1,7 +1,7 @@
 <script lang="ts" module>
   type Tab = 'theme' | 'text' | 'pages' | 'highlights' | 'lookup' | 'library' | 'voices' | 'sync' | 'screen' | 'plugins' | 'advanced' | 'about'
   /** The tab used last, over a book and on the page, so each opens where you left it. */
-  const lastTab: Record<'above' | 'page', Tab> = { above: 'theme', page: 'theme' }
+  const lastTab: Record<'above' | 'sheet' | 'page', Tab> = { above: 'theme', sheet: 'theme', page: 'theme' }
 </script>
 
 <script lang="ts">
@@ -76,7 +76,7 @@
   import { LANGUAGES, SEARCH_ENGINES, TRANSLATORS, ownLabel, phoneTranslator, textApps, usableAddress } from '../lookup/lookup'
 
   /** Fixed-layout books (comics) have no text to reflow, so only the theme applies. */
-  // "above": a panel over the book, above the reader's controls. "page": the library's settings, on a page of their own.
+  // "above": a panel over the book, above the reader's controls. "sheet": what is in a phone's sheet over the book. "page": the library's settings, on a page of their own.
   // `pdf`: the id of the open book, if it is a PDF. `onCrop`: draw the areas its pages are cropped to. `onAuto`: let the
   // book move by itself. `onArrange`: go to the library and arrange its widgets.
   let {
@@ -86,7 +86,7 @@
     onCrop,
     onAuto,
     onArrange,
-  }: { fixedLayout?: boolean; pdf?: string | null; placement?: 'above' | 'page'; onCrop?: () => void; onAuto?: () => void; onArrange?: () => void } = $props()
+  }: { fixedLayout?: boolean; pdf?: string | null; placement?: 'above' | 'sheet' | 'page'; onCrop?: () => void; onAuto?: () => void; onArrange?: () => void } = $props()
 
   // The settings are in tabs, each a few groups of them (sections). Over a book: four, in a panel of one fixed
   // height, so the page behind it stays in view while a setting changes. On the library's settings page there is room
@@ -405,9 +405,9 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_click_events_have_key_events (only marks the button clicked, for its bounce) -->
-<div class="panel" class:page role={page ? 'region' : 'dialog'} aria-label={t('set.title')} onclick={markPicked}>
+<div class="panel" class:page class:in-sheet={placement === 'sheet'} role={placement === 'above' ? 'dialog' : 'region'} aria-label={t('set.title')} onclick={markPicked}>
   <div class="tabbar">
-    <div class="tabs" class:left={page && isMobile && more.left} class:right={page && isMobile && more.right} style:--tab-padding="{tabPadding}px" role="tablist" aria-orientation="horizontal" bind:this={tabRow} onscroll={measureTabs}>
+    <div class="tabs" class:left={page && isMobile && more.left} class:right={page && isMobile && more.right} style:--tab-padding="{tabPadding}px" role="tablist" aria-orientation="horizontal" data-grip bind:this={tabRow} onscroll={measureTabs}>
       {#each tabs as tb (tb.id)}
         <button role="tab" data-tab={tb.id} aria-selected={active === tb.id} class:active={active === tb.id} onclick={() => choose(tb.id)}>
           <span class="ic"><Icon name={tb.icon} size={18} /></span><span>{tb.label}</span>
@@ -1135,12 +1135,15 @@
   .layout:hover { color: var(--accent); }
   .layout.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 
-  /* Phones: a sheet across the whole width above the bar, shorter than the full sheet so the page above can be seen. */
-  :global(html.mobile) .panel {
-    --room: calc(var(--stage-height, 100dvh) - 70px);
-    left: 0; right: 0; width: auto; bottom: 100%; height: min(46dvh, 380px, var(--most));
-    border-radius: 18px 18px 0 0; border-width: 1px 0 0; font-size: 1rem;
+  /* Phones: in a sheet (ui/Sheet.svelte), which has the shape and the height. Also where a theme that someone pasted gives
+     every panel a box: here it would be one in another. */
+  :global(html.mobile) .panel { font-size: 1rem; }
+  :global(html.mobile) .panel.in-sheet {
+    position: static; flex: 1; width: auto; min-height: 0; height: auto;
+    border: none !important; border-radius: 0 !important; box-shadow: none !important; background: none !important; backdrop-filter: none !important;
   }
+  .in-sheet .tabs { padding-top: 0; }
+  .in-sheet .body { overscroll-behavior: contain; }
   :global(html.mobile) .panel .body :global(section h3) { font-size: 0.95rem; }
   :global(html.mobile) .note { font-size: 0.9rem; }
   :global(html.mobile) .themes { gap: 0.6rem; }

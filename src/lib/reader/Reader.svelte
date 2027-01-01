@@ -34,6 +34,8 @@
   import { coverUrl, isPaged, readBookFile, type Book } from '../library/library'
   import { openLink } from '../platform/links'
   import LookupSheet from '../lookup/LookupSheet.svelte'
+  import SettingsPanel from '../settings/SettingsPanel.svelte'
+  import Sheet from '../ui/Sheet.svelte'
   import ImageViewer from '../ui/ImageViewer.svelte'
   import QuoteCardDialog from '../ui/QuoteCardDialog.svelte'
   import { pictureAt } from './pictures'
@@ -539,6 +541,11 @@
   function closeSettings() {
     settingsOpen = false
     armHide()
+  }
+
+  function cropPages() {
+    closeSettings()
+    cropping = true
   }
 
   /** The controls come up without moving. */
@@ -1442,6 +1449,7 @@
       else if (hlCtrl.noting) hlCtrl.noting = null
       else if (bookmarkCtrl.cornerOpen) bookmarkCtrl.cornerOpen = false
       else if (hlCtrl.toolbar) hlCtrl.closeToolbar()
+      else if (settingsOpen && isMobile) closeSettings() // on top of everything below
       else if (closeAloudPanel()) return
       else if (auto.on && !controlsVisible && !drawer && !tocOpen && !searchCtrl.open) auto.stop()
       else if (tocOpen) tocOpen = false
@@ -1809,10 +1817,7 @@
       settingsOpen = !settingsOpen
       armHide()
     }}
-    onCrop={() => {
-      closeSettings()
-      cropping = true
-    }}
+    onCrop={cropPages}
     onAuto={() => setAuto(true)}
     onPointerEnter={() => {
       hovering = true
@@ -1888,6 +1893,12 @@
     quote={{ text: quoting, title: book.title, author: book.author, coverUrl: coverUrl(book) }}
     onClose={() => (quoting = null)}
   />
+{/if}
+
+{#if settingsOpen && isMobile}
+  <Sheet label={t('set.title')} tall escape={false} layer={46} onClose={closeSettings}>
+    <SettingsPanel placement="sheet" {fixedLayout} pdf={isPaged(book.format) ? book.id : null} onCrop={cropPages} onAuto={() => setAuto(true)} />
+  </Sheet>
 {/if}
 
 {#if looking}

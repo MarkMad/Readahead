@@ -91,7 +91,6 @@
   class:narrow={narrow && !slim}
   class:slim
   class:at-once={atOnce}
-  class:settings={settingsOpen}
   role="toolbar"
   tabindex="-1"
   aria-label={t('reader.controls')}
@@ -142,7 +141,8 @@
       </button>
     </div>
   </div>
-  {#if settingsOpen}<SettingsPanel {fixedLayout} pdf={isPaged(book.format) ? book.id : null} {onCrop} {onAuto} />{/if}
+  <!-- On a phone they are a sheet over this bar (Reader.svelte). -->
+  {#if settingsOpen && !isMobile}<SettingsPanel {fixedLayout} pdf={isPaged(book.format) ? book.id : null} {onCrop} {onAuto} />{/if}
 </div>
 
 <style>
@@ -190,8 +190,6 @@
 
   /* Phones: full-width bar in two rows (the progress line on its own row, then history, page, text settings) with big buttons. */
   :global(html.mobile) .controls { padding: 0 0.6rem; }
-  /* A phone's settings take the room: the progress bar steps aside. */
-  :global(html.mobile) .controls.settings .track-slot { display: none; }
   :global(html.mobile) .labels { display: flex; flex-wrap: wrap; height: auto; gap: 0 0.6rem; padding: 0.1rem 0 0.3rem; font-size: 0.95rem; }
   :global(html.mobile) .side { display: contents; }
   :global(html.mobile) .track-slot { order: -1; flex: 1 1 100%; }
