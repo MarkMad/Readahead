@@ -210,6 +210,15 @@
         "link": "Articles from the web",
         "about": "Paste a link and read the article offline, like a book."
       },
+      "koreader-sync": {
+        "title": "Ebook reader with KOReader sync, for computer and phone · Readahead",
+        "description": "Read on your Kobo, Kindle or PocketBook with KOReader, and go on from the same line on your computer or phone. EPUB, PDF and CBZ, open source, free.",
+        "heading": "An ebook reader with KOReader sync",
+        "lead": "Readahead is an open source ebook reader that keeps your place together with KOReader. Read on your e-reader in the evening, open the same book on your computer or phone, and go on from the same line.",
+        "alt": "Pride and Prejudice open in Readahead, with a question: Kobo Clara is at 19%, you are at 7% here, stay here or go there",
+        "link": "Sync with KOReader",
+        "about": "Your place in a book, the same here and on your e-reader."
+      },
       "pdf-to-epub": {
         "title": "PDF to EPUB converter with OCR, open source and offline · Readahead",
         "description": "Turn a PDF into an EPUB with text that flows, scanned books too. Text recognition in 11 languages, on your own device: no upload, no page limit, open source.",

@@ -1,0 +1,51 @@
+<h2>How it works</h2>
+<ul>
+<li><strong>From KOReader to Readahead.</strong> When you open a book that you read further in KOReader, Readahead shows where your e-reader is, and you choose: go there, or stay.</li>
+<li><strong>From Readahead to KOReader.</strong> When you read in Readahead, your place is sent 10 seconds after you stop turning pages, and when you close the book. KOReader then offers to go to it.</li>
+<li><strong>Offline too.</strong> Without internet, your place waits on your device and is sent later. If you read on both devices meanwhile, you are asked which place to keep.</li>
+</ul>
+<p>In an EPUB you land on the same words, not just the same percentage. In a PDF or a CBZ you land on the same page.</p>
+
+<h2>How to set it up</h2>
+<ol>
+<li>In KOReader, open a book, then Tools → Progress sync, and register or log in. Turn on automatic sync there if you want it.</li>
+<li>In Readahead, open Settings → Plugins, find KOReader Sync in the plugin store and press Install.</li>
+<li>Run the command “KOReader account” (Ctrl+P, or the Plugins tab over an open book) and sign in with the same name and password. You can also make the account here.</li>
+<li>Open a book that is on both devices.</li>
+</ol>
+
+<h2>What to know first</h2>
+<ul>
+<li><strong>It has to be the same file.</strong> KOReader tells books apart by what is in the file, not by the title. A book that Calibre converted for your e-reader, or that you edited, counts as another book. Copy one file to both devices.</li>
+<li><strong>EPUB, PDF and CBZ.</strong> Other formats open in Readahead, but do not sync with KOReader.</li>
+<li><strong>Your place, and only that.</strong> Highlights and notes stay where you made them.</li>
+<li><strong>KOReader's own server.</strong> It works with the public server of the KOReader project, not with one of your own.</li>
+<li><strong>In the apps.</strong> In the web version it may not work, as a browser may not let a page talk to that server.</li>
+</ul>
+
+<h2>What is sent</h2>
+<p>KOReader's server gets your username, a code made from your password (its MD5, which is how KOReader signs in), and for each book you read a code made from the file, your place, how far you are and the name of your device. It does not get titles, authors or the books. Use a password that you have nowhere else. There is more on <a href="{{plugins}}/KOReaderSync/">the plugin's page in the store</a>.</p>
+
+<h2>Questions</h2>
+<div class="faq">
+<details>
+<summary>Which e-readers does it work with?</summary>
+<p>Any that runs KOReader: Kobo, PocketBook and reMarkable, Android e-readers, and a Kindle that has been jailbroken. The reader that came with the device does not sync this way.</p>
+</details>
+<details>
+<summary>Do I need an account?</summary>
+<p>Only the free one on KOReader's sync server, the same that KOReader itself uses. Readahead has no accounts of its own.</p>
+</details>
+<details>
+<summary>Is it the same as Readahead's own sync?</summary>
+<p>No. Readahead's sync keeps your books, notes and place together between your devices that have Readahead, through your own Google Drive, WebDAV server or folder. This adds the e-reader to that. You can use both.</p>
+</details>
+<details>
+<summary>Why does KOReader show another percentage?</summary>
+<p>The two apps count in their own ways: KOReader by pages on its screen, Readahead by the length of the text. The place is still the same.</p>
+</details>
+<details>
+<summary>Is it open source?</summary>
+<p>Yes. Readahead, the plugin and KOReader are all open source, with no ads.</p>
+</details>
+</div>

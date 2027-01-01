@@ -1,0 +1,51 @@
+<h2>Comment ça marche</h2>
+<ul>
+<li><strong>De KOReader à Readahead.</strong> Quand vous ouvrez un livre que vous avez continué dans KOReader, Readahead montre où en est votre liseuse, et vous choisissez : y aller, ou rester.</li>
+<li><strong>De Readahead à KOReader.</strong> Quand vous lisez dans Readahead, votre position est envoyée 10 secondes après la dernière page tournée, et à la fermeture du livre. KOReader propose ensuite d'y aller.</li>
+<li><strong>Hors ligne aussi.</strong> Sans internet, votre position attend sur l'appareil et part plus tard. Si vous avez lu sur les deux appareils entre-temps, on vous demande laquelle garder.</li>
+</ul>
+<p>Dans un EPUB, vous retrouvez les mêmes mots, pas seulement le même pourcentage. Dans un PDF ou un CBZ, vous retrouvez la même page.</p>
+
+<h2>Comment l'installer</h2>
+<ol>
+<li>Dans KOReader, ouvrez un livre, puis Outils → Progress sync, et inscrivez-vous ou connectez-vous. Vous pouvez aussi y activer la synchronisation automatique.</li>
+<li>Dans Readahead, ouvrez Réglages → Extensions, trouvez KOReader Sync dans la boutique et installez-la.</li>
+<li>Lancez la commande « Compte KOReader » (Ctrl+P, ou l'onglet Extensions dans un livre ouvert) et connectez-vous avec le même nom et le même mot de passe. Vous pouvez aussi créer le compte ici.</li>
+<li>Ouvrez un livre présent sur les deux appareils.</li>
+</ol>
+
+<h2>À savoir avant</h2>
+<ul>
+<li><strong>Il faut le même fichier.</strong> KOReader reconnaît un livre à ce que contient le fichier, pas à son titre. Un livre converti par Calibre pour votre liseuse, ou que vous avez modifié, compte comme un autre livre. Copiez un seul et même fichier sur les deux appareils.</li>
+<li><strong>EPUB, PDF et CBZ.</strong> Les autres formats s'ouvrent dans Readahead, mais ne se synchronisent pas avec KOReader.</li>
+<li><strong>Votre position, et rien d'autre.</strong> Les surlignages et les notes restent là où vous les avez faits.</li>
+<li><strong>Le serveur de KOReader.</strong> L'extension marche avec le serveur public du projet KOReader, pas avec le vôtre.</li>
+<li><strong>Dans les applications.</strong> Dans la version web, cela peut ne pas marcher : un navigateur peut empêcher une page de parler à ce serveur.</li>
+</ul>
+
+<h2>Ce qui est envoyé</h2>
+<p>Le serveur de KOReader reçoit votre nom d'utilisateur, un code calculé à partir de votre mot de passe (son MD5, comme le fait KOReader pour se connecter) et, pour chaque livre que vous lisez, un code calculé à partir du fichier, votre position, votre avancement et le nom de votre appareil. Il ne reçoit ni les titres, ni les auteurs, ni les livres. Choisissez un mot de passe que vous n'utilisez nulle part ailleurs. Plus de détails sur <a href="{{plugins}}/KOReaderSync/">la page de l'extension dans la boutique</a>.</p>
+
+<h2>Questions</h2>
+<div class="faq">
+<details>
+<summary>Avec quelles liseuses ça marche ?</summary>
+<p>Toutes celles qui font tourner KOReader : Kobo, PocketBook et reMarkable, les liseuses Android, et un Kindle jailbreaké. Le lecteur d'origine de l'appareil ne se synchronise pas ainsi.</p>
+</details>
+<details>
+<summary>Faut-il un compte ?</summary>
+<p>Seulement le compte gratuit du serveur de synchronisation de KOReader, le même que KOReader utilise. Readahead n'a pas de comptes à lui.</p>
+</details>
+<details>
+<summary>Est-ce la même chose que la synchronisation de Readahead ?</summary>
+<p>Non. La synchronisation de Readahead garde ensemble vos livres, vos notes et votre position entre vos appareils qui ont Readahead, par votre Google Drive, votre serveur WebDAV ou un dossier. L'extension y ajoute la liseuse. Vous pouvez utiliser les deux.</p>
+</details>
+<details>
+<summary>Pourquoi KOReader affiche-t-il un autre pourcentage ?</summary>
+<p>Les deux applications comptent à leur façon : KOReader par pages sur son écran, Readahead par longueur de texte. L'endroit est bien le même.</p>
+</details>
+<details>
+<summary>Est-ce open source ?</summary>
+<p>Oui. Readahead, l'extension et KOReader sont tous open source, sans publicité.</p>
+</details>
+</div>

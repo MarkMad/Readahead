@@ -212,6 +212,15 @@
         "link": "Articles du web",
         "about": "Collez un lien et lisez l'article hors ligne, comme un livre."
       },
+      "koreader-sync": {
+        "title": "Liseuse d'ebooks avec synchro KOReader, sur PC et téléphone · Readahead",
+        "description": "Lisez sur Kobo, Kindle ou PocketBook avec KOReader, et reprenez à la même ligne sur ordinateur ou téléphone. EPUB, PDF et CBZ, open source, gratuit.",
+        "heading": "Une liseuse d'ebooks avec synchro KOReader",
+        "lead": "Readahead est une liseuse d'ebooks open source qui retient votre page avec KOReader. Lisez le soir sur votre liseuse, ouvrez le même livre sur votre ordinateur ou votre téléphone, et reprenez à la même ligne.",
+        "alt": "Orgueil et Préjugés ouvert dans Readahead, avec une question : Kobo Clara en est à 19 %, vous en êtes à 7 % ici, rester ou y aller",
+        "link": "Synchro avec KOReader",
+        "about": "Votre place dans un livre, la même ici et sur votre liseuse."
+      },
       "pdf-to-epub": {
         "title": "Convertir un PDF en EPUB avec OCR, hors ligne · Readahead",
         "description": "Transformez un PDF en EPUB dont le texte s'adapte à l'écran, même un livre scanné. OCR en 11 langues sur votre appareil : aucun envoi, aucune limite, open source.",
