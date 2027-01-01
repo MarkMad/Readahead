@@ -770,6 +770,7 @@ const es: Messages = {
   "set.columns": "Columnas",
   "set.more": "Más",
   "set.cssNote": "Tus propios estilos. Añade {important} para sobrescribir el tema.",
+  "set.cssThemes": "Ver temas en el sitio web",
   "set.cssBook": "Páginas del libro",
   "set.cssApp": "App",
   "set.customCss": "CSS personalizado",

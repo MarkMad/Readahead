@@ -769,6 +769,7 @@ const fr: Messages = {
   "set.columns": "Colonnes",
   "set.more": "Plus",
   "set.cssNote": "Vos propres styles. Ajoutez {important} pour passer outre le thème.",
+  "set.cssThemes": "Voir les thèmes sur le site",
   "set.cssBook": "Pages du livre",
   "set.cssApp": "Appli",
   "set.customCss": "CSS personnalisé",

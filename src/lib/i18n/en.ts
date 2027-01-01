@@ -774,6 +774,7 @@ const en = {
   "set.columns": "Columns",
   "set.more": "More",
   "set.cssNote": "Your own styles. Add {important} to override the theme.",
+  "set.cssThemes": "Get themes on the website",
   "set.cssBook": "Book pages",
   "set.cssApp": "App",
   "set.customCss": "Custom CSS",

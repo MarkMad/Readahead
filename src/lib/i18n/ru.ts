@@ -769,6 +769,7 @@ const ru: Messages = {
   "set.columns": "Колонки",
   "set.more": "Ещё",
   "set.cssNote": "Ваши собственные стили. Добавьте {important}, чтобы перекрыть тему.",
+  "set.cssThemes": "Готовые темы на сайте",
   "set.cssBook": "Страницы книги",
   "set.cssApp": "Приложение",
   "set.customCss": "Свой CSS",

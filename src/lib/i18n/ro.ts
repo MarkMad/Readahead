@@ -769,6 +769,7 @@ const ro: Messages = {
   "set.columns": "Coloane",
   "set.more": "Mai mult",
   "set.cssNote": "Stilurile tale. Adaugă {important} ca să treacă peste temă.",
+  "set.cssThemes": "Vezi teme pe site",
   "set.cssBook": "Paginile cărții",
   "set.cssApp": "Aplicație",
   "set.customCss": "CSS personalizat",

@@ -40,6 +40,8 @@
   } from './settings.svelte'
   import { addFonts, fontOf, ownFonts, removeFont } from './ownFonts.svelte'
   import Icon, { type IconName } from '../ui/Icon.svelte'
+  import CodeEditor from '../editor/CodeEditor.svelte'
+  import { openLink } from '../platform/links'
   import StopSlider from './StopSlider.svelte'
   import PillSelect from '../ui/PillSelect.svelte'
   import { animDuration } from '../ui/motion'
@@ -235,11 +237,14 @@
     { key: 'accent', label: t('set.colorAccent') },
   ]
 
+  /** Ready-made CSS to copy, on the website: it goes on to the page in the reader's language. */
+  const THEMES_PAGE = 'https://readaheadnow.com/themes.html'
+
   // CSS is applied while typing, but not on every key: re-laying out the book each time would stutter.
-  let cssTimer: ReturnType<typeof setTimeout> | undefined
+  const cssTimers: Partial<Record<'bookCss' | 'appCss', ReturnType<typeof setTimeout>>> = {}
   function typeCss(key: 'bookCss' | 'appCss', value: string) {
-    clearTimeout(cssTimer)
-    cssTimer = setTimeout(() => updateSettings({ [key]: value }), 500)
+    clearTimeout(cssTimers[key])
+    cssTimers[key] = setTimeout(() => updateSettings({ [key]: value }), 500)
   }
 
   /** For all PDFs, or for the open one if it has its own. */
@@ -478,30 +483,15 @@
   {/snippet}
   {#snippet cssFields()}
       <p class="note">{#each t('set.cssNote').split('{important}') as part, i}{#if i}<code>!important</code>{/if}{part}{/each}</p>
-      <label>
-        <span>{t('set.cssBook')}</span>
-        <textarea
-          rows="5"
-          spellcheck="false"
-          autocapitalize="off"
-          autocomplete="off"
-          placeholder="p {'{'} letter-spacing: 0.02em !important; {'}'}"
-          value={settings.bookCss}
-          oninput={(e) => typeCss('bookCss', e.currentTarget.value)}
-        ></textarea>
-      </label>
-      <label>
-        <span>{t('set.cssApp')}</span>
-        <textarea
-          rows="5"
-          spellcheck="false"
-          autocapitalize="off"
-          autocomplete="off"
-          placeholder={'.panel { border-radius: 4px; }'}
-          value={settings.appCss}
-          oninput={(e) => typeCss('appCss', e.currentTarget.value)}
-        ></textarea>
-      </label>
+      <button class="themes-link" title={THEMES_PAGE} onclick={() => openLink(THEMES_PAGE)}>{t('set.cssThemes')}</button>
+      {@render cssBox('bookCss', t('set.cssBook'), 'p { letter-spacing: 0.02em !important; }')}
+      {@render cssBox('appCss', t('set.cssApp'), '.panel { border-radius: 4px; }')}
+  {/snippet}
+  {#snippet cssBox(key: 'bookCss' | 'appCss', label: string, placeholder: string)}
+    <div class="css-field">
+      <span>{label}</span>
+      <div class="code-box"><CodeEditor text={settings[key]} lang="css" onChange={(css) => typeCss(key, css)} field={{ label, placeholder }} /></div>
+    </div>
   {/snippet}
   {#snippet customCss()}
     <details class="css">
@@ -998,13 +988,14 @@
   .css[open]::details-content { block-size: auto; opacity: 1; }
   :global(html.no-motion) .css::details-content { transition: none; }
   .css .note { margin: 0.4rem 0; }
-  .css label { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.5rem; font-size: 0.75rem; color: var(--muted); }
-  .css textarea {
-    width: 100%; resize: vertical; padding: 0.5rem; border-radius: 8px; color: var(--fg); background: transparent;
-    border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
-    font: 0.78rem/1.4 'Cascadia Mono', Consolas, Menlo, monospace;
+  .themes-link { min-height: 0; padding: 0; border: none; background: none; font-size: 0.8rem; color: var(--accent); }
+  .themes-link:hover { text-decoration: underline; }
+  .css-field { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.5rem; font-size: 0.75rem; color: var(--muted); }
+  .code-box {
+    height: 7rem; min-height: 3.5rem; resize: vertical; overflow: hidden; border-radius: 8px; color: var(--fg); background: transparent;
+    border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent); font-size: 0.78rem;
   }
-  .css textarea:focus { outline: none; border-color: var(--accent); }
+  .code-box:focus-within { border-color: var(--accent); }
   .theme { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.35rem; border-radius: 12px; background: transparent; font-size: 0.72rem; }
   .swatch {
     display: grid; place-items: center; width: 100%; height: 38px; border-radius: 8px; font-family: Georgia, serif; font-size: 1rem;
@@ -1115,7 +1106,8 @@
   :global(html.mobile) .swatch { height: 56px; font-size: 1.3rem; }
   :global(html.mobile) .colors input[type='color'] { height: 48px; }
   :global(html.mobile) .css summary { padding: 0.5rem 0; font-size: 1rem; }
-  :global(html.mobile) .css textarea { font-size: 0.9rem; }
+  :global(html.mobile) .code-box { font-size: 0.9rem; }
+  :global(html.mobile) .themes-link { padding: 0.4rem 0; font-size: 0.95rem; }
   :global(html.mobile) .font { padding: 0.8rem 0.8rem; font-size: 1.05rem; }
   :global(html.mobile) .size { gap: 0.6rem; }
   :global(html.mobile) .size button { width: 52px; height: 52px; font-size: 1.1rem; }
@@ -1166,7 +1158,7 @@
   .panel.page .body :global(section) { padding: 1.15rem 1.2rem; border-radius: 16px; background: color-mix(in srgb, var(--fg) 4.5%, transparent); }
   .panel.page .body :global(section h3) { margin: 0 0 0.85rem; font-size: 0.98rem; font-weight: 600; color: var(--fg); letter-spacing: 0; text-transform: none; }
   .panel.page .css h3 { margin-bottom: 0.3rem; }
-  .panel.page .css textarea { min-height: 8rem; }
+  .panel.page .code-box { height: 10rem; }
   .panel.page .fs { margin: 0 0 0.6rem; padding: 0.7rem 0.85rem; border: none; border-radius: 12px; font-size: 0.95rem; background: color-mix(in srgb, var(--fg) 7%, transparent); }
   .panel.page .fs:last-child { margin-bottom: 0; }
   /* Six palettes in one row when there is room for them. */

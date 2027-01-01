@@ -1,6 +1,7 @@
-// CodeMirror and its languages, in a chunk of their own: loaded only when a book is opened for editing.
-import { basicSetup } from 'codemirror'
-import { EditorView, keymap } from '@codemirror/view'
+// CodeMirror and its languages, in a chunk of their own: loaded only when a book is opened for editing, or the boxes for
+// the reader's own CSS are on show.
+import { basicSetup, minimalSetup } from 'codemirror'
+import { EditorView, keymap, placeholder } from '@codemirror/view'
 import { EditorState, type Extension } from '@codemirror/state'
 import { indentWithTab, redo, undo } from '@codemirror/commands'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
@@ -37,7 +38,7 @@ const look = EditorView.theme({
   '.cm-foldPlaceholder': { color: 'var(--muted)', backgroundColor: 'color-mix(in srgb, var(--fg) 8%, transparent)', border: 'none' },
 })
 const colours = HighlightStyle.define([
-  { tag: [tags.tagName, tags.angleBracket], color: tint('#c2410c') },
+  { tag: [tags.tagName, tags.angleBracket, tags.className, tags.labelName], color: tint('#c2410c') },
   { tag: tags.attributeName, color: tint('#15803d') },
   { tag: [tags.attributeValue, tags.string], color: tint('#1d4ed8') },
   { tag: tags.comment, color: 'var(--muted)', fontStyle: 'italic' },
@@ -52,14 +53,33 @@ const colours = HighlightStyle.define([
 
 const language = (lang: Lang): Extension => (lang === 'html' ? html() : lang === 'xml' ? xml() : lang === 'css' ? css() : lang === 'md' ? markdown() : [])
 
-export function createEditor(parent: HTMLElement, text: string, lang: Lang, onChange: (text: string) => void): EditorView {
+/** A box in a form: no line numbers, folding or search, and Tab goes on to the next control. */
+export interface Field {
+  /** What it is for, read out by screen readers. */
+  label: string
+  placeholder?: string
+}
+const fieldLook = EditorView.theme({
+  '&': { fontSize: 'inherit' },
+  '.cm-scroller': { lineHeight: '1.45' },
+  '.cm-content': { padding: '0.5rem 0' },
+  '.cm-line': { padding: '0 0.5rem' },
+  '.cm-placeholder': { color: 'var(--muted)' },
+})
+const asField = ({ label, placeholder: hint }: Field): Extension => [
+  minimalSetup,
+  fieldLook,
+  EditorView.contentAttributes.of({ 'aria-label': label }),
+  hint ? placeholder(hint) : [],
+]
+
+export function createEditor(parent: HTMLElement, text: string, lang: Lang, onChange: (text: string) => void, field?: Field): EditorView {
   return new EditorView({
     parent,
     state: EditorState.create({
       doc: text,
       extensions: [
-        basicSetup,
-        keymap.of([indentWithTab]),
+        field ? asField(field) : [basicSetup, keymap.of([indentWithTab])],
         // A book's lines are paragraphs: wrapped to the width, not scrolled sideways.
         EditorView.lineWrapping,
         look,

@@ -20,6 +20,7 @@ each with a list.
 - Moving or deleting folders can be undone: press Undo in the message, or Ctrl+Z.
 - On a computer, books can stay in their own folders instead of being copied into the library: turn on Leave book files where
   they are in Settings → Advanced. A book's page shows where its file is.
+- Custom CSS is coloured as you type it, and has a link to ready-made themes.
 
 ### Improved
 
