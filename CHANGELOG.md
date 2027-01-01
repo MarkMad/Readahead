@@ -12,6 +12,9 @@ each with a list.
 ### New
 
 - Published in the Play Store.
+- Rules can organize your library by themselves: when a book is added, edited or finished, it goes to the right folder, gets its
+  tags and more. Make them in Settings → Library, and run them on the books you already have.
+- Put books and folders in your own order: choose Custom under Sort by, then drag them. The order syncs to your other devices.
 - Select folders as you do books, to move, sync, merge or delete them together, or to drag them in a pile. Ctrl+A selects the
   books here, and Ctrl+Alt+A the folders too.
 - When you delete a folder, choose whether its books stay in the library or are deleted with it. All empty folders can be
