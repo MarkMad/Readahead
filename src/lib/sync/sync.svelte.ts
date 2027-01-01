@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { emit } from '@tauri-apps/api/event'
 import { t as tr, locale } from '../i18n'
+import { HomeBlocked, mayReach, noAnswer, reaching } from '../platform/homeNetwork'
 
 /** "5 min ago" in the reader's language. */
 const since = new Intl.RelativeTimeFormat(locale, { style: 'short', numeric: 'auto' })
@@ -58,8 +59,15 @@ const SIGN_IN_GIVE_UP_MS = SIGN_IN_MS + 45_000
 
 const message = (e: unknown) => (typeof e === 'string' ? e : e instanceof Error ? e.message : String(e))
 
+/** The addresses that Android keeps the app from, as of the last sync. */
+let blocked: string[] = []
+
 export async function loadSyncStatus() {
-  sync.status = await invoke<SyncStatus>('sync_status')
+  const status = await invoke<SyncStatus>('sync_status')
+  for (const p of status.places) {
+    if (p.kind === 'webdav' && p.error && noAnswer(p.error) && blocked.includes(p.url)) p.error = new HomeBlocked().message
+  }
+  sync.status = status
 }
 
 /** Run a sync-related action: one at a time, with the error kept for the UI. */
@@ -111,9 +119,17 @@ export function syncProblem(): string {
     .join('\n')
 }
 
+/** Sync because the reader asked to: only then may Android ask about the home network. */
+export const syncByHand = () => syncNow(true)
+
 /** Sync with every place that is turned on. */
-export async function syncNow() {
+export async function syncNow(asks = false) {
   if (sync.status && !activePlaces().length) return
+  if (!sync.busy) {
+    const kept: string[] = []
+    for (const p of activePlaces()) if (p.kind === 'webdav' && !(await mayReach(p.url, asks))) kept.push(p.url)
+    blocked = kept
+  }
   const report = await guarded(() => invoke<SyncReport>('sync_now'))
   await loadSyncStatus()
   // Even a sync that ended in an error may have fetched books, so the library reloads either way.
@@ -162,7 +178,7 @@ export async function connectGoogleDrive(clientId?: string, clientSecret?: strin
 
 /** Checks the server and the password first: nothing is kept if they are wrong. */
 export const connectWebdav = (url: string, user: string, password: string) =>
-  connect(() => invoke('sync_connect_webdav', { url, user, password }))
+  connect(() => reaching(url, () => invoke('sync_connect_webdav', { url, user, password })))
 
 /** Stop waiting for the browser during a Google sign-in. */
 export const cancelSignIn = () => invoke('sync_cancel_sign_in')

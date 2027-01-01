@@ -1,15 +1,22 @@
-//! A plugin talking to a website the reader allowed it (`network:<domain>`). Its frame has no network of its own, so
-//! this is the only way, and every step of a redirect is held to the same list.
+//! A plugin talking to a website the reader allowed it (`network:<domain>`), or to the one server whose address they
+//! typed for it (`server:own`). Its frame has no network of its own, so this is the only way, and every step of a
+//! redirect is held to the same list.
 
 use std::{collections::BTreeMap, time::Duration};
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use reqwest::{redirect::Policy, Method, Url};
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use rusqlite::params;
+use tauri::{AppHandle, State};
 
-use super::{manifest::allows_host, row};
-use crate::library::{chain, Library};
+use super::{allowed, changed, manifest::allows_host, row};
+use crate::{
+    library::{chain, err, Library},
+    sync::webdav::parse_address,
+};
+
+const OWN_SERVER: &str = "server:own";
 
 const MAX_ANSWER: usize = 10 * 1024 * 1024;
 const MAX_REDIRECTS: usize = 5;
@@ -48,6 +55,29 @@ pub(super) fn may_ask(granted: &[String], url: &Url) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether `url` is on the reader's own server: the same scheme, name and port, in the folder they typed or below it. Such
+/// a server is often at home, so unlike a website it may have no https, and a port or an address of its own.
+fn on_own_server(server: Option<&Url>, url: &Url) -> bool {
+    server.is_some_and(|s| url.origin() == s.origin() && url.path().starts_with(s.path()))
+}
+
+/// The address of the reader's own server for a plugin, as they typed it; "" for none. Only the app's page can call
+/// this: a plugin can have the reader asked, and not choose for them.
+#[tauri::command]
+pub async fn plugin_set_server(app: AppHandle, lib: State<'_, Library>, id: String, address: String) -> Result<Option<String>, String> {
+    let address = match address.trim() {
+        "" => None,
+        typed => Some(parse_address(typed)?.to_string()),
+    };
+    {
+        let db = lib.db()?;
+        allowed(&db, &id, OWN_SERVER)?;
+        db.execute("UPDATE plugins SET server = ?2 WHERE id = ?1", params![id, address]).map_err(err)?;
+    }
+    changed(&app, &id, false);
+    Ok(address)
+}
+
 #[tauri::command]
 pub async fn plugin_fetch(lib: State<'_, Library>, id: String, ask: Ask) -> Result<Answer, String> {
     let row = row(&*lib.db()?, &id)?;
@@ -55,17 +85,24 @@ pub async fn plugin_fetch(lib: State<'_, Library>, id: String, ask: Ask) -> Resu
         return Err(format!("{id} is off"));
     }
     let url = Url::parse(&ask.url).map_err(|_| format!("{:?} is not a web address", ask.url))?;
-    may_ask(&row.granted, &url)?;
+    let server = row.server.filter(|_| row.granted.iter().any(|p| p == OWN_SERVER)).and_then(|s| Url::parse(&s).ok());
+    let own = on_own_server(server.as_ref(), &url);
+    if !own {
+        may_ask(&row.granted, &url)?;
+    }
     let method = Method::from_bytes(ask.method.as_deref().unwrap_or("GET").to_ascii_uppercase().as_bytes())
         .map_err(|_| "That is not a request method")?;
 
     let granted = row.granted;
     let client = reqwest::Client::builder()
         .user_agent(concat!("Readahead/", env!("CARGO_PKG_VERSION")))
-        .https_only(true)
+        .https_only(!own)
         .redirect(Policy::custom(move |next| {
             if next.previous().len() > MAX_REDIRECTS {
                 return next.error("too many redirects");
+            }
+            if own && on_own_server(server.as_ref(), next.url()) {
+                return next.follow();
             }
             match may_ask(&granted, next.url()) {
                 Ok(()) => next.follow(),
@@ -77,6 +114,7 @@ pub async fn plugin_fetch(lib: State<'_, Library>, id: String, ask: Ask) -> Resu
         .build()
         .map_err(|e| chain(&e))?;
 
+    let host = url.host_str().unwrap_or_default().to_string();
     let mut request = client.request(method, url);
     for (name, value) in &ask.headers {
         if !OURS.contains(&name.to_ascii_lowercase().as_str()) {
@@ -86,7 +124,11 @@ pub async fn plugin_fetch(lib: State<'_, Library>, id: String, ask: Ask) -> Resu
     if let Some(body) = ask.body {
         request = request.body(body);
     }
-    let mut response = request.send().await.map_err(|e| chain(&e))?;
+    let mut response = request.send().await.map_err(|e| match e.is_connect() || e.is_timeout() {
+        // In the words the page knows a home network that Android blocks by (homeNetwork.ts).
+        true => format!("Could not reach {host}: {}", chain(&e)),
+        false => chain(&e),
+    })?;
     let mut body = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(|e| chain(&e))? {
         if body.len() + chunk.len() > MAX_ANSWER {
@@ -122,5 +164,24 @@ mod tests {
         ] {
             assert!(ask(url).is_err(), "{url}");
         }
+    }
+
+    #[test]
+    fn the_readers_own_server_and_nothing_beside_it() {
+        let server = parse_address("http://192.168.1.5:7200/sync").unwrap();
+        let on = |url: &str| on_own_server(Some(&server), &Url::parse(url).unwrap());
+        assert!(on("http://192.168.1.5:7200/sync/users/auth"));
+        for url in [
+            "http://192.168.1.5:7200/", "http://192.168.1.5:7200/synced", "http://192.168.1.5:7200/sync/../admin",
+            "http://192.168.1.5:7200/sync/%2e%2e/admin", "http://192.168.1.5/sync/", "http://192.168.1.5:7201/sync/",
+            "https://192.168.1.5:7200/sync/", "http://192.168.1.50:7200/sync/", "http://192.168.1.5:7200@evil.com/sync/",
+            "http://evil.com/sync/#192.168.1.5:7200",
+        ] {
+            assert!(!on(url), "{url}");
+        }
+        assert!(!on_own_server(None, &server));
+        // The usual port is the same with and without its number, and capitals make no other name.
+        let named = parse_address("Books.Example.com").unwrap();
+        assert!(on_own_server(Some(&named), &Url::parse("https://books.example.com:443/syncs").unwrap()));
     }
 }

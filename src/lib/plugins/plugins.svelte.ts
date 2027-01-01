@@ -14,7 +14,7 @@ import { answer, bookFor, EVENTS, here, pressed, type AddedKind, type Host, type
 import { addDecoration, decorationCss, refreshDecoration, removeDecoration } from './decorations'
 import { leaveDiscord } from './discord'
 import { hasIcon, type IconName } from '../ui/Icon.svelte'
-import { listElsewhere, listPlugins, framePages, codeOf, foldersHere, fromStore, itemsStamp, missing, pluginsHere, pluginStamp, savePluginSettings, setBusy, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
+import { listElsewhere, listPlugins, framePages, codeOf, foldersHere, fromStore, itemsStamp, missing, pluginsHere, pluginStamp, savePluginSettings, serversHere, setBusy, setPluginEnabled, valuesOf, type Plugin, type SettingValue } from './plugins'
 import { STORE } from './github'
 import { CHANGED } from '../stats/stats.svelte'
 import { onReading, reading, type Kind } from './reading'
@@ -89,6 +89,8 @@ export const plugins = $state({
   link: null as { from: string; url: string } | null,
   /** A book a plugin wants to change, until the reader says yes or no. */
   change: null as { from: string; title: string; answer: (may: boolean) => void } | null,
+  /** A plugin whose server the reader is asked for. */
+  server: null as { id: string; name: string; address: string | null; done: (address: string | null) => void } | null,
   /** The CSS plugins give the book's pages, by plugin. */
   css: {} as Record<string, string>,
 })
@@ -309,6 +311,26 @@ function hostFor(p: Plugin, realm: () => Realm): Host {
     },
     notice: (message) => notify(from, message),
     openLink: (url) => (plugins.link = { from, url }),
+    chooseServer() {
+      const now = runs.get(p.id)?.plugin.server ?? null
+      if (!serversHere) return Promise.reject(new Error('The web version cannot use a server of your own'))
+      if (plugins.server) return Promise.resolve(now)
+      return new Promise((done) => {
+        plugins.server = {
+          id: p.id,
+          name: from,
+          address: now,
+          done(address) {
+            plugins.server = null
+            // Known before the plugin goes on, and not only once the list of plugins has been read again: what it sends
+            // next has to go to this server.
+            const run = runs.get(p.id)
+            if (run) run.plugin = { ...run.plugin, server: address }
+            done(address)
+          },
+        }
+      })
+    },
     mayChange(book) {
       if (changes.has(key(book.id))) return Promise.resolve(true)
       if (plugins.change) return Promise.resolve(false)
@@ -388,7 +410,7 @@ function start(p: Plugin, key: string) {
       code,
       manifest: $state.snapshot(manifest),
       granted: [...p.granted],
-      app: { version, language: lang, platform, mobile: isMobile, folders: foldersHere, window: ownBook ? 'book' : 'library' },
+      app: { version, language: lang, platform, mobile: isMobile, folders: foldersHere, servers: serversHere, window: ownBook ? 'book' : 'library' },
       settings: valuesOf(p),
       look: look(),
     })),

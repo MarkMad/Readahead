@@ -1,6 +1,8 @@
 import { t, locale } from '../i18n'
 import { invoke, convertFileSrc } from '@tauri-apps/api/core'
 import { makeBook } from '../../../vendor/foliate-js/view.js'
+import { settings } from '../settings/settings.svelte'
+import { isMobile, isWeb } from '../platform/platform'
 import { decodeText, makeTextBook, textKind, type TextBook } from '../formats/textbook'
 
 /** A catalogue entry, as the Rust library returns it. */
@@ -100,6 +102,9 @@ export async function readBookBytes(book: Book): Promise<ArrayBuffer> {
   return invoke<ArrayBuffer>('read_library_book', { id: book.id })
 }
 
+/** Where the file is that a book is read from, on a computer; '' elsewhere, where the reader cannot get to it. */
+export const bookPath = async (id: string) => (isMobile || isWeb ? '' : invoke<string>('book_path', { id }))
+
 /**
  * What to hand to foliate's `view.open()`: the file itself for the formats foliate
  * reads, or a ready-made book object for text, Markdown and office files, which it does not.
@@ -162,11 +167,11 @@ export const titleHue = (title: string) =>
 export const coverTitle = (title: string) => title.replace(/[_.-](?=\S)/g, '$&\u200b')
 
 /**
- * Import a file: Rust copies it into the library, which is quick. The book is in the library from then on;
- * its real title, author and cover are read afterwards by `readMetadata`.
+ * Import a file: Rust copies it into the library, which is quick, or only notes where it is (`linkFiles`). The book is
+ * in the library from then on; its real title, author and cover are read afterwards by `readMetadata`.
  */
 export async function importBook(path: string): Promise<{ book: Book; isNew: boolean }> {
-  if (!isContentUri(path) && !path.startsWith('file://')) return invoke<ImportResult>('import_book', { path })
+  if (!isContentUri(path) && !path.startsWith('file://')) return invoke<ImportResult>('import_book', { path, link: settings.linkFiles })
   // The link often does not hold the file's name (…/document/1234); Android knows it (MainActivity.kt).
   const files = (window as unknown as { ReadaheadFiles?: { name(uri: string): string } }).ReadaheadFiles
   let name: string | null = null

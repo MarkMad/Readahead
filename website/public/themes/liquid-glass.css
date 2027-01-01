@@ -457,6 +457,7 @@ button.ghost:active:not(:disabled) {
 .dialog .cancel,
 .dialog .filled,
 .css textarea,
+.css .code-box,
 .panel .address,
 .panel .pick select {
   border: 0 !important;

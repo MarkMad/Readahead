@@ -1,11 +1,11 @@
 <script lang="ts" module>
   type Tab = 'theme' | 'text' | 'pages' | 'highlights' | 'lookup' | 'library' | 'voices' | 'sync' | 'screen' | 'plugins' | 'advanced' | 'about'
   /** The tab used last, over a book and on the page, so each opens where you left it. */
-  const lastTab: Record<'above' | 'page', Tab> = { above: 'theme', page: 'theme' }
+  const lastTab: Record<'above' | 'sheet' | 'page', Tab> = { above: 'theme', sheet: 'theme', page: 'theme' }
 </script>
 
 <script lang="ts">
-  import { tick, untrack } from 'svelte'
+  import { tick, untrack, type Snippet } from 'svelte'
   import { fade } from 'svelte/transition'
   import { t, LANGS, chosenLang, deviceLang, setLang, type Lang } from '../i18n'
   import {
@@ -40,6 +40,8 @@
   } from './settings.svelte'
   import { addFonts, fontOf, ownFonts, removeFont } from './ownFonts.svelte'
   import Icon, { type IconName } from '../ui/Icon.svelte'
+  import CodeEditor from '../editor/CodeEditor.svelte'
+  import { openLink } from '../platform/links'
   import StopSlider from './StopSlider.svelte'
   import PillSelect from '../ui/PillSelect.svelte'
   import { animDuration } from '../ui/motion'
@@ -68,23 +70,23 @@
   import PluginsSection from '../plugins/PluginsSection.svelte'
   import PluginsInBook from '../plugins/PluginsInBook.svelte'
   import { inBook, plugins } from '../plugins/plugins.svelte'
-  import WidgetList from '../plugins/WidgetList.svelte'
   import { settingsAt } from './settingsAt.svelte'
   import LayoutPicker from '../tabs/LayoutPicker.svelte'
   import { canOpenWindows } from '../platform/bookWindows'
-  import { LANGUAGES, SEARCH_ENGINES, TRANSLATORS, phoneTranslator, textApps, usableAddress } from '../lookup/lookup'
+  import { LANGUAGES, SEARCH_ENGINES, TRANSLATORS, ownLabel, phoneTranslator, textApps, usableAddress } from '../lookup/lookup'
 
   /** Fixed-layout books (comics) have no text to reflow, so only the theme applies. */
-  // "above": a panel over the book, above the reader's controls. "page": the library's settings, on a page of their own.
+  // "above": a panel over the book, above the reader's controls. "sheet": what is in a phone's sheet over the book. "page": the library's settings, on a page of their own.
   // `pdf`: the id of the open book, if it is a PDF. `onCrop`: draw the areas its pages are cropped to. `onAuto`: let the
-  // book move by itself.
+  // book move by itself. `onArrange`: go to the library and arrange its widgets.
   let {
     fixedLayout = false,
     pdf = null,
     placement = 'above',
     onCrop,
     onAuto,
-  }: { fixedLayout?: boolean; pdf?: string | null; placement?: 'above' | 'page'; onCrop?: () => void; onAuto?: () => void } = $props()
+    onArrange,
+  }: { fixedLayout?: boolean; pdf?: string | null; placement?: 'above' | 'sheet' | 'page'; onCrop?: () => void; onAuto?: () => void; onArrange?: () => void } = $props()
 
   // The settings are in tabs, each a few groups of them (sections). Over a book: four, in a panel of one fixed
   // height, so the page behind it stays in view while a setting changes. On the library's settings page there is room
@@ -92,10 +94,13 @@
   type Section =
     | 'pdf' | 'theme' | 'highlights' | 'css' | 'font' | 'spacing' | 'layout' | 'buttons' | 'margins'
     | 'library' | 'rules' | 'reminder' | 'lookup' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'icon' | 'update' | 'about'
-    | 'language' | 'voices' | 'footer' | 'plugins' | 'tabs' | 'taps' | 'auto' | 'stats' | 'backup'
+    | 'language' | 'voices' | 'footer' | 'plugins' | 'tabs' | 'taps' | 'auto' | 'stats' | 'backup' | 'files'
   interface TabInfo { id: Tab; label: string; icon: IconName; about?: string; sections: Section[] }
   /** Colours offered for the sentence being read aloud; the picker next to them takes any. */
   const ALOUD_COLORS = ['#ffc400', '#4fb866', '#4a95ee', '#ec5f95', '#ff8a3d', '#9a78e8']
+
+  /** Books can be read from where their files are: a phone gives no lasting access to them, and a web page none. */
+  const linksHere = !isMobile && !isWeb
 
   const PANEL_TABS: TabInfo[] = [
     { id: 'theme', label: t('set.tabTheme'), icon: 'palette', sections: ['theme', 'css'] },
@@ -109,7 +114,7 @@
     { id: 'text', label: t('set.tabText'), icon: 'font', about: t('set.aboutText'), sections: ['font', 'spacing'] },
     { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', about: t('set.aboutPages'), sections: ['layout', 'margins', 'footer', 'auto', 'taps', 'buttons', 'pdf'] },
     { id: 'lookup', label: t('set.tabSelection'), icon: 'search', about: t('set.aboutSelection'), sections: ['lookup'] },
-    { id: 'library', label: t('set.tabLibrary'), icon: 'book', about: t('set.aboutLibrary'), sections: ['library', 'rules', 'stats', 'reminder', 'backup'] },
+    { id: 'library', label: t('set.tabLibrary'), icon: 'book', about: t('set.aboutLibrary'), sections: ['library', ...(linksHere ? ['files' as const] : []), 'rules', 'stats', 'reminder', 'backup'] },
     ...(voicesHere || hasAndroidEngines
       ? [{ id: 'voices', label: t('set.tabVoices'), icon: 'listen', about: t('set.aboutVoices'), sections: ['voices'] } satisfies TabInfo]
       : []),
@@ -198,10 +203,31 @@
     if (language !== (chosenLang() ?? 'device')) setLang(language === 'device' ? null : language)
   })
 
-  const searchChoices = [...SEARCH_ENGINES, { id: 'custom', label: t('set.myOwn') }]
-  const translatorChoices = [...(phoneTranslator ? [{ id: 'phone', label: t('set.phoneApp') }] : []), ...TRANSLATORS, { id: 'custom', label: t('set.myOwn') }]
-  /** The translator in force: a computer has no phone app to use. */
-  const translator = $derived(settings.translator === 'phone' && !phoneTranslator ? 'google' : settings.translator)
+  type Own = 'searchOwn' | 'translateOwn'
+  const ownChoices = (own: Own) => settings[own].map((e) => ({ id: e.id, label: ownLabel(e) }))
+  const searchChoices = $derived([...SEARCH_ENGINES, ...ownChoices('searchOwn')])
+  const translatorChoices = $derived([...(phoneTranslator ? [{ id: 'phone', label: t('set.phoneApp') }] : []), ...TRANSLATORS, ...ownChoices('translateOwn')])
+  /** The ones in force: a computer has no phone app to use, and one of the reader's own may be gone. */
+  const inForce = (id: string, of: { id: string }[]) => (of.some((e) => e.id === id) ? id : 'google')
+  const searchEngine = $derived(inForce(settings.searchEngine, searchChoices))
+  const translator = $derived(inForce(settings.translator, translatorChoices))
+  const pickEngine = (own: Own, id: string) => updateSettings(own === 'searchOwn' ? { searchEngine: id } : { translator: id })
+  /** A new one to fill in, or the one still empty. */
+  async function addEngine(own: Own, e: MouseEvent) {
+    const section = (e.currentTarget as HTMLElement).closest('section')
+    const empty = settings[own].find((e) => !e.name && !e.url)
+    const id = empty?.id ?? `own-${Date.now().toString(36)}`
+    if (!empty) updateSettings({ [own]: [...settings[own], { id, name: '', url: '' }] })
+    pickEngine(own, id)
+    await tick()
+    section?.querySelector<HTMLElement>('.own-name')?.focus()
+  }
+  const changeEngine = (own: Own, id: string, change: { name?: string; url?: string }) =>
+    updateSettings({ [own]: settings[own].map((e) => (e.id === id ? { ...e, ...change } : e)) })
+  function removeEngine(own: Own, id: string) {
+    updateSettings({ [own]: settings[own].filter((e) => e.id !== id) })
+    pickEngine(own, 'google')
+  }
   const apps = textApps()
 
   const keepAt = $derived(Math.max(0, KEEP_AWAKE.findIndex((k) => k.id === settings.keepAwake)))
@@ -232,11 +258,14 @@
     { key: 'accent', label: t('set.colorAccent') },
   ]
 
+  /** Ready-made CSS to copy, on the website: it goes on to the page in the reader's language. */
+  const THEMES_PAGE = 'https://readaheadnow.com/themes.html'
+
   // CSS is applied while typing, but not on every key: re-laying out the book each time would stutter.
-  let cssTimer: ReturnType<typeof setTimeout> | undefined
+  const cssTimers: Partial<Record<'bookCss' | 'appCss', ReturnType<typeof setTimeout>>> = {}
   function typeCss(key: 'bookCss' | 'appCss', value: string) {
-    clearTimeout(cssTimer)
-    cssTimer = setTimeout(() => updateSettings({ [key]: value }), 500)
+    clearTimeout(cssTimers[key])
+    cssTimers[key] = setTimeout(() => updateSettings({ [key]: value }), 500)
   }
 
   /** For all PDFs, or for the open one if it has its own. */
@@ -319,6 +348,7 @@
   onPick: (id: T) => void,
   cls = '',
   ariaLabel?: string,
+  more?: Snippet,
 )}
   <div class="aligns {cls}" role={ariaLabel ? 'group' : undefined} aria-label={ariaLabel}>
     {#each items as item (item.id)}
@@ -326,7 +356,26 @@
         {item.label}
       </button>
     {/each}
+    {@render more?.()}
   </div>
+{/snippet}
+
+{#snippet addSearch()}{@render addOwn('searchOwn')}{/snippet}
+{#snippet addTranslator()}{@render addOwn('translateOwn')}{/snippet}
+{#snippet addOwn(own: Own)}
+  <button class="align add" title={t('set.addOwn')} onclick={(e) => addEngine(own, e)}><Icon name="plus" size={14} />{t('set.add')}</button>
+{/snippet}
+
+<!-- The name and address of the one picked, if the reader added it. -->
+{#snippet ownEngine(own: Own, id: string, label: string, example: string, note: string)}
+  {#each settings[own].filter((e) => e.id === id) as e (e.id)}
+    <div class="own-engine">
+      <input class="address own-name" aria-label={t('set.ownName')} placeholder={t('set.ownName')} maxlength="40" value={e.name} onchange={(x) => changeEngine(own, id, { name: x.currentTarget.value.trim() })} />
+      <button class="ghost" title={t('ui.delete')} aria-label="{t('ui.delete')}: {ownLabel(e)}" onclick={() => removeEngine(own, id)}><Icon name="trash" size={17} /></button>
+      <input class="address" type="url" aria-label={label} placeholder={example} value={e.url} onchange={(x) => changeEngine(own, id, { url: x.currentTarget.value.trim() })} />
+    </div>
+    {#if !usableAddress(e.url)}<p class="note">{note}</p>{/if}
+  {/each}
 {/snippet}
 
 <!-- A slider whose null value means "Book" (leave the book's own spacing alone). -->
@@ -356,9 +405,9 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_click_events_have_key_events (only marks the button clicked, for its bounce) -->
-<div class="panel" class:page role={page ? 'region' : 'dialog'} aria-label={t('set.title')} onclick={markPicked}>
+<div class="panel" class:page class:in-sheet={placement === 'sheet'} role={placement === 'above' ? 'dialog' : 'region'} aria-label={t('set.title')} onclick={markPicked}>
   <div class="tabbar">
-    <div class="tabs" class:left={page && isMobile && more.left} class:right={page && isMobile && more.right} style:--tab-padding="{tabPadding}px" role="tablist" aria-orientation="horizontal" bind:this={tabRow} onscroll={measureTabs}>
+    <div class="tabs" class:left={page && isMobile && more.left} class:right={page && isMobile && more.right} style:--tab-padding="{tabPadding}px" role="tablist" aria-orientation="horizontal" data-grip bind:this={tabRow} onscroll={measureTabs}>
       {#each tabs as tb (tb.id)}
         <button role="tab" data-tab={tb.id} aria-selected={active === tb.id} class:active={active === tb.id} onclick={() => choose(tb.id)}>
           <span class="ic"><Icon name={tb.icon} size={18} /></span><span>{tb.label}</span>
@@ -475,30 +524,15 @@
   {/snippet}
   {#snippet cssFields()}
       <p class="note">{#each t('set.cssNote').split('{important}') as part, i}{#if i}<code>!important</code>{/if}{part}{/each}</p>
-      <label>
-        <span>{t('set.cssBook')}</span>
-        <textarea
-          rows="5"
-          spellcheck="false"
-          autocapitalize="off"
-          autocomplete="off"
-          placeholder="p {'{'} letter-spacing: 0.02em !important; {'}'}"
-          value={settings.bookCss}
-          oninput={(e) => typeCss('bookCss', e.currentTarget.value)}
-        ></textarea>
-      </label>
-      <label>
-        <span>{t('set.cssApp')}</span>
-        <textarea
-          rows="5"
-          spellcheck="false"
-          autocapitalize="off"
-          autocomplete="off"
-          placeholder={'.panel { border-radius: 4px; }'}
-          value={settings.appCss}
-          oninput={(e) => typeCss('appCss', e.currentTarget.value)}
-        ></textarea>
-      </label>
+      <button class="themes-link" title={THEMES_PAGE} onclick={() => openLink(THEMES_PAGE)}>{t('set.cssThemes')}</button>
+      {@render cssBox('bookCss', t('set.cssBook'), 'p { letter-spacing: 0.02em !important; }')}
+      {@render cssBox('appCss', t('set.cssApp'), '.panel { border-radius: 4px; }')}
+  {/snippet}
+  {#snippet cssBox(key: 'bookCss' | 'appCss', label: string, placeholder: string)}
+    <div class="css-field">
+      <span>{label}</span>
+      <div class="code-box"><CodeEditor text={settings[key]} lang="css" onChange={(css) => typeCss(key, css)} field={{ label, placeholder }} /></div>
+    </div>
   {/snippet}
   {#snippet customCss()}
     <details class="css">
@@ -603,16 +637,13 @@
   {#if show('lookup')}
     <section>
       <h3>{t('set.search')}</h3>
-      {@render choices(searchChoices, settings.searchEngine, (searchEngine) => updateSettings({ searchEngine }))}
-      {#if settings.searchEngine === 'custom'}
-        <input class="address" type="url" aria-label={t('set.searchAddress')} placeholder="https://example.com/?q=%s" value={settings.searchCustom} onchange={(e) => updateSettings({ searchCustom: e.currentTarget.value.trim() })} />
-        {#if !usableAddress(settings.searchCustom)}<p class="note">{t('set.searchAddressNote')}</p>{/if}
-      {/if}
+      {@render choices(searchChoices, searchEngine, (searchEngine) => updateSettings({ searchEngine }), '', undefined, addSearch)}
+      {@render ownEngine('searchOwn', searchEngine, t('set.searchAddress'), 'https://example.com/?q=%s', t('set.searchAddressNote'))}
       {@render toggle(t('set.wikiPreview'), settings.searchPreview, (searchPreview) => updateSettings({ searchPreview }))}
     </section>
     <section>
       <h3>{t('set.translate')}</h3>
-      {@render choices(translatorChoices, translator, (id) => updateSettings({ translator: id }))}
+      {@render choices(translatorChoices, translator, (id) => updateSettings({ translator: id }), '', undefined, addTranslator)}
       {#if translator === 'phone'}
         <label class="pick">
           <span>{t('set.app')}</span>
@@ -622,10 +653,7 @@
           </select>
         </label>
       {:else}
-        {#if translator === 'custom'}
-          <input class="address" type="url" aria-label={t('set.translatorAddress')} placeholder="https://example.com/?to=%l&text=%s" value={settings.translateCustom} onchange={(e) => updateSettings({ translateCustom: e.currentTarget.value.trim() })} />
-          {#if !usableAddress(settings.translateCustom)}<p class="note">{t('set.translatorNote')}</p>{/if}
-        {/if}
+        {@render ownEngine('translateOwn', translator, t('set.translatorAddress'), 'https://example.com/?to=%l&text=%s', t('set.translatorNote'))}
         <label class="pick">
           <span>{t('set.translateInto')}</span>
           <select value={settings.translateTo} onchange={(e) => updateSettings({ translateTo: e.currentTarget.value })}>
@@ -772,8 +800,12 @@
   {#if show('library')}
     <section>
       <h3>{t('set.library')}</h3>
-      <p class="choice-label">{t('set.widgets')}</p>
-      <WidgetList />
+      {#if onArrange}
+        <button class="fs" onclick={onArrange}>
+          <Icon name="widgets" size={16} />
+          {t('arrange.title')}
+        </button>
+      {/if}
       {@render inTabs()}
       {#if canOpenWindows}
         {@render toggle(t('set.ownWindow'), settings.bookWindows, (bookWindows) => updateSettings(bookWindows ? { bookWindows, tabs: false } : { bookWindows }))}
@@ -784,6 +816,13 @@
       <p class="choice-label">{t('set.detailsToFile')}</p>
       {@render choices(DETAILS_CHOICES, settings.detailsToFile, (detailsToFile) => updateSettings({ detailsToFile }), '', t('set.detailsToFile'))}
       <p class="note">{t('set.detailsToFileNote')}</p>
+    </section>
+  {/if}
+  {#if show('files')}
+    <section>
+      <h3>{t('set.files')}</h3>
+      {@render toggle(t('set.linkFiles'), settings.linkFiles, (linkFiles) => updateSettings({ linkFiles }))}
+      <p class="note">{t('set.linkFilesNote')}</p>
     </section>
   {/if}
   {#if show('rules')}<RulesSection />{/if}
@@ -987,13 +1026,14 @@
   .css[open]::details-content { block-size: auto; opacity: 1; }
   :global(html.no-motion) .css::details-content { transition: none; }
   .css .note { margin: 0.4rem 0; }
-  .css label { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.5rem; font-size: 0.75rem; color: var(--muted); }
-  .css textarea {
-    width: 100%; resize: vertical; padding: 0.5rem; border-radius: 8px; color: var(--fg); background: transparent;
-    border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
-    font: 0.78rem/1.4 'Cascadia Mono', Consolas, Menlo, monospace;
+  .themes-link { min-height: 0; padding: 0; border: none; background: none; font-size: 0.8rem; color: var(--accent); }
+  .themes-link:hover { text-decoration: underline; }
+  .css-field { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.5rem; font-size: 0.75rem; color: var(--muted); }
+  .code-box {
+    height: 7rem; min-height: 3.5rem; resize: vertical; overflow: hidden; border-radius: 8px; color: var(--fg); background: transparent;
+    border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent); font-size: 0.78rem;
   }
-  .css textarea:focus { outline: none; border-color: var(--accent); }
+  .code-box:focus-within { border-color: var(--accent); }
   .theme { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.35rem; border-radius: 12px; background: transparent; font-size: 0.72rem; }
   .swatch {
     display: grid; place-items: center; width: 100%; height: 38px; border-radius: 8px; font-family: Georgia, serif; font-size: 1rem;
@@ -1042,7 +1082,10 @@
     box-sizing: border-box; min-width: 0; height: 34px; padding: 0 0.6rem; border-radius: 8px; font: inherit; font-size: 0.85rem; color: var(--fg);
     background: var(--bg); border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
   }
-  .address { width: 100%; margin-top: 0.4rem; }
+  .address { width: 100%; }
+  .own-engine { display: grid; grid-template-columns: 1fr auto; gap: 0.4rem; margin: 0.4rem 0; }
+  .own-engine [type='url'] { grid-column: 1 / -1; }
+  .own-engine ~ .switch { margin-top: 0.7rem; }
   .pick { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.6rem; }
   .pick select { max-width: 60%; }
   .aligns + .switch { margin-top: 0.7rem; }
@@ -1062,8 +1105,9 @@
   .switch + .choice-label + .row, .across + .choice-label + .row { margin-top: 0; }
   .row + .switch { margin-top: 0.7rem; }
   .spacing-label { margin-top: 1.1rem; }
-  .align { padding: 0.4rem 0; border-radius: 8px; font-size: 0.8rem; background: color-mix(in srgb, var(--fg) 5%, transparent); }
+  .align { min-width: 0; overflow-wrap: anywhere; padding: 0.4rem 0; border-radius: 8px; font-size: 0.8rem; background: color-mix(in srgb, var(--fg) 5%, transparent); }
   .align:hover { color: var(--accent); }
+  .align.add { display: flex; align-items: center; justify-content: center; gap: 0.35rem; color: var(--muted); background: transparent; border: 1px dashed color-mix(in srgb, var(--muted) 45%, transparent); }
   .align.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
   .aligns.tabbed { --drawer: color-mix(in srgb, var(--fg) 7%, transparent); align-items: start; }
   .morebtn { display: flex; align-items: center; justify-content: center; gap: 0.25rem; }
@@ -1091,12 +1135,15 @@
   .layout:hover { color: var(--accent); }
   .layout.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 
-  /* Phones: a sheet across the whole width above the bar, shorter than the full sheet so the page above can be seen. */
-  :global(html.mobile) .panel {
-    --room: calc(var(--stage-height, 100dvh) - 70px);
-    left: 0; right: 0; width: auto; bottom: 100%; height: min(46dvh, 380px, var(--most));
-    border-radius: 18px 18px 0 0; border-width: 1px 0 0; font-size: 1rem;
+  /* Phones: in a sheet (ui/Sheet.svelte), which has the shape and the height. Also where a theme that someone pasted gives
+     every panel a box: here it would be one in another. */
+  :global(html.mobile) .panel { font-size: 1rem; }
+  :global(html.mobile) .panel.in-sheet {
+    position: static; flex: 1; width: auto; min-height: 0; height: auto;
+    border: none !important; border-radius: 0 !important; box-shadow: none !important; background: none !important; backdrop-filter: none !important;
   }
+  .in-sheet .tabs { padding-top: 0; }
+  .in-sheet .body { overscroll-behavior: contain; }
   :global(html.mobile) .panel .body :global(section h3) { font-size: 0.95rem; }
   :global(html.mobile) .note { font-size: 0.9rem; }
   :global(html.mobile) .themes { gap: 0.6rem; }
@@ -1104,7 +1151,8 @@
   :global(html.mobile) .swatch { height: 56px; font-size: 1.3rem; }
   :global(html.mobile) .colors input[type='color'] { height: 48px; }
   :global(html.mobile) .css summary { padding: 0.5rem 0; font-size: 1rem; }
-  :global(html.mobile) .css textarea { font-size: 0.9rem; }
+  :global(html.mobile) .code-box { font-size: 0.9rem; }
+  :global(html.mobile) .themes-link { padding: 0.4rem 0; font-size: 0.95rem; }
   :global(html.mobile) .font { padding: 0.8rem 0.8rem; font-size: 1.05rem; }
   :global(html.mobile) .size { gap: 0.6rem; }
   :global(html.mobile) .size button { width: 52px; height: 52px; font-size: 1.1rem; }
@@ -1155,7 +1203,7 @@
   .panel.page .body :global(section) { padding: 1.15rem 1.2rem; border-radius: 16px; background: color-mix(in srgb, var(--fg) 4.5%, transparent); }
   .panel.page .body :global(section h3) { margin: 0 0 0.85rem; font-size: 0.98rem; font-weight: 600; color: var(--fg); letter-spacing: 0; text-transform: none; }
   .panel.page .css h3 { margin-bottom: 0.3rem; }
-  .panel.page .css textarea { min-height: 8rem; }
+  .panel.page .code-box { height: 10rem; }
   .panel.page .fs { margin: 0 0 0.6rem; padding: 0.7rem 0.85rem; border: none; border-radius: 12px; font-size: 0.95rem; background: color-mix(in srgb, var(--fg) 7%, transparent); }
   .panel.page .fs:last-child { margin-bottom: 0; }
   /* Six palettes in one row when there is room for them. */

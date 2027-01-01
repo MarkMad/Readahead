@@ -9,7 +9,7 @@
   import BookActions from './BookActions.svelte'
   import { bookMenu, openMenuAtPointer, toggleMenuAtButton } from '../ui/menuState.svelte'
   import type { TagAction } from './folders'
-  import { coverTitle, coverUrl, isPaged, languageLabel, readDetails, titleHue, type Book, type FileDetails } from './library'
+  import { bookPath, coverTitle, coverUrl, isPaged, languageLabel, readDetails, titleHue, type Book, type FileDetails } from './library'
   import { bookSyncInfo, isFinished } from './libraryView'
   import { listBookmarks, type Bookmark } from '../reader/bookmarks'
   import { colorValue, listHighlights, type Highlight } from '../reader/highlights'
@@ -60,6 +60,7 @@
   } = $props()
 
   let details = $state<FileDetails | null>(null)
+  let path = $state('')
   let unreadable = $state(false)
   let bookmarks = $state<Bookmark[]>([])
   let highlights = $state<Highlight[]>([])
@@ -137,6 +138,7 @@
   })
 
   onMount(() => {
+    bookPath(book.id).then((p) => (path = p), console.error)
     listBookmarks(book.id).then((x) => (bookmarks = [...x].sort((a, b) => a.progress - b.progress)))
     listHighlights(book.id).then((x) => (highlights = [...x].sort((a, b) => (a.progress ?? 0) - (b.progress ?? 0))))
     readDetails(book).then(
@@ -193,7 +195,7 @@
   const description = $derived(mine.description || details?.description || '')
 
   type Fact = 'author' | 'series' | 'publisher' | 'published' | 'language' | 'translator' | 'contributors' | 'identifier'
-    | 'rights' | 'format' | 'size' | 'pages' | 'folder' | 'added' | 'lastRead' | 'sync'
+    | 'rights' | 'format' | 'size' | 'pages' | 'folder' | 'file' | 'added' | 'lastRead' | 'sync'
   /** Only what is known is listed. */
   const facts = $derived(
     (
@@ -211,6 +213,7 @@
         ['size', details && size(details.size)],
         ['pages', book.totalPages ? String(book.totalPages) : details?.pages ? String(details.pages) : ''],
         ['folder', folder || t('details.rootFolder')],
+        ['file', path],
         ['added', day(book.addedAt)],
         ['lastRead', book.lastReadAt ? ago(book.lastReadAt) : t('details.notYet')],
         ['sync', syncOn ? (book.syncedAt ? bookSyncInfo(book).long : bookSyncInfo(book).short) : ''],
@@ -323,7 +326,7 @@
   <dl>
     {#each facts as [name, value] (name)}
       <dt>{t(`details.${name}`)}</dt>
-      <dd>
+      <dd class:path={name === 'file'}>
         {value}
         {#if name === 'folder'}<button class="link move" onclick={() => onMove(book)}>{t('page.moveToFolder')}</button>{/if}
       </dd>
@@ -473,6 +476,7 @@
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.4rem; margin: 0; font-size: 0.9rem; }
   dt { color: var(--muted); }
   dd { margin: 0; overflow-wrap: anywhere; }
+  .path { -webkit-user-select: text; user-select: text; }
   .move { height: auto; margin-left: 0.8rem; vertical-align: baseline; }
   .places { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.4rem; }
   .places li.place-row { display: flex; align-items: flex-start; gap: 0.25rem; }

@@ -1,0 +1,4 @@
+<resources>
+    <!-- Behind the navigation buttons, dark ones here. -->
+    <color name="navigation_bar">#e6ffffff</color>
+</resources>

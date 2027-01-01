@@ -8,6 +8,7 @@ mod bars;
 mod book_window;
 mod characters;
 mod export;
+mod home_network;
 mod jumplist;
 mod library;
 mod opds;
@@ -148,6 +149,7 @@ pub fn run() {
             opened::take_asks,
             jumplist::set_recent_books,
             articles::article_fetch,
+            home_network::at_home,
             opds::list_catalogs,
             opds::add_catalog,
             opds::remove_catalog,
@@ -160,6 +162,7 @@ pub fn run() {
             library::import_book_bytes,
             library::list_books,
             library::read_library_book,
+            library::book_path,
             library::set_book_meta,
             library::set_book_details,
             library::covers::remove_cover,
@@ -223,6 +226,7 @@ pub fn run() {
             plugins::plugins_elsewhere,
             plugins::plugin_stamp,
             plugins::plugin_fetch,
+            plugins::plugin_set_server,
             plugins::plugin_cache_list,
             plugins::plugin_cache_get,
             plugins::plugin_cache_set,

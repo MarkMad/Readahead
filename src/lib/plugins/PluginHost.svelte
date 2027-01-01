@@ -15,6 +15,7 @@
   import { closeDialog, closePage, closePanel, frameOf, libraryView, pluginKey, plugins, runPlugins } from './plugins.svelte'
   import { reading } from './reading'
   import { recorder } from './recorder.svelte'
+  import ServerDialog from './ServerDialog.svelte'
 
   // Where a window's plugins live, for as long as the window does, and what they put over the app: a panel, a page, the
   // library shown their way, a dialog, a notice, the list of commands, a link to open. A frame that is moved in the page starts again, so the
@@ -158,6 +159,11 @@
     onConfirm={() => answer(true)}
     onCancel={() => answer(false)}
   />
+{/if}
+
+{#if plugins.server}
+  {@const { id, name, address, done } = plugins.server}
+  <ServerDialog {id} {name} {address} onDone={done} />
 {/if}
 
 {#if plugins.notice}

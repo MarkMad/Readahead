@@ -3,7 +3,8 @@
   import { open } from '@tauri-apps/plugin-dialog'
   import {
     sync,
-    syncNow,
+    syncByHand,
+    syncProblem,
     connectFolder,
     connectGoogleDrive,
     connectWebdav,
@@ -24,6 +25,7 @@
   import Reveal from '../ui/Reveal.svelte'
   import { SYNC_STATES } from './states'
   import { isMobile, isWeb } from '../platform/platform'
+  import { openHomeSettings } from '../platform/homeNetwork'
 
   /** Adding a place: choosing its kind, or filling in what a kind needs. */
   let adding = $state<'choose' | 'own' | 'webdav' | null>(null)
@@ -208,7 +210,7 @@
     {/if}
     <div class="actions">
       {#if activePlaces().length}
-        <button class="primary" onclick={syncNow} disabled={sync.busy}>{sync.busy ? t('sync.syncing') : t('sync.now')}</button>
+        <button class="primary" onclick={syncByHand} disabled={sync.busy}>{sync.busy ? t('sync.syncing') : t('sync.now')}</button>
       {/if}
       {#if canAdd}
         <button onclick={() => (adding = 'choose')} disabled={sync.busy}>{t('sync.addPlace')}</button>
@@ -217,6 +219,7 @@
     {#if sync.summary && !sync.busy}<p class="note wait" role="status">{sync.summary}</p>{/if}
   {/if}
   {#if sync.error}<p class="error" role="alert">{sync.error}</p>{/if}
+  {#if syncProblem().includes(t('home.networkBlocked'))}<button class="link" onclick={openHomeSettings}>{t('home.networkSettings')}</button>{/if}
 </section>
 
 <style>

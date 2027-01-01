@@ -9,20 +9,38 @@ each with a list.
 
 ## Unreleased
 
+## 0.22.0 — 2027-01-01
+
 ### New
 
 - Published in the Play Store.
+- Rules can organize your library by themselves: when a book is added, edited or finished, it goes to the right folder, gets its
+  tags and more. Make them in Settings → Library, and run them on the books you already have.
+- Put books and folders in your own order: choose Custom under Sort by, then drag them. The order syncs to your other devices.
 - Select folders as you do books, to move, sync, merge or delete them together, or to drag them in a pile. Ctrl+A selects the
   books here, and Ctrl+Alt+A the folders too.
 - When you delete a folder, choose whether its books stay in the library or are deleted with it. All empty folders can be
   deleted at once, from any folder's menu.
 - A folder moved to where there is one of the same name can be merged with it, and the window for moving can make a new folder.
 - Moving or deleting folders can be undone: press Undo in the message, or Ctrl+Z.
+- On a computer, books can stay in their own folders instead of being copied into the library: turn on Leave book files where
+  they are in Settings → Library. A book's page shows where its file is.
+- Custom CSS is coloured as you type it, and has a link to ready-made themes.
+- More places to search and translate the words you select, such as Brave, Goodreads and Reverso. Add as many of your own as
+  you like, each with a name, in Settings → Selection.
 
 ### Improved
 
+- Syncing is much faster, most of all with Google Drive: several books go up or down at the same time, and a sync with
+  nothing new asks far less of the server.
 - Reading aloud with a downloaded voice no longer holds on to its memory: the voice is put away five minutes after it last
   spoke, which frees a few hundred MB.
+
+### Fixed
+
+- On Android 17, catalogs and WebDAV servers on your home network, such as Calibre or a NAS, can be reached again. Android
+  asks for your permission the first time.
+- On a phone, the top bar is no longer crowded with extra buttons for a moment while the library opens.
 
 ## 0.21.0 — 2026-12-29
 

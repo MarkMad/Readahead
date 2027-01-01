@@ -1,0 +1,4 @@
+<resources>
+    <!-- From Android 10 the system sees to it that the navigation buttons stand out. -->
+    <color name="navigation_bar">#00000000</color>
+</resources>

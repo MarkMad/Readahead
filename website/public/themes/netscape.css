@@ -455,6 +455,7 @@ label.search,
 .search .field,
 .dialog .filled,
 .css textarea,
+.css .code-box,
 .panel .address,
 .panel .pick select {
   border-radius: 0 !important;
@@ -467,7 +468,8 @@ label.search:focus-within,
 .search .field:focus-within,
 .dialog .filled:focus,
 .dialog .filled:focus-within,
-.css textarea:focus {
+.css textarea:focus,
+.css .code-box:focus-within {
   outline: 1px dotted var(--fg) !important;
   outline-offset: -3px !important;
 }

@@ -186,12 +186,16 @@ pub(crate) fn open_db(path: &Path) -> Result<Connection, Box<dyn std::error::Err
     // When the book's file was last edited in the app (0: never), and which edit this device last stored for sync.
     add_column(&db, "books", "file_at", "INTEGER NOT NULL DEFAULT 0");
     add_column(&db, "books", "file_stored_at", "INTEGER NOT NULL DEFAULT 0");
+    // The reader's own file that the book is read from, if it was imported without copying it (null: it was copied).
+    add_column(&db, "books", "linked", "TEXT");
     // When the reader last chose the cover (0: never), so the latest choice reaches their other devices.
     add_column(&db, "books", "cover_at", "INTEGER NOT NULL DEFAULT 0");
     // The app was closed while it waited for this plugin (plugins/mod.rs, `plugin_busy`).
     add_column(&db, "plugins", "stuck", "INTEGER NOT NULL DEFAULT 0");
     // The GitHub repository a plugin was downloaded from.
     add_column(&db, "plugins", "origin", "TEXT");
+    // The address of the reader's own server for a plugin (`server:own`).
+    add_column(&db, "plugins", "server", "TEXT");
     // Custom library order for books and folders (null: never ordered), and when it last changed (0: never).
     add_column(&db, "books", "sort_order", "REAL");
     add_column(&db, "books", "sort_at", "INTEGER NOT NULL DEFAULT 0");

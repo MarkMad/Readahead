@@ -1,13 +1,14 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte'
   import type { EditorView } from '@codemirror/view'
-  import type { Lang } from './codemirror'
+  import type { Field, Lang } from './codemirror'
 
   // The code of one file of the book, in CodeMirror: coloured, with line numbers, folding, search (Ctrl+F) and its own
   // undo. A change made from outside (an edit in the preview) replaces the text and can be undone like any other.
-  let { text, lang, onChange }: { text: string; lang: Lang; onChange: (text: string) => void } = $props()
+  // `field`: a plain box in a form, without the line numbers and the rest.
+  let { text, lang, onChange, field }: { text: string; lang: Lang; onChange: (text: string) => void; field?: Field } = $props()
 
-  let host: HTMLDivElement
+  let host = $state<HTMLDivElement>()
   let view: EditorView | null = null
   let cm: typeof import('./codemirror') | null = null
   /** While a change from outside is put in: it is not one typed here. */
@@ -15,7 +16,8 @@
 
   onMount(async () => {
     cm = await import('./codemirror')
-    view = cm.createEditor(host, untrack(() => text), lang, (t) => taking || onChange(t))
+    if (!host) return // closed meanwhile
+    view = cm.createEditor(host, untrack(() => text), lang, (t) => taking || onChange(t), field)
   })
   onDestroy(() => view?.destroy())
 

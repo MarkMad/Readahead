@@ -105,6 +105,10 @@ async function cacheFetch({ id, key, url: given, sha256 }: Args) {
 const noFolder = () => {
   throw 'The web version cannot use a folder'
 }
+// From a page served over https a browser reaches no http:// address, and others only where the server allows it (CORS).
+const noServer = () => {
+  throw 'The web version cannot use a server of your own'
+}
 
 export const commands: Record<string, (args: Args) => unknown> = {
   plugin_inspect: async ({ source }) => call('plugin_inspect', {}, await zipOf(source as Source)),
@@ -122,6 +126,7 @@ export const commands: Record<string, (args: Args) => unknown> = {
   plugin_fetch: ask,
   plugin_cache_fetch: cacheFetch,
   plugin_choose_folder: noFolder,
+  plugin_set_server: noServer,
   plugin_folder_list: noFolder,
   plugin_folder_read: noFolder,
   plugin_folder_write: noFolder,

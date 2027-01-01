@@ -2,7 +2,7 @@
 //!
 //! Layout under the app data dir:
 //!   library.db          catalogue (books table)
-//!   books/<id>.<ext>    imported copies of the book files
+//!   books/<id>.<ext>    imported copies of the book files; a linked book (`books.linked`) has none until it is edited
 //!   covers/<id>.<ext>   cover images, served to the webview via the asset protocol
 //!
 //! A book's id is the SHA-256 of its bytes, so importing the same file twice
@@ -172,8 +172,37 @@ impl Library {
         self.db.lock().map_err(err)
     }
 
-    pub(crate) fn book_file(&self, id: &str, format: &str) -> PathBuf {
+    /// Where the library keeps its own copy of a book. Only this may be written to or deleted, never `book_file`.
+    pub(crate) fn own_file(&self, id: &str, format: &str) -> PathBuf {
         self.root.join("books").join(format!("{id}.{format}"))
+    }
+
+    /// The file to read a book from: the library's own copy, or else the reader's file that it is linked to. Takes the
+    /// database lock.
+    pub(crate) fn book_file(&self, id: &str, format: &str) -> PathBuf {
+        let own = self.own_file(id, format);
+        if own.exists() {
+            return own;
+        }
+        self.linked_file(id).unwrap_or(own)
+    }
+
+    fn read_book(&self, id: &str, format: &str) -> Result<Vec<u8>, String> {
+        let file = self.book_file(id, format);
+        fs::read(&file).map_err(|e| {
+            if e.kind() == std::io::ErrorKind::NotFound && file != self.own_file(id, format) {
+                format!("The book's file is no longer at {}. Import it again from where it is now: your place and notes are kept.", file.display())
+            } else {
+                format!("Could not read book file: {e}")
+            }
+        })
+    }
+
+    /// The reader's own file that a book was imported from without copying it.
+    fn linked_file(&self, id: &str) -> Option<PathBuf> {
+        let db = self.db().ok()?;
+        let linked: Option<String> = db.query_row("SELECT linked FROM books WHERE id = ?1", [id], |r| r.get(0)).ok()?;
+        linked.map(PathBuf::from)
     }
 
     /// The book's file as it was before it was first edited in the app.
@@ -181,7 +210,8 @@ impl Library {
         self.root.join("books").join(format!("{id}.original.{format}"))
     }
 
-    /// Put the edited `bytes` in place of the book's file, keeping the file as it came the first time.
+    /// Put the edited `bytes` in place of the book's file, keeping the file as it came the first time. A linked book gets
+    /// a copy of its own: the reader's file stays as it is.
     pub fn replace_file(&self, id: &str, bytes: &[u8]) -> Result<i64, String> {
         if bytes.is_empty() {
             return Err("The edited book is empty".into());
@@ -192,7 +222,7 @@ impl Library {
         if !original.exists() {
             fs::copy(&file, &original).map_err(err)?;
         }
-        write_atomic(&file, bytes)?;
+        write_atomic(&self.own_file(id, &format), bytes)?;
         let at = now();
         let db = self.db()?;
         db.execute("UPDATE books SET file_at = ?2 WHERE id = ?1", params![id, at]).map_err(err)?;
@@ -208,7 +238,12 @@ impl Library {
         }
         let bytes = fs::read(&original).map_err(err)?;
         self.replace_file(id, &bytes)?;
-        fs::remove_file(&original).map_err(err)
+        fs::remove_file(&original).map_err(err)?;
+        // A linked book needs no copy again, if the reader's file is still what it was.
+        if self.linked_file(id).and_then(|f| fs::read(f).ok()).is_some_and(|b| b == bytes) {
+            let _ = fs::remove_file(self.own_file(id, &format));
+        }
+        Ok(())
     }
 
     /// A copy of a book's file in `dir`, named after the book rather than its id.
@@ -277,7 +312,26 @@ impl Library {
 
     /// Store the bytes as a new book (or find the existing one with the same content).
     pub(crate) fn add_book(&self, bytes: &[u8], format: &str, title: &str) -> Result<ImportResult, String> {
-        let id = hex(&Sha256::digest(bytes))[..32].to_string();
+        self.add(bytes, format, title, None)
+    }
+
+    /// Add a book by the `bytes` of its file: a copy of them, or with `link` only where the file is.
+    fn add(&self, bytes: &[u8], format: &str, title: &str, link: Option<&str>) -> Result<ImportResult, String> {
+        let mut id = hex(&Sha256::digest(bytes))[..32].to_string();
+        if let Some(link) = link {
+            // Another app may have changed the file since (Calibre writes details into it): it is still the same book.
+            let db = self.db()?;
+            let known: Option<String> = db
+                .query_row(
+                    "SELECT id FROM books WHERE linked = ?1 AND NOT EXISTS (SELECT 1 FROM books WHERE id = ?2)",
+                    [link, &id],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(err)?;
+            id = known.unwrap_or(id);
+        }
+        self.mend(&id, bytes, link)?;
 
         {
             let db = self.db()?;
@@ -292,13 +346,15 @@ impl Library {
             }
         }
 
-        fs::write(self.book_file(&id, format), bytes).map_err(err)?;
+        if link.is_none() {
+            fs::write(self.own_file(&id, format), bytes).map_err(err)?;
+        }
         let db = self.db()?;
         db.execute(
             // Synced from the start, unless Settings → Sync says not to.
-            "INSERT INTO books (id, title, format, added_at, sync_enabled)
-             VALUES (?1, ?2, ?3, ?4, COALESCE((SELECT value FROM meta WHERE key = 'sync.new'), '1') <> '0')",
-            params![id, title, format, now()],
+            "INSERT INTO books (id, title, format, added_at, linked, sync_enabled)
+             VALUES (?1, ?2, ?3, ?4, ?5, COALESCE((SELECT value FROM meta WHERE key = 'sync.new'), '1') <> '0')",
+            params![id, title, format, now(), link],
         )
         .map_err(err)?;
         // Imported again after being removed: it is wanted after all.
@@ -306,6 +362,19 @@ impl Library {
         db.execute("DELETE FROM excluded WHERE book_id = ?1", [&id]).map_err(err)?;
         let book = self.get(&db, &id).map_err(err)?.ok_or("Import failed")?;
         Ok(ImportResult { book, is_new: true })
+    }
+
+    /// A book in the library whose file is gone, as a linked one's is once it was moved, has it again when it is imported
+    /// again.
+    fn mend(&self, id: &str, bytes: &[u8], link: Option<&str>) -> Result<(), String> {
+        let Ok(format) = self.format_of(id) else { return Ok(()) };
+        if self.book_file(id, &format).exists() {
+            return Ok(());
+        }
+        match link {
+            Some(link) => self.db()?.execute("UPDATE books SET linked = ?2 WHERE id = ?1", [id, link]).map_err(err).map(|_| ()),
+            None => write_atomic(&self.own_file(id, &format), bytes),
+        }
     }
 
     fn add_made_book(&self, name: &str, bytes: &[u8]) -> Result<ImportResult, String> {
@@ -356,8 +425,8 @@ impl Library {
             .map_err(err)?;
             cover
         };
-        // Files are best-effort: the catalogue row is what matters.
-        let _ = fs::remove_file(self.book_file(id, &format));
+        // Files are best-effort: the catalogue row is what matters. A linked book's file is the reader's, and stays.
+        let _ = fs::remove_file(self.own_file(id, &format));
         let _ = fs::remove_file(self.original_file(id, &format));
         self.remove_all_versions(id);
         if let Some(c) = cover {
@@ -425,10 +494,19 @@ fn organise(db: &Connection, books: &mut [Book]) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// Copy a book file into the library and add it to the catalogue.
+/// Whether a file is in the system's folder for temporary files, as one opened from a mail or an archive is.
+fn is_temporary(path: &Path) -> bool {
+    match (path.canonicalize(), std::env::temp_dir().canonicalize()) {
+        (Ok(path), Ok(temp)) => path.starts_with(temp),
+        _ => false,
+    }
+}
+
+/// Copy a book file into the library and add it to the catalogue. `link`: leave the file where it is, and read it from
+/// there; not one that is about to be gone.
 /// The title starts as the file name; the frontend fills in real metadata.
 #[tauri::command]
-pub async fn import_book(lib: State<'_, Library>, path: String) -> Result<ImportResult, String> {
+pub async fn import_book(lib: State<'_, Library>, path: String, link: Option<bool>) -> Result<ImportResult, String> {
     let src = Path::new(&path);
     let format = src
         .extension()
@@ -441,7 +519,12 @@ pub async fn import_book(lib: State<'_, Library>, path: String) -> Result<Import
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_else(|| UNTITLED.into());
-    lib.add_book(&bytes, &format, &title)
+    let link = if link == Some(true) && !is_temporary(src) {
+        Some(std::path::absolute(src).map_err(err)?.to_string_lossy().into_owned())
+    } else {
+        None
+    };
+    lib.add(&bytes, &format, &title, link.as_deref())
 }
 
 /// Import a book from a content:// link, as Android's file picker hands out.
@@ -486,9 +569,14 @@ pub async fn list_books(lib: State<'_, Library>) -> Result<Vec<Book>, String> {
 #[tauri::command]
 pub async fn read_library_book(lib: State<'_, Library>, id: String) -> Result<Response, String> {
     let format = lib.format_of(&id)?;
-    fs::read(lib.book_file(&id, &format))
-        .map(Response::new)
-        .map_err(|e| format!("Could not read book file: {e}"))
+    lib.read_book(&id, &format).map(Response::new)
+}
+
+/// Where the file is that the book is read from: the reader's own, or the library's copy.
+#[tauri::command]
+pub async fn book_path(lib: State<'_, Library>, id: String) -> Result<String, String> {
+    let format = lib.format_of(&id)?;
+    Ok(lib.book_file(&id, &format).to_string_lossy().into_owned())
 }
 
 /// The title, author and details read from the book's file when it was added. Not an edit: a later edit, or one from
@@ -667,6 +755,80 @@ mod tests {
         assert_eq!(fs::read(lib.book_file(&book.id, "txt")).unwrap(), b"first");
         assert!(!lib.original_file(&book.id, "txt").exists());
         let _ = fs::remove_dir_all(root);
+    }
+
+    /// An empty library, and a book file outside it.
+    fn with_outside_file(name: &str, bytes: &[u8]) -> (Library, PathBuf, String) {
+        let root = std::env::temp_dir().join(format!("readahead-{name}-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("mine")).unwrap();
+        let file = root.join("mine").join("Dune.txt");
+        fs::write(&file, bytes).unwrap();
+        let link = file.to_string_lossy().into_owned();
+        (Library::open(root.join("library")).unwrap(), file, link)
+    }
+
+    #[test]
+    fn a_linked_book_is_read_from_where_it_is_and_never_changed() {
+        let (lib, file, link) = with_outside_file("linked", b"first");
+        let id = lib.add(b"first", "txt", "Dune", Some(&link)).unwrap().book.id;
+        assert!(!lib.own_file(&id, "txt").exists());
+        assert_eq!(lib.read_book(&id, "txt").unwrap(), b"first");
+
+        // Edited: the library gets a copy, the file stays as it was.
+        lib.replace_file(&id, b"second").unwrap();
+        assert_eq!(lib.read_book(&id, "txt").unwrap(), b"second");
+        assert_eq!(fs::read(&file).unwrap(), b"first");
+        // And back: no copy is needed any more.
+        lib.restore_file(&id).unwrap();
+        assert!(!lib.own_file(&id, "txt").exists() && !lib.original_file(&id, "txt").exists());
+        assert_eq!(lib.read_book(&id, "txt").unwrap(), b"first");
+
+        lib.replace_file(&id, b"second").unwrap();
+        lib.remove(&id, Removal::Everywhere).unwrap();
+        assert!(!lib.own_file(&id, "txt").exists());
+        assert_eq!(fs::read(&file).unwrap(), b"first");
+    }
+
+    #[test]
+    fn going_back_keeps_the_first_file_if_the_linked_one_changed() {
+        let (lib, file, link) = with_outside_file("linked-changed", b"first");
+        let id = lib.add(b"first", "txt", "Dune", Some(&link)).unwrap().book.id;
+        lib.replace_file(&id, b"second").unwrap();
+        fs::write(&file, b"changed by another app").unwrap();
+        lib.restore_file(&id).unwrap();
+        assert_eq!(lib.read_book(&id, "txt").unwrap(), b"first");
+        assert_eq!(fs::read(&file).unwrap(), b"changed by another app");
+    }
+
+    #[test]
+    fn a_linked_file_that_moved_is_found_again_by_importing_it() {
+        let (lib, file, link) = with_outside_file("linked-moved", b"first");
+        let id = lib.add(b"first", "txt", "Dune", Some(&link)).unwrap().book.id;
+        let moved = file.with_file_name("Dune 1.txt");
+        fs::rename(&file, &moved).unwrap();
+        assert!(lib.read_book(&id, "txt").unwrap_err().contains("Dune.txt"));
+
+        let again = lib.add(b"first", "txt", "Dune 1", Some(&moved.to_string_lossy())).unwrap();
+        assert!(!again.is_new && again.book.id == id);
+        assert_eq!(lib.book_file(&id, "txt"), moved);
+        // Or copied this time, when links are off.
+        fs::remove_file(&moved).unwrap();
+        assert!(!lib.add_book(b"first", "txt", "Dune").unwrap().is_new);
+        assert_eq!(fs::read(lib.own_file(&id, "txt")).unwrap(), b"first");
+    }
+
+    #[test]
+    fn a_linked_file_changed_by_another_app_is_still_the_same_book() {
+        let (lib, file, link) = with_outside_file("linked-same", b"first");
+        let id = lib.add(b"first", "txt", "Dune", Some(&link)).unwrap().book.id;
+        fs::write(&file, b"first, with a cover").unwrap();
+        let again = lib.add(b"first, with a cover", "txt", "Dune", Some(&link)).unwrap();
+        assert!(!again.is_new && again.book.id == id);
+        // One that was copied before stays so.
+        let copied = lib.add_book(b"other", "txt", "Other").unwrap().book.id;
+        lib.add(b"other", "txt", "Other", Some("nowhere.txt")).unwrap();
+        assert_eq!(lib.book_file(&copied, "txt"), lib.own_file(&copied, "txt"));
     }
 
     #[test]

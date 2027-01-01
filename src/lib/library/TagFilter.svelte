@@ -2,6 +2,7 @@
   import { t } from '../i18n'
   import Icon from '../ui/Icon.svelte'
   import Menu from '../ui/Menu.svelte'
+  import Tag from './Tag.svelte'
   import TagMenu from './TagMenu.svelte'
   import TagViews from './TagViews.svelte'
   import { settings } from '../settings/settings.svelte'
@@ -65,7 +66,7 @@
 
 {#snippet chips(some: string[])}
   {#each some as tag (tag.toLowerCase())}
-    <button class="tag" aria-pressed={hasTag(picked, tag)} class:on={hasTag(picked, tag)} onclick={(e) => toggle(tag, e)} oncontextmenu={(e) => openMenuAtPointer(`tag:${tag}`, e)}>{tag}</button>
+    <Tag name={tag} on={hasTag(picked, tag)} onclick={(e) => toggle(tag, e)} oncontextmenu={(e) => openMenuAtPointer(`tag:${tag}`, e)} />
   {/each}
 {/snippet}
 
@@ -103,7 +104,6 @@
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   }
   button:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 12%, transparent); }
-  button.on, button.on:hover { background: var(--fg); color: var(--bg); }
   .clear { flex-shrink: 0; background: transparent; color: var(--muted); }
   .how { display: grid; flex-shrink: 0; place-items: center; width: 24px; margin-left: -6px; padding: 0; background: transparent; color: var(--muted); }
   .how[aria-expanded='true'] { color: var(--fg); background: color-mix(in srgb, var(--fg) 12%, transparent); }
@@ -111,7 +111,7 @@
   :global(html.mobile) .tags button { position: relative; height: 32px; min-height: 0; padding-inline: 0.8rem; font-size: 0.82rem; }
   :global(html.mobile) .tags .how { width: 32px; padding: 0; }
   :global(html.mobile) .tags button::after { content: ''; position: absolute; inset: -3px 0; }
-  :global(html.mobile) .tags :is(.how, .all, .clear, .line > .tag)::after { inset: -6px 0; }
+  :global(html.mobile) .tags :is(.how, .all, .clear)::after { inset: -6px 0; }
   :global(html.mobile) .row > .line { padding-block: 6px; margin-block: -6px; }
   .all { display: inline-flex; align-items: center; gap: 0.3rem; }
   .all > :global(svg) { transition: rotate 200ms ease; }
@@ -119,10 +119,9 @@
 
   .tags.line > .row { flex-wrap: nowrap; }
   .row > .line {
-    --l: 0px; --r: 0px; display: flex; flex: 0 1 auto; gap: 0.3rem; min-width: 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+    --l: 0px; --r: 0px; --reach: -6px; display: flex; flex: 0 1 auto; gap: 0.3rem; min-width: 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
     mask-image: linear-gradient(to right, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent);
   }
   .row > .line.left { --l: 28px; }
   .row > .line.right { --r: 28px; }
-  .line > .tag { flex-shrink: 0; white-space: nowrap; }
 </style>

@@ -226,6 +226,10 @@ service permissions. It asks for what the service does, what happens to the read
 the use case (**Media Playback**), and a link to a video of a person starting to read a book aloud, then turning the
 screen off ([Google's rules](https://support.google.com/googleplay/android-developer/answer/13392821)).
 
+Reaching a catalog or a WebDAV server on the home network needs `ACCESS_LOCAL_NETWORK` on Android 17 (`HomeNetwork.kt`). From
+25 August 2027 Play wants it [declared](https://support.google.com/googleplay/android-developer/answer/16909972): why the app
+needs it, and why Android's device picker is not enough (the reader types the address of their own server).
+
 It is signed with the same keystore as the APK. When setting up Play App Signing, give Google that key rather than
 letting it make a new one, or people with the GitHub APK cannot move to the Play version without uninstalling.
 

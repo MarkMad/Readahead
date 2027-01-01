@@ -44,6 +44,9 @@ pub fn set_in_front(in_front: bool) {
 pub(super) struct TokenResponse {
     pub access_token: String,
     pub refresh_token: Option<String>,
+    /// How long the access token lasts, in seconds.
+    #[serde(default)]
+    pub expires_in: u64,
 }
 
 pub(super) fn random(n: usize) -> String {
@@ -57,8 +60,11 @@ pub(super) fn http() -> Client {
 /// Explain a failed Google response in a sentence a person can act on.
 pub(super) async fn failure(what: &str, res: reqwest::Response) -> String {
     let status = res.status();
-    let body = res.text().await.unwrap_or_default();
-    let reason = serde_json::from_str::<serde_json::Value>(&body)
+    explain(what, status, &res.text().await.unwrap_or_default())
+}
+
+pub(super) fn explain(what: &str, status: reqwest::StatusCode, body: &str) -> String {
+    let reason = serde_json::from_str::<serde_json::Value>(body)
         .ok()
         .and_then(|v| {
             v["error_description"]

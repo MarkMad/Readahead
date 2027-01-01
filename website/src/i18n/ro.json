@@ -212,6 +212,15 @@
         "link": "Articole de pe web",
         "about": "Lipește un link și citește articolul fără internet, ca pe o carte."
       },
+      "koreader-sync": {
+        "title": "Cititor de cărți cu sincronizare KOReader, pe PC și telefon · Readahead",
+        "description": "Citește pe Kobo, Kindle sau PocketBook cu KOReader și continuă de la același rând pe calculator sau telefon. EPUB, PDF și CBZ, open source, gratuit.",
+        "heading": "Un cititor de cărți cu sincronizare KOReader",
+        "lead": "Readahead este un cititor de cărți electronice open source care ține minte locul din carte împreună cu KOReader. Citește seara pe e-reader, deschide aceeași carte pe calculator sau telefon și continuă de la același rând.",
+        "alt": "Mândrie și prejudecată deschisă în Readahead, cu o întrebare: Kobo Clara este la 19%, aici ești la 7%, rămâi sau mergi acolo",
+        "link": "Sincronizare cu KOReader",
+        "about": "Locul din carte, același aici și pe e-reader."
+      },
       "pdf-to-epub": {
         "title": "Din PDF în EPUB cu OCR, open source și offline · Readahead",
         "description": "Transformă un PDF într-un EPUB cu text care se așază pe ecran, chiar și o carte scanată. OCR în 11 limbi, pe dispozitivul tău: fără încărcare, fără limite, open source.",

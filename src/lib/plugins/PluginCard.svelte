@@ -9,8 +9,9 @@
   import { inWords } from './permissions'
   import PluginHead from './PluginHead.svelte'
   import PluginSettings from './PluginSettings.svelte'
-  import { bannerOf, fromStore, missing, setPluginEnabled, valuesOf, type Plugin } from './plugins'
+  import { bannerOf, fromStore, missing, serversHere, setPluginEnabled, valuesOf, type Plugin } from './plugins'
   import { plugins, restartPlugin, setSetting } from './plugins.svelte'
+  import ServerDialog from './ServerDialog.svelte'
 
   // One plugin in the settings: what it is, whether it is on, and, opened, its settings and what it may do.
   let { plugin: p, onAgree, onRemove }: { plugin: Plugin; onAgree: () => void; onRemove: () => void } = $props()
@@ -21,6 +22,8 @@
   const errors = $derived(plugins.errors[p.id] ?? [])
   const more = $derived(missing(p).length > 0)
   const usesFolder = $derived(p.granted.includes('fs:folder'))
+  const usesServer = $derived(serversHere && p.granted.includes('server:own'))
+  let asksServer = $state(false)
 </script>
 
 <div class="card">
@@ -45,7 +48,7 @@
 
   <div class="foot">
     <button class="small open" class:turned={open} aria-expanded={open} onclick={() => (open = !open)}>
-      {t(m?.settings.length || usesFolder ? 'plug.settings' : 'plug.permissions')}<Icon name="chevron" size={14} />
+      {t(m?.settings.length || usesFolder || usesServer ? 'plug.settings' : 'plug.permissions')}<Icon name="chevron" size={14} />
     </button>
     <button class="small danger" onclick={onRemove}><Icon name="trash" size={15} />{t('plug.remove')}</button>
   </div>
@@ -59,6 +62,12 @@
         <div class="folder">
           <span class="who"><span>{t('plug.folder')}</span><span class="sub">{p.folder ?? t('plug.noFolder')}</span></span>
           <button class="small" disabled={!p.enabled} onclick={() => void invoke('plugin_choose_folder', { id: p.id }).catch(console.error)}>{t('plug.pickFolder')}</button>
+        </div>
+      {/if}
+      {#if usesServer}
+        <div class="folder">
+          <span class="who"><span>{t('plug.server')}</span><span class="sub">{p.server ?? t('plug.noServer')}</span></span>
+          <button class="small" disabled={!p.enabled} onclick={() => (asksServer = true)}>{t('plug.pickServer')}</button>
         </div>
       {/if}
       <div class="may">
@@ -76,6 +85,8 @@
     </div>
   {/if}
 </div>
+
+{#if asksServer}<ServerDialog id={p.id} name={m?.name ?? p.id} address={p.server} onDone={() => (asksServer = false)} />{/if}
 
 <style>
   .card { padding: 0.75rem 0.85rem; border-radius: 12px; background: color-mix(in srgb, var(--fg) 4.5%, transparent); }

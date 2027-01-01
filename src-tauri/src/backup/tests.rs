@@ -59,6 +59,7 @@ fn full(name: &str) -> (Device, String) {
     d.lib.set_cover(&id, "png", b"a cover").unwrap();
     d.lib.save_version(&id, "Draft", b"a draft").unwrap();
     d.lib.replace_file(&id, b"the edited text").unwrap();
+    d.run("UPDATE books SET linked = '/home/SECRET-NAME/Dune.txt'");
     d.run(&format!(
         "INSERT INTO folders (id, name, parent_id, deleted, updated_at, sort_order, sort_at) VALUES ('f1', 'Sand', NULL, 0, 10, 500, 10);
          UPDATE books SET folder_id = 'f1', folder_at = 11, location = 'here', progress = 0.5, last_read_at = 12, author = 'Герберт', sort_order = 1500, sort_at = 12;
@@ -68,7 +69,7 @@ fn full(name: &str) -> (Device, String) {
          INSERT INTO characters VALUES ('{id}', 'p1', 'Paul', '', '', '', NULL, NULL, 16, 16);
          INSERT INTO reading_sessions (id, book_id, started_at, ended_at, seconds, updated_at) VALUES ('s1', '{id}', 1, 2, 60, 17);
          INSERT INTO catalogs VALUES ('https://example.org/opds', 'Books', 0, 18);
-         INSERT INTO plugins (id, granted, settings, data, folder, origin, added_at) VALUES ('Words', '[\"net\"]', '{{\"key\":\"SECRET-KEY\"}}', '{{\"old\":1}}', '/home/SECRET-NAME', 'someone/store', 1);
+         INSERT INTO plugins (id, granted, settings, data, folder, server, origin, added_at) VALUES ('Words', '[\"net\"]', '{{\"key\":\"SECRET-KEY\"}}', '{{\"old\":1}}', '/home/SECRET-NAME', 'http://SECRET-SERVER/', 'someone/store', 1);
          INSERT INTO plugin_items VALUES ('Words', 'data', 'w', '\"word\"', 19), ('Words', 'setting', 'size', '3', 19);
          INSERT INTO meta VALUES ('secret.gdrive-refresh-token', 'SECRET-TOKEN'), ('sync.places', 'SECRET-PLACE');"
     ));

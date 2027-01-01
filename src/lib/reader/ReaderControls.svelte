@@ -79,6 +79,8 @@
   const slim = $derived(split && (narrow || isMobile))
   /** The mouse is on the progress line, or on the pages over it. */
   let onLine = $state(false)
+  /** The page pointed at, or dragged to, is shown. */
+  const numbers = $derived(hoverShown || scrub !== null)
   const strip = $derived(visible && !slim && !!pdf && pdf.numPages > 1 && (isMobile || onLine || scrub !== null))
 </script>
 
@@ -89,7 +91,6 @@
   class:narrow={narrow && !slim}
   class:slim
   class:at-once={atOnce}
-  class:settings={settingsOpen}
   role="toolbar"
   tabindex="-1"
   aria-label={t('reader.controls')}
@@ -107,8 +108,8 @@
           <Icon name="redo" size={16} />
         </button>
       </div>
-      <!-- A phone has no room for them beside the page number. -->
-      {#if !isMobile}
+      <!-- On a phone the page number takes their place. -->
+      {#if !isMobile || !numbers}
         <div class="about" title={book.author ? `${book.author} - ${book.title}` : book.title}>
           <span class="book-title">{book.title}</span>
           {#if book.author}<span class="book-author">{book.author}</span>{/if}
@@ -122,7 +123,7 @@
       <ProgressBar value={position} {ticks} {onScrub} {onSeek} />
     </div>
     <div class="side right">
-      {#if hoverShown || scrub !== null}
+      {#if numbers}
         <span class="nums">
           <span class="num">{formatPage(previewPage ?? page)}</span>
           <span class="num pct">{formatPercent(previewPage ?? page)}</span>
@@ -140,7 +141,8 @@
       </button>
     </div>
   </div>
-  {#if settingsOpen}<SettingsPanel {fixedLayout} pdf={isPaged(book.format) ? book.id : null} {onCrop} {onAuto} />{/if}
+  <!-- On a phone they are a sheet over this bar (Reader.svelte). -->
+  {#if settingsOpen && !isMobile}<SettingsPanel {fixedLayout} pdf={isPaged(book.format) ? book.id : null} {onCrop} {onAuto} />{/if}
 </div>
 
 <style>
@@ -188,8 +190,6 @@
 
   /* Phones: full-width bar in two rows (the progress line on its own row, then history, page, text settings) with big buttons. */
   :global(html.mobile) .controls { padding: 0 0.6rem; }
-  /* A phone's settings take the room: the progress bar steps aside. */
-  :global(html.mobile) .controls.settings .track-slot { display: none; }
   :global(html.mobile) .labels { display: flex; flex-wrap: wrap; height: auto; gap: 0 0.6rem; padding: 0.1rem 0 0.3rem; font-size: 0.95rem; }
   :global(html.mobile) .side { display: contents; }
   :global(html.mobile) .track-slot { order: -1; flex: 1 1 100%; }
@@ -197,6 +197,8 @@
   /* The page dragged to, in the middle of the screen: there are two buttons at its left and one at its right. */
   :global(html.mobile) .controls:not(.slim) .nums { display: flex; flex: 1; justify-content: center; gap: 0.75rem; padding-right: 50px; }
   :global(html.mobile) .controls:not(.slim) .pct { min-width: 0; }
+  :global(html.mobile) .book-title { font-size: 0.9rem; }
+  :global(html.mobile) .book-author { font-size: 0.78rem; }
   :global(html.mobile) .hist button, :global(html.mobile) .aa { width: 46px; height: 46px; margin: 0; }
   :global(html.mobile) .aa { margin-left: auto; }
   /* A narrow window has no room for three parts side by side: the progress line gets a row of its own, as on a phone. */

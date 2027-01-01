@@ -2,7 +2,7 @@
   import { t } from '../i18n'
   import { onMount } from 'svelte'
   import Icon from '../ui/Icon.svelte'
-  import { sync, syncNow, syncProblem, activePlaces, placeName, ago } from './sync.svelte'
+  import { sync, syncByHand, syncProblem, activePlaces, placeName, ago } from './sync.svelte'
 
   // Shown in the title bar while syncing over the internet (Google Drive or a WebDAV server): one glance says
   // whether everything is up to date, and a click syncs now.
@@ -37,7 +37,7 @@
     title={label}
     aria-label={label}
     disabled={phase === 'busy'}
-    onclick={syncNow}
+    onclick={syncByHand}
   >
     <span class="icon" aria-hidden="true">
       <Icon name={phase === 'error' ? 'cloudAlert' : 'cloud'} size={20} />

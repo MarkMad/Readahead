@@ -1,6 +1,6 @@
 [package]
 name = "readahead"
-version = "0.21.0"
+version = "0.22.0"
 description = "Readahead :: Your way to read anything"
 edition = "2021"
 license = "GPL-3.0-or-later"
@@ -16,6 +16,7 @@ tauri-build = { version = "2", features = [] }
 async-trait = "0.1"
 base64 = "0.22"
 bytes = "1"
+futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 percent-encoding = "2"
 rand = "0.9"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }

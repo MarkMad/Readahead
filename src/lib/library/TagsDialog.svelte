@@ -3,6 +3,7 @@
   import { onMount, untrack } from 'svelte'
   import Dialog from '../ui/Dialog.svelte'
   import Icon from '../ui/Icon.svelte'
+  import Tag from './Tag.svelte'
   import { hasTag, MAX_TAG_NAME } from './folders'
 
   // A book's tags (or several books'): every tag in the library as a chip to tap on or off, and a field for a new one.
@@ -82,11 +83,7 @@
       <span class="field-label">{picked.length ? t('lib.tagsPicked', { n: picked.length }) : t('lib.tapToPick')}</span>
       <div class="chips">
         {#each all as tag (tag.toLowerCase())}
-          {@const on = hasTag(picked, tag)}
-          <button type="button" aria-pressed={on} class:on onclick={() => toggle(tag)}>
-            {#if on}<Icon name="check" size={15} />{/if}
-            {tag}
-          </button>
+          <Tag name={tag} on={hasTag(picked, tag)} onclick={() => toggle(tag)} />
         {/each}
       </div>
     </div>
@@ -105,20 +102,9 @@
   @keyframes pop { from { scale: 0.6; opacity: 0; } }
 
   .group { display: flex; flex-direction: column; gap: 0.6rem; }
-  .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-  .chips button {
-    display: inline-flex; align-items: center; gap: 0.3rem; min-height: 36px; padding: 0 0.9rem; border-radius: 10px; font-size: 0.9rem;
-    color: var(--fg); background: none; border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent); overflow-wrap: anywhere;
-    transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
-  }
-  .chips button:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); color: var(--fg); }
-  .chips button.on, .chips button.on:hover {
-    padding-left: 0.6rem; border-color: transparent; color: color-mix(in srgb, var(--accent) 80%, var(--fg));
-    background: color-mix(in srgb, var(--accent) 15%, transparent);
-  }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
   .hint { margin: 0; color: var(--muted); font-size: 0.88rem; line-height: 1.5; }
 
   :global(html.mobile) .new input { height: 46px; font-size: 1.05rem; }
   :global(html.mobile) .add { width: 40px; height: 40px; }
-  :global(html.mobile) .chips button { min-height: 42px; font-size: 1rem; }
 </style>
