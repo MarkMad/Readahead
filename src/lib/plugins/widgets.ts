@@ -46,20 +46,6 @@ export function inOrder<T>(all: T[], key: (w: T) => string): T[] {
   return [...all].sort((a, b) => at(a) - at(b))
 }
 
-/** Move a widget one place up (-1) or down (1) among `keys`, all of them as they are now. */
-export function moveWidget(keys: string[], key: string, by: -1 | 1) {
-  const next = [...keys]
-  const from = next.indexOf(key)
-  const to = from + by
-  if (from < 0 || to < 0 || to >= next.length) return
-  next.splice(to, 0, ...next.splice(from, 1))
-  orderWidgets(next)
-  // Where they have places in the grid, the two change them.
-  const other = keys[to]!
-  const swapped = Object.entries(settings.widgetSpots).map(([columns, at]) => [columns, at[key] && at[other] ? { ...at, [key]: at[other], [other]: at[key] } : at])
-  updateSettings({ widgetSpots: Object.fromEntries(swapped) })
-}
-
 /** Put `keys` first, in this order. */
 export function orderWidgets(keys: string[]) {
   // Widgets of plugins that are off now keep their place in the list.

@@ -179,6 +179,14 @@
     if (page === 'library') void loadWidgets()
     else arranging = false
   })
+  /** From the settings: the library, at its top, with the widgets to arrange. A search or a tag would hide them. */
+  function arrangeWidgets() {
+    search.text = ''
+    pickedTags = []
+    libraryScroll = 0
+    page = 'library'
+    arranging = true
+  }
   function openStats() {
     statsFrom = 'library'
     page = 'stats'
@@ -1133,7 +1141,8 @@
           bind:count={noteCount}
         />
       {:else if page === 'settings'}
-        <SettingsPage />
+        <!-- An empty library has no widgets, nor has one that a plugin shows its own way. -->
+        <SettingsPage onArrange={(books.length || folders.length) && !libraryViewNow() ? arrangeWidgets : undefined} />
       {:else if page === 'stats'}
         <StatsPage {books} onView={(b) => view(b, 'stats')} {say} />
       {:else if page === 'book'}

@@ -70,7 +70,6 @@
   import PluginsSection from '../plugins/PluginsSection.svelte'
   import PluginsInBook from '../plugins/PluginsInBook.svelte'
   import { inBook, plugins } from '../plugins/plugins.svelte'
-  import WidgetList from '../plugins/WidgetList.svelte'
   import { settingsAt } from './settingsAt.svelte'
   import LayoutPicker from '../tabs/LayoutPicker.svelte'
   import { canOpenWindows } from '../platform/bookWindows'
@@ -79,14 +78,15 @@
   /** Fixed-layout books (comics) have no text to reflow, so only the theme applies. */
   // "above": a panel over the book, above the reader's controls. "page": the library's settings, on a page of their own.
   // `pdf`: the id of the open book, if it is a PDF. `onCrop`: draw the areas its pages are cropped to. `onAuto`: let the
-  // book move by itself.
+  // book move by itself. `onArrange`: go to the library and arrange its widgets.
   let {
     fixedLayout = false,
     pdf = null,
     placement = 'above',
     onCrop,
     onAuto,
-  }: { fixedLayout?: boolean; pdf?: string | null; placement?: 'above' | 'page'; onCrop?: () => void; onAuto?: () => void } = $props()
+    onArrange,
+  }: { fixedLayout?: boolean; pdf?: string | null; placement?: 'above' | 'page'; onCrop?: () => void; onAuto?: () => void; onArrange?: () => void } = $props()
 
   // The settings are in tabs, each a few groups of them (sections). Over a book: four, in a panel of one fixed
   // height, so the page behind it stays in view while a setting changes. On the library's settings page there is room
@@ -765,8 +765,12 @@
   {#if show('library')}
     <section>
       <h3>{t('set.library')}</h3>
-      <p class="choice-label">{t('set.widgets')}</p>
-      <WidgetList />
+      {#if onArrange}
+        <button class="fs" onclick={onArrange}>
+          <Icon name="widgets" size={16} />
+          {t('arrange.title')}
+        </button>
+      {/if}
       {@render inTabs()}
       {#if canOpenWindows}
         {@render toggle(t('set.ownWindow'), settings.bookWindows, (bookWindows) => updateSettings(bookWindows ? { bookWindows, tabs: false } : { bookWindows }))}
