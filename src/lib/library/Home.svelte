@@ -302,7 +302,8 @@
   const current = $derived(currentBook(books))
   // A phone's search is in the title bar.
   /** The open books stay in reach here, as in the reader; a group can bring some back. */
-  const barBrand = $derived(isMobile && page === 'library' && (books.length > 0 || folders.length > 0))
+  // Until the library is read it is taken to have books, as it nearly always does, so that the bar does not change then.
+  const barBrand = $derived(isMobile && page === 'library' && (!loaded || books.length > 0 || folders.length > 0))
   /** A phone has the statistics and the plugins beside the library's search. In the bar they would leave no room for the
    *  app's name, or another page's title, so they are there only when there is no search. */
   const allInBar = $derived(!isMobile || !!pluginView || (page === 'library' && !barBrand))

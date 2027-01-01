@@ -31,6 +31,7 @@ each with a list.
 
 - On Android 17, catalogs and WebDAV servers on your home network, such as Calibre or a NAS, can be reached again. Android
   asks for your permission the first time.
+- On a phone, the top bar is no longer crowded with extra buttons for a moment while the library opens.
 
 ## 0.21.0 — 2026-12-29
 
