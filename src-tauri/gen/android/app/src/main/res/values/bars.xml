@@ -1,0 +1,4 @@
+<resources>
+    <!-- Behind the navigation buttons, which are always white before Android 8. -->
+    <color name="navigation_bar">#801b1b1b</color>
+</resources>
