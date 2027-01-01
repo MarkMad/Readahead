@@ -3178,6 +3178,7 @@ dependencies = [
  "bytes",
  "bzip2 0.4.4",
  "flate2",
+ "futures-util",
  "keyring",
  "objc2",
  "objc2-ui-kit",

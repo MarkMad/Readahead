@@ -292,22 +292,20 @@ async function migrateV1ToV2(
 }
 
 async function prepareV2(provider: Provider, local: SyncState): Promise<[Uint8Array | null, boolean]> {
-  const versionBytes = await provider.readRoot(VERSION_FILE)
+  const [versionBytes, state] = await Promise.all([provider.readRoot(VERSION_FILE), provider.readRoot(STATE_FILE)])
   if (versionBytes) {
     const version = parseVersion(versionBytes)
     if (version > CURRENT_VERSION) {
       throw `This sync folder uses storage format v${version}. Please update Readahead to sync with it.`
     }
-    if (version === CURRENT_VERSION) {
-      return [await provider.readRoot(STATE_FILE), false]
-    }
+    if (version === CURRENT_VERSION) return [state, false]
     const legacyBytes = await provider.readRoot(LEGACY_STATE_FILE)
     if (legacyBytes) {
       const legacyState = parseRemoteState(legacyBytes)
       await migrateV1ToV2(provider, local, legacyState, legacyBytes)
       return [await provider.readRoot(STATE_FILE), false]
     }
-    return [await provider.readRoot(STATE_FILE), true]
+    return [state, true]
   }
 
   const legacyBytes = await provider.readRoot(LEGACY_STATE_FILE)
@@ -317,7 +315,20 @@ async function prepareV2(provider: Provider, local: SyncState): Promise<[Uint8Ar
     return [await provider.readRoot(STATE_FILE), false]
   }
 
-  return [await provider.readRoot(STATE_FILE), true]
+  return [state, true]
+}
+
+/** How many books are on their way at once: most of the time goes into waiting for the other side to answer. */
+const AT_ONCE = 4
+
+/** Do `job` with each of `all`, a few at a time. */
+async function eachOf<T>(all: T[], job: (one: T) => Promise<void>): Promise<void> {
+  const left = all.values()
+  await Promise.all(
+    Array.from({ length: AT_ONCE }, async () => {
+      for (const one of left) await job(one)
+    }),
+  )
 }
 
 // ----- files -------------------------------------------------------------------
@@ -400,26 +411,25 @@ export async function run(c: Ctx, provider: Provider): Promise<SyncReport> {
   const remote = stored ? parseRemoteState(stored) : emptyState()
   const at = now()
   const merged = merge(local, remote, at)
-  const booksBlobs = await provider.listArea('books')
-  const coversBlobs = await provider.listArea('covers')
-  let editsBlobs = await provider.listArea('edits')
+  const [booksBlobs, coversBlobs, editsThere] = await Promise.all([provider.listArea('books'), provider.listArea('covers'), provider.listArea('edits')])
+  let editsBlobs = editsThere
   const report: SyncReport = { at, booksUpdated: 0, booksDownloaded: 0, booksUploaded: 0, booksRemoved: 0, uploaded: false }
   const problems: string[] = []
 
   // 1. Books another device added that this one lacks (and that weren't deleted from here on purpose).
   const have = localBooks(db)
   const excluded = new Set(db.all<{ book_id: string }>('SELECT book_id FROM excluded').map((r) => r.book_id))
-  for (const [id, book] of Object.entries(merged.books)) {
-    if (isGone(book) || have.has(id) || excluded.has(id) || !book.format) continue
+  await eachOf(Object.entries(merged.books), async ([id, book]) => {
+    if (isGone(book) || have.has(id) || excluded.has(id) || !book.format) return
     const origName = findBookBlob(booksBlobs, id, book.format)
-    if (!origName) continue // its device hasn't uploaded it yet
+    if (!origName) return // its device hasn't uploaded it yet
     try {
       await downloadBook(c, provider, id, book, origName, coversBlobs, editsBlobs)
       report.booksDownloaded++
     } catch (e) {
       problems.push(`“${book.title}”: ${text(e)}`)
     }
-  }
+  })
 
   // 2. Books another device removed (unless this one keeps that book to itself).
   for (const [id, book] of Object.entries(merged.books)) {
@@ -499,8 +509,9 @@ export async function run(c: Ctx, provider: Provider): Promise<SyncReport> {
   if (report.uploaded) await provider.writeRoot(STATE_FILE, new TextEncoder().encode(serialize(merged)))
 
   // 6. Upload missing local books/covers and prune removed or superseded files.
-  for (const [id, b] of localBooks(db)) {
-    if (!b.enabled || (merged.books[id] && isGone(merged.books[id]!))) continue
+  const storedBooks: string[] = []
+  await eachOf([...localBooks(db)], async ([id, b]) => {
+    if (!b.enabled || (merged.books[id] && isGone(merged.books[id]!))) return
     let isStored = findBookBlob(booksBlobs, id, b.format) !== null
     if (!isStored) {
       const name = bookFileName(id, b.title, b.author, b.format)
@@ -517,7 +528,7 @@ export async function run(c: Ctx, provider: Provider): Promise<SyncReport> {
         }
       }
     }
-    if (isStored) db.run('UPDATE books SET synced_at = ?2 WHERE id = ?1', id, now())
+    if (isStored) storedBooks.push(id)
     if (b.cover && !coversBlobs.includes(b.cover)) {
       const bytes = await c.blobs.read('covers', b.cover)
       if (bytes) {
@@ -528,7 +539,11 @@ export async function run(c: Ctx, provider: Provider): Promise<SyncReport> {
         }
       }
     }
-  }
+  })
+  // All at once: each write on its own would wait for the disk.
+  db.tx(() => {
+    for (const id of storedBooks) db.run('UPDATE books SET synced_at = ?2 WHERE id = ?1', id, now())
+  })
 
   // Prune books whose IDs are marked removed, or taken out of sync.
   const mergedEntries = Object.entries(merged.books)
@@ -571,12 +586,10 @@ export async function run(c: Ctx, provider: Provider): Promise<SyncReport> {
     }
   }
 
-  // 7. Plugins: a document of their own, which holds up nothing else.
-  await syncPlugins(db, provider).catch((e) => problems.push(text(e)))
-
-  // 8. Reading statistics: the same.
+  // 7. Plugins and reading statistics: a document each, which holds up nothing else.
   const left = (id: string) => !!merged.books[id] && hasLeft(merged.books[id])
-  await syncStats(db, provider, left).catch((e) => problems.push(text(e)))
+  const wrong = (e: unknown) => void problems.push(text(e))
+  await Promise.all([syncPlugins(db, provider).catch(wrong), syncStats(db, provider, left).catch(wrong)])
 
   if (problems.length) {
     const more = problems.length > 1 ? ` (and ${problems.length - 1} more problems)` : ''

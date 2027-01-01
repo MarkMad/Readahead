@@ -29,6 +29,8 @@ each with a list.
 
 ### Improved
 
+- Syncing is much faster, most of all with Google Drive: several books go up or down at the same time, and a sync with
+  nothing new asks far less of the server.
 - Reading aloud with a downloaded voice no longer holds on to its memory: the voice is put away five minutes after it last
   spoke, which frees a few hundred MB.
 

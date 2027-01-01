@@ -38,13 +38,34 @@ pub struct Dav {
     user: String,
     password: String,
     http: Client,
-    /// What an upload is called until it is complete. One per device, so two can upload at once, and a leftover of
-    /// an upload that was cut off is replaced by the next one.
-    temp_name: String,
+    /// Tells this device's unfinished uploads from those of others, so two can upload at once.
+    id: String,
+    /// The numbers of the uploads going on.
+    uploads: Mutex<HashSet<usize>>,
+    /// Held while the folders are made, so that two uploads do not both try.
+    making: tokio::sync::Mutex<()>,
     /// Folders known to be on the server.
     found: Mutex<HashSet<&'static str>>,
     /// Whether the server can rename. Cleared the first time it refuses.
     renames: AtomicBool,
+}
+
+struct Unfinished<'a> {
+    dav: &'a Dav,
+    n: usize,
+}
+impl std::fmt::Display for Unfinished<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self.n {
+            0 => write!(f, "upload-{}.tmp", self.dav.id),
+            n => write!(f, "upload-{}-{n}.tmp", self.dav.id),
+        }
+    }
+}
+impl Drop for Unfinished<'_> {
+    fn drop(&mut self) {
+        self.dav.uploads.lock().unwrap_or_else(|e| e.into_inner()).remove(&self.n);
+    }
 }
 
 /// Redirects are not followed: a redirected upload would be sent again as a plain GET, and seem to have worked.
@@ -213,7 +234,9 @@ impl Dav {
             user: user.into(),
             password: password.into(),
             http: http(),
-            temp_name: format!("upload-{id}.tmp"),
+            id: id.into(),
+            uploads: Mutex::new(HashSet::new()),
+            making: tokio::sync::Mutex::new(()),
             found: Mutex::new(HashSet::new()),
             renames: AtomicBool::new(true),
         }
@@ -251,6 +274,7 @@ impl Dav {
 
     /// Make the sync folder, and `dir` in it, where they are missing.
     async fn ensure(&self, dir: &'static str) -> Result<(), String> {
+        let _making = self.making.lock().await;
         for dir in if dir == ROOT { vec![ROOT] } else { vec![ROOT, dir] } {
             if self.found.lock().map_err(err)?.contains(dir) {
                 continue;
@@ -292,6 +316,15 @@ impl Dav {
         }
     }
 
+    /// What an upload is called until it is complete. The lowest number that is free: a leftover of an upload that was cut
+    /// off is replaced by a later one.
+    fn unfinished(&self) -> Unfinished<'_> {
+        let mut uploads = self.uploads.lock().unwrap_or_else(|e| e.into_inner());
+        let n = (0..).find(|n| !uploads.contains(n)).unwrap_or_default();
+        uploads.insert(n);
+        Unfinished { dav: self, n }
+    }
+
     async fn upload(&self, what: &str, url: &Url, data: Bytes) -> Result<(), String> {
         let req = self
             .http
@@ -314,7 +347,8 @@ impl Dav {
         let what = format!("Uploading {name}");
         let (data, url) = (Bytes::from(data), below(&self.root, dir, name));
         if self.renames.load(Ordering::Relaxed) {
-            let temp = below(&self.root, dir, &self.temp_name);
+            let name = self.unfinished();
+            let temp = below(&self.root, dir, &name.to_string());
             self.upload(&what, &temp, data.clone()).await?;
             let rename = self
                 .http

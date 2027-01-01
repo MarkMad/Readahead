@@ -242,6 +242,24 @@ fn two_devices_sync_through_a_server() {
 }
 
 #[test]
+fn several_books_at_once_do_not_mix() {
+    let (server, address) = Server::default().start();
+    let (a, b) = (device("dav-many-a"), device("dav-many-b"));
+    for i in 0..12 {
+        add_book(&a, &format!("{i:08x}-book"));
+        // Of different lengths, so that one written into another shows.
+        std::fs::write(a.book_file(&format!("{i:08x}-book"), "epub"), vec![i as u8; 90_000 * (12 - i)]).unwrap();
+    }
+    assert_eq!(block_on(run(&a, &dav(&address, "a"))).unwrap().books_uploaded, 12);
+    assert_eq!(block_on(run(&b, &dav(&address, "b"))).unwrap().books_downloaded, 12);
+    for i in 0..12 {
+        let id = format!("{i:08x}-book");
+        assert!(std::fs::read(b.book_file(&id, "epub")).unwrap() == vec![i as u8; 90_000 * (12 - i)], "{id}");
+    }
+    assert!(!server.stored().iter().any(|n| n.ends_with(".tmp")), "{:?}", server.stored());
+}
+
+#[test]
 fn a_server_that_cannot_rename_still_works() {
     let (server, address) = Server { no_rename: true, ..Default::default() }.start();
     let (a, b) = (device("dav-plain-a"), device("dav-plain-b"));

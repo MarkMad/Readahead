@@ -21,6 +21,7 @@ mod plugins;
 pub mod state;
 mod stats;
 mod store;
+mod transfer;
 pub(crate) mod webdav;
 
 use crate::library::{err, Library};
@@ -43,6 +44,13 @@ use tauri::State;
 /// the next sync repairs it.
 #[async_trait]
 pub trait Provider: Send + Sync {
+    /// A sync starts: what is known of the place from before may be out of date.
+    async fn begin(&self) {}
+    /// How large a file is, where the place says so without being asked.
+    async fn size_of(&self, _area: Area, _name: &str) -> Option<u64> {
+        None
+    }
+
     /// Read a file in the sync root (`version.txt`, `state.json`, or legacy `readahead-sync.json`).
     async fn read_root(&self, name: &str) -> Result<Option<Vec<u8>>, String>;
     async fn write_root(&self, name: &str, data: Vec<u8>) -> Result<(), String>;

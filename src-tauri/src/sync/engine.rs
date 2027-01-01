@@ -8,12 +8,15 @@ use super::{
     },
     state::{merge, BookState, SyncState},
     store::{apply, local_books, read_local},
-    plugins, stats, Provider,
+    plugins, stats,
+    transfer::Lanes,
+    Provider,
 };
 use crate::library::{err, now, write_atomic, Library, Removal};
+use futures_util::future::{join, join_all, try_join, try_join3};
 use rusqlite::params;
 use serde::Serialize;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -160,7 +163,8 @@ async fn migrate_v1_to_v2(
 /// Inspect `version.txt`, reject newer unknown versions, auto-migrate v1 if present,
 /// and return `(remote_state_bytes, needs_version_file)`.
 async fn prepare_v2(provider: &dyn Provider, local: &SyncState) -> Result<(Option<Vec<u8>>, bool), String> {
-    if let Some(bytes) = provider.read_root(VERSION_FILE).await? {
+    let (version, state) = try_join(provider.read_root(VERSION_FILE), provider.read_root(STATE_FILE)).await?;
+    if let Some(bytes) = version {
         let version = parse_version(&bytes)?;
         if version > CURRENT_VERSION {
             return Err(format!(
@@ -168,7 +172,7 @@ async fn prepare_v2(provider: &dyn Provider, local: &SyncState) -> Result<(Optio
             ));
         }
         if version == CURRENT_VERSION {
-            return Ok((provider.read_root(STATE_FILE).await?, false));
+            return Ok((state, false));
         }
         // Explicitly marked v1: migrate below if `readahead-sync.json` exists.
         if let Some(legacy_bytes) = provider.read_root(LEGACY_STATE_FILE).await? {
@@ -176,7 +180,7 @@ async fn prepare_v2(provider: &dyn Provider, local: &SyncState) -> Result<(Optio
             migrate_v1_to_v2(provider, local, &legacy_state, &legacy_bytes).await?;
             return Ok((provider.read_root(STATE_FILE).await?, false));
         }
-        return Ok((provider.read_root(STATE_FILE).await?, true));
+        return Ok((state, true));
     }
 
     // No version.txt yet: check for a legacy v1 folder first.
@@ -187,7 +191,7 @@ async fn prepare_v2(provider: &dyn Provider, local: &SyncState) -> Result<(Optio
     }
 
     // Fresh sync folder (or partially initialized v2 without version.txt).
-    Ok((provider.read_root(STATE_FILE).await?, true))
+    Ok((state, true))
 }
 
 /// Put a file another device edited in place of this one's, keeping the file as it came the first time.
@@ -208,6 +212,7 @@ fn take_edited_file(lib: &Library, id: &str, format: &str, bytes: &[u8], at: i64
 async fn download_book(
     lib: &Library,
     provider: &dyn Provider,
+    lanes: &Lanes,
     id: &str,
     book: &BookState,
     orig_name: &str,
@@ -215,12 +220,12 @@ async fn download_book(
     edits: &[String],
 ) -> Result<(), String> {
     let edited = edit_file_name(id, book.file_at, &book.format);
-    let (bytes, at) = if book.file_at > 0 && edits.contains(&edited) {
-        (provider.read_area(Area::Edits, &edited).await?, book.file_at)
+    let (area, name, at) = if book.file_at > 0 && edits.contains(&edited) {
+        (Area::Edits, edited.as_str(), book.file_at)
     } else {
-        (provider.read_area(Area::Books, orig_name).await?, 0)
+        (Area::Books, orig_name, 0)
     };
-    write_atomic(&lib.own_file(id, &book.format), &bytes)?;
+    let _turn = lanes.enter(provider.size_of(area, name).await).await;
 
     let preferred_cover = book
         .cover
@@ -230,14 +235,14 @@ async fn download_book(
         .map(str::to_string);
     let cover_prefix = format!("{id}.");
     let cover_file = preferred_cover.or_else(|| covers.iter().find(|n| n.starts_with(&cover_prefix)).cloned());
-    let mut cover = None;
-    if let Some(file) = cover_file {
-        if let Ok(bytes) = provider.read_area(Area::Covers, &file).await {
-            if std::fs::write(lib.root.join("covers").join(&file), bytes).is_ok() {
-                cover = Some(file);
-            }
-        }
-    }
+    let fetch_cover = async {
+        let file = cover_file?;
+        let bytes = provider.read_area(Area::Covers, &file).await.ok()?;
+        Some((file, bytes))
+    };
+    let (bytes, cover) = join(provider.read_area(area, name), fetch_cover).await;
+    write_atomic(&lib.own_file(id, &book.format), &bytes?)?;
+    let cover = cover.and_then(|(file, bytes)| std::fs::write(lib.root.join("covers").join(&file), bytes).is_ok().then_some(file));
     let db = lib.db()?;
     db.execute(
         "INSERT OR IGNORE INTO books (id, title, author, format, cover, added_at, synced_at)
@@ -265,6 +270,8 @@ async fn download_book(
 /// One full sync through `provider`. Problems with single book files are collected
 /// and told in the report, so one bad file doesn't stop the rest from syncing.
 pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncReport, String> {
+    provider.begin().await;
+    let lanes = Lanes::new();
     let mut local = {
         let db = lib.db()?;
         read_local(&db)?
@@ -275,9 +282,8 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
         None => SyncState::default(),
     };
     let at = now();
-    let books_blobs = provider.list_area(Area::Books).await?;
-    let covers_blobs = provider.list_area(Area::Covers).await?;
-    let mut edits_blobs = provider.list_area(Area::Edits).await?;
+    let (books_blobs, covers_blobs, mut edits_blobs) =
+        try_join3(provider.list_area(Area::Books), provider.list_area(Area::Covers), provider.list_area(Area::Edits)).await?;
     // An edited book may be stored in another place only. This one is told once the file is here to fetch (step 3).
     for (id, book) in &mut local.books {
         if book.file_at > 0 && !edits_blobs.contains(&edit_file_name(id, book.file_at, &book.format)) {
@@ -299,6 +305,7 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
             .map_err(err)?;
         (local_books(&db)?, excluded)
     };
+    let mut downloads = vec![];
     for (id, book) in &merged.books {
         if book.is_gone() || have.contains_key(id) || excluded.contains(id) || book.format.is_empty() {
             continue;
@@ -306,9 +313,17 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
         let Some(orig_name) = find_book_blob(&books_blobs, id, &book.format) else {
             continue;
         };
-        match download_book(lib, provider, id, book, orig_name, &covers_blobs, &edits_blobs).await {
+        let (lanes, covers, edits) = (&lanes, &covers_blobs, &edits_blobs);
+        downloads.push(async move {
+            download_book(lib, provider, lanes, id, book, orig_name, covers, edits)
+                .await
+                .map_err(|e| format!("“{}”: {e}", book.title))
+        });
+    }
+    for done in join_all(downloads).await {
+        match done {
             Ok(()) => report.books_downloaded += 1,
-            Err(e) => problems.push(format!("“{}”: {e}", book.title)),
+            Err(e) => problems.push(e),
         }
     }
 
@@ -443,46 +458,70 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
         let db = lib.db()?;
         local_books(&db)?
     };
+    let mut stored = vec![];
+    let mut uploads = vec![];
     for (id, b) in &current {
         if !b.enabled || merged.books.get(id).is_some_and(BookState::is_gone) {
             continue;
         }
-        let mut stored = find_book_blob(&books_blobs, id, &b.format).is_some();
-        if !stored {
-            let name = book_file_name(id, &b.title, &b.author, &b.format);
-            match std::fs::read(lib.book_file(id, &b.format)) {
-                Ok(bytes) => match provider.write_area(Area::Books, &name, bytes).await {
-                    Ok(()) => {
-                        report.sent.insert(id.clone());
-                        stored = true;
-                    }
-                    Err(e) => problems.push(e),
-                },
-                Err(e) => problems.push(format!("Could not read {name}: {e}")),
-            }
+        let lacks_book = find_book_blob(&books_blobs, id, &b.format).is_none();
+        if !lacks_book {
+            stored.push(id);
         }
-        if stored {
-            let db = lib.db()?;
-            db.execute("UPDATE books SET synced_at = ?2 WHERE id = ?1", params![id, now()])
-                .map_err(err)?;
+        let cover = b.cover.as_ref().filter(|c| !covers_blobs.contains(c));
+        if !lacks_book && cover.is_none() {
+            continue;
         }
-        if let Some(cover) = &b.cover {
-            if !covers_blobs.contains(cover) {
-                if let Ok(bytes) = std::fs::read(lib.root.join("covers").join(cover)) {
-                    if let Err(e) = provider.write_area(Area::Covers, cover, bytes).await {
-                        problems.push(e);
-                    }
+        let lanes = &lanes;
+        uploads.push(async move {
+            let file = lib.book_file(id, &b.format);
+            let size = if lacks_book { std::fs::metadata(&file).map_or(0, |m| m.len()) } else { 0 };
+            let _turn = lanes.enter(Some(size)).await;
+            let mut problems = vec![];
+            let mut sent = None;
+            if lacks_book {
+                let name = book_file_name(id, &b.title, &b.author, &b.format);
+                match std::fs::read(file) {
+                    Ok(bytes) => match provider.write_area(Area::Books, &name, bytes).await {
+                        Ok(()) => sent = Some(id),
+                        Err(e) => problems.push(e),
+                    },
+                    Err(e) => problems.push(format!("Could not read {name}: {e}")),
                 }
             }
+            if let Some(cover) = cover {
+                if let Ok(bytes) = std::fs::read(lib.root.join("covers").join(cover)) {
+                    problems.extend(provider.write_area(Area::Covers, cover, bytes).await.err());
+                }
+            }
+            (sent, problems)
+        });
+    }
+    for (sent, wrong) in join_all(uploads).await {
+        if let Some(id) = sent {
+            report.sent.insert(id.clone());
+            stored.push(id);
         }
+        problems.extend(wrong);
+    }
+    {
+        // All at once: each write on its own would wait for the disk.
+        let mut db = lib.db()?;
+        let tx = db.transaction().map_err(err)?;
+        for id in stored {
+            tx.execute("UPDATE books SET synced_at = ?2 WHERE id = ?1", params![id, now()]).map_err(err)?;
+        }
+        tx.commit().map_err(err)?;
     }
 
     // Prune books whose IDs are marked removed, or taken out of sync.
+    let mut all_gone: HashMap<&str, bool> = HashMap::new();
+    for (id, b) in &merged.books {
+        *all_gone.entry(id_tag(id)).or_insert(true) &= b.is_gone();
+    }
     for name in &books_blobs {
         let Some((tag, _)) = parse_book_file(name) else { continue };
-        let any_active = merged.books.iter().any(|(id, b)| id_tag(id) == tag && !b.is_gone());
-        let any_gone = merged.books.iter().any(|(id, b)| id_tag(id) == tag && b.is_gone());
-        if !any_active && any_gone {
+        if all_gone.get(tag) == Some(&true) {
             if let Err(e) = provider.delete_area(Area::Books, name).await {
                 problems.push(e);
             }
@@ -525,16 +564,11 @@ pub(super) async fn run(lib: &Library, provider: &dyn Provider) -> Result<SyncRe
         }
     }
 
-    // 7. Plugins: a document of their own, which holds up nothing else.
-    if let Err(e) = plugins::run(lib, provider).await {
-        problems.push(e);
-    }
-
-    // 8. Reading statistics: the same.
+    // 7. Plugins and reading statistics: a document each, which holds up nothing else.
     let left = |id: &str| merged.books.get(id).is_some_and(|b| b.has_left());
-    if let Err(e) = stats::run(lib, provider, &left).await {
-        problems.push(e);
-    }
+    let (plugins, stats) = join(plugins::run(lib, provider), stats::run(lib, provider, &left)).await;
+    problems.extend(plugins.err());
+    problems.extend(stats.err());
 
     if !problems.is_empty() {
         let more = if problems.len() > 1 {
