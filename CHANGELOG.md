@@ -9,6 +9,8 @@ each with a list.
 
 ## Unreleased
 
+## 0.22.0 — 2027-01-01
+
 ### New
 
 - Published in the Play Store.
