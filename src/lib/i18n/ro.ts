@@ -210,6 +210,7 @@ const ro: Messages = {
   "details.pages": "Pagini",
   "details.folder": "Dosar",
   "details.rootFolder": "Dosarul principal",
+  "details.file": "Fișier",
   "details.added": "Adăugată",
   "details.lastRead": "Citită ultima dată",
   "details.notYet": "Încă nu",

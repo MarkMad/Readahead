@@ -210,6 +210,7 @@ const ru: Messages = {
   "details.pages": "Страницы",
   "details.folder": "Папка",
   "details.rootFolder": "Корневая папка",
+  "details.file": "Файл",
   "details.added": "Добавлена",
   "details.lastRead": "Последнее чтение",
   "details.notYet": "Ещё нет",

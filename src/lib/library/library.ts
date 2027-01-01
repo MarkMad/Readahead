@@ -2,6 +2,7 @@ import { t, locale } from '../i18n'
 import { invoke, convertFileSrc } from '@tauri-apps/api/core'
 import { makeBook } from '../../../vendor/foliate-js/view.js'
 import { settings } from '../settings/settings.svelte'
+import { isMobile, isWeb } from '../platform/platform'
 import { decodeText, makeTextBook, textKind, type TextBook } from '../formats/textbook'
 
 /** A catalogue entry, as the Rust library returns it. */
@@ -100,6 +101,9 @@ export async function shareBook(book: Book): Promise<void> {
 export async function readBookBytes(book: Book): Promise<ArrayBuffer> {
   return invoke<ArrayBuffer>('read_library_book', { id: book.id })
 }
+
+/** Where the file is that a book is read from, on a computer; '' elsewhere, where the reader cannot get to it. */
+export const bookPath = async (id: string) => (isMobile || isWeb ? '' : invoke<string>('book_path', { id }))
 
 /**
  * What to hand to foliate's `view.open()`: the file itself for the formats foliate

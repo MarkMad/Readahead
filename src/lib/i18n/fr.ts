@@ -210,6 +210,7 @@ const fr: Messages = {
   "details.pages": "Pages",
   "details.folder": "Dossier",
   "details.rootFolder": "Dossier racine",
+  "details.file": "Fichier",
   "details.added": "Ajouté",
   "details.lastRead": "Dernière lecture",
   "details.notYet": "Pas encore",

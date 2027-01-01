@@ -215,6 +215,7 @@ const en = {
   "details.pages": "Pages",
   "details.folder": "Folder",
   "details.rootFolder": "Root folder",
+  "details.file": "File",
   "details.added": "Added",
   "details.lastRead": "Last read",
   "details.notYet": "Not yet",

@@ -162,6 +162,7 @@ pub fn run() {
             library::import_book_bytes,
             library::list_books,
             library::read_library_book,
+            library::book_path,
             library::set_book_meta,
             library::set_book_details,
             library::covers::remove_cover,

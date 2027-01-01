@@ -211,6 +211,7 @@ const es: Messages = {
   "details.pages": "Páginas",
   "details.folder": "Carpeta",
   "details.rootFolder": "Carpeta raíz",
+  "details.file": "Archivo",
   "details.added": "Añadido",
   "details.lastRead": "Última lectura",
   "details.notYet": "Aún no",

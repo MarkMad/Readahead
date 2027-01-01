@@ -572,6 +572,13 @@ pub async fn read_library_book(lib: State<'_, Library>, id: String) -> Result<Re
     lib.read_book(&id, &format).map(Response::new)
 }
 
+/// Where the file is that the book is read from: the reader's own, or the library's copy.
+#[tauri::command]
+pub async fn book_path(lib: State<'_, Library>, id: String) -> Result<String, String> {
+    let format = lib.format_of(&id)?;
+    Ok(lib.book_file(&id, &format).to_string_lossy().into_owned())
+}
+
 /// The title, author and details read from the book's file when it was added. Not an edit: a later edit, or one from
 /// another device, is kept.
 #[tauri::command]
