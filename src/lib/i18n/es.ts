@@ -707,7 +707,6 @@ const es: Messages = {
   "set.aboutSync": "Tus libros, puntos de lectura y notas en todos tus dispositivos.",
   "set.aboutScreen": "Qué hace la pantalla mientras lees.",
   "set.aboutAdvanced": "Tus propios estilos, para los libros y para la app.",
-  "set.aboutAdvancedFiles": "Dónde se guardan los archivos de tus libros y tus propios estilos.",
   "set.files": "Archivos de los libros",
   "set.linkFiles": "Dejar los archivos donde están",
   "set.linkFilesNote": "Los libros que añadas a partir de ahora se leen desde su carpeta, sin copiarlos en la biblioteca. Si mueves o eliminas un archivo, su libro no se abre hasta que lo importes de nuevo. Readahead nunca cambia tus archivos: si editas un libro, se guarda una copia en la biblioteca.",

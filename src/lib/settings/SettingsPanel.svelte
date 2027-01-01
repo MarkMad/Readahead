@@ -114,14 +114,14 @@
     { id: 'text', label: t('set.tabText'), icon: 'font', about: t('set.aboutText'), sections: ['font', 'spacing'] },
     { id: 'pages', label: t('set.tabPages'), icon: 'layoutDouble', about: t('set.aboutPages'), sections: ['layout', 'margins', 'footer', 'auto', 'taps', 'buttons', 'pdf'] },
     { id: 'lookup', label: t('set.tabSelection'), icon: 'search', about: t('set.aboutSelection'), sections: ['lookup'] },
-    { id: 'library', label: t('set.tabLibrary'), icon: 'book', about: t('set.aboutLibrary'), sections: ['library', 'rules', 'stats', 'reminder', 'backup'] },
+    { id: 'library', label: t('set.tabLibrary'), icon: 'book', about: t('set.aboutLibrary'), sections: ['library', ...(linksHere ? ['files' as const] : []), 'rules', 'stats', 'reminder', 'backup'] },
     ...(voicesHere || hasAndroidEngines
       ? [{ id: 'voices', label: t('set.tabVoices'), icon: 'listen', about: t('set.aboutVoices'), sections: ['voices'] } satisfies TabInfo]
       : []),
     { id: 'sync', label: t('set.tabSync'), icon: 'cloud', about: t('set.aboutSync'), sections: ['sync'] },
     { id: 'screen', label: t('set.tabScreen'), icon: 'screen', about: t('set.aboutScreen'), sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
     ...(pluginsHere ? [{ id: 'plugins', label: t('plug.tab'), icon: 'puzzle', about: t('plug.about'), sections: ['plugins'] } satisfies TabInfo] : []),
-    { id: 'advanced', label: t('set.tabAdvanced'), icon: 'code', about: t(linksHere ? 'set.aboutAdvancedFiles' : 'set.aboutAdvanced'), sections: linksHere ? ['files', 'css'] : ['css'] },
+    { id: 'advanced', label: t('set.tabAdvanced'), icon: 'code', about: t('set.aboutAdvanced'), sections: ['css'] },
     // A web page is always the latest version: nothing to update.
     { id: 'about', label: t('set.tabAbout'), icon: 'info', sections: isWeb ? ['about'] : ['update', 'about'] },
   ]
@@ -779,6 +779,13 @@
       <p class="note">{t('set.detailsToFileNote')}</p>
     </section>
   {/if}
+  {#if show('files')}
+    <section>
+      <h3>{t('set.files')}</h3>
+      {@render toggle(t('set.linkFiles'), settings.linkFiles, (linkFiles) => updateSettings({ linkFiles }))}
+      <p class="note">{t('set.linkFilesNote')}</p>
+    </section>
+  {/if}
   {#if show('rules')}<RulesSection />{/if}
   {#if show('stats')}<StatsSection />{/if}
   {#if show('reminder') && reminders}<ReminderSection />{/if}
@@ -848,14 +855,6 @@
     <h3>{t('set.motion')}</h3>
     {@render toggle(t('set.animations'), settings.animations, (animations) => updateSettings({ animations }))}
   </section>
-  {/if}
-
-  {#if show('files')}
-    <section>
-      <h3>{t('set.files')}</h3>
-      {@render toggle(t('set.linkFiles'), settings.linkFiles, (linkFiles) => updateSettings({ linkFiles }))}
-      <p class="note">{t('set.linkFilesNote')}</p>
-    </section>
   {/if}
 
   {#if page && show('css')}
