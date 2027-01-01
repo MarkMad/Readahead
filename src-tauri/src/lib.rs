@@ -226,6 +226,7 @@ pub fn run() {
             plugins::plugins_elsewhere,
             plugins::plugin_stamp,
             plugins::plugin_fetch,
+            plugins::plugin_set_server,
             plugins::plugin_cache_list,
             plugins::plugin_cache_get,
             plugins::plugin_cache_set,

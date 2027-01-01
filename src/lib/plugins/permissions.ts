@@ -19,6 +19,7 @@ const WORDS: Record<string, [IconName, Key]> = {
   'fs:folder': ['folder', 'plug.fsFolder'],
   microphone: ['mic', 'plug.microphone'],
   discord: ['share', 'plug.discord'],
+  'server:own': ['cloud', 'plug.serverOwn'],
 }
 
 export function inWords(permission: string): { icon: IconName; text: string } {

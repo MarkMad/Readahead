@@ -69,7 +69,7 @@ fn full(name: &str) -> (Device, String) {
          INSERT INTO characters VALUES ('{id}', 'p1', 'Paul', '', '', '', NULL, NULL, 16, 16);
          INSERT INTO reading_sessions (id, book_id, started_at, ended_at, seconds, updated_at) VALUES ('s1', '{id}', 1, 2, 60, 17);
          INSERT INTO catalogs VALUES ('https://example.org/opds', 'Books', 0, 18);
-         INSERT INTO plugins (id, granted, settings, data, folder, origin, added_at) VALUES ('Words', '[\"net\"]', '{{\"key\":\"SECRET-KEY\"}}', '{{\"old\":1}}', '/home/SECRET-NAME', 'someone/store', 1);
+         INSERT INTO plugins (id, granted, settings, data, folder, server, origin, added_at) VALUES ('Words', '[\"net\"]', '{{\"key\":\"SECRET-KEY\"}}', '{{\"old\":1}}', '/home/SECRET-NAME', 'http://SECRET-SERVER/', 'someone/store', 1);
          INSERT INTO plugin_items VALUES ('Words', 'data', 'w', '\"word\"', 19), ('Words', 'setting', 'size', '3', 19);
          INSERT INTO meta VALUES ('secret.gdrive-refresh-token', 'SECRET-TOKEN'), ('sync.places', 'SECRET-PLACE');"
     ));

@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { emit } from '@tauri-apps/api/event'
 import { listCharacters, deleteCharacter, newCharacter, quotesOf, saveCharacter, type Character } from '../characters/characters'
 import { listFolders } from '../library/folders'
+import { reaching } from '../platform/homeNetwork'
 import { coverUrl, importBytes, listBooks, readBookBytes, readMetadata, SUPPORTED_EXTENSIONS, type Book } from '../library/library'
 import { changeBookFile, restoreBookFile } from '../library/changeFile'
 import { deleteBookmark, listBookmarks, saveBookmark } from '../reader/bookmarks'
@@ -53,6 +54,8 @@ export interface Host {
   setCss(css: string): void
   notice(message: string): void
   openLink(url: string): void
+  /** Ask the reader for the address of their own server. Gives the one there is afterwards. */
+  chooseServer(): Promise<string | null>
   /** Ask the reader whether it may change this book, once for as long as the app runs. */
   mayChange(book: { id: string; title: string }): Promise<boolean>
 }
@@ -629,7 +632,12 @@ const calls: Record<string, Call> = {
     },
   ],
   'discord.clear': ['discord', (p) => leaveDiscord(p.id)],
-  fetch: [null, (p, _, ask) => invoke('plugin_fetch', { id: p.id, ask })],
+  fetch: [null, (p, _, ask) => {
+    const go = () => invoke('plugin_fetch', { id: p.id, ask })
+    return p.server && String((ask as { url?: unknown })?.url).startsWith(p.server) ? reaching(p.server, go, false) : go()
+  }],
+  'server.address': ['server:own', (p) => p.server],
+  'server.choose': ['server:own', (_, host) => host.chooseServer()],
   'folder.path': ['fs:folder', (p) => p.folder],
   'folder.choose': ['fs:folder', (p) => invoke('plugin_choose_folder', { id: p.id })],
   'folder.list': ['fs:folder', (p, _, path) => invoke('plugin_folder_list', { id: p.id, path: text(path, 'The path', 1000) })],

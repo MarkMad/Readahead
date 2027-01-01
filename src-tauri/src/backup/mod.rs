@@ -104,8 +104,8 @@ impl Library {
         db.execute_batch("PRAGMA secure_delete = ON;").map_err(err)?;
         let tx = db.transaction().map_err(err)?;
         tx.execute_batch(CLEAN).map_err(err)?;
-        // Folders on this computer, whose names say who it belongs to.
-        tx.execute("UPDATE plugins SET folder = NULL, dev_path = NULL", []).map_err(err)?;
+        // Folders on this computer, whose names say who it belongs to, and the addresses of the reader's own servers.
+        tx.execute("UPDATE plugins SET folder = NULL, dev_path = NULL, server = NULL", []).map_err(err)?;
         tx.execute("UPDATE books SET linked = NULL", []).map_err(err)?;
         for (key, value) in settings {
             tx.execute("INSERT INTO settings (key, value) VALUES (?1, ?2)", [key, value]).map_err(err)?;

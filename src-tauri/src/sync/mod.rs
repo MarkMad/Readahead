@@ -21,7 +21,7 @@ mod plugins;
 pub mod state;
 mod stats;
 mod store;
-mod webdav;
+pub(crate) mod webdav;
 
 use crate::library::{err, Library};
 use async_trait::async_trait;

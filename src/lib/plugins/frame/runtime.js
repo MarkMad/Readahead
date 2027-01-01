@@ -665,6 +665,10 @@ function run({ manifest, granted, app, settings, look, code }, port) {
         json: () => JSON.parse(new TextDecoder().decode(bytes)),
       }
     },
+    server: {
+      address: () => call('server.address'),
+      choose: () => call('server.choose'),
+    },
     folder: {
       path: () => call('folder.path'),
       choose: () => call('folder.choose'),

@@ -62,6 +62,8 @@ struct Row {
     settings: serde_json::Value,
     /// The folder picked for it (`fs:folder`).
     folder: Option<String>,
+    /// The reader's own server, by the address they typed for it (`server:own`).
+    server: Option<String>,
     /// Loaded from a folder its author is working in, not installed.
     dev_path: Option<String>,
     /// The GitHub repository it was downloaded from, as `owner/name`.
@@ -72,7 +74,7 @@ struct Row {
     stuck: bool,
 }
 
-const COLUMNS: &str = "id, enabled, granted, settings, folder, dev_path, rowid, stuck, origin";
+const COLUMNS: &str = "id, enabled, granted, settings, folder, dev_path, rowid, stuck, origin, server";
 
 fn to_row(r: &rusqlite::Row) -> rusqlite::Result<Row> {
     Ok(Row {
@@ -85,6 +87,7 @@ fn to_row(r: &rusqlite::Row) -> rusqlite::Result<Row> {
         slot: serve::slot(r.get(6)?),
         stuck: r.get(7)?,
         origin: r.get(8)?,
+        server: r.get(9)?,
     })
 }
 
@@ -132,6 +135,7 @@ pub struct Plugin {
     readme: String,
     banner: bool,
     folder: Option<String>,
+    server: Option<String>,
     dev_path: Option<String>,
     /// Which of the plugins' addresses is its own (serve.rs).
     slot: char,
@@ -159,6 +163,7 @@ fn describe(root: &Path, row: Row) -> Plugin {
         granted: row.granted,
         settings: row.settings,
         folder: row.folder,
+        server: row.server,
         dev_path: row.dev_path,
         slot: row.slot,
         stuck: row.stuck,

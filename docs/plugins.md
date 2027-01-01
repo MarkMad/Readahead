@@ -35,7 +35,8 @@ matters most. Each of these is tested, in `serve.rs`, `net.rs` and `lib.rs`:
 1. **No origin.** A plugin's page is served with `Content-Security-Policy: sandbox allow-scripts`, and its frame has the
    same. It cannot reach the app's page, storage or commands. All it has is a message port.
 2. **No network.** The policy has `default-src 'none'`. `api.fetch` goes through Rust, which checks the website against
-   what was agreed, for every redirect too.
+   what was agreed, for every redirect too. With `server:own` that includes one address more, which the reader types in
+   the app's own dialog (`ServerDialog.svelte`): a plugin can have it shown, and never fills it in.
 3. **No page inside its page.** Trusted types and `runtime.js` refuse HTML as text, frames, links and scripts, because
    a frame inside would have WebRTC back, which no policy covers.
 4. **No leaving.** What a frame may turn into is for the page around it to say, and the app's page has to allow `blob:`
@@ -236,6 +237,7 @@ A web page has no address of its own to serve a plugin from, and nothing like Ru
   away the origin, and both do nothing if they have one.
 - The app hands over the plugin's code with the start. `link.ts` puts the modules in order and the frame makes a `blob:`
   link of each. So files that load each other in a circle, and `import(name)` with a made-up name, do not work there.
+- There is no server of the reader's own (`api.server`): a page on https reaches no http address.
 - `api.fetch` is the browser's: without cookies, only to the websites agreed to, following no redirects, and only where
   the website lets web pages read it (CORS).
 - A browser without trusted types has no plugins at all, as point 3 above would not hold.

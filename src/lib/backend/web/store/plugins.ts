@@ -93,6 +93,7 @@ function describe(ctx: Ctx, r: Row): Plugin {
     banner: !!bannerUrl,
     bannerUrl,
     folder: null,
+    server: null,
     devPath: null,
     slot: '',
     stuck: !!r.stuck,

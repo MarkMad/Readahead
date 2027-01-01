@@ -10,6 +10,8 @@ export const pluginsHere = 'trustedTypes' in globalThis
 
 /** Whether a plugin can be loaded from its author's folder, or write to one. */
 export const foldersHere = !isWeb && !isMobile
+/** Whether a plugin can talk to a server of the reader's own. */
+export const serversHere = !isWeb
 
 /** A setting a plugin offers, from its manifest: the app draws it and keeps its value. */
 export type Setting = { key: string; name: string; description: string } & (
@@ -57,6 +59,8 @@ export interface Plugin {
   bannerUrl?: string | null
   /** The folder picked for it (`fs:folder`). */
   folder: string | null
+  /** The reader's own server, by the address they typed for it (`server:own`). */
+  server: string | null
   /** Loaded from a folder its author is working in. */
   devPath: string | null
   /** Which of the plugins' addresses is its own (src-tauri/src/plugins/serve.rs). */
@@ -120,6 +124,9 @@ export const framePages = (p: Plugin) =>
 
 /** A plugin's code, where its frame cannot ask for it (the web version, backend/web/plugins/link.ts). */
 export const codeOf = (p: Plugin): Promise<unknown> => (isWeb ? invoke('plugin_code', { id: p.id }) : Promise.resolve(undefined))
+
+/** What the reader typed as their own server's address, made whole; '' and null are none. */
+export const setPluginServer = (id: string, address: string) => invoke<string | null>('plugin_set_server', { id, address })
 
 /** The permissions a plugin asks for that the reader has not agreed to: it does not run until they do. */
 export const missing = (p: Plugin) => (p.manifest?.permissions ?? []).filter((x) => !p.granted.includes(x))

@@ -42,10 +42,10 @@ export const noAnswer = (e: unknown) => /could not reach/i.test(e instanceof Err
 
 /**
  * Do what connects to `url`, asking for the permission first. It is tried even if the reader refuses: a server at home
- * that is reached through a VPN takes no permission.
+ * that is reached through a VPN takes no permission. Without `asks`, for what goes on by itself, no question comes up.
  */
-export async function reaching<T>(url: string, connect: () => Promise<T>): Promise<T> {
-  const may = await mayReach(url, true)
+export async function reaching<T>(url: string, connect: () => Promise<T>, asks = true): Promise<T> {
+  const may = await mayReach(url, asks)
   try {
     return await connect()
   } catch (e) {

@@ -59,7 +59,7 @@ fn http() -> Client {
 }
 
 /// The address as typed, made whole: "https://" when it has no scheme, a "/" at the end, and no name or password in it.
-fn parse_address(text: &str) -> Result<Url, String> {
+pub(crate) fn parse_address(text: &str) -> Result<Url, String> {
     let text = text.trim();
     if text.is_empty() {
         return Err("Enter the address of the WebDAV server".into());
