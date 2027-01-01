@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { tick, untrack } from 'svelte'
+  import { tick, untrack, type Snippet } from 'svelte'
   import { fade } from 'svelte/transition'
   import { t, LANGS, chosenLang, deviceLang, setLang, type Lang } from '../i18n'
   import {
@@ -73,7 +73,7 @@
   import { settingsAt } from './settingsAt.svelte'
   import LayoutPicker from '../tabs/LayoutPicker.svelte'
   import { canOpenWindows } from '../platform/bookWindows'
-  import { LANGUAGES, SEARCH_ENGINES, TRANSLATORS, phoneTranslator, textApps, usableAddress } from '../lookup/lookup'
+  import { LANGUAGES, SEARCH_ENGINES, TRANSLATORS, ownLabel, phoneTranslator, textApps, usableAddress } from '../lookup/lookup'
 
   /** Fixed-layout books (comics) have no text to reflow, so only the theme applies. */
   // "above": a panel over the book, above the reader's controls. "page": the library's settings, on a page of their own.
@@ -203,10 +203,31 @@
     if (language !== (chosenLang() ?? 'device')) setLang(language === 'device' ? null : language)
   })
 
-  const searchChoices = [...SEARCH_ENGINES, { id: 'custom', label: t('set.myOwn') }]
-  const translatorChoices = [...(phoneTranslator ? [{ id: 'phone', label: t('set.phoneApp') }] : []), ...TRANSLATORS, { id: 'custom', label: t('set.myOwn') }]
-  /** The translator in force: a computer has no phone app to use. */
-  const translator = $derived(settings.translator === 'phone' && !phoneTranslator ? 'google' : settings.translator)
+  type Own = 'searchOwn' | 'translateOwn'
+  const ownChoices = (own: Own) => settings[own].map((e) => ({ id: e.id, label: ownLabel(e) }))
+  const searchChoices = $derived([...SEARCH_ENGINES, ...ownChoices('searchOwn')])
+  const translatorChoices = $derived([...(phoneTranslator ? [{ id: 'phone', label: t('set.phoneApp') }] : []), ...TRANSLATORS, ...ownChoices('translateOwn')])
+  /** The ones in force: a computer has no phone app to use, and one of the reader's own may be gone. */
+  const inForce = (id: string, of: { id: string }[]) => (of.some((e) => e.id === id) ? id : 'google')
+  const searchEngine = $derived(inForce(settings.searchEngine, searchChoices))
+  const translator = $derived(inForce(settings.translator, translatorChoices))
+  const pickEngine = (own: Own, id: string) => updateSettings(own === 'searchOwn' ? { searchEngine: id } : { translator: id })
+  /** A new one to fill in, or the one still empty. */
+  async function addEngine(own: Own, e: MouseEvent) {
+    const section = (e.currentTarget as HTMLElement).closest('section')
+    const empty = settings[own].find((e) => !e.name && !e.url)
+    const id = empty?.id ?? `own-${Date.now().toString(36)}`
+    if (!empty) updateSettings({ [own]: [...settings[own], { id, name: '', url: '' }] })
+    pickEngine(own, id)
+    await tick()
+    section?.querySelector<HTMLElement>('.own-name')?.focus()
+  }
+  const changeEngine = (own: Own, id: string, change: { name?: string; url?: string }) =>
+    updateSettings({ [own]: settings[own].map((e) => (e.id === id ? { ...e, ...change } : e)) })
+  function removeEngine(own: Own, id: string) {
+    updateSettings({ [own]: settings[own].filter((e) => e.id !== id) })
+    pickEngine(own, 'google')
+  }
   const apps = textApps()
 
   const keepAt = $derived(Math.max(0, KEEP_AWAKE.findIndex((k) => k.id === settings.keepAwake)))
@@ -327,6 +348,7 @@
   onPick: (id: T) => void,
   cls = '',
   ariaLabel?: string,
+  more?: Snippet,
 )}
   <div class="aligns {cls}" role={ariaLabel ? 'group' : undefined} aria-label={ariaLabel}>
     {#each items as item (item.id)}
@@ -334,7 +356,26 @@
         {item.label}
       </button>
     {/each}
+    {@render more?.()}
   </div>
+{/snippet}
+
+{#snippet addSearch()}{@render addOwn('searchOwn')}{/snippet}
+{#snippet addTranslator()}{@render addOwn('translateOwn')}{/snippet}
+{#snippet addOwn(own: Own)}
+  <button class="align add" title={t('set.addOwn')} onclick={(e) => addEngine(own, e)}><Icon name="plus" size={14} />{t('set.add')}</button>
+{/snippet}
+
+<!-- The name and address of the one picked, if the reader added it. -->
+{#snippet ownEngine(own: Own, id: string, label: string, example: string, note: string)}
+  {#each settings[own].filter((e) => e.id === id) as e (e.id)}
+    <div class="own-engine">
+      <input class="address own-name" aria-label={t('set.ownName')} placeholder={t('set.ownName')} maxlength="40" value={e.name} onchange={(x) => changeEngine(own, id, { name: x.currentTarget.value.trim() })} />
+      <button class="ghost" title={t('ui.delete')} aria-label="{t('ui.delete')}: {ownLabel(e)}" onclick={() => removeEngine(own, id)}><Icon name="trash" size={17} /></button>
+      <input class="address" type="url" aria-label={label} placeholder={example} value={e.url} onchange={(x) => changeEngine(own, id, { url: x.currentTarget.value.trim() })} />
+    </div>
+    {#if !usableAddress(e.url)}<p class="note">{note}</p>{/if}
+  {/each}
 {/snippet}
 
 <!-- A slider whose null value means "Book" (leave the book's own spacing alone). -->
@@ -596,16 +637,13 @@
   {#if show('lookup')}
     <section>
       <h3>{t('set.search')}</h3>
-      {@render choices(searchChoices, settings.searchEngine, (searchEngine) => updateSettings({ searchEngine }))}
-      {#if settings.searchEngine === 'custom'}
-        <input class="address" type="url" aria-label={t('set.searchAddress')} placeholder="https://example.com/?q=%s" value={settings.searchCustom} onchange={(e) => updateSettings({ searchCustom: e.currentTarget.value.trim() })} />
-        {#if !usableAddress(settings.searchCustom)}<p class="note">{t('set.searchAddressNote')}</p>{/if}
-      {/if}
+      {@render choices(searchChoices, searchEngine, (searchEngine) => updateSettings({ searchEngine }), '', undefined, addSearch)}
+      {@render ownEngine('searchOwn', searchEngine, t('set.searchAddress'), 'https://example.com/?q=%s', t('set.searchAddressNote'))}
       {@render toggle(t('set.wikiPreview'), settings.searchPreview, (searchPreview) => updateSettings({ searchPreview }))}
     </section>
     <section>
       <h3>{t('set.translate')}</h3>
-      {@render choices(translatorChoices, translator, (id) => updateSettings({ translator: id }))}
+      {@render choices(translatorChoices, translator, (id) => updateSettings({ translator: id }), '', undefined, addTranslator)}
       {#if translator === 'phone'}
         <label class="pick">
           <span>{t('set.app')}</span>
@@ -615,10 +653,7 @@
           </select>
         </label>
       {:else}
-        {#if translator === 'custom'}
-          <input class="address" type="url" aria-label={t('set.translatorAddress')} placeholder="https://example.com/?to=%l&text=%s" value={settings.translateCustom} onchange={(e) => updateSettings({ translateCustom: e.currentTarget.value.trim() })} />
-          {#if !usableAddress(settings.translateCustom)}<p class="note">{t('set.translatorNote')}</p>{/if}
-        {/if}
+        {@render ownEngine('translateOwn', translator, t('set.translatorAddress'), 'https://example.com/?to=%l&text=%s', t('set.translatorNote'))}
         <label class="pick">
           <span>{t('set.translateInto')}</span>
           <select value={settings.translateTo} onchange={(e) => updateSettings({ translateTo: e.currentTarget.value })}>
@@ -1047,7 +1082,10 @@
     box-sizing: border-box; min-width: 0; height: 34px; padding: 0 0.6rem; border-radius: 8px; font: inherit; font-size: 0.85rem; color: var(--fg);
     background: var(--bg); border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
   }
-  .address { width: 100%; margin-top: 0.4rem; }
+  .address { width: 100%; }
+  .own-engine { display: grid; grid-template-columns: 1fr auto; gap: 0.4rem; margin: 0.4rem 0; }
+  .own-engine [type='url'] { grid-column: 1 / -1; }
+  .own-engine ~ .switch { margin-top: 0.7rem; }
   .pick { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.6rem; }
   .pick select { max-width: 60%; }
   .aligns + .switch { margin-top: 0.7rem; }
@@ -1067,8 +1105,9 @@
   .switch + .choice-label + .row, .across + .choice-label + .row { margin-top: 0; }
   .row + .switch { margin-top: 0.7rem; }
   .spacing-label { margin-top: 1.1rem; }
-  .align { padding: 0.4rem 0; border-radius: 8px; font-size: 0.8rem; background: color-mix(in srgb, var(--fg) 5%, transparent); }
+  .align { min-width: 0; overflow-wrap: anywhere; padding: 0.4rem 0; border-radius: 8px; font-size: 0.8rem; background: color-mix(in srgb, var(--fg) 5%, transparent); }
   .align:hover { color: var(--accent); }
+  .align.add { display: flex; align-items: center; justify-content: center; gap: 0.35rem; color: var(--muted); background: transparent; border: 1px dashed color-mix(in srgb, var(--muted) 45%, transparent); }
   .align.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
   .aligns.tabbed { --drawer: color-mix(in srgb, var(--fg) 7%, transparent); align-items: start; }
   .morebtn { display: flex; align-items: center; justify-content: center; gap: 0.25rem; }

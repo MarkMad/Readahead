@@ -27,6 +27,13 @@ export type LayoutName = 'scroll' | 'single' | 'double'
 export type AlignName = 'book' | 'left' | 'justify'
 export type HighlightStyleName = 'highlight' | 'underline' | 'squiggly'
 
+/** A search engine or translator that the reader added: its address has %s where the words go (lookup.ts). */
+export interface OwnEngine {
+  id: string
+  name: string
+  url: string
+}
+
 export interface ReaderSettings {
   theme: ThemeName
   /** The light and the dark theme picked last, which `toggleTheme` switches between. */
@@ -145,18 +152,18 @@ export interface ReaderSettings {
   speechEngine: string
   /** How bright the screen is while a book is open, 0.05..1; null leaves it to the system. See BRIGHTNESS. */
   brightness: number | null
-  /** The search engine tried first, by id (lookup.ts), or "custom". */
+  /** The search engine tried first, by id (lookup.ts). */
   searchEngine: string
-  /** The reader's own search address, with %s where the words go. */
-  searchCustom: string
+  /** The reader's own search engines. */
+  searchOwn: OwnEngine[]
   /** Search shows what Wikipedia says first; off, it goes straight to the engine. */
   searchPreview: boolean
-  /** "phone" (an app on it), a web translator's id, or "custom". */
+  /** "phone" (an app on it), or a web translator's id. */
   translator: string
   /** The phone app that translates, by its id; '' picks one, or asks. */
   translateApp: string
-  /** The reader's own translator address, with %s where the words go. */
-  translateCustom: string
+  /** The reader's own translators. */
+  translateOwn: OwnEngine[]
   /** The language web translators translate into; '' is the device's. */
   translateTo: string
   /** Keeping track of a book's characters: their button over a selection and their tab. Of no use outside fiction. */
@@ -435,11 +442,11 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   speechEngine: '',
   brightness: null,
   searchEngine: 'google',
-  searchCustom: '',
+  searchOwn: [],
   searchPreview: true,
   translator: isMobile ? 'phone' : 'google',
   translateApp: '',
-  translateCustom: '',
+  translateOwn: [],
   translateTo: '',
   characters: true,
   pluginDeveloper: false,
@@ -464,6 +471,14 @@ export function cleanPdf(saved: Partial<PdfSettings>): PdfSettings {
   if (PDF_COVERS.some((c) => c.id === saved.pdfCover)) s.pdfCover = saved.pdfCover!
   for (const key of ['pdfGap', 'pdfRowGap', 'pdfSides'] as const) if (typeof saved[key] === 'number') s[key] = saved[key]!
   return s
+}
+
+/** The ones that can be read, without those left empty. */
+function cleanOwn(saved: unknown): OwnEngine[] {
+  if (!Array.isArray(saved)) return []
+  return (saved as Partial<OwnEngine>[])
+    .filter((e) => e && typeof e.id === 'string' && typeof e.name === 'string' && typeof e.url === 'string' && (e.name || e.url))
+    .map((e) => ({ id: e.id!, name: e.name!.slice(0, 40), url: e.url!.slice(0, 500) }))
 }
 
 function load(): ReaderSettings {
@@ -521,8 +536,12 @@ function load(): ReaderSettings {
       s.speechVoices = Object.fromEntries(Object.entries(picked).filter(([k, v]) => typeof k === 'string' && typeof v === 'string'))
     if (typeof saved.aloudColor === 'string' && /^#[0-9a-f]{6}$/i.test(saved.aloudColor)) s.aloudColor = saved.aloudColor
     if (typeof saved.speechEngine === 'string') s.speechEngine = saved.speechEngine.slice(0, 200)
-    for (const key of ['searchEngine', 'searchCustom', 'translator', 'translateApp', 'translateCustom', 'translateTo'] as const)
+    for (const key of ['searchEngine', 'translator', 'translateApp', 'translateTo'] as const)
       if (typeof saved[key] === 'string') s[key] = saved[key].slice(0, 500)
+    // There was one of each before, without a name.
+    const { searchCustom, translateCustom } = saved as { searchCustom?: unknown; translateCustom?: unknown }
+    s.searchOwn = cleanOwn(saved.searchOwn ?? [{ id: 'custom', name: '', url: searchCustom }])
+    s.translateOwn = cleanOwn(saved.translateOwn ?? [{ id: 'custom', name: '', url: translateCustom }])
     if (typeof saved.searchPreview === 'boolean') s.searchPreview = saved.searchPreview
     if (typeof saved.characters === 'boolean') s.characters = saved.characters
     s.pluginDeveloper = saved.pluginDeveloper === true

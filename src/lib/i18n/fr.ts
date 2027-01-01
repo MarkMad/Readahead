@@ -710,6 +710,9 @@ const fr: Messages = {
   "set.linkFiles": "Laisser les fichiers là où ils sont",
   "set.linkFilesNote": "Les livres ajoutés à partir de maintenant sont lus depuis leur dossier, sans être copiés dans la bibliothèque. Si vous déplacez ou supprimez un fichier, son livre ne s’ouvre plus tant que vous ne l’importez pas de nouveau. Readahead ne modifie jamais vos fichiers : un livre modifié a sa copie dans la bibliothèque.",
   "set.myOwn": "Le mien",
+  "set.add": "Ajouter",
+  "set.addOwn": "Ajouter le vôtre",
+  "set.ownName": "Nom",
   "set.phoneApp": "Appli du téléphone",
   "set.marginNone": "Aucune",
   "set.marginLarge": "Grandes",
@@ -1118,7 +1121,6 @@ const fr: Messages = {
   "look.nothing": "Rien sur Wikipédia à ce sujet.",
   "look.inBrowser": "Rechercher dans le navigateur",
   "look.openIn": "Ouvrir dans le navigateur :",
-  "look.myEngine": "Mon moteur",
   "look.answered": "Wikipédia a répondu {status}",
   // The reader: contents, search in the book, notes, bookmarks
   "toc.label": "Table des matières",

@@ -21,6 +21,8 @@ each with a list.
 - On a computer, books can stay in their own folders instead of being copied into the library: turn on Leave book files where
   they are in Settings → Library. A book's page shows where its file is.
 - Custom CSS is coloured as you type it, and has a link to ready-made themes.
+- More places to search and translate the words you select, such as Brave, Goodreads and Reverso. Add as many of your own as
+  you like, each with a name, in Settings → Selection.
 
 ### Improved
 

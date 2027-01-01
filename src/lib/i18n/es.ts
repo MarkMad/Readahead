@@ -711,6 +711,9 @@ const es: Messages = {
   "set.linkFiles": "Dejar los archivos donde están",
   "set.linkFilesNote": "Los libros que añadas a partir de ahora se leen desde su carpeta, sin copiarlos en la biblioteca. Si mueves o eliminas un archivo, su libro no se abre hasta que lo importes de nuevo. Readahead nunca cambia tus archivos: si editas un libro, se guarda una copia en la biblioteca.",
   "set.myOwn": "Propio",
+  "set.add": "Añadir",
+  "set.addOwn": "Añadir uno propio",
+  "set.ownName": "Nombre",
   "set.phoneApp": "App del teléfono",
   "set.marginNone": "Ninguno",
   "set.marginLarge": "Grande",
@@ -1119,7 +1122,6 @@ const es: Messages = {
   "look.nothing": "No hay nada en Wikipedia para esto.",
   "look.inBrowser": "Buscar en el navegador",
   "look.openIn": "Abrir en el navegador:",
-  "look.myEngine": "Mi buscador",
   "look.answered": "Wikipedia respondió {status}",
   // reader contents, in-book search, notes and bookmarks
   "toc.label": "Índice",

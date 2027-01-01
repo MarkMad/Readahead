@@ -715,6 +715,9 @@ const en = {
   "set.linkFiles": "Leave book files where they are",
   "set.linkFilesNote": "Books you add from now on are read from their own folder, not copied into the library. If you move or delete a file, its book does not open until you import it again. Readahead never changes your files: a book you edit gets a copy in the library.",
   "set.myOwn": "My own",
+  "set.add": "Add",
+  "set.addOwn": "Add your own",
+  "set.ownName": "Name",
   "set.phoneApp": "Phone app",
   "set.marginNone": "None",
   "set.marginLarge": "Large",
@@ -1123,7 +1126,6 @@ const en = {
   "look.nothing": "Nothing on Wikipedia for this.",
   "look.inBrowser": "Search in the browser",
   "look.openIn": "Open in browser:",
-  "look.myEngine": "My engine",
   "look.answered": "Wikipedia answered {status}",
   // The reader: contents, search in the book, notes, bookmarks
   "toc.label": "Table of contents",

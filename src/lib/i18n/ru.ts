@@ -710,6 +710,9 @@ const ru: Messages = {
   "set.linkFiles": "Не копировать файлы книг",
   "set.linkFilesNote": "Книги, добавленные с этого момента, читаются из своей папки и не копируются в библиотеку. Если переместить или удалить файл, книга не откроется, пока вы не импортируете её снова. Readahead никогда не меняет ваши файлы: для изменённой книги в библиотеке создаётся копия.",
   "set.myOwn": "Свой",
+  "set.add": "Добавить",
+  "set.addOwn": "Добавить свой",
+  "set.ownName": "Название",
   "set.phoneApp": "Приложение",
   "set.marginNone": "Нет",
   "set.marginLarge": "Большие",
@@ -1118,7 +1121,6 @@ const ru: Messages = {
   "look.nothing": "В Википедии об этом ничего нет.",
   "look.inBrowser": "Искать в браузере",
   "look.openIn": "Открыть в браузере:",
-  "look.myEngine": "Мой поисковик",
   "look.answered": "Википедия ответила {status}",
   // The reader: contents, search in the book, notes, bookmarks
   "toc.label": "Оглавление",

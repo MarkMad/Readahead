@@ -710,6 +710,9 @@ const ro: Messages = {
   "set.linkFiles": "Lasă fișierele acolo unde sunt",
   "set.linkFilesNote": "Cărțile adăugate de acum înainte se citesc din dosarul lor, fără să fie copiate în bibliotecă. Dacă muți sau ștergi un fișier, cartea lui nu se deschide până nu o imporți din nou. Readahead nu îți modifică niciodată fișierele: o carte editată primește o copie în bibliotecă.",
   "set.myOwn": "Al meu",
+  "set.add": "Adaugă",
+  "set.addOwn": "Adaugă propriul tău",
+  "set.ownName": "Nume",
   "set.phoneApp": "Aplicația telefonului",
   "set.marginNone": "Fără",
   "set.marginLarge": "Mari",
@@ -1118,7 +1121,6 @@ const ro: Messages = {
   "look.nothing": "Nimic pe Wikipedia despre asta.",
   "look.inBrowser": "Caută în browser",
   "look.openIn": "Deschide în browser:",
-  "look.myEngine": "Motorul meu",
   "look.answered": "Wikipedia a răspuns {status}",
   // The reader: contents, search in the book, notes, bookmarks
   "toc.label": "Cuprins",
