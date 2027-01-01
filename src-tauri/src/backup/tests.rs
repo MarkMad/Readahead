@@ -59,6 +59,7 @@ fn full(name: &str) -> (Device, String) {
     d.lib.set_cover(&id, "png", b"a cover").unwrap();
     d.lib.save_version(&id, "Draft", b"a draft").unwrap();
     d.lib.replace_file(&id, b"the edited text").unwrap();
+    d.run("UPDATE books SET linked = '/home/SECRET-NAME/Dune.txt'");
     d.run(&format!(
         "INSERT INTO folders (id, name, parent_id, deleted, updated_at, sort_order, sort_at) VALUES ('f1', 'Sand', NULL, 0, 10, 500, 10);
          UPDATE books SET folder_id = 'f1', folder_at = 11, location = 'here', progress = 0.5, last_read_at = 12, author = 'Герберт', sort_order = 1500, sort_at = 12;

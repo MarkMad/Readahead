@@ -166,6 +166,8 @@ export interface ReaderSettings {
   /** Edited details and a chosen cover of an EPUB or FB2 written into the book's file too, for other apps: ask each
    *  time, always, or never (only in the library). */
   detailsToFile: DetailsToFile
+  /** A computer: an imported book is read from where its file is, not copied into the library. */
+  linkFiles: boolean
 }
 
 export type DetailsToFile = 'ask' | 'always' | 'never'
@@ -442,6 +444,7 @@ const defaults: ReaderSettings = { highlightColors: [...HIGHLIGHT_PALETTES[0].co
   characters: true,
   pluginDeveloper: false,
   detailsToFile: 'ask',
+  linkFiles: false,
   // A system set to reduce motion starts with them off.
   animations: !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
 }
@@ -524,6 +527,7 @@ function load(): ReaderSettings {
     if (typeof saved.characters === 'boolean') s.characters = saved.characters
     s.pluginDeveloper = saved.pluginDeveloper === true
     if (DETAILS_TO_FILE.includes(saved.detailsToFile!)) s.detailsToFile = saved.detailsToFile!
+    s.linkFiles = saved.linkFiles === true
     s.lineHeight = clampOrNull(saved.lineHeight, LINE_HEIGHT)
     s.paragraphSpacing = clampOrNull(saved.paragraphSpacing, PARAGRAPH_SPACING)
     s.indent = clampOrNull(saved.indent, INDENT)

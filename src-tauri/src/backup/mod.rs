@@ -106,6 +106,7 @@ impl Library {
         tx.execute_batch(CLEAN).map_err(err)?;
         // Folders on this computer, whose names say who it belongs to.
         tx.execute("UPDATE plugins SET folder = NULL, dev_path = NULL", []).map_err(err)?;
+        tx.execute("UPDATE books SET linked = NULL", []).map_err(err)?;
         for (key, value) in settings {
             tx.execute("INSERT INTO settings (key, value) VALUES (?1, ?2)", [key, value]).map_err(err)?;
         }
@@ -250,7 +251,7 @@ impl Library {
             if !original.exists() && !extract(zip, &format!("originals/{id}.{theirs}"), &original)? && book.here.is_some() {
                 fs::copy(&file, &original).map_err(err)?;
             }
-            taken = extract(zip, &format!("books/{name}"), &file)?;
+            taken = extract(zip, &format!("books/{name}"), &self.own_file(id, format))?;
         }
         let index = self.versions_dir(id).join("index.json");
         let theirs_index = index.with_file_name("index.backup");

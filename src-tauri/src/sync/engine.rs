@@ -197,7 +197,7 @@ fn take_edited_file(lib: &Library, id: &str, format: &str, bytes: &[u8], at: i64
     if !original.exists() && file.exists() {
         std::fs::copy(&file, &original).map_err(err)?;
     }
-    write_atomic(&file, bytes)?;
+    write_atomic(&lib.own_file(id, format), bytes)?;
     let db = lib.db()?;
     db.execute("UPDATE books SET file_at = ?2, file_stored_at = ?2 WHERE id = ?1", params![id, at])
         .map_err(err)?;
@@ -220,7 +220,7 @@ async fn download_book(
     } else {
         (provider.read_area(Area::Books, orig_name).await?, 0)
     };
-    write_atomic(&lib.book_file(id, &book.format), &bytes)?;
+    write_atomic(&lib.own_file(id, &book.format), &bytes)?;
 
     let preferred_cover = book
         .cover

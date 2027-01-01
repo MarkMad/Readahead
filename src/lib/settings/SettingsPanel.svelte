@@ -92,10 +92,13 @@
   type Section =
     | 'pdf' | 'theme' | 'highlights' | 'css' | 'font' | 'spacing' | 'layout' | 'buttons' | 'margins'
     | 'library' | 'rules' | 'reminder' | 'lookup' | 'sync' | 'brightness' | 'awake' | 'fullscreen' | 'motion' | 'icon' | 'update' | 'about'
-    | 'language' | 'voices' | 'footer' | 'plugins' | 'tabs' | 'taps' | 'auto' | 'stats' | 'backup'
+    | 'language' | 'voices' | 'footer' | 'plugins' | 'tabs' | 'taps' | 'auto' | 'stats' | 'backup' | 'files'
   interface TabInfo { id: Tab; label: string; icon: IconName; about?: string; sections: Section[] }
   /** Colours offered for the sentence being read aloud; the picker next to them takes any. */
   const ALOUD_COLORS = ['#ffc400', '#4fb866', '#4a95ee', '#ec5f95', '#ff8a3d', '#9a78e8']
+
+  /** Books can be read from where their files are: a phone gives no lasting access to them, and a web page none. */
+  const linksHere = !isMobile && !isWeb
 
   const PANEL_TABS: TabInfo[] = [
     { id: 'theme', label: t('set.tabTheme'), icon: 'palette', sections: ['theme', 'css'] },
@@ -116,7 +119,7 @@
     { id: 'sync', label: t('set.tabSync'), icon: 'cloud', about: t('set.aboutSync'), sections: ['sync'] },
     { id: 'screen', label: t('set.tabScreen'), icon: 'screen', about: t('set.aboutScreen'), sections: ['brightness', 'awake', 'fullscreen', 'motion'] },
     ...(pluginsHere ? [{ id: 'plugins', label: t('plug.tab'), icon: 'puzzle', about: t('plug.about'), sections: ['plugins'] } satisfies TabInfo] : []),
-    { id: 'advanced', label: t('set.tabAdvanced'), icon: 'code', about: t('set.aboutAdvanced'), sections: ['css'] },
+    { id: 'advanced', label: t('set.tabAdvanced'), icon: 'code', about: t(linksHere ? 'set.aboutAdvancedFiles' : 'set.aboutAdvanced'), sections: linksHere ? ['files', 'css'] : ['css'] },
     // A web page is always the latest version: nothing to update.
     { id: 'about', label: t('set.tabAbout'), icon: 'info', sections: isWeb ? ['about'] : ['update', 'about'] },
   ]
@@ -855,6 +858,14 @@
     <h3>{t('set.motion')}</h3>
     {@render toggle(t('set.animations'), settings.animations, (animations) => updateSettings({ animations }))}
   </section>
+  {/if}
+
+  {#if show('files')}
+    <section>
+      <h3>{t('set.files')}</h3>
+      {@render toggle(t('set.linkFiles'), settings.linkFiles, (linkFiles) => updateSettings({ linkFiles }))}
+      <p class="note">{t('set.linkFilesNote')}</p>
+    </section>
   {/if}
 
   {#if page && show('css')}

@@ -18,6 +18,8 @@ each with a list.
   deleted at once, from any folder's menu.
 - A folder moved to where there is one of the same name can be merged with it, and the window for moving can make a new folder.
 - Moving or deleting folders can be undone: press Undo in the message, or Ctrl+Z.
+- On a computer, books can stay in their own folders instead of being copied into the library: turn on Leave book files where
+  they are in Settings → Advanced.
 
 ### Improved
 
